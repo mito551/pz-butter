@@ -41,29 +41,14 @@ final class Keys {
         boolean allowWhenDisabled() { return kind == Kind.DEV || name.equals("frameLog"); }
     }
 
-    /** Body-replacement patches: only verified against the game revision they were built for. */
-    static final Set<String> REVISION_GATED = Set.of(
-        "loaderCpuFixes", "scriptParserFast", "modWatchAsync", "texCompress", "luaSkipEmpty", "uiLuaFast",
-        "worldSoundCleanupFast", "hearingHoist", "worldSoundFast",
-        "cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius", "cutawayFast",
-        "edgeTestFast");
+    /** Body-replacement patches: only verified against the game revision they were built for (META token `gated`). */
+    static final Set<String> REVISION_GATED;
 
-    /** Keys that stay off whatever the file says: zbScanCache (ZB defect, Plan 30). */
-    static final Set<String> KNOWN_UNSAFE = Set.of("zbScanCache",
-            "hordeBatch",   // C-376: HordeBatch still reads this key; the game's debug instanced shader drew characters' blood black (hordeRender reads the alias line raw, unaffected)
-            "occlusionGrantedOnly");   // C-376: held pairs out of the occlusion recount left stale zero counts; levels drew empty and flickered
+    /** Keys that stay off whatever the file says (META token `unsafe`; the row's comment says why). */
+    static final Set<String> KNOWN_UNSAFE;
 
-    /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
-    static final Map<Integer, List<String>> DEFAULT_RESETS = Map.of(
-        1, List.of("reflexSleep"),
-        2, List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),   // 2026-11-19: on by mistake while inert; off until measured
-        3, List.of("cutawayFast"),                                        // 2026-11-22: on by default (user decision after S4 screening)
-        4, List.of("luaRequireIndex"),                                    // Lugli round: stamped on all mutators, safe to default on
-        5, List.of("vsyncAdaptive"),                                      // 2026-12-07: off until re-measured on a real display (D-021)
-        6, List.of("frameStartGate", "zbRetransformBatch", "bootDirCache", "squareDefer", "chunkHandoffDivisor",
-            "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads"),
-        7, List.of("zbPatchBatch"),                                       // 2026-12-15: on by default since C-294; files written while it was off kept "false"
-        8, List.of("bakeScheduler"));                                     // 2026-12-18 C-376: off by default, chunks redrew visibly too rarely
+    /** Keys whose default changed in revision N: a file older than N loses its stored value once (META token `reset=N[,M]`). */
+    static final Map<Integer, List<String>> DEFAULT_RESETS;
 
     /** What modProfile sets, whatever the file says for these keys (SPEC 3.10). */
     static final Map<String, String> PERFORMANCE = Map.of("modCompat", "report", "uiRetainedMods", "true");
@@ -76,7 +61,8 @@ final class Keys {
         return java.util.Collections.unmodifiableSet(r);
     }
 
-    private record Meta(Group group, Kind kind, int min, int max, String stock, List<String> needs, Unit unit, Role role) {}
+    private record Meta(Group group, Kind kind, int min, int max, String stock, List<String> needs, Unit unit, Role role,
+                        boolean gated, boolean unsafe, List<Integer> resets, List<String> choices) {}
 
     /** Every written key in declaration order (the template and the page group them; this order is kept within a group). */
     static final List<Object> LAYOUT;
@@ -130,14 +116,14 @@ frameLog DIAG DIAG
 limiterSleep FRAME SPEEDUP unit=present role=part
 lowerCpuMode FRAME TRADEOFF 0 4 stock=0 unit=present role=option
 renderIdleWait FRAME SPEEDUP unit=present role=part
-presentPacing FRAME TRADEOFF stock=off unit=present role=option
+presentPacing FRAME TRADEOFF stock=off unit=present role=option choices=off|on|auto|clock
 vrr FRAME TRADEOFF needs=present role=component
 vrrCap FRAME TRADEOFF needs=vrr unit=present role=option
 borderlessFullscreen FRAME TRADEOFF needs=present role=component
-vsyncAdaptive FRAME TRADEOFF unit=present role=option
+vsyncAdaptive FRAME TRADEOFF unit=present role=option reset=5
 gpuWaitAfterSwap FRAME SPEEDUP needs=gpuMaxFrames unit=present role=part
 gpuMaxFrames FRAME SPEEDUP 0 8 stock=0 unit=present role=param
-reflexSleep FRAME TRADEOFF unit=present role=option
+reflexSleep FRAME TRADEOFF unit=present role=option reset=1
 reflexBoost FRAME TRADEOFF unit=present role=option
 reflexCapFps FRAME TRADEOFF 0 1000 unit=present role=option
 vblankLock FRAME TRADEOFF unit=present role=option
@@ -145,7 +131,7 @@ luaBudget LUA TRADEOFF
 zombieStride ENTITIES TRADEOFF needs=luaBudget unit=luabudget role=option
 luaBudgetFps LUA TRADEOFF 0 240 needs=luaBudget unit=luabudget role=option
 chunkDispatch MODS TRADEOFF unit=streaming role=part
-luaSkipEmpty LUA SPEEDUP unit=luaengine role=part
+luaSkipEmpty LUA SPEEDUP unit=luaengine role=part gated
 luaTiming DIAG DIAG
 luaTimingTop DIAG DIAG 1 2000 needs=luaTiming
 luaAdvise DIAG DIAG
@@ -201,7 +187,7 @@ gpuPstate SYSTEM SPEEDUP unit=power role=part
 gpuPstateCtx SYSTEM TRADEOFF unit=power role=part
 workerQosMac SYSTEM SPEEDUP unit=power role=param
 modProfile MODS TRADEOFF
-modCompat MODS TRADEOFF
+modCompat MODS TRADEOFF choices=off|report|auto
 lugliCoord MODS MODPATCH role=top
 devLugliSide DEV DEV
 chadCoord MODS MODPATCH role=top
@@ -209,10 +195,10 @@ devChadSide DEV DEV
 luajitCoord MODS MODPATCH role=top
 luajitMode MODS TRADEOFF
 devLuajitSide DEV DEV
-bootScreen BOOT TRADEOFF
+bootScreen BOOT TRADEOFF choices=butter|lugli
 uiTickStagger UI SPEEDUP unit=ui role=part
 luaFastGlobals LUA SPEEDUP unit=luaengine role=part
-uiLuaFast UI SPEEDUP unit=ui role=part
+uiLuaFast UI SPEEDUP unit=ui role=part gated
 modOptionsFast BOOT SPEEDUP unit=ui role=part
 windSwayAutoTreeDetail MODS SPEEDUP unit=cutaway role=part
 ltpeVirtualInsertion MODS SPEEDUP
@@ -223,9 +209,9 @@ mapVisitedFast UI SPEEDUP unit=ui role=part
 soundTickHz SOUND TRADEOFF 0 240 stock=0 unit=sound role=option
 emitterIdleSkip SOUND SPEEDUP unit=sound role=part
 emitterLazyPosition SOUND SPEEDUP needs=emitterIdleSkip unit=sound role=part
-worldSoundCleanupFast SOUND SPEEDUP unit=sound role=part
-hearingHoist SOUND SPEEDUP unit=sound role=part
-worldSoundFast SOUND SPEEDUP unit=sound role=part
+worldSoundCleanupFast SOUND SPEEDUP unit=sound role=part gated
+hearingHoist SOUND SPEEDUP unit=sound role=part gated
+worldSoundFast SOUND SPEEDUP unit=sound role=part gated
 soundZoneCache SOUND SPEEDUP unit=sound role=part
 electricityLevelRange SOUND SPEEDUP unit=fixes role=fix
 fliesToggleFix SOUND SPEEDUP unit=fixes role=fix
@@ -241,10 +227,10 @@ lightSwitchCheckMs RENDER TRADEOFF 0 2000 stock=0 unit=lighting role=option
 gridStackInterval RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideDebounceFrames RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideSpatial RENDER SPEEDUP needs=roofHideDebounceFrames unit=cutaway role=part
-cutawayInvalidateChanged RENDER SPEEDUP unit=cutaway role=part
-cutawayVisitPrefilter RENDER SPEEDUP unit=cutaway role=part
-cutawayRadius RENDER TRADEOFF 0 64 stock=0 unit=cutaway role=option
-cutawayFast RENDER SPEEDUP unit=cutaway role=part
+cutawayInvalidateChanged RENDER SPEEDUP unit=cutaway role=part gated
+cutawayVisitPrefilter RENDER SPEEDUP unit=cutaway role=part gated
+cutawayRadius RENDER TRADEOFF 0 64 stock=0 unit=cutaway role=option gated
+cutawayFast RENDER SPEEDUP unit=cutaway role=part gated reset=3
 rainSplashesFast RENDER TRADEOFF unit=weather role=part
 rainTiles RENDER SPEEDUP unit=weather role=part
 weatherMaskIdleSkip RENDER SPEEDUP unit=weather role=part
@@ -254,7 +240,7 @@ fogEarlyZ RENDER SPEEDUP unit=weather role=part
 treesInChunkTexture RENDER TRADEOFF unit=cutaway role=option
 driveTreeCutaway RENDER TRADEOFF unit=cutaway role=option
 treeBakeMaxChunksPerSec RENDER SPEEDUP 0 1000 needs=treesInChunkTexture unit=cutaway role=param
-edgeTestFast RENDER SPEEDUP unit=cutaway role=part
+edgeTestFast RENDER SPEEDUP unit=cutaway role=part gated
 translucentTilesInChunkTexture RENDER TRADEOFF unit=bakes role=option
 glassTilesPerFrame RENDER TRADEOFF needs=translucentTilesInChunkTexture unit=bakes role=option
 translucentCharacterGate RENDER TRADEOFF needs=translucentTilesInChunkTexture unit=bakes role=option
@@ -263,14 +249,14 @@ bloodFadeFix RENDER TRADEOFF unit=fixes role=fix
 bakeMipLevels RENDER TRADEOFF 0 12 stock=0 unit=bakes role=option
 zoomEaseMs FRAME TRADEOFF 0 2000 stock=0 unit=present role=option
 zoomEase FRAME SPEEDUP needs=zoomEaseMs unit=present role=param
-bakeScheduler RENDER TRADEOFF unit=bakes role=option
+bakeScheduler RENDER TRADEOFF unit=bakes role=option reset=6,8
 bakeFrameBudget RENDER TRADEOFF 1 256 needs=bakeScheduler unit=bakes role=param
 bakeBudgetAdaptive RENDER TRADEOFF needs=bakeScheduler unit=bakes role=part
 bakeArrivalQuota RENDER TRADEOFF 0 256 needs=bakeScheduler unit=bakes role=param
 bakeDeadlinePct RENDER TRADEOFF 0 100 needs=bakeScheduler unit=bakes role=param
 bakeBudgetPriced RENDER TRADEOFF needs=bakeScheduler unit=bakes role=part
 bakeBudgetFence RENDER TRADEOFF needs=bakeBudgetAdaptive unit=bakes role=part
-occlusionGrantedOnly RENDER TRADEOFF needs=bakeScheduler unit=bakes role=part
+occlusionGrantedOnly RENDER TRADEOFF needs=bakeScheduler unit=bakes role=part unsafe  # C-376: held pairs out of the occlusion recount left stale zero counts
 idleBakeBoost RENDER TRADEOFF needs=bakeScheduler unit=bakes role=part
 rebakeBudget RENDER SPEEDUP 0 256 needs=bakeScheduler unit=bakes role=param
 rebakeMaxFrames RENDER TRADEOFF 1 600 needs=bakeScheduler unit=bakes role=param
@@ -304,13 +290,13 @@ modReadAhead BOOT SPEEDUP unit=loadparallel role=part
 modFloorPackCompress BOOT SPEEDUP unit=loadparallel role=part
 windowPump FRAME SPEEDUP unit=present role=option
 entityTiming DIAG DIAG
-frameThreads FRAME SPEEDUP 0 32 stock=0 role=component
+frameThreads FRAME SPEEDUP 0 32 stock=0 role=component reset=6
 animBonesParallel ENTITIES SPEEDUP unit=characters role=part
 devCensus DEV DEV
-zombieAnimDistantSkip ENTITIES TRADEOFF unit=characters role=option
+zombieAnimDistantSkip ENTITIES TRADEOFF unit=characters role=option reset=2
 zombieAnimDistantTiles ENTITIES SPEEDUP 1 10000 unit=characters role=param
 zombieAnimDistantEvery ENTITIES SPEEDUP 1 1000 unit=characters role=param
-zombieBoneSkipOffscreen ENTITIES TRADEOFF unit=characters role=part
+zombieBoneSkipOffscreen ENTITIES TRADEOFF unit=characters role=part reset=2
 zombieBoneSkipOffscreenEvery ENTITIES TRADEOFF 1 1000 needs=zombieBoneSkipOffscreen unit=characters role=param
 devMark DEV DEV
 devMarkKey DEV DEV
@@ -321,9 +307,9 @@ spikeSpans DIAG DIAG
 stallCapture DIAG DIAG
 hitchSampler DIAG DIAG
 bootSampler DIAG DIAG
-zbScanCache BOOT SPEEDUP unit=loadcache role=part
+zbScanCache BOOT SPEEDUP unit=loadcache role=part unsafe 	 # ZB defect, Plan 30 (a comment never parses: needs=x gated reset=9 choices=a|b role=fix)
 zbsFetchParallel BOOT SPEEDUP
-zbRetransformBatch BOOT SPEEDUP unit=loadcache role=option
+zbRetransformBatch BOOT SPEEDUP unit=loadcache role=option reset=6
 zbsKeyCacheHours BOOT SPEEDUP 0 6 unit=loadcache role=param
 netStats DIAG DIAG
 stallProbe DIAG DIAG
@@ -376,7 +362,7 @@ gcPauseStream DIAG DIAG
 telemetryLevel DIAG DIAG
 inputLatch FRAME TRADEOFF unit=present role=option
 keyboardFresh FRAME SPEEDUP unit=present role=part
-frameStartGate FRAME SPEEDUP unit=present role=option
+frameStartGate FRAME SPEEDUP unit=present role=option reset=6
 cursorLatch FRAME SPEEDUP unit=present role=part
 aimHoldMs FRAME SPEEDUP 0 5000 unit=present role=param
 skipIdChecks BOOT SPEEDUP unit=parsers role=part
@@ -426,24 +412,24 @@ qualityTargetFps RENDER TRADEOFF 30 144 needs=qualityGovernor role=component
 qualityScaleBlood RENDER SPEEDUP role=component
 nullModelGuard RENDER TRADEOFF needs=renderFeatures unit=fixes role=fix
 doorToggleNpeGuard WORLD SPEEDUP unit=fixes role=fix
-loaderCpuFixes BOOT SPEEDUP unit=fixes role=fix
-scriptParserFast BOOT SPEEDUP unit=parsers role=part
+loaderCpuFixes BOOT SPEEDUP unit=fixes role=fix gated
+scriptParserFast BOOT SPEEDUP unit=parsers role=part gated
 textureBufferMb BOOT SPEEDUP -1 2048 stock=0 unit=parsers role=param
 fileThreads BOOT TRADEOFF -1 32 stock=0 role=component
 fileInflight BOOT SPEEDUP -1 256 stock=0 role=component
-modWatchAsync BOOT SPEEDUP unit=loadparallel role=part
-texCompress BOOT TRADEOFF unit=parsers role=part
+modWatchAsync BOOT SPEEDUP unit=loadparallel role=part gated
+texCompress BOOT TRADEOFF unit=parsers role=part gated
 ecsLookupFast ENTITIES SPEEDUP unit=lookups role=part
 profilerThreadMemo ENGINE SPEEDUP unit=lookups role=part
 puddleDepthFast RENDER SPEEDUP unit=weather role=part
-squareDefer WORLD TRADEOFF unit=streaming role=option
+squareDefer WORLD TRADEOFF unit=streaming role=option reset=6
 squareDeferOnFoot WORLD SPEEDUP unit=streaming role=part
 squareDeferTiming DIAG DIAG
 sleepCheckMemo ENGINE SPEEDUP unit=present role=part
 gloveBoxFix WORLD SPEEDUP unit=fixes role=fix
 vehicleAnimIdleSkip WORLD SPEEDUP unit=entity role=part
-chunkHandoffDivisor WORLD TRADEOFF 0 100 stock=0 unit=streaming role=option
-chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000 stock=0 unit=streaming role=param
+chunkHandoffDivisor WORLD TRADEOFF 0 100 stock=0 unit=streaming role=option reset=6
+chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000 stock=0 unit=streaming role=param reset=6
 handoffRecalcFast WORLD SPEEDUP unit=streaming role=part
 driveLookSmooth FRAME TRADEOFF unit=present role=option
 cameraScreenPixels FRAME TRADEOFF unit=present role=option
@@ -451,7 +437,7 @@ wake WORLD SPEEDUP unit=streaming role=part
 streamTiming DIAG DIAG
 driveTrace DIAG DIAG
 frameClockSmooth FRAME TRADEOFF unit=present role=part
-hotsaveIntervalSec WORLD TRADEOFF 0 600 stock=0 unit=streaming role=option
+hotsaveIntervalSec WORLD TRADEOFF 0 600 stock=0 unit=streaming role=option reset=6
 hotsaveFlagIntervalSec WORLD SPEEDUP 0 600 unit=streaming role=param
 hotsaveStaged WORLD SPEEDUP unit=streaming role=part
 hotsaveSlack WORLD TRADEOFF needs=slackWork unit=streaming role=part
@@ -488,7 +474,7 @@ luaBreakpointSkip LUA SPEEDUP unit=luaengine role=part
 fastDebugLua LUA TRADEOFF unit=luaengine role=option
 modClassReadAhead BOOT TRADEOFF unit=loadparallel role=option
 kahluaTableAlloc LUA SPEEDUP unit=luaengine role=part
-luaRequireIndex LUA SPEEDUP unit=luaengine role=part
+luaRequireIndex LUA SPEEDUP unit=luaengine role=part reset=4
 luaCallInvoker LUA SPEEDUP unit=luaengine role=part
 luaJavaFast LUA SPEEDUP unit=luaengine role=part
 luaJavaFastNumbers LUA SPEEDUP needs=luaJavaFast unit=luaengine role=part
@@ -506,10 +492,10 @@ rightDoubleTap FRAME SPEEDUP unit=present role=part
 invTooltipCache UI SPEEDUP unit=ui role=part
 luaListWalk LUA SPEEDUP unit=luaengine role=part
 modScanWalk BOOT SPEEDUP unit=loadparallel role=part
-bootDirCache BOOT TRADEOFF unit=loadcache role=option
+bootDirCache BOOT TRADEOFF unit=loadcache role=option reset=6
 bootCanonCache BOOT TRADEOFF unit=loadcache role=option
 bootNativeList BOOT TRADEOFF unit=loadcache role=option
-zbPatchBatch BOOT SPEEDUP unit=loadcache role=option
+zbPatchBatch BOOT SPEEDUP unit=loadcache role=option reset=7
 serverCellSpread SERVER SPEEDUP unit=server role=part
 serverNioPool SERVER SPEEDUP unit=server role=part
 vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=option
@@ -522,7 +508,7 @@ luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz unit=luabudget role=para
 luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=option
 luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz unit=luabudget role=option
 jvmJson BOOT TRADEOFF unit=launch role=option
-gcMode BOOT TRADEOFF needs=jvmJson unit=launch role=option
+gcMode BOOT TRADEOFF needs=jvmJson unit=launch role=option choices=stock|g1|auto
 gcG1Tuned BOOT TRADEOFF needs=gcMode unit=launch role=part
 gcPauseMs BOOT TRADEOFF 0 1000 needs=gcMode unit=launch role=param
 jitSteady BOOT TRADEOFF needs=jvmJson unit=launch role=part
@@ -530,7 +516,7 @@ aotCache BOOT TRADEOFF needs=jvmJson unit=launch role=option
 aotUnsigned BOOT TRADEOFF needs=aotCache unit=launch role=part
 aotNoIndy BOOT TRADEOFF needs=aotCache unit=launch role=part
 aotTwoStep BOOT TRADEOFF needs=aotCache unit=launch role=part
-jitMode BOOT TRADEOFF stock=tiered unit=launch role=option
+jitMode BOOT TRADEOFF stock=tiered unit=launch role=option choices=tiered|c1play|c2idle|auto
 tileJit BOOT SPEEDUP unit=launch role=part
 tileGeoPrefetch BOOT SPEEDUP needs=scriptParserFast unit=loadparallel role=part
 actionGroupCache ENTITIES SPEEDUP unit=lookups role=part
@@ -613,7 +599,7 @@ chunkSaveBulkWrite BOOT SPEEDUP unit=streaming role=part
 lootDefer WORLD TRADEOFF unit=streaming role=option
 lootDeferNear WORLD TRADEOFF 1 400 stock=40 needs=lootDefer unit=streaming role=option
 tileDefPreload BOOT SPEEDUP unit=loadcache role=part
-centerFirstLoad WORLD TRADEOFF unit=streaming role=option
+centerFirstLoad WORLD TRADEOFF unit=streaming role=option reset=6
 luaLoadStream BOOT TRADEOFF unit=luaengine role=part
 luaLoadBudgetUs BOOT SPEEDUP 0 100000 needs=luaLoadStream unit=luaengine role=param
 luaLoadEdgeFirst BOOT TRADEOFF needs=luaLoadStream unit=luaengine role=part
@@ -658,7 +644,7 @@ devEntityWait DEV DEV
 devEntityReasons DEV DEV
 charDrawPrep RENDER SPEEDUP unit=characters role=part
 zombieAtlasFast ENTITIES SPEEDUP unit=characters role=part
-hordeBatch RENDER SPEEDUP unit=characters role=part
+hordeBatch RENDER SPEEDUP unit=characters role=part unsafe  # C-376: HordeBatch still reads this key; the game's debug instanced shader drew characters' blood black
 atlasBatch RENDER SPEEDUP unit=gpu role=part
 atlasBatchFlush RENDER SPEEDUP needs=atlasBatch unit=gpu role=part
 renderPrewarm RENDER SPEEDUP unit=characters role=part
@@ -789,15 +775,21 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
     /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
     static final Map<String, int[]> RANGE = new LinkedHashMap<>();
     static {
-        for (String line : META.split("\n")) {
-            if (line.isBlank()) continue;
-            String[] p = line.split(" ");
+        Set<String> gated = new java.util.LinkedHashSet<>(), unsafe = new java.util.LinkedHashSet<>();
+        Map<Integer, List<String>> resetMap = new java.util.TreeMap<>();
+        for (String raw : META.split("\n")) {
+            String line = raw.split("#", 2)[0].trim();
+            if (line.isEmpty()) continue;
+            String[] p = line.split("\\s+");
             int i = 3, min = Integer.MIN_VALUE, max = Integer.MAX_VALUE;
             String stock = null;
             List<String> needs = List.of();
             Unit unit = null;
             Role role = Role.TOP;
-            if (p.length > 4 && !p[3].contains("=")) {
+            boolean g = false, u = false;
+            List<Integer> resets = List.of();
+            List<String> choices = List.of();
+            if (p.length > 4 && p[3].matches("-?\\d+") && p[4].matches("-?\\d+")) {
                 min = Integer.parseInt(p[3]); max = Integer.parseInt(p[4]); i = 5;
                 RANGE.put(p[0], new int[] { min, max });
             }
@@ -806,10 +798,21 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
                 else if (p[i].startsWith("needs=")) needs = List.of(p[i].substring(6).split(","));
                 else if (p[i].startsWith("unit=")) { unit = Unit.fromSeed(p[i].substring(5)); if (unit == null && !p[i].equals("unit=fixes")) throw new IllegalStateException("META " + p[0] + ": " + p[i]); }
                 else if (p[i].startsWith("role=")) role = Role.valueOf(p[i].substring(5).toUpperCase());
+                else if (p[i].equals("gated")) g = true;
+                else if (p[i].equals("unsafe")) u = true;
+                else if (p[i].startsWith("reset=")) resets = java.util.Arrays.stream(p[i].substring(6).split(",")).map(Integer::valueOf).toList();
+                else if (p[i].startsWith("choices=")) { choices = List.of(p[i].substring(8).split("\\|")); if (choices.stream().anyMatch(String::isEmpty)) throw new IllegalStateException("META " + p[0] + ": " + p[i]); }
                 else throw new IllegalStateException("META " + p[0] + ": " + p[i]);
             }
-            METAS.put(p[0], new Meta(Group.valueOf(p[1]), Kind.valueOf(p[2]), min, max, stock, needs, unit, role));
+            METAS.put(p[0], new Meta(Group.valueOf(p[1]), Kind.valueOf(p[2]), min, max, stock, needs, unit, role, g, u, resets, choices));
+            if (g) gated.add(p[0]);
+            if (u) unsafe.add(p[0]);
+            for (int rev : resets) resetMap.computeIfAbsent(rev, k -> new ArrayList<>()).add(p[0]);
         }
+        REVISION_GATED = Set.copyOf(gated);
+        KNOWN_UNSAFE = Set.copyOf(unsafe);
+        resetMap.replaceAll((k, v) -> List.copyOf(v));
+        DEFAULT_RESETS = Map.copyOf(resetMap);
     }
 
     /** Plan 39: a part, param or fix has no setting of its own any more (the unit decides, or the constant); a line for it in an old file is dropped. */
@@ -818,19 +821,15 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
     private static Key make(String n, Type t, String d, Where w, boolean stock, String doc) {
         Meta x = METAS.get(n);
         if (x == null) throw new IllegalStateException("no META row for key " + n);
+        if (!x.choices().isEmpty() && t != Type.MODE) throw new IllegalStateException("META " + n + ": choices= on a non-MODE key");
+        if (t == Type.MODE && !choices(n).contains(d)) throw new IllegalStateException("META " + n + ": default " + d + " is not in choices");
         return new Key(n, t, d, w, stock, doc, x.group(), x.kind(), x.min(), x.max(), x.stock(), x.needs(), x.unit(), x.role());
     }
 
-    /** What a MODE key accepts, in the order a dropdown lists it. modCompat has its own words; the others are off, on or auto. */
+    /** What a MODE key accepts, in the order a dropdown lists it: its META `choices=`, else off, on or auto. */
     static List<String> choices(String key) {
-        return switch (key) {
-            case "modCompat" -> List.of("off", "report", "auto");
-            case "bootScreen" -> List.of("butter", "lugli");
-            case "presentPacing" -> List.of("off", "on", "auto", "clock");
-            case "gcMode" -> List.of("stock", "g1", "auto");
-            case "jitMode" -> List.of("tiered", "c1play", "c2idle", "auto");
-            default -> List.of("off", "on", "auto");
-        };
+        Meta x = METAS.get(key);
+        return x != null && !x.choices().isEmpty() ? x.choices() : List.of("off", "on", "auto");
     }
 
     static {

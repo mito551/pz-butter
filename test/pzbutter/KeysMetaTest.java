@@ -7,7 +7,48 @@ import java.util.List;
 final class KeysMetaTest {
     private KeysMetaTest() {}
 
+    /** Arch Task 1: the per-Key policy facts, pinned so moving them into META changes nothing. */
+    static void factsPinned() {
+        assert Keys.KNOWN_UNSAFE.equals(java.util.Set.of("zbScanCache", "hordeBatch", "occlusionGrantedOnly")) : Keys.KNOWN_UNSAFE;
+        assert Keys.REVISION_GATED.equals(java.util.Set.of("loaderCpuFixes", "scriptParserFast", "modWatchAsync", "texCompress", "luaSkipEmpty", "uiLuaFast",
+            "worldSoundCleanupFast", "hearingHoist", "worldSoundFast", "cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius", "cutawayFast", "edgeTestFast")) : Keys.REVISION_GATED;
+        var want = java.util.Map.of(
+            1, List.of("reflexSleep"),
+            2, List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),
+            3, List.of("cutawayFast"),
+            4, List.of("luaRequireIndex"),
+            5, List.of("vsyncAdaptive"),
+            6, List.of("frameStartGate", "zbRetransformBatch", "bootDirCache", "squareDefer", "chunkHandoffDivisor",
+                "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads"),
+            7, List.of("zbPatchBatch"),
+            8, List.of("bakeScheduler"));
+        assert Keys.DEFAULT_RESETS.keySet().equals(want.keySet()) : Keys.DEFAULT_RESETS;
+        for (var e : want.entrySet()) assert java.util.Set.copyOf(Keys.DEFAULT_RESETS.get(e.getKey())).equals(java.util.Set.copyOf(e.getValue())) && Keys.DEFAULT_RESETS.get(e.getKey()).size() == e.getValue().size() : e.getKey();   // order within a revision is META order
+        assert Keys.choices("presentPacing").equals(List.of("off", "on", "auto", "clock"));
+        assert Keys.choices("modCompat").equals(List.of("off", "report", "auto"));
+        assert Keys.choices("bootScreen").equals(List.of("butter", "lugli"));
+        assert Keys.choices("gcMode").equals(List.of("stock", "g1", "auto"));
+        assert Keys.choices("jitMode").equals(List.of("tiered", "c1play", "c2idle", "auto"));
+        assert Keys.choices("vrr").equals(List.of("off", "on", "auto"));
+        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("8");
+        assert Keys.BY_NAME.get("defaultsRev").dflt().equals(Integer.toString(java.util.Collections.max(Keys.DEFAULT_RESETS.keySet()))) : "defaultsRev is the highest reset revision";
+        for (Keys.Key k : Keys.BY_NAME.values())
+            if (k.type() == Keys.Type.MODE) assert Keys.choices(k.name()).contains(k.dflt()) : k.name();
+        // Review Focus 2/3: the zbScanCache row has a tab and a comment with tokens in it; none of them counts
+        var z = Keys.BY_NAME.get("zbScanCache");
+        assert z.needs().isEmpty() && z.role() == Keys.Role.PART && !z.revisionGated() && !Keys.DEFAULT_RESETS.containsKey(9) : z;
+        for (Keys.Key k : Keys.BY_NAME.values()) assert k.knownUnsafe() == java.util.Set.of("zbScanCache", "hordeBatch", "occlusionGrantedOnly").contains(k.name()) : k.name();
+        assert Keys.BY_NAME.get("uiLuaFast").revisionGated() && Keys.BY_NAME.get("cutawayRadius").revisionGated() && Keys.RANGE.containsKey("cutawayRadius");
+        // Review Focus 1: defaultsRev=6 loses the rev 7 and 8 keys once, keeps frameStartGate (rev 6)
+        var p = new java.util.Properties();
+        p.setProperty("defaultsRev", "6"); p.setProperty("zbPatchBatch", "false"); p.setProperty("bakeScheduler", "true"); p.setProperty("frameStartGate", "false");
+        Settings.applyDefaultResets(p);
+        assert p.getProperty("zbPatchBatch") == null && p.getProperty("bakeScheduler") == null : p;
+        assert "false".equals(p.getProperty("frameStartGate")) && "8".equals(p.getProperty("defaultsRev")) : p;
+    }
+
     static void run() throws Exception {
+        factsPinned();
         for (Keys.Key k : Keys.BY_NAME.values()) {
             assert k.group() != null && k.kind() != null : k.name();
             assert (k.kind() == Keys.Kind.DEV) == k.name().startsWith("dev") : k.name();
