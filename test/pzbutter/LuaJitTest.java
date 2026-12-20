@@ -424,7 +424,7 @@ final class LuaJitTest {
         check(!classes.containsKey("pzbutter/LuaJitCompiler") && !classes.containsKey("pzbutter/LuaJitRewrite"), "the compiler and the rewrite stay out");
         java.nio.file.Path jar = tmp.resolve("woven.jar"), list = tmp.resolve("woven.txt"), input = tmp.resolve("input.txt");
         java.nio.file.Files.writeString(input, "x");
-        WovenJar.write(jar, list, classes, java.util.List.of(), java.util.List.of(input), null, input, null);
-        check(WovenJar.read(list).classes().containsAll(classes.keySet()), "the list names them");
+        WovenManifest.write(jar, list, classes, java.util.List.of(), java.util.List.of(input), null, input, null);
+        check(WovenManifest.read(list).classes().containsAll(classes.keySet()), "the list names them");
     }
 }

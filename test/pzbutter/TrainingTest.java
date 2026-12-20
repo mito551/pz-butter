@@ -27,6 +27,7 @@ final class TrainingTest {
             int[] disarmed = {0};
             check(!t.begin(false, RECORDING, false, disarmed), "not asked");
             check(!t.begin(true, USING, false, disarmed), "this launch records nothing: it waits");
+            check(JvmFlags.isAotRecording(List.of("-XX:AOTMode=record", "-XX:AOTConfiguration=c.config")) && JvmFlags.isAotRecording(RECORDING) && !JvmFlags.isAotRecording(USING), "one-step and two-step recording alike");
             check(!t.begin(true, RECORDING, true, disarmed), "the launch that saves the woven jar: its recording is thrown away");
             check(disarmed[0] == 0 && Training.overlay("devNewSave") == null, "still waiting, nothing changed");
             check(t.begin(true, RECORDING, false, disarmed), "a recording launch");
@@ -120,9 +121,9 @@ final class TrainingTest {
         try (var t = new Tmp()) {
             Path settings = Files.writeString(t.zomboid.resolve("s.properties"), "wovenJar=true\naotTraining=true\n");
             Path jar = t.state.resolve("woven.jar"), list = t.state.resolve("woven.txt");
-            WovenJar.write(jar, list, java.util.Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.state.resolve("game.jar"), null);
+            WovenManifest.write(jar, list, java.util.Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.state.resolve("game.jar"), null);
             Files.writeString(settings, "wovenJar=true\naotTraining=false\n");
-            check(WovenJar.stale(WovenJar.read(list)) == null, "the run unticks its own key");
+            check(WovenManifest.stale(WovenManifest.read(list)) == null, "the run unticks its own key");
         }
     }
 

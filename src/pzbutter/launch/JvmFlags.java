@@ -94,9 +94,15 @@ final class JvmFlags {
     }
 
     /** Any System.gc (a mod's collectgarbage, gcForced) starts a concurrent cycle instead of a stop-the-world full collection. */
-    static JvmJson.Edit explicitGc(boolean on) {
-        return new JvmJson.Edit("explicitgc", on ? List.of("-XX:+ExplicitGCInvokesConcurrent") : List.of(),
+    static JvmJson.Edit explicitGc(boolean on, Predicate<String> known) {
+        boolean add = on && known.test("ExplicitGCInvokesConcurrent");
+        return new JvmJson.Edit("explicitgc", add ? List.of("-XX:+ExplicitGCInvokesConcurrent") : List.of(),
             a -> a.contains("ExplicitGCInvokesConcurrent") || a.endsWith("DisableExplicitGC"));
+    }
+
+    /** One launch records an AOT cache: one-step (AOTCacheOutput) or the record step of two-step (AOTMode=record). */
+    public static boolean isAotRecording(List<String> jvmArgs) {
+        return jvmArgs.stream().anyMatch(a -> a.startsWith("-XX:AOTCacheOutput=") || a.equals("-XX:AOTMode=record"));
     }
 
     // ---- aotCache ----
@@ -217,13 +223,12 @@ final class JvmFlags {
 
     private static JvmJson.Edit undo(String m) { return new JvmJson.Edit(m, List.of(), a -> false); }
 
-    /** C-282 / C-286: concurrent explicit GC (stops mod collectgarbage full-GC freezes) and JDK 25 compact object headers (~10-15% smaller live heap). */
+    /** C-286: JDK 25 compact object headers (~10-15% smaller live heap). The concurrent explicit GC (C-282) is explicitGc's. */
     static JvmJson.Edit gcSafetyEdit(boolean on, int javaRelease, Predicate<String> known) {
         if (!on) return new JvmJson.Edit("gcsafe", List.of(), a -> false);
         List<String> flags = new ArrayList<>();
-        if (known.test("ExplicitGCInvokesConcurrent")) flags.add("-XX:+ExplicitGCInvokesConcurrent");
         if (javaRelease >= 25 && known.test("UseCompactObjectHeaders")) flags.add("-XX:+UseCompactObjectHeaders");
-        return new JvmJson.Edit("gcsafe", flags, a -> name(a).equals("ExplicitGCInvokesConcurrent") || name(a).equals("UseCompactObjectHeaders"));
+        return new JvmJson.Edit("gcsafe", flags, a -> name(a).equals("UseCompactObjectHeaders"));
     }
 
     /**
@@ -242,7 +247,7 @@ final class JvmFlags {
         boolean steady = Settings.flag("jitSteady") && Runtime.version().feature() >= 25;
         for (String f : STEADY) if (!knownFlag(name(f))) steady = false;
         out.add(jitSteady(steady));
-        out.add(explicitGc(jvmJson));
+        out.add(explicitGc(jvmJson, JvmFlags::knownFlag));
         JvmJson.Edit aotE = aot == null || !jvmJson ? undo("aot") : aotStep(json, aot);
         if (aotE.add().isEmpty() && aot != null && jvmJson && Settings.flag("wovenJar")) aotE = wovenOnlyStep(json, aot);   // no AOT launch: the woven jar still serves
         out.add(aotE);
@@ -254,7 +259,7 @@ final class JvmFlags {
 
     /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them. */
     static Path wovenFor(boolean wanted, boolean unsigned, Path aotDir) {
-        return wanted && unsigned ? WovenJar.usableWithMods(aotDir.resolveSibling("woven")) : null;
+        return wanted && unsigned ? WovenManifest.usableWithMods(aotDir.resolveSibling("woven")) : null;
     }
 
     /**
@@ -270,7 +275,7 @@ final class JvmFlags {
             out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + jitJar));
             added.add(jitJar);
         }
-        if (Settings.flag("wovenJarMods") || WovenJar.needsModJars(woven)) {   // C-309: a jar with mod classes in it needs the mod jars
+        if (Settings.flag("wovenJarMods") || WovenManifest.needsModJars(woven)) {   // C-309: a jar with mod classes in it needs the mod jars
             List<Path> mods = ModJars.forLauncher(woven.getParent());
             out = ModJars.appendTo(out, mods, sep);
             added.addAll(mods);
@@ -285,7 +290,7 @@ final class JvmFlags {
      */
     private static JvmJson.Edit wovenOnlyStep(String json, AotPaths aot) {
         try {
-            Path woven = WovenJar.usableWithMods(aot.dir().resolveSibling("woven"));
+            Path woven = WovenManifest.usableWithMods(aot.dir().resolveSibling("woven"));
             if (woven == null) return undo("aot");
             String cp = aotClasspath(json);
             if (cp == null) { Log.say("wovenJar: the launcher leaves it out, the classpath holds a directory besides '.'"); return undo("aot"); }
@@ -316,10 +321,9 @@ final class JvmFlags {
                 cp = UnsignedJar.swap(cp, game.getFileName().toString(), copy);
             }
             Aot running = Aot.LOOSE;
-            for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-                if (a.startsWith("-XX:AOTCacheOutput=") || a.equals("-XX:AOTMode=record")) running = Aot.RECORD;
-                else if (a.startsWith("-XX:AOTCache=") && running == Aot.LOOSE) running = Aot.USE;
-            }
+            List<String> launchArgs = java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments();
+            if (isAotRecording(launchArgs)) running = Aot.RECORD;
+            else if (launchArgs.stream().anyMatch(a -> a.startsWith("-XX:AOTCache="))) running = Aot.USE;
             Path[] inputs = aot.installed();
             Path woven = wovenFor(Settings.flag("wovenJar"), Settings.flag("aotUnsigned"), aot.dir());
             if (woven != null) {

@@ -72,7 +72,7 @@ final class JvmFlagsTest {
         List<String> t = JvmFlags.tunedSet(25, f -> !f.equals("SweeperThreshold"), 0);
         assert t.contains("-XX:MaxGCPauseMillis=12") && t.contains("-XX:G1PeriodicGCInterval=30000") && !t.contains("-XX:SweeperThreshold=50") && t.contains("-XX:G1HeapWastePercent=10") : t;
         JvmJson.Edit safe = JvmFlags.gcSafetyEdit(true, 25, f -> true);
-        assert safe.add().contains("-XX:+ExplicitGCInvokesConcurrent") && safe.add().contains("-XX:+UseCompactObjectHeaders") : safe.add();
+        assert safe.add().equals(List.of("-XX:+UseCompactObjectHeaders")) : "gcSafetyEdit owns only the compact headers: " + safe.add();
         assert !JvmFlags.gcSafetyEdit(true, 21, f -> true).add().contains("-XX:+UseCompactObjectHeaders") : "COH is JDK 25+";
         assert t.indexOf("-XX:+UnlockExperimentalVMOptions") < t.indexOf("-XX:G1NewSizePercent=2") && t.get(0).equals("-XX:+IgnoreUnrecognizedVMOptions") : t;
         assert JvmFlags.tunedSet(21, f -> true, 0).isEmpty() : "other releases get the plain switch";
@@ -266,11 +266,16 @@ final class JvmFlagsTest {
 
     static void explicitGcWrittenOnce() {
         String base = "{\n\t\"vmArgs\": [\n\t\t\"-XX:+UseZGC\"\n\t]\n}\n";
-        String on = JvmJson.apply(base, List.of(JvmFlags.explicitGc(true)));
-        assert on.contains("\"-XX:+ExplicitGCInvokesConcurrent\"") && JvmJson.apply(on, List.of(JvmFlags.explicitGc(true))).equals(on) : on;
-        assert JvmJson.apply(on, List.of(JvmFlags.explicitGc(false))).equals(base) : "undone";
+        String on = JvmJson.apply(base, List.of(JvmFlags.explicitGc(true, f -> true)));
+        assert on.contains("\"-XX:+ExplicitGCInvokesConcurrent\"") && JvmJson.apply(on, List.of(JvmFlags.explicitGc(true, f -> true))).equals(on) : on;
+        assert JvmJson.apply(on, List.of(JvmFlags.explicitGc(false, f -> true))).equals(base) : "undone";
         String player = base.replace("UseZGC", "DisableExplicitGC");
-        assert JvmJson.apply(player, List.of(JvmFlags.explicitGc(true))).equals(player) : "the player's own choice stays";
+        assert JvmJson.apply(player, List.of(JvmFlags.explicitGc(true, f -> true))).equals(player) : "the player's own choice stays";
+        // DisableExplicitGC blocks only the explicit-GC flag: the compact object headers still go in (Arch Task 9)
+        String both = JvmJson.apply(player, List.of(JvmFlags.gcSafetyEdit(true, 25, f -> true), JvmFlags.explicitGc(true, f -> true)));
+        assert both.contains("UseCompactObjectHeaders") && !both.contains("-XX:+ExplicitGCInvokesConcurrent") : both;
+        String free = JvmJson.apply(base, List.of(JvmFlags.gcSafetyEdit(true, 25, f -> true), JvmFlags.explicitGc(true, f -> true)));
+        assert free.split("\"-XX:\\+ExplicitGCInvokesConcurrent\"", -1).length == 2 && free.contains("UseCompactObjectHeaders") : free;   // one flag line (its marker property is another string)
     }
 
     static void heapLooksAtWholeFile() {
@@ -330,11 +335,11 @@ final class JvmFlagsTest {
         Path dir = Files.createTempDirectory("woven309");
         try {
             Path jar = dir.resolve("woven.jar"), list = dir.resolve("woven.txt");
-            assert !WovenJar.needsModJars(jar) : "no manifest: no mod jars";
+            assert !WovenManifest.needsModJars(jar) : "no manifest: no mod jars";
             Files.writeString(list, "game\tg.jar\nruntime\tr\nclass\ta/B\n");
-            assert !WovenJar.needsModJars(jar) : "game classes only";
+            assert !WovenManifest.needsModJars(jar) : "game classes only";
             Files.writeString(list, "game\tg.jar\nruntime\tr\nmodjar\t0\tdeadbeef\t/m/Mod.jar\nclass\ta/B\t0\n");
-            assert WovenJar.needsModJars(jar) : "a class that depends on a mod jar";
+            assert WovenManifest.needsModJars(jar) : "a class that depends on a mod jar";
         } finally { Files.deleteIfExists(dir.resolve("woven.txt")); Files.deleteIfExists(dir); }
     }
 

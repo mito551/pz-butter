@@ -50,19 +50,19 @@ final class WovenJarTest {
         Path dir = Files.createTempDirectory("pzbwoven-lua");
         Path input = Files.write(dir.resolve("in.jar"), new byte[] {1, 2, 3});
         Path jar = dir.resolve("woven.jar"), list = dir.resolve("woven.txt");
-        WovenJar.write(jar, list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(input), null, input, null);
-        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}));
-        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLbbbb", new byte[] {6}));
-        check(WovenJar.luaClasses(list).equals(Set.of("pzbutter/LuaJitLaaaa", "pzbutter/LuaJitLbbbb")), "both Lua classes are named");
-        var m = WovenJar.read(list);
+        WovenManifest.write(jar, list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(input), null, input, null);
+        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}));
+        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLbbbb", new byte[] {6}));
+        check(WovenManifest.luaClasses(list).equals(Set.of("pzbutter/LuaJitLaaaa", "pzbutter/LuaJitLbbbb")), "both Lua classes are named");
+        var m = WovenManifest.read(list);
         check(m.classes().equals(Set.of("zombie/A")), "only the game class is served: " + m.classes());
-        check(WovenJar.stale(m) == null, "still fresh");
-        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLcccc", new byte[] {7}), true);
-        check(WovenJar.luaClasses(list).equals(Set.of("pzbutter/LuaJitLcccc")), "dropOld: only the new compiler generation's class stays");
+        check(WovenManifest.stale(m) == null, "still fresh");
+        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLcccc", new byte[] {7}), true);
+        check(WovenManifest.luaClasses(list).equals(Set.of("pzbutter/LuaJitLcccc")), "dropOld: only the new compiler generation's class stays");
         try (var z = new java.util.jar.JarFile(jar.toFile())) {
             check(z.getEntry("pzbutter/LuaJitLaaaa.class") == null && z.getEntry("pzbutter/LuaJitLcccc.class") != null && z.getEntry("zombie/A.class") != null, "the game class stays, the old Lua classes are gone");
         }
-        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}, "pzbutter/LuaJitLbbbb", new byte[] {6}));
+        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}, "pzbutter/LuaJitLbbbb", new byte[] {6}));
         try (var z = new java.util.jar.JarFile(jar.toFile())) {
             check(z.getEntry("zombie/A.class") != null && z.getEntry("pzbutter/LuaJitLaaaa.class") != null && z.getEntry("pzbutter/LuaJitLbbbb.class") != null, "all three entries");
         }
@@ -97,14 +97,14 @@ final class WovenJarTest {
     // ---- C-292: per-class keys ----
 
     private static void bothNamesAreWoven() {
-        check(WovenJar.isWovenName("woven.jar") && WovenJar.isWovenName("woven-2.jar") && !WovenJar.isWovenName("woven-3.jar"), "names");
+        check(WovenManifest.isWovenName("woven.jar") && WovenManifest.isWovenName("woven-2.jar") && !WovenManifest.isWovenName("woven-3.jar"), "names");
         check(WovenJar.servedBy("/z/woven-2.jar:/g/game.jar", ":"), "the second name is served too");
     }
 
     /** zombie/A patched from a.jar, zombie/B and zombie/C from b.jar; the game jar holds zombie/A (byte 5). */
     private static Path[] threeClasses(Tmp t) throws Exception {
         Path a = t.file("a.jar", "A1"), b = t.file("b.jar", "B1");
-        WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}, "zombie/B", new byte[] {8}, "zombie/C", new byte[] {6}),
+        WovenManifest.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}, "zombie/B", new byte[] {8}, "zombie/C", new byte[] {6}),
             Map.of("x.PA", "zombie/A", "x.PB", "zombie/B", "x.PC", "zombie/C"), List.of(t.game), null, t.game, null, Map.of(),
             Map.of("zombie/A", Set.of(a), "zombie/B", Set.of(b), "zombie/C", Set.of(b)), Set.of("r1|zombie/A", "r1|zombie/B"));
         return new Path[] {a, b};
@@ -113,25 +113,25 @@ final class WovenJarTest {
     private static void manifestKeepsClassDeps() throws Exception {
         try (var t = new Tmp()) {
             Path[] ab = threeClasses(t);
-            var m = WovenJar.read(t.list);
+            var m = WovenManifest.read(t.list);
             check(m.deps().get("zombie/A").equals(Set.of(ab[0])) && m.deps().get("zombie/C").equals(Set.of(ab[1])), "deps: " + m.deps());
             check(m.targets().equals(Map.of("x.PA", "zombie/A", "x.PB", "zombie/B", "x.PC", "zombie/C")), "targets: " + m.targets());
-            check(WovenJar.stale(m) == null && WovenJar.staleClasses(m).isEmpty(), "fresh");
+            check(WovenManifest.stale(m) == null && WovenManifest.staleClasses(m).isEmpty(), "fresh");
             Files.writeString(ab[0], "A2");
-            check(WovenJar.stale(m) == null, "a mod jar is not a global input");
-            check(WovenJar.staleClasses(m).equals(Set.of("zombie/A")), "only what a.jar patches: " + WovenJar.staleClasses(m));
+            check(WovenManifest.stale(m) == null, "a mod jar is not a global input");
+            check(WovenManifest.staleClasses(m).equals(Set.of("zombie/A")), "only what a.jar patches: " + WovenManifest.staleClasses(m));
             Files.delete(ab[1]);
-            check(WovenJar.staleClasses(m).equals(Set.of("zombie/A", "zombie/B", "zombie/C")), "an unreadable jar makes its classes stale");
+            check(WovenManifest.staleClasses(m).equals(Set.of("zombie/A", "zombie/B", "zombie/C")), "an unreadable jar makes its classes stale");
         }
     }
 
     private static void oldListReadsWithoutDeps() throws Exception {
         try (var t = new Tmp()) {
             Path input = t.save();
-            var m = WovenJar.read(t.list);
-            check(m.deps().isEmpty() && m.targets().isEmpty() && WovenJar.staleClasses(m).isEmpty(), "an old list has no per-class keys");
+            var m = WovenManifest.read(t.list);
+            check(m.deps().isEmpty() && m.targets().isEmpty() && WovenManifest.staleClasses(m).isEmpty(), "an old list has no per-class keys");
             Files.writeString(input, "v2");
-            check(WovenJar.stale(m) != null, "its mod jars stay global inputs");
+            check(WovenManifest.stale(m) != null, "its mod jars stay global inputs");
         }
     }
 
@@ -174,8 +174,8 @@ final class WovenJarTest {
                     && j.getInputStream(j.getJarEntry("zombie/C.class")).read() == 6, "the recaptured class and the served ones");
             }
             check(!Files.exists(t.list) && Files.exists(t.jar), "the running pair loses its list, the jar stays while the JVM runs from it");
-            check(next.equals(WovenJar.usableJar(t.dir)), "the launcher takes the new one: " + WovenJar.usableJar(t.dir));
-            var m = WovenJar.read(t.dir.resolve("woven-2.txt"));
+            check(next.equals(WovenManifest.usableJar(t.dir)), "the launcher takes the new one: " + WovenManifest.usableJar(t.dir));
+            var m = WovenManifest.read(t.dir.resolve("woven-2.txt"));
             check(m.deps().get("zombie/A").equals(Set.of(ab[0])) && m.deps().get("zombie/B").equals(Set.of(ab[1])) && m.targets().size() == 3, "keys carried: " + m.deps());
             check(m.applied().equals(Set.of("r1|zombie/B")), "a served class keeps its applied rewrites, a class saved again takes this launch's: " + m.applied());
             WovenJar.reset();
@@ -191,17 +191,17 @@ final class WovenJarTest {
         Path input = Files.write(dir.resolve("in.jar"), new byte[] {1, 2, 3});
         Path jar = dir.resolve("woven.jar"), list = dir.resolve("woven.txt");
         try {
-            WovenJar.write(jar, list, Map.of("zombie/A", new byte[] {9}, "zombie/b/C", new byte[] {8, 7}), List.of("x.PatchOne"), List.of(input), null, input, null);
-            var m = WovenJar.read(list);
+            WovenManifest.write(jar, list, Map.of("zombie/A", new byte[] {9}, "zombie/b/C", new byte[] {8, 7}), List.of("x.PatchOne"), List.of(input), null, input, null);
+            var m = WovenManifest.read(list);
             check(m.classes().equals(Set.of("zombie/A", "zombie/b/C")) && m.patches().equals(Set.of("x.PatchOne")) && m.game().equals(input), "read back: " + m);
-            check(WovenJar.stale(m) == null, "fresh");
+            check(WovenManifest.stale(m) == null, "fresh");
             try (var z = new java.util.jar.JarFile(jar.toFile())) {
                 check(z.getEntry("zombie/b/C.class") != null && z.getInputStream(z.getEntry("zombie/A.class")).readAllBytes()[0] == 9, "jar entries");
             }
             Files.write(input, new byte[] {1, 2, 4});
-            check(WovenJar.stale(m) != null, "a changed input, same size, is stale");
+            check(WovenManifest.stale(m) != null, "a changed input, same size, is stale");
             Files.delete(input);
-            check(WovenJar.stale(m) != null, "a missing input is stale");
+            check(WovenManifest.stale(m) != null, "a missing input is stale");
             check(WovenJar.servedBy("C:\\x\\woven.jar;C:\\x\\game.jar", ";") && WovenJar.servedBy("/a/woven.jar:/a/game.jar", ":") && !WovenJar.servedBy("/a/game.jar:/a/woven.jar", ":") && !WovenJar.servedBy("", ":"), "only a first entry serves");
         } finally {
             for (Path p : List.of(jar, list, input)) Files.deleteIfExists(p);
@@ -213,12 +213,12 @@ final class WovenJarTest {
     private static void onlyTheCheckKeyDoesNotMakeItStale() throws Exception {
         try (var t = new Tmp()) {
             Path settings = t.file("PZButter.properties", "enabled=true\nmapObjectsFast=true\ndevWovenCheck=true\n");
-            WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null);
-            var m = WovenJar.read(t.list);
+            WovenManifest.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null);
+            var m = WovenManifest.read(t.list);
             Files.writeString(settings, "# a comment\nenabled=true\nmapObjectsFast=true\n");
-            check(WovenJar.stale(m) == null, "only the check key and a comment changed: " + WovenJar.stale(m));
+            check(WovenManifest.stale(m) == null, "only the check key and a comment changed: " + WovenManifest.stale(m));
             Files.writeString(settings, "enabled=true\nmapObjectsFast=false\n");
-            check(WovenJar.stale(m) != null, "a key that decides a rewrite changed");
+            check(WovenManifest.stale(m) != null, "a key that decides a rewrite changed");
         }
     }
 
@@ -227,13 +227,13 @@ final class WovenJarTest {
         try (var t = new Tmp()) {
             Path settings = t.file("PZButter.properties", "enabled=true\n");
             String now = Settings.effective("wovenJar");
-            WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null, Map.of("wovenJar", now));
-            var m = WovenJar.read(t.list);
+            WovenManifest.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null, Map.of("wovenJar", now));
+            var m = WovenManifest.read(t.list);
             check(m.keys().equals(Map.of("wovenJar", now)), "the keys round-trip through the list: " + m.keys());
             Files.writeString(settings, "enabled=true\nsomeOtherKey=1\n");
-            check(WovenJar.stale(m) == null, "the file changed, the keys did not: " + WovenJar.stale(m));
-            WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null, Map.of("wovenJar", "answered differently"));
-            check(WovenJar.stale(WovenJar.read(t.list)) != null, "a key that answers differently makes it stale");
+            check(WovenManifest.stale(m) == null, "the file changed, the keys did not: " + WovenManifest.stale(m));
+            WovenManifest.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null, Map.of("wovenJar", "answered differently"));
+            check(WovenManifest.stale(WovenManifest.read(t.list)) != null, "a key that answers differently makes it stale");
         }
     }
 
@@ -241,14 +241,14 @@ final class WovenJarTest {
     private static void modListAndRuntimeCount() throws Exception {
         try (var t = new Tmp()) {
             Path zb = t.file("config.json", "{\"trusted\":1,\"preload_mods\":{\"B\":{\"jarPath\":\"b.jar\"},\"A\":{\"jarPath\":\"a.jar\"}}}");
-            WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), null, t.dir.resolve("game.jar"), zb);
-            var m = WovenJar.read(t.list);
+            WovenManifest.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), null, t.dir.resolve("game.jar"), zb);
+            var m = WovenManifest.read(t.list);
             Files.writeString(zb, "{\"trusted\":2,\"preload_mods\":{\"A\":{\"jarPath\":\"a.jar\"},\"B\":{\"jarPath\":\"b.jar\"}}}");
-            check(WovenJar.stale(m) == null, "order and other settings of ZombieBuddy: " + WovenJar.stale(m));
+            check(WovenManifest.stale(m) == null, "order and other settings of ZombieBuddy: " + WovenManifest.stale(m));
             Files.writeString(zb, "{\"preload_mods\":{\"A\":{\"jarPath\":\"a.jar\"}}}");
-            check(WovenJar.stale(m) != null, "a preload mod left");
-            var other = new WovenJar.Manifest(m.classes(), m.patches(), m.inputs(), m.settings(), m.game(), Map.of(), "another JVM");
-            check(WovenJar.stale(other) != null, "another JVM");
+            check(WovenManifest.stale(m) != null, "a preload mod left");
+            var other = new WovenManifest.Manifest(m.classes(), m.patches(), m.inputs(), m.settings(), m.game(), Map.of(), "another JVM");
+            check(WovenManifest.stale(other) != null, "another JVM");
         }
     }
 
@@ -269,7 +269,7 @@ final class WovenJarTest {
         Path file(String name, String text) throws Exception { return Files.writeString(dir.resolve(name), text); }
         Path save() throws Exception {
             Path input = file("mod.jar", "v1");
-            WovenJar.write(jar, list, Map.of("zombie/A", new byte[] {9}), List.of("x.PatchOne"), List.of(input, game), null, game, null);
+            WovenManifest.write(jar, list, Map.of("zombie/A", new byte[] {9}), List.of("x.PatchOne"), List.of(input, game), null, game, null);
             return input;
         }
         void start(boolean served, boolean asked) {
@@ -317,7 +317,7 @@ final class WovenJarTest {
         try (var t = new Tmp()) {
             Path mod = t.dir.resolve("viewpoint.jar");
             jarOf(mod, "viewpoint/X", new byte[] {1});
-            WovenJar.write(t.jar, t.list, Map.of("viewpoint/X", new byte[] {9}), List.of(), List.of(mod, t.game), null, t.game, null);
+            WovenManifest.write(t.jar, t.list, Map.of("viewpoint/X", new byte[] {9}), List.of(), List.of(mod, t.game), null, t.game, null);
             jarOf(mod, "viewpoint/X", new byte[] {2, 2});
             t.start(true, true);
             check(WovenJar.mode == WovenJar.Mode.FALLBACK, "an updated mod jar makes it stale: " + WovenJar.mode);
@@ -381,9 +381,9 @@ final class WovenJarTest {
             Path input = t.save();
             t.start(false, true);
             check(WovenJar.mode == WovenJar.Mode.OFF && Files.exists(t.jar), "a good jar waiting for the launcher is kept");
-            check(t.jar.equals(WovenJar.usableJar(t.dir)), "and offered to the launcher edit");
+            check(t.jar.equals(WovenManifest.usableJar(t.dir)), "and offered to the launcher edit");
             Files.writeString(input, "v2");
-            check(WovenJar.usableJar(t.dir) == null, "a stale one is not offered");
+            check(WovenManifest.usableJar(t.dir) == null, "a stale one is not offered");
             t.start(false, true);
             check(WovenJar.mode == WovenJar.Mode.DUMP && !Files.exists(t.jar) && !Files.exists(t.list), "stale: deleted, saved anew");
         }
@@ -422,7 +422,7 @@ final class WovenJarTest {
         try (var t = new Tmp()) {
             jarOf(t.game, "wv/W", said("game"));
             Path input = t.file("mod.jar", "v1");
-            WovenJar.write(t.jar, t.list, Map.of("wv/W", said("woven")), List.of(), List.of(input, t.game), null, t.game, null);
+            WovenManifest.write(t.jar, t.list, Map.of("wv/W", said("woven")), List.of(), List.of(input, t.game), null, t.game, null);
             var manifest = new java.util.jar.Manifest();
             manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
             manifest.getMainAttributes().putValue("Premain-Class", Agent.class.getName());

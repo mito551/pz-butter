@@ -76,7 +76,7 @@ final class LuaJitCache {
         return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
     }
 
-    private static String jarHash(Path p) throws Exception { return p != null && Files.isRegularFile(p) ? WovenJar.hash(p) : "none " + p; }
+    private static String jarHash(Path p) throws Exception { return p != null && Files.isRegularFile(p) ? WovenManifest.hash(p) : "none " + p; }
 
     private static Path ownJar() throws Exception {
         var cs = LuaJitCompiler.class.getProtectionDomain().getCodeSource();
@@ -169,7 +169,7 @@ final class LuaJitCache {
                     // generation line says which compiler made the classes in it
                     Path lj = folder.resolve(LIST);
                     boolean sameGen = Files.isRegularFile(lj) && Files.readAllLines(lj, StandardCharsets.UTF_8).stream().findFirst().orElse("").equals("gen\t" + gen);
-                    Set<String> inJar = WovenJar.luaClasses(wovenList(wovenJar()));
+                    Set<String> inJar = WovenManifest.luaClasses(wovenList(wovenJar()));
                     wovenStale = !sameGen && !inJar.isEmpty();
                     open(folder, gen);   // declined keys; a luajit.jar of another generation goes
                     Set<String> all = new HashSet<>(names);
@@ -263,12 +263,12 @@ final class LuaJitCache {
     /** The woven jar carries the classes; luajit.list keeps only the generation and the declined keys. */
     private static boolean saveWoven(Path folder, String gen) throws Exception {
         Path wj = wovenJar(), wl = wovenList(wj);
-        Set<String> old = wovenStale ? Set.of() : WovenJar.luaClasses(wl);
+        Set<String> old = wovenStale ? Set.of() : WovenManifest.luaClasses(wl);
         int added = 0;
         for (String k : kept.keySet()) if (!old.contains(k)) added++;
         int need = old.isEmpty() ? minToSave : minNew;
         if (added < need) { Log.say("luaJit: woven cache not grown, " + added + " new, need " + need); return false; }
-        WovenJar.addLuaClasses(wj, wl, new java.util.TreeMap<>(kept), wovenStale);
+        WovenManifest.addLuaClasses(wj, wl, new java.util.TreeMap<>(kept), wovenStale);
         var lines = new ArrayList<String>();
         lines.add("gen\t" + gen);
         for (String k : new java.util.TreeSet<>(declinedKeys)) lines.add("declined\t" + k);

@@ -49,7 +49,7 @@ public final class Training {
     /** True when this launch is the training run. A launch that records nothing, or whose recording is discarded, waits. */
     static boolean begin(boolean asked, List<String> jvmArgs, boolean savingTheJar, Path zomboid, Path state, long stamp, Runnable disarm) throws IOException {
         if (!asked) return false;
-        if (savingTheJar || jvmArgs.stream().noneMatch(a -> a.startsWith("-XX:AOTCacheOutput="))) {
+        if (savingTheJar || !JvmFlags.isAotRecording(jvmArgs)) {
             Log.say("aotTraining: waiting for a launch that records the AOT cache");
             return false;
         }

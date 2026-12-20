@@ -38,15 +38,14 @@ final class WovenResources {
         try {
             var originals = new ArrayList<Path>();
             boolean woven = false;
-            for (String entry : classPath.split(java.util.regex.Pattern.quote(separator))) {
+            for (String entry : WovenManifest.parseClasspath(classPath, separator)) {
                 if (!entry.endsWith(".jar")) continue;
-                if (WovenJar.isWovenName(Path.of(entry).getFileName().toString())) woven = true;
+                if (WovenManifest.isWovenName(Path.of(entry).getFileName().toString())) woven = true;
                 else originals.add(Path.of(entry).toAbsolutePath());
             }
             if (!woven || inst == null) return;
             // a JDK class that was redefined cannot be archived: the recording launch would lose BuiltinClassLoader and write no AOT file at all
-            for (String arg : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())
-                if (arg.startsWith("-XX:AOTCacheOutput=") || arg.equals("-XX:AOTMode=record")) return;
+            if (JvmFlags.isAotRecording(java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())) return;
             var files = new ConcurrentHashMap<Path, JarFile>();
             System.getProperties().put(KEY, (BiFunction<String, Object, Object>) (name, v) -> v instanceof URL u ? redirect(name, u, originals, files) : v instanceof java.util.Enumeration<?> en ? redirectAll(name, en, originals, files) : v);
             inst.addTransformer(new Patch(), true);
@@ -66,7 +65,7 @@ final class WovenResources {
             int bang = spec.indexOf("!/");
             if (bang < 0) return url;
             String file = spec.substring(0, bang);
-            if (!WovenJar.isWovenName(file.substring(file.lastIndexOf('/') + 1))) return url;
+            if (!WovenManifest.isWovenName(file.substring(file.lastIndexOf('/') + 1))) return url;
             for (Path jar : originals) {
                 JarFile jf = files.computeIfAbsent(jar, p -> {
                     try { return Files.isRegularFile(p) ? new JarFile(p.toFile(), false) : null; }

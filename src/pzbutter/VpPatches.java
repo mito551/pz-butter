@@ -184,7 +184,7 @@ public final class VpPatches {
     public static File pinJar(File from, File installed) {
         String n = from.getName();
         File dir = from.getParentFile();
-        boolean ours = dir != null && (WovenJar.isWovenName(n) && dir.getName().equals("woven") || n.equals("game-unsigned.jar") && dir.getName().equals("aot"));
+        boolean ours = dir != null && WovenManifest.isPinnedJarPath(n, dir.getName());
         return ours && installed.isFile() && installed.lastModified() <= from.lastModified() ? installed : from;
     }
 
