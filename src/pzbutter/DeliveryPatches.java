@@ -543,7 +543,7 @@ public final class DeliveryPatches {
         public static void enter() { onWorldExit(); }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object self) { pzbutter.horde.HordeCorePatches.worldExit(self); WorldExitCleanup.onWorldExit(); }
+        public static void exit(@Patch.This Object self) { pzbutter.horde.HordeCorePatches.worldExit(self); WorldExitCleanup.onWorldExit(); }   // after the game's own exit: these caches are read while it runs
     }
 
     @Patch(className = "zombie.core.Core", methodName = "addFakeOptionsForWriting")

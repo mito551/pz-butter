@@ -37,17 +37,8 @@ public final class ServerLeakFixes {
         if (player != null && playerMap != null) synchronized (playerMap) { playerMap.remove(player); }
     }
 
-    private static Field field(Class<?> c, String name) {
-        try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-    }
-
-    private static Object get(Class<?> c, String name, Object on) {
-        try { return field(c, name).get(on); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
-    }
-
     private static Object get(String cls, String name, Object on) {
-        try { return get(Class.forName(cls), name, on); } catch (ClassNotFoundException e) { throw new IllegalStateException(e); }
+        try { return Game.peek(Class.forName(cls), name, on); } catch (ClassNotFoundException e) { throw new IllegalStateException(e); }
     }
 
     /** GameServer.disconnect exit. */
@@ -56,13 +47,13 @@ public final class ServerLeakFixes {
         if (conn == null) return;
         var nzm = zombie.popman.NetworkZombieManager.getInstance();
         var packer = zombie.popman.NetworkZombiePacker.getInstance();
-        Object owns = get(zombie.popman.NetworkZombieManager.class, "owns", nzm);
+        Object owns = Game.peek(zombie.popman.NetworkZombieManager.class, "owns", nzm);
         Object reqs = packer.zombiesRequest;
         Class<?> nzl = zombie.popman.NetworkZombieList.class;
-        Field nzf = field(zombie.popman.NetworkZombieList.NetworkZombie.class, "connection");
+        Field nzf = Game.fieldOf(zombie.popman.NetworkZombieList.NetworkZombie.class, "connection");
         Function<Object, Object> connOf = e -> { try { return nzf.get(e); } catch (IllegalAccessException x) { return null; } };
         for (Object list : new Object[] {owns, reqs}) {
-            purge(conn, null, List.of(), null, (Collection<?>) get(nzl, "networkZombies", list), get(nzl, "lock", list), connOf);
+            purge(conn, null, List.of(), null, (Collection<?>) Game.peek(nzl, "networkZombies", list), Game.peek(nzl, "lock", list), connOf);
         }
         Object animals = null;
         try { animals = get("zombie.popman.animal.AnimalSynchronizationManager", "extraUpdate", null); } catch (IllegalStateException e) { /* absent: stock */ }
@@ -86,7 +77,7 @@ public final class ServerLeakFixes {
     /** PlayerDownloadServer.WorkerThread.run exit (normal or thrown): the worker's Deflater holds native zlib memory until end(). */
     @Guarded("guard")
     public static void endWorkerDeflater(Object worker) {
-        if (get(worker.getClass(), "compressor", worker) instanceof java.util.zip.Deflater d) d.end();
+        if (Game.peek(worker.getClass(), "compressor", worker) instanceof java.util.zip.Deflater d) d.end();
     }
 
     static final String WORKER = "zombie/network/PlayerDownloadServer$WorkerThread";

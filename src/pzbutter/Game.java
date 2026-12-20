@@ -24,6 +24,22 @@ final class Game {
         catch (Throwable t) { return missing(owner, field, t); }
     }
 
+    /** The named field, private or static too, made accessible; IllegalStateException when absent. */
+    static java.lang.reflect.Field fieldOf(Class<?> owner, String field) {
+        try { java.lang.reflect.Field f = owner.getDeclaredField(field); f.setAccessible(true); return f; }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /** A field's value by name ({@code on} null for a static one). For cold paths: a hot path binds a VarHandle with {@link #field}. */
+    static Object peek(Class<?> owner, String field, Object on) {
+        try { return fieldOf(owner, field).get(on); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Sets a field by name. */
+    static void poke(Class<?> owner, String field, Object on, Object v) {
+        try { fieldOf(owner, field).set(on, v); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+    }
+
     static MethodHandle method(Class<?> owner, String name, MethodType type) {
         try { return lookup(owner).findVirtual(owner, name, type); }
         catch (Throwable t) { return missing(owner, name, t); }

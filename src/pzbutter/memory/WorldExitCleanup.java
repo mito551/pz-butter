@@ -53,13 +53,14 @@ public final class WorldExitCleanup {
 
     static void clear(Target t) {
         try {
-            Field f = Class.forName(t.cls).getDeclaredField(t.field);
-            f.setAccessible(true);
+            Field f = Game.fieldOf(Class.forName(t.cls), t.field);
             if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) return;
             if (t.nullIt) { if (!java.lang.reflect.Modifier.isFinal(f.getModifiers())) { f.set(null, null); cleared++; } return; }
             if (clearValue(f.get(null))) cleared++;
-        } catch (ClassNotFoundException | NoSuchFieldException e) {
+        } catch (ClassNotFoundException e) {
             // absent in this game version: stock
+        } catch (IllegalStateException e) {
+            // field absent in this game version: stock
         } catch (Throwable e) { Log.say("worldExitCleanupFix: " + t.cls + "." + t.field + ": " + e); }
     }
 

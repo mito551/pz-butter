@@ -59,12 +59,7 @@ public final class FboPoolTrim {
         long f = FrameClock.frameNo;
         if (f == lastSeenFrame) return;
         lastSeenFrame = f;
-        Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>> store;
-        try {
-            var fld = manager.getClass().getDeclaredField("sizeChunkStore");
-            fld.setAccessible(true);
-            store = (Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>>) fld.get(manager);
-        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        var store = (Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>>) Game.peek(manager.getClass(), "sizeChunkStore", manager);
         touch(store, f);
         if (f - lastTick >= TICK_FRAMES) {
             lastTick = f;

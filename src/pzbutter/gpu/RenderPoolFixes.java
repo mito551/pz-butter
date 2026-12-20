@@ -1,6 +1,5 @@
 package pzbutter;
 
-import java.lang.reflect.Field;
 import java.util.function.Consumer;
 import me.zed_0xff.zombie_buddy.Patch;
 
@@ -17,23 +16,18 @@ public final class RenderPoolFixes {
     @Guarded("guard")
     public static void init() { guard.arm(); WorldExitCleanup.register(RenderPoolFixes::scrubRenderDataPool); }
 
-    private static Field field(Class<?> c, String name) {
-        try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-    }
-
     /** Nulls the three references of every pooled entry. */
     public static void scrubRenderDataPool() {
         try {
-            Object pool = field(Class.forName("zombie.core.rendering.RenderList"), "RDPool").get(null);
+            Object pool = Game.peek(Class.forName("zombie.core.rendering.RenderList"), "RDPool", null);
             if (pool instanceof Iterable<?> it) scrub(it, "mesh", "slotData", "instData");
-        } catch (ClassNotFoundException | IllegalAccessException | IllegalStateException e) { /* absent: stock */ }
+        } catch (ClassNotFoundException | IllegalStateException e) { /* absent: stock */ }
     }
 
     static void scrub(Iterable<?> entries, String... names) {
         for (Object e : entries) {
             if (e == null) continue;
-            for (String n : names) { try { field(e.getClass(), n).set(e, null); } catch (IllegalAccessException | IllegalStateException x) { /* skip */ } }
+            for (String n : names) { try { Game.poke(e.getClass(), n, e, null); } catch (IllegalStateException x) { /* skip */ } }
         }
     }
 
@@ -41,10 +35,10 @@ public final class RenderPoolFixes {
     @Guarded("guard")
     public static void releaseTempBodyParams(Object bodyParams) {
         if (bodyParams == null) return;
-        Field f = field(bodyParams.getClass(), "diedBoneTransforms");
-        try {
-            if (f.get(bodyParams) instanceof Object[] arr) { releaseAll(arr, o -> { if (o instanceof zombie.util.IPooledObject p && !p.isFree()) p.release(); }); f.set(bodyParams, null); }
-        } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+        if (Game.peek(bodyParams.getClass(), "diedBoneTransforms", bodyParams) instanceof Object[] arr) {
+            releaseAll(arr, o -> { if (o instanceof zombie.util.IPooledObject p && !p.isFree()) p.release(); });
+            Game.poke(bodyParams.getClass(), "diedBoneTransforms", bodyParams, null);
+        }
     }
 
     static void releaseAll(Object[] arr, Consumer<Object> release) {
