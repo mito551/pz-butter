@@ -893,7 +893,7 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nreflexSleep=true\n");
         Settings.load(f);
         assert !Settings.flag("reflexSleep");
-        assert readAll(f).contains("defaultsRev=8") && readAll(f).contains("\nreflexSleep=false\n") && !readAll(f).contains("+reflexSleep");   // reflexSleep has its own line again (2026-12-07 switch rule); the reset writes its default
+        assert readAll(f).contains("defaultsRev=9") && readAll(f).contains("\nreflexSleep=false\n") && !readAll(f).contains("+reflexSleep");   // reflexSleep has its own line again (2026-12-07 switch rule); the reset writes its default
         try { java.nio.file.Files.writeString(f.toPath(), readAll(f) + "reflexSleep=true\n", java.nio.charset.StandardCharsets.ISO_8859_1); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         Settings.load(f);
@@ -906,7 +906,7 @@ final class DeliveryTest {
         Settings.load(f);
         assert !Settings.flag("zombieAnimDistantSkip") && !Settings.flag("zombieBoneSkipOffscreen");
         assert Settings.flag("reflexSleep") : "rev 1 resets are not repeated";
-        assert readAll(f).contains("defaultsRev=8");
+        assert readAll(f).contains("defaultsRev=9");
     }
 
     // defaultsRev 3: cutawayFast is on by default; a file at rev 2 loses a stored cutawayFast=false once
@@ -915,7 +915,7 @@ final class DeliveryTest {
         assert Settings.flag("cutawayFast");
         java.io.File f = write("enabled=true\ndefaultsRev=2\ncutawayFast=false\n");
         Settings.load(f);
-        assert Settings.flag("cutawayFast") && readAll(f).contains("defaultsRev=8");
+        assert Settings.flag("cutawayFast") && readAll(f).contains("defaultsRev=9");
     }
 
     // defaultsRev 4: luaRequireIndex is on by default (Lugli round); a file at rev 3 loses a stored luaRequireIndex=false once
@@ -924,24 +924,26 @@ final class DeliveryTest {
         assert Settings.flag("luaRequireIndex");
         java.io.File f = write("enabled=true\ndefaultsRev=3\nluaRequireIndex=false\n");
         Settings.load(f);
-        assert Settings.flag("luaRequireIndex") && readAll(f).contains("defaultsRev=8");
+        assert Settings.flag("luaRequireIndex") && readAll(f).contains("defaultsRev=9");
     }
 
     // defaultsRev 7: zbPatchBatch went on by default after files had been written with its old "false" (C-335)
     static void defaultsRev7EnablesZbPatchBatch() {
         java.io.File f = write("enabled=true\ndefaultsRev=6\nzbPatchBatch=false\n");
         Settings.load(f);
-        assert Settings.flag("zbPatchBatch") && readAll(f).contains("defaultsRev=8");
+        assert Settings.flag("zbPatchBatch") && readAll(f).contains("defaultsRev=9");
         Settings.load(write("enabled=true\ndefaultsRev=7\nzbPatchBatch=false\n"));
         assert !Settings.flag("zbPatchBatch") : "a later user choice stays";
     }
 
-    // bootDirCache defaults ON (F-008: single directory walk eliminates per-file Wine syscalls)
+    // bootDirCache defaults OFF since defaultsRev 9 (F-026: costs about 5 s of boot on the full list)
     static void bootDirCacheIsOffByDefault() {
         Settings.load(write("enabled=true\n"));
-        assert Settings.flag("bootDirCache") && Settings.ON_BY_DEFAULT.contains("bootDirCache");
-        Settings.load(write("enabled=true\ndefaultsRev=6\nbootDirCache=false\n"));
-        assert !Settings.flag("bootDirCache") : "a user can turn it off";
+        assert !Settings.flag("bootDirCache") && !Settings.ON_BY_DEFAULT.contains("bootDirCache");
+        Settings.load(write("enabled=true\ndefaultsRev=9\nbootDirCache=true\n"));
+        assert Settings.flag("bootDirCache") : "a user can turn it on";
+        Settings.load(write("enabled=true\ndefaultsRev=6\nbootDirCache=true\n"));
+        assert !Settings.flag("bootDirCache") : "a file older than rev 9 gets the new default once";
     }
 
     static void settingsDefaultsOn() {

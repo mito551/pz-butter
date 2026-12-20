@@ -488,7 +488,7 @@ rightDoubleTap FRAME SPEEDUP unit=present role=part
 invTooltipCache UI SPEEDUP unit=ui role=part
 luaListWalk LUA SPEEDUP unit=luaengine role=part
 modScanWalk BOOT SPEEDUP unit=loadparallel role=part
-bootDirCache BOOT TRADEOFF unit=loadcache role=option reset=6
+bootDirCache BOOT TRADEOFF unit=loadcache role=option reset=6,9
 bootCanonCache BOOT TRADEOFF unit=loadcache role=option
 bootNativeList BOOT TRADEOFF unit=loadcache role=option
 zbPatchBatch BOOT SPEEDUP unit=loadcache role=option reset=7
@@ -833,7 +833,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "8", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "9", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -1214,7 +1214,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("invTooltipCache", FLAG, "false", CLIENT, false, "invTooltipCache: the inventory tooltip's measure pass is answered from a 250 ms cache; the\ndraw pass stays live. Off until the tooltip re-layout is needed.");
         r.key("luaListWalk", FLAG, "false", CLIENT, false, "luaListWalk: media/lua folder lists are built with one walk instead of one OS canonical-path\nquery per folder entry; junction-tainted trees keep the game's code. Same list and order.");
         r.key("modScanWalk", FLAG, "false", CLIENT, false, "modScanWalk: inside loadMod the file list and the relative paths come from one directory walk per\nroot; a root with a link, junction, %, non-ASCII, trailing-dot/space or dot-segment name keeps the\ngame's code. Same list, order and strings.");
-        r.key("bootDirCache", FLAG, "true", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
+        r.key("bootDirCache", FLAG, "false", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
         r.key("bootCanonCache", FLAG, "false", CLIENT, false, "bootCanonCache: under Proton/Wine, the full paths of mod folders the game works out at boot are kept between boots and reused while those folders are unchanged (each one costs ~3 ms under Wine). Windows: no effect.");
         r.key("bootNativeList", FLAG, "false", CLIENT, false, "bootNativeList: under Proton/Wine, bootDirCache's list of the mod folders comes from one Linux 'find' run instead of thousands of Wine file calls (Wine handles those one at a time). A folder it cannot list is listed the normal way. Windows: no effect. Needs bootDirCache.");
         r.key("zbPatchBatch", FLAG, "true", CLIENT, false, "zbPatchBatch: ZombieBuddy prepares each Java mod's patch classes one at a time, each a stop-the-world step that grows with the number of loaded classes; this prepares every patch class of a mod in one step. Same patches, same final classes.");
