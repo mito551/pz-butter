@@ -1162,6 +1162,8 @@ final class GpuTest {
     static void bakeFencePacing() {
         java.util.Set<Long> live = new java.util.HashSet<>(), signalled = new java.util.HashSet<>();
         long[] next = {1};
+        boolean guardWas = BakeFence.guard.on;
+        BakeFence.guard.on = true;   // swapStart answers nothing while its guard is off (Arch Task 8)
         BakeFence.Sync was = BakeFence.gl;
         BakeFence.gl = new BakeFence.Sync() {
             public long fence() { live.add(next[0]); return next[0]++; }
@@ -1182,7 +1184,7 @@ final class GpuTest {
             assert live.isEmpty();
             BakeFence.bakeDone(); BakeFence.swapStart(); signalled.add(next[0] - 1); BakeFence.swapStart();
             assert BakeFence.take() == -1 && BakeFence.take() == 0;                // a late frame is not hidden by a later good one
-        } finally { BakeFence.gl = was; BakeFence.reset(); }
+        } finally { BakeFence.gl = was; BakeFence.guard.on = guardWas; BakeFence.reset(); }
         int[] calm = new int[1];
         assert BakeHold.paced(8, 8, 2, -1, 16.67, calm, 0) == 4;
         int b = 4;

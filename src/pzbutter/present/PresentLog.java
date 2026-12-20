@@ -45,6 +45,7 @@ final class PresentLog {
     }
 
     /** Swap hooks: only the first thread that swaps (the render thread) is measured. */
+    @Guarded(value = "guard", check = true)
     static void swapStart() {
         if (!isRenderThread()) return;
         swapStartNs = System.nanoTime();

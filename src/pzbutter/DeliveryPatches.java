@@ -319,16 +319,15 @@ public final class DeliveryPatches {
         Thread me = Thread.currentThread();
         if (PresentLog.renderThread == null) PresentLog.renderThread = me;
         else if (PresentLog.renderThread != me) return;
-        if (Telemetry.guard.on) try { Telemetry.swapBegin(); } catch (Throwable t) { Telemetry.guard.fail(t); }
+        Telemetry.swapBegin();
         if (GpuTimer.renderMode) GpuTimer.renderEnd(System.nanoTime());   // before the queue wait and the holds
-        if (BakeFence.guard.on) try { BakeFence.swapStart(); } catch (Throwable t) { BakeFence.guard.fail(t); }
+        BakeFence.swapStart();
         GpuPatches.onSwapBegin();
-        if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
+        GpuQueue.beforeSwap();
         if (AtlasBatch.flushOn) AtlasBatch.settle();
         if (FramePacer.swapHoldGuard.on) holdSwap();
         DisplayPolicy.onSwapStartVblank();
-        if (!PresentLog.guard.on) return;
-        try { PresentLog.swapStart(); } catch (Throwable t) { PresentLog.guard.fail(t); }
+        PresentLog.swapStart();
     }
 
     @Guarded("FramePacer.swapHoldGuard")

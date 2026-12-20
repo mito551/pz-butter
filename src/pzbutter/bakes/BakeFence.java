@@ -31,6 +31,7 @@ final class BakeFence {
     }
 
     /** Before a swap's waits. */
+    @Guarded(value = "guard", check = true)
     static void swapStart() {
         if (prev != 0) {
             int r = gl.signalled(prev) ? 1 : -1;

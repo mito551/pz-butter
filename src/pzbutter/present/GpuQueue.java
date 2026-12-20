@@ -35,6 +35,7 @@ final class GpuQueue {
     static int slot(long k, int n) { return (int) (k % (n + 1)); }
 
     /** Before the swap. */
+    @Guarded(value = "guard", check = true)
     static void beforeSwap() {
         if (!checked) {
             checked = true;

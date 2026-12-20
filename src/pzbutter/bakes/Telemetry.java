@@ -178,6 +178,7 @@ final class Telemetry {
 
     static void postRender() { submitStartNs = System.nanoTime(); }
 
+    @Guarded(value = "guard", check = true)
     static void swapBegin() { if (submitStartNs != 0) { noteSubmit(submitStartNs, System.nanoTime()); submitStartNs = 0; } }
 
     static void noteSubmit(long startNs, long endNs) {
