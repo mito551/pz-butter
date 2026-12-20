@@ -88,9 +88,7 @@ final class Preload {
         Log.holdEarly();   // C-296: replayed at ZombieBuddy's loadMods, the first point whose lines reach the game's log
         try (LogSink log = openLogQuietly()) {
             Settings.load();
-            ChadCoord.premain();
-            LuajitCoord.premain();   // forces the yield keys before any rewrite arms
-            LugliCoord.premain(); // writes Lugli's fastloading.* off values before any package application
+            ModCoords.premainAll();   // Chad, pz-luajit (forces the yield keys before any rewrite arms), Lugli (writes its fastloading.* off values)
             WovenJar.preInit();   // before any transformer or game class
             Training.preInit();   // before ZombieBuddy collects patches: a training run arms the dev scene hooks
             BootSampler.start(Thread.currentThread());

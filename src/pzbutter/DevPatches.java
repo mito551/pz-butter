@@ -438,7 +438,7 @@ public final class DevPatches {
             if (n == 0) return;
             if (!nullGuardSaid) {
                 nullGuardSaid = true;
-                Log.say(Log.PREFIX + "devSpriteNullGuard: " + n + " null entries in a list of " + l.size() + " (first at " + first + "), thread " + Thread.currentThread().getName()
+                Log.say("devSpriteNullGuard: " + n + " null entries in a list of " + l.size() + " (first at " + first + "), thread " + Thread.currentThread().getName()
                     + ", before " + (first > 0 ? String.valueOf(l.get(first - 1)) : "-") + ", after " + (first + 1 < l.size() ? String.valueOf(l.get(first + 1)) : "-"));
                 new Throwable("devSpriteNullGuard stack").printStackTrace(System.out);
             }

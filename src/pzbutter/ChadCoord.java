@@ -171,20 +171,12 @@ final class ChadCoord {
 
     /** "all=chad" or "all=pzb", then part ids: "all=pzb,animlod=chad" */
     static Map<String, Side> overrides(String dev) {
-        Map<String, Side> out = new HashMap<>();
-        if (dev == null) return out;
-        for (String pair : dev.split(",")) {
-            int eq = pair.indexOf('=');
-            if (eq <= 0) continue;
-            Side s = switch (pair.substring(eq + 1).trim().toLowerCase(Locale.ROOT)) {
-                case "pzb" -> Side.PZB;
-                case "chad" -> Side.CHAD;
-                case "keep" -> Side.KEEP;
-                default -> null;
-            };
-            if (s != null) out.put(pair.substring(0, eq).trim().toLowerCase(Locale.ROOT), s);
-        }
-        return out;
+        return ModCoords.parseSideOverrides(dev, v -> switch (v) {
+            case "pzb" -> Side.PZB;
+            case "chad" -> Side.CHAD;
+            case "keep" -> Side.KEEP;
+            default -> null;
+        });
     }
 
     /** the launcher JSON edit: our -Dchad.*=off items for the next launch (empty = undo); a player's conflict=on adds nothing */
@@ -210,24 +202,24 @@ final class ChadCoord {
             Settings.force(mainForces(ChadCoord::chadOnNow, override));   // R-295: before FastTransform rewrites (a key forced later leaves the rewrite in, and every retransform fails)
             dropped = droppedHolders(ChadCoord::chadOnNow, override, HOLDER_PARTS);
         } catch (Throwable t) {
-            Log.say(Log.PREFIX + "chadCoord premain failed: " + t);
+            Log.say("chadCoord premain failed: " + t);
         }
     }
 
     static void main() {
         try {
-            if (!coordOn()) { Log.say(Log.PREFIX + "chadCoord: off"); return; }
-            if (!present()) { Log.say(Log.PREFIX + "chadCoord: no Chad Optimizer"); return; }
+            if (!coordOn()) { Log.say("chadCoord: off"); return; }
+            if (!present()) { Log.say("chadCoord: no Chad Optimizer"); return; }
             String rev = Preload.gameVersion();
-            if (!Preload.coordVersion(rev)) { Log.say(Log.PREFIX + "chadCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
+            if (!Preload.coordVersion(rev)) { Log.say("chadCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
             Map<String, Side> override = overrides(Settings.raw("devChadSide"));
             Set<String> off = mainForces(ChadCoord::chadOnNow, override);
             Settings.force(off);
             dropped = droppedHolders(ChadCoord::chadOnNow, override, HOLDER_PARTS);
-            Log.say(Log.PREFIX + "chadCoord: Chad present; ours off: " + String.join(",", off) + "; next launch Chad off: "
+            Log.say("chadCoord: Chad present; ours off: " + String.join(",", off) + "; next launch Chad off: "
                 + String.join(",", jsonFlags(true, Settings::active, override)) + "; holders dropped: " + String.join(",", dropped));
         } catch (Throwable t) {
-            Log.say(Log.PREFIX + "chadCoord main failed: " + t);
+            Log.say("chadCoord main failed: " + t);
         }
     }
 }

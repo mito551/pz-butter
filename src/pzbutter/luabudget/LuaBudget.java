@@ -142,7 +142,9 @@ public final class LuaBudget {
     private static final Object[] eventStack = new Object[16];
     private static int depth;
     private static Field nameField;
-    private static long frameNo, frames, overFrames, lastReportNs, startCpu;
+    private static long frameNo, frames, overFrames, startCpu;
+    /** The once-a-minute report window (Plan 38 Minute Window). */
+    private static final Window reportWindow = new Window(60_000_000_000L);
     private static double emaMs;
     static final Guard guard = new Guard("luaBudget", () -> enabled = configured = false);
     /** True once init built the rule list; refreshShipped only rebuilds a built list. */
@@ -214,13 +216,18 @@ public final class LuaBudget {
         }
     }
 
+    /** The ids of the mods the game loaded, without the load-order backslash prefix. */
+    private static Set<String> activeModIds() {
+        Set<String> ids = new HashSet<>();
+        for (String id : Targets.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id);
+        return ids;
+    }
+
     /** mod id -> the folder name its Lua paths contain; empty when the filesystem cannot say (then rules stay off). */
     private static Map<String, String> modDirs() {
         Map<String, String> out = new HashMap<>();
         try {
-            for (String id : Targets.modIds.get()) {
-                if (id == null) continue;
-                String clean = id.startsWith("\\") ? id.substring(1) : id;
+            for (String clean : activeModIds()) {
                 String dir = zombie.ZomboidFileSystem.instance.getModDir(clean);
                 if (dir != null && !dir.isEmpty()) out.put(clean, dir.replace('\\', '/'));
             }
@@ -247,8 +254,8 @@ public final class LuaBudget {
         shippedLoaded = true;
         String text = shippedText;
         if (text == null) { text = readShipped(); shippedText = text; }
-        Set<String> ids = new HashSet<>();
-        try { for (String id : Targets.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
+        Set<String> ids;
+        try { ids = activeModIds(); }
         catch (Throwable t) { ids = Set.of(); }   // not readable yet: no shipped rules this session
         shippedRules = parseShipped(text, ids, modDirs());   // init logs the errors
         return shippedRules;
@@ -258,8 +265,8 @@ public final class LuaBudget {
      *  the shipped rules are matched again against the list the game has now. Never throws. */
     public static void refreshShipped() {
         if (!configured) return;
-        Set<String> ids = new HashSet<>();
-        try { for (String id : Targets.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
+        Set<String> ids;
+        try { ids = activeModIds(); }
         catch (Throwable t) { return; }
         refreshShipped(ids, modDirs());
     }
@@ -406,7 +413,7 @@ public final class LuaBudget {
     static void resetForTest() {
         configured = false; userRules = List.of();
         server = false; enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
-        depth = 0; frameNo = frames = overFrames = lastReportNs = startCpu = 0; emaMs = 0;
+        depth = 0; frameNo = frames = overFrames = startCpu = 0; emaMs = 0; reportWindow.reset();
         gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
         shippedText = null; shippedLoaded = false; shippedRules = null; quietRule = null;
     }
@@ -474,7 +481,7 @@ public final class LuaBudget {
             }
             frames++;
             if (any) overFrames++;
-            if (now - lastReportNs > 60_000_000_000L) report(now);
+            if (reportWindow.due(now) >= 0) report();
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -595,13 +602,13 @@ public final class LuaBudget {
     private static String eventName() throws ReflectiveOperationException {
         Object ev = eventStack[Math.min(depth, eventStack.length) - 1];
         if (ev == null) return null;
+        if (ev instanceof zombie.Lua.Event e) return e.name;   // the game's own event: no reflection on the hot path
         if (nameField == null) nameField = ev.getClass().getField("name");
         return String.valueOf(nameField.get(ev));
     }
 
-    private static void report(long now) {
-        lastReportNs = now;
-        StringBuilder sb = new StringBuilder(Log.PREFIX + "luaBudget: last 60s: skipping active in " + overFrames + "/" + frames
+    private static void report() {
+        StringBuilder sb = new StringBuilder("luaBudget: last 60s: skipping active in " + overFrames + "/" + frames
             + " frames, main-thread work " + Fmt.f1(emaMs) + " ms.");
         for (Rule r : rules) {
             sb.append(" ").append(r.needle).append(": skipped ").append(r.skipped).append("/").append(r.eligible).append(";");
@@ -611,7 +618,7 @@ public final class LuaBudget {
             sb.append(" collide quiet: skipped ").append(quietRule.skipped).append("/").append(quietRule.eligible).append(";");
             quietRule.eligible = quietRule.skipped = 0;
         }
-        System.out.println(sb);
+        Log.say(sb.toString());
         frames = overFrames = 0;
     }
 

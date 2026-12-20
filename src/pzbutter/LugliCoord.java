@@ -85,40 +85,40 @@ final class LugliCoord {
 
     static void premain() {
         try {
-            if (!coordOn()) { Log.say(Log.PREFIX + "lugliCoord: off"); return; }
+            if (!coordOn()) { Log.say("lugliCoord: off"); return; }
             Set<String> inst = installedMemo != null ? installedMemo : installed();   // memo: a test seam (null at a real premain)
             installedMemo = inst;
-            if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod detected"); return; }
+            if (inst.isEmpty()) { Log.say("lugliCoord: no Lugli mod detected"); return; }
             String rev = Preload.gameVersion();
-            if (!Preload.coordVersion(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
+            if (!Preload.coordVersion(rev)) { Log.say("lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
             Map<String, Side> override = overrides();
             Map<String, String> writes = premainWrites(inst, Settings::active, override);
             for (Map.Entry<String, String> e : writes.entrySet()) System.setProperty(e.getKey(), e.getValue());
             Settings.force(bootYield(inst, override)); // the patch scan runs before main
             Settings.force(mainForces(inst, Settings::active, field -> false, override));   // R-295: Lugli's rows before any rewrite; ours wait for main (Lugli's switch is read there)
             premainDone = writes;
-            Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()));
+            Log.say("lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()));
         } catch (Throwable t) {
-            Log.say(Log.PREFIX + "lugliCoord premain failed: " + t);
+            Log.say("lugliCoord premain failed: " + t);
         }
     }
 
     static void main() {
         try {
-            if (!coordOn()) { Log.say(Log.PREFIX + "lugliCoord: off"); return; }
+            if (!coordOn()) { Log.say("lugliCoord: off"); return; }
             Set<String> inst = enabled();
-            if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod loaded"); return; }
+            if (inst.isEmpty()) { Log.say("lugliCoord: no Lugli mod loaded"); return; }
             String rev = Preload.gameVersion();
-            if (!Preload.coordVersion(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
+            if (!Preload.coordVersion(rev)) { Log.say("lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
             Map<String, Side> override = overrides();
             Set<String> off = mainForces(inst, Settings::active, LugliCoord::partOn, override);
             if (bootChoice().equals("off")) off.add(BootScreen.COMPAT); // both off: our screen yields too
             off.addAll(bootYield(inst, override));
             Settings.force(off);
             Map<String, String> writes = premainDone != null ? premainDone : premainWrites(inst, Settings::active, override);
-            Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()) + "; ours off: " + join(off));
+            Log.say("lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()) + "; ours off: " + join(off));
         } catch (Throwable t) {
-            Log.say(Log.PREFIX + "lugliCoord main failed: " + t);
+            Log.say("lugliCoord main failed: " + t);
         }
     }
 
@@ -186,20 +186,11 @@ final class LugliCoord {
 
     /** devLugliSide pairs first (test arms), then the bootScreen choice for the progress row */
     private static Map<String, Side> overrides() {
-        Map<String, Side> out = new HashMap<>();
-        String dev = Settings.raw("devLugliSide");
-        if (dev != null) {
-            for (String pair : dev.split(",")) {
-                int eq = pair.indexOf('=');
-                if (eq <= 0) continue;
-                Side s = switch (pair.substring(eq + 1).trim().toLowerCase(Locale.ROOT)) {
-                    case "pzb" -> Side.PZB;
-                    case "lugli" -> Side.LUGLI;
-                    default -> null;
-                };
-                if (s != null) out.put(pair.substring(0, eq).trim(), s);
-            }
-        }
+        Map<String, Side> out = ModCoords.parseSideOverrides(Settings.raw("devLugliSide"), v -> switch (v) {
+            case "pzb" -> Side.PZB;
+            case "lugli" -> Side.LUGLI;
+            default -> null;
+        });
         String boot = bootChoice();
         if (boot.equals("lugli")) out.put("progress", Side.LUGLI);
         else if (boot.equals("off")) out.put("progress", Side.OFF);
@@ -221,7 +212,7 @@ final class LugliCoord {
         String choice = bootChoice();
         boolean screen = Settings.flag("bootScreens");
         List<String> add = coord && rev ? jsonFlags(fl, choice, screen) : List.of();
-        Log.say(Log.PREFIX + "lugliCoord: launcher boot-screen flag " + (add.isEmpty() ? "not written" : "written")
+        Log.say("lugliCoord: launcher boot-screen flag " + (add.isEmpty() ? "not written" : "written")
             + " (coord " + coord + ", 42.22 " + rev + ", Lugli FL " + fl + ", bootScreen " + choice + ", bootScreens " + screen + ")");
         return new JvmJson.Edit("lugliboot", add, v -> v.startsWith("-Dfastloading.progress="));
     }

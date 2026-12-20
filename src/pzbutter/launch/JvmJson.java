@@ -380,8 +380,7 @@ final class JvmJson {
                 if (on && max < want - 256)   // C-303: the 14:39 crash ran on the stock 3 GB and never said so
                     Log.say("jvmJson: this launch runs on a " + max + " MB heap, under the " + want + " MB this machine should get; a large mod list can run out of memory"
                         + " before the next launch picks up the launcher file (unless the player's own -Xmx keeps it)");
-                edits.add(ChadCoord.edit());
-                edits.add(LugliCoord.edit());
+                edits.addAll(ModCoords.jsonEdits());
                 // the player's gcMode wins: with G1 wanted the gc edit turns ZGC into G1, so Viewpoint's Shenandoah swap stays out of its way
                 boolean g1 = JvmFlags.wantG1(Settings.mode("gcMode"), Runtime.getRuntime().availableProcessors(), 4);
                 edits.add(collectorEdit(pzbutter.Main.classPresent("viewpoint.platform.Collector") && !g1));

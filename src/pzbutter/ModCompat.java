@@ -374,9 +374,7 @@ final class ModCompat {
 
     static void init() {
         Log.replayEarly();    // C-296: in case ZombieBuddy's loadMods hook did not run
-        LuajitCoord.main();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load
-        LugliCoord.main();    // R-294: these sat after the return below; with modCompat=off (the default) neither ever ran
-        ChadCoord.main();
+        ModCoords.mainAll();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load (R-294: with off these never ran)
         String m = Settings.mode("modCompat");
         if (m.equals("off")) return;
         try {

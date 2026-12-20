@@ -32,12 +32,9 @@ public final class Settings {
     /** ModCompat's write: these keys answer stock until the next load. */
     static void force(java.util.Collection<String> keys) { forcedOff.addAll(keys); }
 
-    /** The keys LugliCoord and ChadCoord may switch off at main, after premain (WovenJar's staleness check reads them before that). */
+    /** The keys the yield coordinators (ModCoords) may switch off at main, after premain (WovenJar's staleness check reads them before that). */
     public static java.util.Set<String> coordinatedKeys() {
-        var out = new java.util.HashSet<String>();
-        for (var r : LugliCoord.TABLE) out.addAll(r.ourKeys());
-        for (var r : ChadCoord.TABLE) out.addAll(r.ourKeys());
-        return out;
+        return ModCoords.coordinatedKeys();
     }
 
     /** Test seams. */

@@ -7,6 +7,8 @@ import java.util.Set;
 final class LuajitCoordTest {
     static void run() throws Exception {
         yieldKeysAreKnown();
+        assert Settings.coordinatedKeys().containsAll(LuajitCoord.YIELD) : "the staleness check must see the luajit yield keys too";
+        assert ModCoords.parseSideOverrides("A=x, b = Y ,bad,c=?", v -> v.equals("x") || v.equals("y") ? v : null).equals(java.util.Map.of("a", "x", "b", "y"));
         killSwitchRoundTrip();
         inactiveSkipsNothing();
         switchesDoNotUnguard();

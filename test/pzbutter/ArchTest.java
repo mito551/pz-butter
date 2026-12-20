@@ -443,6 +443,18 @@ public final class ArchTest {
         check(bad.isEmpty(), "ZombieBuddy reflection outside ZbAccess: " + bad);
     }
 
+    /** Log.say adds the prefix itself: a caller that adds Log.PREFIX too printed "[PZButter] [PZButter]" (the coordinators did). */
+    static void noDoublePrefix() throws Exception {
+        java.nio.file.Path src = java.nio.file.Path.of("src", "pzbutter");
+        if (!java.nio.file.Files.isDirectory(src)) return;
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        try (var s = java.nio.file.Files.walk(src)) {
+            for (java.nio.file.Path p : s.filter(x -> x.toString().endsWith(".java")).toList())
+                if (java.nio.file.Files.readString(p).contains("Log.say(Log.PREFIX")) bad.add(src.relativize(p).toString());
+        }
+        check(bad.isEmpty(), "Log.say(Log.PREFIX ...) doubles the prefix: " + bad);
+    }
+
     static void rawgetOnlyObjectOverload() throws Exception {
         ModCompat.Target t = target("LuaPatches.Rawget");
         check(t.className().equals("se.krka.kahlua.j2se.KahluaTableImpl") && t.methodName().equals("rawget"), "target " + t);
@@ -476,6 +488,7 @@ public final class ArchTest {
 
     public static void run() throws Exception {
         zbAccessSingleOwner();
+        noDoublePrefix();
         coordTablesConsistent();
         stateRules();
         tableLineFormat();

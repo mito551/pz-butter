@@ -75,7 +75,7 @@ final class LuajitCoord {
                     var e = z.getEntry("shadow.idx");
                     if (e != null) {
                         String bad = mismatch(parseIndex(new String(z.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8)), LuajitCoord::stockBytes);
-                        if (bad != null) { Log.say(Log.PREFIX + "luajitCoord: pz-luajit's shadow.idx does not match this game (" + bad + "): it will run stock, so AOT and the woven classes are not held back"); r = false; }
+                        if (bad != null) { Log.say("luajitCoord: pz-luajit's shadow.idx does not match this game (" + bad + "): it will run stock, so AOT and the woven classes are not held back"); r = false; }
                     }
                 }
             }
@@ -138,7 +138,7 @@ final class LuajitCoord {
         try {
             if (yields()) Settings.force(YIELD);
         } catch (Throwable t) {
-            Log.say(Log.PREFIX + "luajitCoord premain failed: " + t);
+            Log.say("luajitCoord premain failed: " + t);
         }
     }
 
@@ -157,20 +157,20 @@ final class LuajitCoord {
     static void main() {
         try {
             if (!present()) return;   // silent: most players have no pz-luajit
-            if (!coordOn()) { Log.say(Log.PREFIX + "luajitCoord: off"); return; }
+            if (!coordOn()) { Log.say("luajitCoord: off"); return; }
             if (yields()) Settings.force(YIELD);
             boolean off = "off".equals(Settings.mode("luajitMode"));
             Path props = Dirs.zomboid().toPath().resolve("pz-luajit.properties");
             String was = Files.isRegularFile(props) ? Files.readString(props, StandardCharsets.UTF_8) : "";
             String now = killSwitch(was, off);
             if (!now.equals(was)) Files.writeString(props, now, StandardCharsets.UTF_8);
-            Log.say(Log.PREFIX + "luajitCoord: pz-luajit " + (active() ? "active" : "installed, not active (" + System.getProperty("pzluajit.reason", "no marker") + ")")
+            Log.say("luajitCoord: pz-luajit " + (active() ? "active" : "installed, not active (" + System.getProperty("pzluajit.reason", "no marker") + ")")
                 + "; ours off: " + (yields() ? String.join(",", YIELD) : "none")
                 + "; shadowed holders and rewrites " + (active() ? "skipped" : "run") + "; AOT " + (guardsAot() ? "held back" : "allowed")
                 + (off ? "; luajitMode=off: pz-luajit off from the next launch" : "")
                 + blind());
         } catch (Throwable t) {
-            Log.say(Log.PREFIX + "luajitCoord main failed: " + t);
+            Log.say("luajitCoord main failed: " + t);
         }
     }
 
