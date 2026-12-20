@@ -447,26 +447,47 @@ public final class Settings {
 
     private static Object parseText(String v) { return v == null ? ABSENT : v.trim(); }
 
-    /** "off", "on" or "auto"; "off" when the master switch is off or the value is unreadable. */
+    /**
+     * A MODE key's word: one of Keys.choices(key) (true/yes/1 and false/no/0 read as on and off where those are choices).
+     * Gated (master switch, forced, unsafe, wrong side ...): the key's stock value. Missing or unrecognized: its default.
+     * bootScreen also takes "off" (both boot screens off), which its dropdown does not list.
+     */
     public static String mode(String key) {
         Keys.Key k = Keys.BY_NAME.get(key);
-        if (gate(key, k) != Gate.LIVE) return "off";
+        if (gate(key, k) != Gate.LIVE) return k == null ? "off" : k.stockValue();
         Object c = memoMode.get(key);
-        if (c == null) {
-            String v = raw(key);
-            if (v == null && k != null) v = k.dflt();
-            memoMode.put(key, c = key.equals("presentPacing") && v != null && v.trim().equalsIgnoreCase("clock") ? "clock" : parseMode(v));
-        }
+        if (c == null) memoMode.put(key, c = parseChoice(key, k, raw(key)));
         return (String) c;
     }
 
-    private static String parseMode(String v) {
-        if (v == null) return "off";
-        switch (v.trim().toLowerCase(Locale.ROOT)) {
-            case "on": case "true": case "yes": case "1": return "on";
-            case "auto": return "auto";
-            default: return "off";
+    private static String parseChoice(String key, Keys.Key k, String v) {
+        String dflt = k == null ? "off" : k.dflt();
+        if (v == null) return dflt;
+        v = v.trim().toLowerCase(Locale.ROOT);
+        List<String> choices = Keys.choices(key);
+        switch (v) {
+            case "true": case "yes": case "1": if (choices.contains("on")) return "on"; break;
+            case "false": case "no": case "0": if (choices.contains("off")) return "off"; break;
+            default:
         }
+        if (choices.contains(v) || (v.equals("off") && key.equals("bootScreen"))) return v;
+        return key.equals("modCompat") ? "off" : dflt;   // a misspelt modCompat stays off, as documented; the others take their default
+    }
+
+    /**
+     * Does this key change anything compared with the unmodded game right now? False when the master switch is off or the key
+     * is forced off; else its value differs from its stock value. A key outside the registry (mod:...) counts unless forced.
+     */
+    public static boolean active(String key) {
+        if (!enabled || forced(key)) return false;
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (k == null) return true;
+        return switch (k.type()) {
+            case FLAG -> flag(key) != k.stockOn();
+            case NUM -> num(key) != Integer.parseInt(k.stockValue());
+            case MODE -> !mode(key).equals(k.stockValue());
+            default -> !text(key).equals(k.stockValue());
+        };
     }
 
     static boolean bool(Properties p, String key, boolean dflt) { return bool(p.getProperty(key), dflt); }
@@ -533,9 +554,7 @@ public final class Settings {
             return Integer.toString(Math.max(r[0], Math.min(r[1], n)));
         }
         if (k.type() != Keys.Type.MODE) return null;
-        String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
-        if (Keys.choices(key).contains(v)) return v;
-        return switch (key) { case "modCompat" -> "off"; case "gcMode", "jitMode" -> k.dflt(); default -> parseMode(raw); };
+        return parseChoice(key, k, raw);
     }
 
     /**

@@ -203,7 +203,7 @@ final class LugliCoordTest {
         try {
             Settings.enabled = true;
             Settings.load(SelfTest.write("enabled=true\nmodCompat=off\n"));
-            assert ModCompat.mode().equals("off");
+            assert Settings.mode("modCompat").equals("off");
             System.setOut(new java.io.PrintStream(buf, true));
             ModCompat.init();
         } finally {

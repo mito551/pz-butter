@@ -1298,21 +1298,21 @@ final class LuaGateTest {
 
     static void profileSetsTheTwoKeys() {
         Settings.load(SelfTest.write("enabled=true\nmodProfile=compatibility\nmodCompat=report\nuiRetainedMods=true\n"));
-        assert ModCompat.mode().equals("auto") && !Settings.flag("uiRetainedMods");
+        assert Settings.mode("modCompat").equals("auto") && !Settings.flag("uiRetainedMods");
         Settings.load(SelfTest.write("enabled=true\nmodProfile=performance\nmodCompat=off\nuiRetainedMods=false\n"));
-        assert ModCompat.mode().equals("report") && Settings.flag("uiRetainedMods");
+        assert Settings.mode("modCompat").equals("report") && Settings.flag("uiRetainedMods");
         Settings.load(SelfTest.write("enabled=true\nmodProfile=custom\nmodCompat=auto\nuiRetainedMods=false\n"));
-        assert ModCompat.mode().equals("auto") && !Settings.flag("uiRetainedMods");
+        assert Settings.mode("modCompat").equals("auto") && !Settings.flag("uiRetainedMods");
         Settings.load(SelfTest.write("enabled=true\nmodProfile=Performance\n"));                // case and spaces do not matter, a missing line is the profile's
-        assert ModCompat.mode().equals("report") && Settings.flag("uiRetainedMods");
+        assert Settings.mode("modCompat").equals("report") && Settings.flag("uiRetainedMods");
         Settings.load(SelfTest.write("enabled=true\nmodProfile=nonsense\nmodCompat=report\n"));   // an unknown profile is custom
-        assert ModCompat.mode().equals("report");
+        assert Settings.mode("modCompat").equals("report");
         Settings.load(SelfTest.write("enabled=true\nmodCompat=bogus\n"));
-        assert ModCompat.mode().equals("off");
+        assert Settings.mode("modCompat").equals("off");
         Settings.load(SelfTest.write("enabled=true\n"));                                          // shipped defaults: report only
-        assert ModCompat.mode().equals("report");
+        assert Settings.mode("modCompat").equals("report");
         Settings.load(SelfTest.write("enabled=false\nmodProfile=performance\n"));
-        assert ModCompat.mode().equals("off");
+        assert Settings.mode("modCompat").equals("off");
     }
 
     static void forcedOffAnswersStock() {

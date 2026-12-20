@@ -187,15 +187,15 @@ gpuPstate SYSTEM SPEEDUP unit=power role=part
 gpuPstateCtx SYSTEM TRADEOFF unit=power role=part
 workerQosMac SYSTEM SPEEDUP unit=power role=param
 modProfile MODS TRADEOFF
-modCompat MODS TRADEOFF choices=off|report|auto
+modCompat MODS TRADEOFF stock=off choices=off|report|auto
 lugliCoord MODS MODPATCH role=top
 devLugliSide DEV DEV
 chadCoord MODS MODPATCH role=top
 devChadSide DEV DEV
 luajitCoord MODS MODPATCH role=top
-luajitMode MODS TRADEOFF
+luajitMode MODS TRADEOFF stock=off
 devLuajitSide DEV DEV
-bootScreen BOOT TRADEOFF choices=butter|lugli
+bootScreen BOOT TRADEOFF stock=off choices=butter|lugli
 uiTickStagger UI SPEEDUP unit=ui role=part
 luaFastGlobals LUA SPEEDUP unit=luaengine role=part
 uiLuaFast UI SPEEDUP unit=ui role=part gated

@@ -72,7 +72,6 @@ final class LugliCoord {
         new Row("fl", "fastloading.metaindex", "off", "lugli.fastloading.MetaGridIndex.ON", List.of("skipIdChecks"), Side.PZB, ""),
         new Row("fl", "fastloading.vehiclezones", "off", "lugli.fastloading.VehicleZoneDedup.ON", List.of("loaderCpuFixes"), Side.PZB, ""));
 
-    private static final Set<String> NUMERIC = Set.of("fileThreads", "fileInflight", "textureBufferMb");
 
     /** memoized detected set; package-visible test seam (LugliCoordTest swaps it) */
     static volatile Set<String> installedMemo;
@@ -93,10 +92,10 @@ final class LugliCoord {
             String rev = Preload.gameVersion();
             if (!Preload.coordVersion(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
             Map<String, Side> override = overrides();
-            Map<String, String> writes = premainWrites(inst, LugliCoord::ourKeyOn, override);
+            Map<String, String> writes = premainWrites(inst, Settings::active, override);
             for (Map.Entry<String, String> e : writes.entrySet()) System.setProperty(e.getKey(), e.getValue());
             Settings.force(bootYield(inst, override)); // the patch scan runs before main
-            Settings.force(mainForces(inst, LugliCoord::ourKeyOn, field -> false, override));   // R-295: Lugli's rows before any rewrite; ours wait for main (Lugli's switch is read there)
+            Settings.force(mainForces(inst, Settings::active, field -> false, override));   // R-295: Lugli's rows before any rewrite; ours wait for main (Lugli's switch is read there)
             premainDone = writes;
             Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()));
         } catch (Throwable t) {
@@ -112,11 +111,11 @@ final class LugliCoord {
             String rev = Preload.gameVersion();
             if (!Preload.coordVersion(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
             Map<String, Side> override = overrides();
-            Set<String> off = mainForces(inst, LugliCoord::ourKeyOn, LugliCoord::partOn, override);
+            Set<String> off = mainForces(inst, Settings::active, LugliCoord::partOn, override);
             if (bootChoice().equals("off")) off.add(BootScreen.COMPAT); // both off: our screen yields too
             off.addAll(bootYield(inst, override));
             Settings.force(off);
-            Map<String, String> writes = premainDone != null ? premainDone : premainWrites(inst, LugliCoord::ourKeyOn, override);
+            Map<String, String> writes = premainDone != null ? premainDone : premainWrites(inst, Settings::active, override);
             Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()) + "; ours off: " + join(off));
         } catch (Throwable t) {
             Log.say(Log.PREFIX + "lugliCoord main failed: " + t);
@@ -227,19 +226,8 @@ final class LugliCoord {
         return new JvmJson.Edit("lugliboot", add, v -> v.startsWith("-Dfastloading.progress="));
     }
 
-    /** bootScreen is a custom-word MODE key: read raw, unknown or absent answers the default butter */
-    static String bootChoice() {
-        String v = Settings.raw("bootScreen");
-        if (v == null) return "butter";
-        v = v.trim().toLowerCase(Locale.ROOT);
-        return v.equals("lugli") || v.equals("off") ? v : "butter";
-    }
-
-    static boolean ourKeyOn(String key) {
-        if (key.equals(BootScreen.COMPAT)) return !Settings.forced(key);
-        if (NUMERIC.contains(key)) return Settings.num(key) != 0;
-        return Settings.flag(key);
-    }
+    /** bootScreen: butter (default), lugli or off; unknown or absent answers butter. */
+    static String bootChoice() { return Settings.mode("bootScreen"); }
 
     /** Reads Lugli's switch field (its jar is on the system classloader); null = unreadable, yield. */
     static Boolean partOn(String field) {

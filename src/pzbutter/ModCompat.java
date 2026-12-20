@@ -333,14 +333,6 @@ final class ModCompat {
 
     // ---- ZombieBuddy's jar list ----
 
-    /** off without the master switch; else modCompat as report or auto, anything else off (the profile may set it). */
-    static String mode() {
-        if (!Settings.enabled) return "off";
-        String v = Settings.raw("modCompat");
-        v = v == null ? "off" : v.trim().toLowerCase(java.util.Locale.ROOT);
-        return v.equals("report") || v.equals("auto") ? v : "off";
-    }
-
     /**
      * The approved Java mod jars ZombieBuddy knows (Loader.g_jarLoadStatus values with decision TRUE) except ours; null,
      * after one log line, when ZombieBuddy has no such list (another version).
@@ -407,7 +399,7 @@ final class ModCompat {
         LuajitCoord.main();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load
         LugliCoord.main();    // R-294: these sat after the return below; with modCompat=off (the default) neither ever ran
         ChadCoord.main();
-        String m = mode();
+        String m = Settings.mode("modCompat");
         if (m.equals("off")) return;
         try {
             List<Path> jars = jarList();
@@ -448,16 +440,7 @@ final class ModCompat {
         return "off";
     }
 
-    private static boolean reads(String k) {
-        Keys.Key key = Keys.BY_NAME.get(k);
-        if (key == null) return false;
-        return switch (key.type()) {
-            case FLAG -> Settings.flag(k);
-            case NUM -> Settings.num(k) != Integer.parseInt(key.dflt());
-            case MODE -> !Settings.mode(k).equals(key.dflt());
-            case TEXT -> !Settings.text(k).equals(key.dflt());
-        };
-    }
+    private static boolean reads(String k) { return Keys.BY_NAME.containsKey(k) && Settings.active(k); }
 
     /** One line per own target, sorted: patch: class.method | mode | owner keys | state. */
     static List<String> patchTable(List<Target> ours, List<Target> theirs) {

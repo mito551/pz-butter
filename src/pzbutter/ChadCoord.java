@@ -187,14 +187,10 @@ final class ChadCoord {
         return out;
     }
 
-    private static boolean ourKeyOn(String key) {
-        return !Settings.forced(key) && (Settings.flag(key) || Settings.num(key) != 0);
-    }
-
     /** the launcher JSON edit: our -Dchad.*=off items for the next launch (empty = undo); a player's conflict=on adds nothing */
     static JvmJson.Edit edit() {
         List<String> add = coordOn() && Preload.coordVersion(Preload.gameVersion())
-            ? jsonFlags(present(), ChadCoord::ourKeyOn, overrides(Settings.raw("devChadSide"))) : List.of();
+            ? jsonFlags(present(), Settings::active, overrides(Settings.raw("devChadSide"))) : List.of();
         return new JvmJson.Edit("chad", add, v -> v.startsWith("-Dchad.agent.conflict=on"));
     }
 
@@ -229,7 +225,7 @@ final class ChadCoord {
             Settings.force(off);
             dropped = droppedHolders(ChadCoord::chadOnNow, override, HOLDER_PARTS);
             Log.say(Log.PREFIX + "chadCoord: Chad present; ours off: " + String.join(",", off) + "; next launch Chad off: "
-                + String.join(",", jsonFlags(true, ChadCoord::ourKeyOn, override)) + "; holders dropped: " + String.join(",", dropped));
+                + String.join(",", jsonFlags(true, Settings::active, override)) + "; holders dropped: " + String.join(",", dropped));
         } catch (Throwable t) {
             Log.say(Log.PREFIX + "chadCoord main failed: " + t);
         }

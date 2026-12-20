@@ -21,7 +21,15 @@ final class ChadCoordTest {
         jsonUndoWhenAbsent();
         noWholeFeatureForcedByUnionRows();
         inactiveEngineIsNotPresent();
+        falseFlagKeyDoesNotThrow();
         System.out.println("[test] ChadCoordTest ok");
+    }
+
+    /** Arch Task 2: ourKeyOn used to call num() on a false FLAG key (NumberFormatException aborting JvmJson.init). */
+    static void falseFlagKeyDoesNotThrow() {
+        Settings.load(SelfTest.write("enabled=true\nrainSplashesFast=false\n"));
+        ChadCoord.jsonFlags(true, Settings::active, Map.of());   // every table key through the real predicate
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     /** C-318: Chad's agent on the command line but its engine refused to start: ChadCoord must not call Chad present. */
