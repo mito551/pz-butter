@@ -26,6 +26,12 @@ public final class Dump {
                 for (Keys.Key k : Keys.BY_NAME.values())
                     if (k.doc() != null) System.out.println(k.name() + "\t" + k.type() + "\t" + k.dflt() + "\t" + k.side() + "\t" + k.stockOn());
             }
+            case "settings" -> {   // Dump settings [--check]: SETTINGS.md from Keys; --check writes nothing and exits 1 when it is stale
+                java.nio.file.Path md = java.nio.file.Path.of("SETTINGS.md");
+                String old = Files.readString(md), now = SettingsPage.render(old);
+                if (a.length > 1 && a[1].equals("--check")) System.exit(now.equals(old) ? 0 : 1);
+                if (!now.equals(old)) Files.writeString(md, now);
+            }
             case "targets" -> {
                 List<String> lines = new ArrayList<>();
                 for (ModCompat.Target t : ModCompat.ours())

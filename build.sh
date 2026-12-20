@@ -74,7 +74,7 @@ job_light() {
     python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py' || return 1
     tj -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv" || return 1
     python3 "$HERE/tools/check_arm.py" || return 1
-    python3 "$HERE/tools/doc_row.py" --check || { echo "SETTINGS.md is out of date: run python3 tools/doc_row.py" >&2; return 1; }
+    (cd "$HERE" && tj -cp "$B/test-classes:$CP" pzbutter.Dump settings --check) || { echo "SETTINGS.md is out of date: run tools/settings_md.sh" >&2; return 1; }
     # fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules
     local fm=() inst=() ws="${PZ_GAME%/common/*}/workshop/content/108600"   # full-file overrides are checked against the installed targets (Plan 18 B-D8-9)
     mapfile -t fm < <(find "$HERE/mod" -mindepth 1 -maxdepth 1 -type d -name 'PZButter_*' | sort)
