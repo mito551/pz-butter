@@ -63,7 +63,7 @@ public final class FishNoise {
 
     static boolean inDisc(int dx, int dy, int r) { return (long) dx * dx + (long) dy * dy <= (long) r * r; }
 
-    private static boolean bound;
+    private static volatile boolean bound;   // due() reads it outside the class lock: the handles set before it are seen with it
     private static MethodHandle fishPoint, noFishAt, hash, clock;
     private static Field zonesField;
     private static TLongObjectHashMap<?> chum;
@@ -160,7 +160,7 @@ public final class FishNoise {
 
     /** updateFishingData entry (rewritten in): false when this game minute's run is already done. Any failure runs the game's. */
     public static boolean due(FishSchoolManager m) {
-        if (gateBroken) return true;
+        if (gateBroken || !SoundPatches.fishGuard.on) return true;   // a tripped worldSoundFast runs the game's update every time, as stock
         try { bind(); return newMinute((int) clock.invokeExact(m)); }
         catch (Throwable t) { gateBroken = true; Log.say("worldSoundFast: fish update gate off: " + t); return true; }   // no reflective throw every frame
     }

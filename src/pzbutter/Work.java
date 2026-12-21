@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
- * Work counters of the audit features: how many times each took its fast path, printed as one line when the process exits
+ * Work counters of the audit features: how many times each took its fast path, printed as one line when the process exits (with frameLog on)
  * ("work: key=N ..."), so a run with no gain can be told from a run where the feature never fired. A counter is a LongAdder
  * resolved once into a static field; hitting it costs one uncontended add. Never throws.
  */
@@ -31,6 +31,8 @@ public final class Work {
         return b.length() == 0 ? null : "work:" + b;
     }
 
-    static void print() { try { if (!Settings.flag("frameLog")) return; String l = line();   // a player gets no extra line at exit; test runs have frameLog on
-             if (l != null) Log.say(l); } catch (Throwable ignored) { } }
+    /** Shutdown hook: only with frameLog (test runs set it), so a player gets no extra line at exit. */
+    static void print() {
+        try { if (!Settings.flag("frameLog")) return; String l = line(); if (l != null) Log.say(l); } catch (Throwable ignored) { }
+    }
 }

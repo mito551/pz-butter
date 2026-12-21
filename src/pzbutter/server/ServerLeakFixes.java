@@ -22,15 +22,13 @@ public final class ServerLeakFixes {
     @Guarded("guard")
     public static void init() { guard.arm(); }
 
-    /** Removes {@code conn} from every connection-keyed map, nzLists (under lock) and its players from playerMap. Idempotent, null-safe. */
-    static void purge(Object conn, Object[] players, List<Map<?, ?>> connMaps, Map<?, ?> playerMap,
-                      Collection<?> nzList, Object lock, Function<Object, Object> connOf) {
+    /** Removes {@code conn} from every connection-keyed map and from nzList (under lock). Idempotent, null-safe. Its players: {@link #purgePlayer}. */
+    static void purge(Object conn, List<Map<?, ?>> connMaps, Collection<?> nzList, Object lock, Function<Object, Object> connOf) {
         if (conn == null) return;
         for (Map<?, ?> m : connMaps) if (m != null) synchronized (m) { m.remove(conn); }
         if (nzList != null) synchronized (lock != null ? lock : nzList) {
             for (Iterator<?> it = nzList.iterator(); it.hasNext(); ) if (connOf.apply(it.next()) == conn) it.remove();
         }
-        if (playerMap != null && players != null) for (Object p : players) if (p != null) synchronized (playerMap) { playerMap.remove(p); }
     }
 
     static void purgePlayer(Object player, Map<?, ?> playerMap) {
@@ -53,11 +51,11 @@ public final class ServerLeakFixes {
         Field nzf = Game.fieldOf(zombie.popman.NetworkZombieList.NetworkZombie.class, "connection");
         Function<Object, Object> connOf = e -> { try { return nzf.get(e); } catch (IllegalAccessException x) { return null; } };
         for (Object list : new Object[] {owns, reqs}) {
-            purge(conn, null, List.of(), null, (Collection<?>) Game.peek(nzl, "networkZombies", list), Game.peek(nzl, "lock", list), connOf);
+            purge(conn, List.of(), (Collection<?>) Game.peek(nzl, "networkZombies", list), Game.peek(nzl, "lock", list), connOf);
         }
         Object animals = null;
         try { animals = get("zombie.popman.animal.AnimalSynchronizationManager", "extraUpdate", null); } catch (IllegalStateException e) { /* absent: stock */ }
-        purge(conn, null, java.util.Arrays.<Map<?, ?>>asList(packer.zombiesToSend, (Map<?, ?>) animals), null, null, null, connOf);   // the player's trading data: onPlayerDisconnect
+        purge(conn, java.util.Arrays.<Map<?, ?>>asList(packer.zombiesToSend, (Map<?, ?>) animals), null, null, connOf);   // the player's trading data: onPlayerDisconnect
     }
 
     /** GameServer.disconnectPlayer exit. */

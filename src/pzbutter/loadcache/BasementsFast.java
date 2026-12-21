@@ -140,13 +140,16 @@ public final class BasementsFast {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
         if (m == null || Rewrites.count(m, BasementsFast::contains) != 1 || Rewrites.count(m, RegionWorkerFast::isIn) < 1) return null;
         for (var mm : m.methods()) if (mm.code().isPresent() && mm.code().get().elementList().stream().anyMatch(e -> is(e, "pzbutter/BasementsFast", "changed"))) return null;
-        for (String n : new String[] {"chunkHasBasement", "onNewChunkLoaded"}) {   // each must be an instance method taking the chunk and read basementPlacements, or the rewrite's aload(1) is wrong
-            boolean ok = false;
-            for (var mm : m.methods())
-                if (mm.methodName().equalsString(n) && !mm.flags().has(java.lang.reflect.AccessFlag.STATIC) && mm.methodTypeSymbol().parameterCount() == 1
-                    && mm.methodTypeSymbol().parameterType(0).descriptorString().equals("Lzombie/iso/IsoChunk;") && mm.code().isPresent()
-                    && mm.code().get().elementList().stream().anyMatch(BasementsFast::placements)) ok = true;
-            if (!ok) return null;
+        for (String n : new String[] {"chunkHasBasement", "onNewChunkLoaded"}) {   // every method of that name (the transform matches by name) must be an instance method taking the chunk and read basementPlacements, or the rewrite's aload(1) is wrong
+            int named = 0;
+            for (var mm : m.methods()) {
+                if (!mm.methodName().equalsString(n)) continue;
+                named++;
+                if (mm.flags().has(java.lang.reflect.AccessFlag.STATIC) || mm.methodTypeSymbol().parameterCount() != 1
+                    || !mm.methodTypeSymbol().parameterType(0).descriptorString().equals("Lzombie/iso/IsoChunk;") || mm.code().isEmpty()
+                    || mm.code().get().elementList().stream().noneMatch(BasementsFast::placements)) return null;
+            }
+            if (named == 0) return null;
         }
         ClassDesc me = ClassDesc.of("pzbutter.BasementsFast");
         ClassDesc ins = ClassDesc.of("java.io.InputStream"), outs = ClassDesc.of("java.io.OutputStream"), al = ClassDesc.of("java.util.ArrayList");
