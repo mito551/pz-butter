@@ -5,8 +5,8 @@
 do
     local m = getModInfoByID and getModInfoByID("CompanionDogs")
     local v = m and m:getModVersion()
-    if v and v ~= "0.9.1" then
-        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.1; regenerate CD_Perf with tools/build_cd.py")
+    if v and v ~= "0.9.2" then
+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.2; regenerate CD_Perf with tools/build_cd.py")
     end
 end
 
@@ -29,7 +29,7 @@ local function isThreatZombie(o, owner)
     return not grappleOnly and not fake
 end
 
----Zombie threat or a hostile dog under the hostile AI.
+---Zombie threat, a hostile dog under the hostile AI, or an IsoPlayer NPC a CD.npcChecks calls hostile.
 ---@param o IsoMovingObject|nil
 ---@param owner IsoPlayer|nil the dog's owner, passed to the CD.npcChecks
 ---@return boolean
@@ -37,17 +37,20 @@ end
 local function isCombatThreat(o, owner)
     if isThreatZombie(o, owner) then return true end
     local hd = CD.hdSet
-    return hd ~= nil and hd[o] ~= nil and not o:isDead()
+    if hd ~= nil and hd[o] ~= nil then return not o:isDead() end
+    return CD.isHostileNpcPlayer(o, owner)
 end
 
----Who the threat is going after: the hostile dog's target or the zombie's.
+---Who the threat is going after: the hostile dog's target, the zombie's, or the owner for a hostile NPC, whose own target is not readable.
 ---@param o IsoMovingObject
+---@param owner IsoPlayer|nil the dog's owner
 ---@return IsoGameCharacter|nil
 ---@nodiscard
-function CD.threatTargetOf(o)
+function CD.threatTargetOf(o, owner)
     local rec = CD.hdSet and CD.hdSet[o]
     if rec then return rec.tgt end
     if instanceof(o, "IsoZombie") then return o:getTarget() end
+    if owner ~= nil and CD.isNpcPlayer(o) then return owner end
     return nil
 end
 
@@ -69,6 +72,25 @@ end
 
 CD.zbox = CD.zbox or {}
 CD.zseq = CD.zseq or 0
+
+local function stockThreats(cx, cy, z, R, owner)
+    local cell = getCell()
+    if not cell then return {} end
+    local list = {}
+    for dx = -R, R do
+        for dy = -R, R do
+            local sq = cell:getGridSquare(cx + dx, cy + dy, z)
+            local mo = sq and sq:getMovingObjects()
+            if mo then
+                for i = 0, mo:size() - 1 do
+                    local o = mo:get(i)
+                    if isCombatThreat(o, owner) then list[#list + 1] = o end
+                end
+            end
+        end
+    end
+    return list
+end
 
 ---Threat zombies in the square window of radius R around a tile; reuses this tick's snapshot of the dog when a wider window already covers it.
 ---@param animal IsoAnimal
@@ -95,6 +117,8 @@ function CD.zsnap(animal, cx, cy, z, R, perfKey)
     end
 
     local owner = CD.getOwnerPlayer(animal)
+    -- 0.9.2: with an NPC mod registered, hostile NPC players are threats too, and PerfNear only knows zombies
+    if type(CD.npcChecks) == "table" and #CD.npcChecks > 0 then return stockThreats(cx, cy, z, R, owner) end
     local list = CD.PerfNear.zombies(animal, cx, cy, z, R, function(o) return isCombatThreat(o, owner) end)
     for o in pairs(CD.hdSet or {}) do
         if not instanceof(o, "IsoZombie") and o:isExistInTheWorld() and math.floor(o:getZ()) == z
@@ -152,10 +176,22 @@ end
 CD.isThreatZombie, CD.isCombatThreat, CD.pathBlocked = isThreatZombie, isCombatThreat, pathBlocked
 
 local SCAN_LOS_CAP = 8
-local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
+local STAIR_DETOUR = 3
+local NO_STAIRS = {}
+
+local function regionReach(region, tx, ty, straight)
+    if region.truncated then return true end
+    if math.abs(tx - region.sx) > region.radius or math.abs(ty - region.sy) > region.radius then return true end
+    local depth = region.set[tx * CD.TILEKEY_STRIDE + ty]
+    if not depth then return false end
+    return depth <= straight * CD.COMBAT_DETOUR_FACTOR + CD.COMBAT_DETOUR_ADD + (region.drift or 0)
+end
+
+local function scanZombies(animal, radius, owner, ref, allowNil, stairs)
     local ax = math.floor(animal:getX())
     local ay = math.floor(animal:getY())
     local az = math.floor(animal:getZ())
+    local id = CD.animKey(animal)
     local R = math.ceil(radius)
     local refZ = ref and math.floor(ref:getZ()) or az
     local cx, cy, Rwin = ax, ay, R
@@ -169,15 +205,24 @@ local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
         end
     end
     local region, regionTried
-    local unr = CD.combatUnreach[CD.animKey(animal)]
+    local unr = CD.combatUnreach[id]
     local unrNow = unr and getTimestampMs() or 0
     local cands, count, threatensUs = {}, 0, false
     -- Alcateia do dono: lobo selvagem que nao esta atras de ninguem nao e alvo, senao o cao o provocaria.
     local truce = owner ~= nil and CD.ownerBoostOn(owner, "packbond")
     local hdSet = CD.hdSet
     local zlist = CD.zsnap(animal, cx, cy, az, Rwin, "sq.zombies")
-    for zi = 1, #zlist do
+    local slist = NO_STAIRS
+    if stairs then
+        slist = CD.stairThreats(animal, id, ax, ay, az)
+    end
+    local nz = #zlist
+    for zi = 1, nz + #slist do
+        local st = slist[zi - nz]
         local o = zlist[zi]
+        if st then
+            o = st.o
+        end
         local coolUntil = unr and unr[o]
         if coolUntil and coolUntil <= unrNow then
             unr[o] = nil
@@ -186,11 +231,17 @@ local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
         local hd = truce and hdSet[o]
         local packMate = hd and hd.wolf and hd.tgt == nil
         if not coolUntil and not packMate then
-            local dDog = CD.dist2D(animal, o)
-            local dRef = ref and CD.dist2D(ref, o) or dDog
+            local dDog, dRef
+            if st then
+                dDog = st.est
+                dRef = ownerSide and (CD.dist2D(ref, o) + STAIR_DETOUR) or dDog
+            else
+                dDog = CD.dist2D(animal, o)
+                dRef = ref and CD.dist2D(ref, o) or dDog
+            end
             if dDog <= radius or (ownerSide and dRef <= radius) then
                 local tgtOwner, tgtDog = false, false
-                local t = CD.threatTargetOf(o)
+                local t = CD.threatTargetOf(o, owner)
                 if t ~= nil then
                     if owner and t == owner then
                         tgtOwner = true
@@ -207,17 +258,11 @@ local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
                     region = CD.combatReachRegion(animal)
                 end
                 local reach = true
-                if region and math.floor(o:getZ()) == az then
-                    local zx, zy = math.floor(o:getX()), math.floor(o:getY())
-                    local depth = region.set[zx * CD.TILEKEY_STRIDE + zy]
-                    local inWindow = math.abs(zx - region.sx) <= region.radius
-                        and math.abs(zy - region.sy) <= region.radius
-                    if not region.truncated and inWindow then
-                        if not depth then
-                            reach = false
-                        elseif depth > dDog * (detourMult or CD.COMBAT_DETOUR_FACTOR) + CD.COMBAT_DETOUR_ADD + (region.drift or 0) then
-                            reach = false
-                        end
+                if region then
+                    if st then
+                        reach = regionReach(region, st.nx, st.ny, st.dNear)
+                    elseif math.floor(o:getZ()) == az then
+                        reach = regionReach(region, math.floor(o:getX()), math.floor(o:getY()), dDog)
                     end
                 end
                 if dDog <= radius then
@@ -228,6 +273,7 @@ local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
                         o = o, dDog = dDog, dRef = dRef,
                         active = tgtOwner or tgtDog,
                         sameZ = math.floor(o:getZ()) == refZ,
+                        stair = st ~= nil,
                     }
                 end
             end
@@ -243,7 +289,7 @@ local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
 
     local fallback, tested = nil, 0
     for _, c in ipairs(cands) do
-        if c.active or c.sameZ then
+        if c.active or c.sameZ or c.stair then
             if not fallback then
                 fallback = c.o
             end

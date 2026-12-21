@@ -151,6 +151,23 @@ local function test_zsnap_equivalent()
   check("test_zsnap_equivalent", bad == nil, bad)
 end
 
+-- 0.9.2: a hostile NPC player is a threat; with an NPC mod registered the override must see it
+local function test_zsnap_hostile_npc()
+  local W = makeWorld()
+  local npc = W.animal(600, 1.5, 1.5, 0, "dog", false)
+  npc.npc = true
+  table.insert(W.sq(1, 1, 0).moving, npc)
+  local found = {}
+  for i, path in ipairs({ ORIG, OVR }) do
+    local e = makeEnv(W)
+    e.CompanionDogs.npcChecks = { true }
+    e.CompanionDogs.isHostileNpcPlayer = function(o) return o.npc == true end
+    e.loadFile(path .. "server/CompanionDogs/combat/Threat.lua")
+    found[i] = ids(e.CompanionDogs.zsnap({ getOnlineID = function() return 1 end }, 0, 0, 0, 5))
+  end
+  check("test_zsnap_hostile_npc", found[1] ~= "" and found[1] == found[2], found[1] .. " / " .. found[2])
+end
+
 -- hostile dogs (CD.hdSet) are threats too; the override appends them after the zombies, so only
 -- the membership is compared (consumers pick the nearest; an exact distance tie is the only case
 -- where the order shows)
@@ -254,6 +271,7 @@ local function test_server_and_downed_gates()
 end
 
 test_zsnap_equivalent()
+test_zsnap_hostile_npc()
 test_zsnap_hostile_dogs()
 test_scanWildAnimals_equivalent_including_ties()
 test_idle_gate_skips_exactly_documented_set()

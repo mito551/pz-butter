@@ -6,8 +6,8 @@
 do
     local m = getModInfoByID and getModInfoByID("CompanionDogs")
     local v = m and m:getModVersion()
-    if v and v ~= "0.9.1" then
-        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.1; regenerate CD_Perf with tools/build_cd.py")
+    if v and v ~= "0.9.2" then
+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.2; regenerate CD_Perf with tools/build_cd.py")
     end
 end
 
@@ -394,6 +394,7 @@ local function reapDogState(animal)
     fenceHopping[id] = nil
     CD.actMs[id] = nil
     CD.zbox[id] = nil
+    CD.stairBox[id] = nil
     CD.combatUnreach[id] = nil
     CD.sniffCursor[id] = nil
     CD.sentinelWasAlarm[id] = nil
@@ -405,7 +406,7 @@ CD.reapDogState = reapDogState
 -- de alguem. No servidor a chave e o onlineID e o getAnimal diz se o dono dela ainda esta no mundo; em
 -- SP a chave e o animalID e a poda nao roda. mountedDogs fica de fora: cao embarcado sai do mundo e volta.
 local GONE_TABLES = { "lastAttackVar", "idleVarNext", "lastIdleVar", "restState", "restPose", "calmSince",
-    "restBeat", "fireBaseline", "fireSafeTile", "gunGuarded", "gunGuardUntil", "actMs", "zbox",
+    "restBeat", "fireBaseline", "fireSafeTile", "gunGuarded", "gunGuardUntil", "actMs", "zbox", "stairBox",
     "combatUnreach", "sniffCursor", "sentinelWasAlarm", "followSteering", "landGlide", "combatTarget",
     "combatMaintainDogs", "moveStreamDogs", "moveStreamSeq", "fenceHopping" }
 local PRUNE_GONE_MS = 60000
@@ -604,11 +605,13 @@ local function combatEngage(animal, owner, d, id, engageZ, commanded, guarding)
         d.retreating = false
 
         local gap = CD.dist2D(animal, engageZ)
-        local blocked = CD.pathBlocked(animal, engageZ)
+        local az, zz = animal:getZ(), engageZ:getZ()
+        local blocked = math.abs(zz - az) >= CD.STRIKE_Z_MAX or CD.pathBlocked(animal, engageZ)
         animal:setAttackedBy(nil)
         animal:setDebugStress(0)
         animal:faceThisObject(engageZ)
-        if not guarding and CD.tryCombatVault(animal, engageZ, d, getTimestampMs()) then
+        if not guarding and math.floor(zz) == math.floor(az)
+            and CD.tryCombatVault(animal, engageZ, d, getTimestampMs()) then
             d.combatMode = "approach"
             combatMaintainDogs[id] = animal
             CD.branch(animal, d, "combate-pulo-cerca")
@@ -713,7 +716,7 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
         end
         local nearest, count, threatensUs = nil, 0, false
         if not CD.scanQuietSkip(d) then
-            nearest, count, threatensUs = CD.scanZombies(animal, engageRadius, owner, engageRef, not guarding)
+            nearest, count, threatensUs = CD.scanZombies(animal, engageRadius, owner, engageRef, not guarding, true)
             CD.scanQuietResult(d, nearest ~= nil or count > 0)
         end
         local commanded = d.attackUntilMin and worldMinutes() < d.attackUntilMin
@@ -756,7 +759,7 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
         if not engageZ then
             if commanded and d.attackArmed then
                 d.attackArmed = nil
-                engageZ = CD.scanZombies(animal, CD.ATTACK_COMMAND_RADIUS, owner, animal, false)
+                engageZ = CD.scanZombies(animal, CD.ATTACK_COMMAND_RADIUS, owner, animal, false, true)
                 if not engageZ then
                     CD.clearAttack(animal, d)
                     CD.notifyOwner(owner, "notarget", { name = d.name, breed = CD.getBreed(animal) })

@@ -1,6 +1,6 @@
 # Companion Dogs: performance contributions
 
-Independent changes, written against Companion Dogs 0.9.1 (42.18+).
+Independent changes, written against Companion Dogs 0.9.2 (42.18+).
 
 ## Merged event handlers (U1): withdrawn
 

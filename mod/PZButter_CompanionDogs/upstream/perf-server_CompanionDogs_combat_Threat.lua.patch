@@ -16,7 +16,33 @@
  CompanionDogs = CompanionDogs or {}
  local CD = CompanionDogs
  
-@@ -85,25 +97,13 @@
+@@ -60,6 +72,25 @@
+ 
+ CD.zbox = CD.zbox or {}
+ CD.zseq = CD.zseq or 0
++
++local function stockThreats(cx, cy, z, R, owner)
++    local cell = getCell()
++    if not cell then return {} end
++    local list = {}
++    for dx = -R, R do
++        for dy = -R, R do
++            local sq = cell:getGridSquare(cx + dx, cy + dy, z)
++            local mo = sq and sq:getMovingObjects()
++            if mo then
++                for i = 0, mo:size() - 1 do
++                    local o = mo:get(i)
++                    if isCombatThreat(o, owner) then list[#list + 1] = o end
++                end
++            end
++        end
++    end
++    return list
++end
+ 
+ ---Threat zombies in the square window of radius R around a tile; reuses this tick's snapshot of the dog when a wider window already covers it.
+ ---@param animal IsoAnimal
+@@ -85,25 +116,15 @@
          return out
      end
  
@@ -39,6 +65,8 @@
 -                    end
 -                end
 -            end
++    -- 0.9.2: with an NPC mod registered, hostile NPC players are threats too, and PerfNear only knows zombies
++    if type(CD.npcChecks) == "table" and #CD.npcChecks > 0 then return stockThreats(cx, cy, z, R, owner) end
 +    local list = CD.PerfNear.zombies(animal, cx, cy, z, R, function(o) return isCombatThreat(o, owner) end)
 +    for o in pairs(CD.hdSet or {}) do
 +        if not instanceof(o, "IsoZombie") and o:isExistInTheWorld() and math.floor(o:getZ()) == z

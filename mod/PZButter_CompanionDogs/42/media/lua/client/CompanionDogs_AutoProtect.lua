@@ -1,6 +1,6 @@
 --[[
     PZButter CompanionDogs: AutoProtect with a queue-shape sentinel (C-207).
-    Built from Companion Dogs 0.9.1 (CompanionDogs_AutoProtect.lua, 56 lines).
+    Built from Companion Dogs 0.9.2 (CompanionDogs_AutoProtect.lua).
     The per-tick ISTimedActionQueue walk is skipped while the queue's first/last
     refs and count are unchanged; a shape change re-walks and refreshes the cache.
     Same-shape middle splices are NOT detected — in-game kill criterion (R-229):
@@ -13,8 +13,8 @@
 do
     local m = getModInfoByID and getModInfoByID("CompanionDogs")
     local v = m and m:getModVersion()
-    if v and v ~= "0.9.1" then
-        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.1; regenerate with tools/build_cd.py")
+    if v and v ~= "0.9.2" then
+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.2; regenerate with tools/build_cd.py")
     end
 end
 
