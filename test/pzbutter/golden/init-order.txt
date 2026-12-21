@@ -209,3 +209,4 @@ VehicleParkedSync
 MpStreamWake
 PlayerSaveBuf
 MapVisitedUpload
+GlRestoreBatch

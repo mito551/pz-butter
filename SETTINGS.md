@@ -627,6 +627,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `zombieStride` | tradeoff | `false` | line | with luaBudget on and the Tripping Zombies fix mod loaded, that mod's per-zombie handler runs once in 6 of a zombie's own updates; a zombie with a fall, knockdown or unstick pending runs every update. |
 | `animalLosFast` | speedup | `false` | its unit | an animal's sight pass counts the zombies that cannot affect it (it does not flee zombies, or they are more than 10 squares away) and applies them in one step, in order, instead of one call each. |
 | `processItemsFast` | speedup | `false` | overrides | the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing. |
+| `glRestoreBatch` | speedup | `false` | overrides | while a character is drawn, the graphics state is restored once at the end instead of after every piece of clothing and every attachment. |
 | `zeroFacingFix` | speedup | always on | fixed | a character asked to face a zero-length direction keeps its facing instead of the game stopping with "Forward Direction cannot be zero length vector". |
 | `zombieSight` | tradeoff | always on | fixed | a zombie that stands in the open on a tile the game marks unseen, beside a tile you see, is still shown. |
 | `numberZombiesBlended` | tradeoff | `0` | line | how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less. |

@@ -43,6 +43,19 @@ public final class ModReadAhead {
 
     static final String[] SUBTREES = {"media/animation", "media/AnimSets", "media/lua", "media/script"};
 
+    /** loadMod entry: the same two roots the game is about to search. */
+    public static void warmMod(Object fileSystem, String modId) {
+        if (!guard.on || modId == null) return;
+        try {
+            var fs = (zombie.ZomboidFileSystem) fileSystem;
+            String dir = fs.getModDir(modId);
+            if (dir == null) return;
+            var mod = fs.getModInfoForDir(dir);
+            warm(new File(mod.getCommonDir()));
+            warm(new File(mod.getVersionDir()));
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
     public static void warm(File dir) {
         if (!guard.on || dir == null) return;
         try {

@@ -290,6 +290,7 @@ public final class SelfTest {
         PlayerSaveBufTest.run();
         DownloadDeflateTest.run();
         MapVisitedUploadTest.run();
+        GlRestoreBatchTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();
