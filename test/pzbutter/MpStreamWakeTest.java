@@ -9,7 +9,14 @@ public final class MpStreamWakeTest {
         boolean was = MpStreamWake.guard.on, wasWake = StreamWake.guard.on;
         MpStreamWake.guard.on = false;
         StreamWake.resetForTest();
-        try { MpStreamWake.work(); } finally { MpStreamWake.guard.on = was; StreamWake.guard.on = wasWake; }
+        long w = Work.counter("mpStreamWakeFast").sum();
+        try {
+            MpStreamWake.work();
+            assert Work.counter("mpStreamWakeFast").sum() == w : "guard off: no wake";
+            MpStreamWake.guard.on = true;
+            MpStreamWake.work();
+            assert Work.counter("mpStreamWakeFast").sum() == w + 1 : "guard on: one wake";
+        } finally { MpStreamWake.guard.on = was; StreamWake.resetForTest(); StreamWake.guard.on = wasWake; }
         byte[] in;
         try (var s = ClassLoader.getSystemResourceAsStream(MpStreamWake.CLS + ".class")) { in = s.readAllBytes(); }
         byte[] out = MpStreamWake.rewrite(in, ClassLoader.getSystemClassLoader());

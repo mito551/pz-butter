@@ -212,3 +212,4 @@ MapVisitedUpload
 GlRestoreBatch
 BlendAttribCache
 WhitelistIndex
+EnumValuesCache

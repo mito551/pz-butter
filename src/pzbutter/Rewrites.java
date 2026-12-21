@@ -41,7 +41,7 @@ final class Rewrites {
         }
 
         boolean enabled() {
-            if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw(key)).trim());   // the rule's own key, raw: (luaPrecompile for the Lua rewrite)   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
+            if (cls.equals(BootRewrites.GS)) return Settings.enabled && Settings.bool(Settings.raw(key), false);   // the rule's own key, raw, read as Settings.flag reads a value (luaPrecompile for the Lua rewrite); GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
             if (LuajitCoord.skips(cls)) return false;   // H3: pz-luajit swapped this class
             if ("fileInflight".equals(key))
                 return Settings.enabled && (Settings.flag("bootPump")

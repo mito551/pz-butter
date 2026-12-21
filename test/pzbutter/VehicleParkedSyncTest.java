@@ -14,7 +14,15 @@ public final class VehicleParkedSyncTest {
         assert VehicleParkedSync.due(false, 0, new long[] {0, t}, t + p, p) : "overdue";
         boolean was = VehicleParkedSync.guard.on;
         VehicleParkedSync.guard.on = false;
-        try { assert VehicleParkedSync.sync(null) : "guard off: always sync"; assert VehicleParkedSync.serverFlags(2, null) == (2 | 16384); } finally { VehicleParkedSync.guard.on = was; }
+        try {
+            assert VehicleParkedSync.sync(null) : "guard off: always sync"; assert VehicleParkedSync.serverFlags(2, null) == (2 | 16384);
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\nvehicleParkedSyncSec=15\n"));
+            VehicleParkedSync.init();
+            assert VehicleParkedSync.guard.on : "a number above 0 arms the guard";
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\nvehicleParkedSyncSec=0\n"));
+            VehicleParkedSync.init();
+            assert !VehicleParkedSync.guard.on : "0 is stock";
+        } finally { VehicleParkedSync.guard.on = was; }
         byte[] in;
         try (var s = ClassLoader.getSystemResourceAsStream(VehicleParkedSync.CLS + ".class")) { in = s.readAllBytes(); }
         byte[] out = VehicleParkedSync.rewrite(in, ClassLoader.getSystemClassLoader());

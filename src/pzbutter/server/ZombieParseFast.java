@@ -27,7 +27,8 @@ public final class ZombieParseFast {
     static final class Hints {
         private final IdentityHashMap<Object, Integer> hint = new IdentityHashMap<>();
         private final Guard g;
-        Hints(Guard g) { this.g = g; }
+        private final LongAdder work;
+        Hints(Guard g, LongAdder work) { this.g = g; this.work = work; }
 
         synchronized void clear() { hint.clear(); }
 
@@ -35,7 +36,7 @@ public final class ZombieParseFast {
             if (!g.on || o == null) return list.contains(o);
             Integer i = hint.get(o);
             int n = list.size();
-            if (i != null && i < n && list.get(i) == o) { WORK.increment(); return true; }
+            if (i != null && i < n && list.get(i) == o) { work.increment(); return true; }
             int at = list.indexOf(o);   // the stock answer (and where the element is, for next time)
             if (at < 0) { hint.remove(o); return false; }
             if (hint.size() > 4 * n + 1024) hint.clear();   // elements that left the list: the table does not grow without bound
@@ -44,8 +45,7 @@ public final class ZombieParseFast {
         }
     }
 
-    private static final Hints ZOMBIES = new Hints(guard);
-    private static final LongAdder WORK = Work.counter("mpZombieParseFast");
+    private static final Hints ZOMBIES = new Hints(guard, Work.counter("mpZombieParseFast"));
 
     @Guarded("guard")
     public static void init() { guard.arm(); WorldExitCleanup.register(ZombieParseFast::clear); }

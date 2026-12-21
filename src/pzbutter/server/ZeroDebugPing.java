@@ -27,15 +27,17 @@ public final class ZeroDebugPing {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
         if (m == null) return null;
         int found = 0, at = -1;
+        String desc = null;
         for (var mm : m.methods()) {
             if (!mm.methodName().equalsString("update") || mm.code().isEmpty()) continue;
             List<CodeElement> els = mm.code().get().elementList();
             for (int i = 0; i + 1 < els.size(); i++)
-                if (five(els.get(i)) && els.get(i + 1) instanceof OperatorInstruction o && o.opcode() == java.lang.classfile.Opcode.LADD) { found++; at = i; }
+                if (five(els.get(i)) && els.get(i + 1) instanceof OperatorInstruction o && o.opcode() == java.lang.classfile.Opcode.LADD) { found++; at = i; desc = mm.methodType().stringValue(); }
         }
         if (found != 1) return null;
         final int target = at;
-        return Rewrites.apply(m, loader, x -> x.methodName().equalsString("update"), new CodeTransform() {
+        final String want = desc;   // the index is only valid in the method it was counted in (an update overload would get it too)
+        return Rewrites.apply(m, loader, x -> x.methodName().equalsString("update") && x.methodType().equalsString(want), new CodeTransform() {
             int n;
             @Override public void atStart(CodeBuilder cb) { n = 0; }
             @Override public void accept(CodeBuilder cb, CodeElement e) { if (n++ == target) cb.lconst_0(); else cb.with(e); }

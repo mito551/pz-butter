@@ -5,7 +5,9 @@ public final class WhitelistIndexTest {
     static void run() throws Exception {
         boolean was = WhitelistIndex.guard.on;
         WhitelistIndex.guard.on = false;
+        int f = WhitelistIndex.guard.failures();
         try { WhitelistIndex.opened(null); } finally { WhitelistIndex.guard.on = was; }
+        assert WhitelistIndex.guard.failures() == f : "guard off: the hook does not run";
         try (var conn = java.sql.DriverManager.getConnection("jdbc:sqlite::memory:"); var st = conn.createStatement()) {
             st.executeUpdate("CREATE TABLE whitelist (id INTEGER PRIMARY KEY, world TEXT, username TEXT)");
             st.executeUpdate("CREATE UNIQUE INDEX username ON whitelist(username)");

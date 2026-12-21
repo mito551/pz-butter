@@ -32,7 +32,10 @@ public final class VehicleParkedSync {
     private static final LongAdder WORK = Work.counter("vehicleParkedSyncSec");
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(() -> { synchronized (state) { state.clear(); } }); }
+    public static void init() {
+        guard.on = Rewrites.on(guard.name);   // a number key: Guard.arm reads it as a flag, which "15" is not
+        WorldExitCleanup.register(() -> { synchronized (state) { state.clear(); } });
+    }
 
     /** Pure decision: sync when occupied, when the occupants changed, when never synced, or when the period passed. */
     static boolean due(boolean occupied, int hash, long[] last, long now, long periodMs) {

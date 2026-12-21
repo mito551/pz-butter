@@ -30,7 +30,7 @@ public final class ServerTickFast {
 
     public static final Guard guard = new Guard("serverTickFast");
     static final String MAP = "zombie/network/ServerMap";
-    private static final ZombieParseFast.Hints CELLS = new ZombieParseFast.Hints(guard);
+    private static final ZombieParseFast.Hints CELLS = new ZombieParseFast.Hints(guard, Work.counter("serverTickFast"));
 
     @Guarded("guard")
     public static void init() { guard.arm(); WorldExitCleanup.register(CELLS::clear); }

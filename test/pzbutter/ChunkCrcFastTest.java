@@ -23,6 +23,7 @@ public final class ChunkCrcFastTest {
             }
             long[] none = ChunkCrcFast.compute(dir.resolve("missing.bin").toString());
             assert none != null && none[0] == 0L : "a missing file is 0, as stock";
+            assert ChunkCrcFast.compute(dir.toString()) == null : "unreadable (a directory): the stock method runs and throws";
             ChunkCrcFast.guard.on = false;
             assert ChunkCrcFast.compute(dir.resolve("c1.bin").toString()) == null : "guard off: stock runs";
         } finally {

@@ -26,6 +26,12 @@ public final class PlayerSaveBufTest {
         try (var s = ClassLoader.getSystemResourceAsStream(PlayerSaveBuf.CLS + ".class")) { in = s.readAllBytes(); }
         byte[] out = PlayerSaveBuf.rewrite(in, ClassLoader.getSystemClassLoader());
         assert out != null : "anchors";
+        int starts = 0, poses = 0;
+        for (var mm : ClassFile.of().parse(out).methods()) if (mm.methodName().equalsString("<init>") && mm.code().isPresent())
+            for (var e : mm.code().get().elementList()) if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/PlayerSaveBuf")) {
+                if (i.name().equalsString("start")) starts++; else if (i.name().equalsString("pos")) poses++;
+            }
+        assert starts == 1 && poses == 1 : starts + "," + poses;
         assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);
         assert PlayerSaveBuf.rewrite(out, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         System.out.println("PlayerSaveBufTest ok");
