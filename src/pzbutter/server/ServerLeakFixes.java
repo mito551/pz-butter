@@ -41,8 +41,8 @@ public final class ServerLeakFixes {
         try { return Game.peek(Class.forName(cls), name, on); } catch (ClassNotFoundException e) { throw new IllegalStateException(e); }
     }
 
-    /** GameServer.disconnect exit. */
-    @Guarded("guard")
+    /** GameServer.disconnect exit. Stock while the key is off (enabled=false or a mod conflict). */
+    @Guarded(value = "guard", check = true)
     public static void onDisconnect(Object conn) {
         if (conn == null) return;
         var nzm = zombie.popman.NetworkZombieManager.getInstance();
@@ -57,24 +57,23 @@ public final class ServerLeakFixes {
         }
         Object animals = null;
         try { animals = get("zombie.popman.animal.AnimalSynchronizationManager", "extraUpdate", null); } catch (IllegalStateException e) { /* absent: stock */ }
-        Object lw = get("zombie.core.TransactionManager", "lightweightData", null);
-        purge(conn, null, java.util.Arrays.<Map<?, ?>>asList(packer.zombiesToSend, (Map<?, ?>) animals), (Map<?, ?>) lw, null, null, connOf);
+        purge(conn, null, java.util.Arrays.<Map<?, ?>>asList(packer.zombiesToSend, (Map<?, ?>) animals), null, null, null, connOf);   // the player's trading data: onPlayerDisconnect
     }
 
     /** GameServer.disconnectPlayer exit. */
-    @Guarded("guard")
+    @Guarded(value = "guard", check = true)
     public static void onPlayerDisconnect(Object player) {
         purgePlayer(player, (Map<?, ?>) get("zombie.core.TransactionManager", "lightweightData", null));
     }
 
     /** TradingManager.update exit: finalised tradings were used by the removeAll above and are not read again. */
-    @Guarded("guard")
+    @Guarded(value = "guard", check = true)
     public static void onTradingUpdateExit(Object tradingManager) {
         if (get("zombie.core.TradingManager", "finalisedTradings", tradingManager) instanceof Collection<?> c && !c.isEmpty()) c.clear();
     }
 
     /** PlayerDownloadServer.WorkerThread.run exit (normal or thrown): the worker's Deflater holds native zlib memory until end(). */
-    @Guarded("guard")
+    @Guarded(value = "guard", check = true)
     public static void endWorkerDeflater(Object worker) {
         if (Game.peek(worker.getClass(), "compressor", worker) instanceof java.util.zip.Deflater d) d.end();
     }

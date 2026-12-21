@@ -25,6 +25,9 @@ public final class RegionLeakTest {
                 if (i.name().equalsString("saveChunksToDisk")) saves++;
             }
         assert hooks == 1 && saves == 1 : hooks + "/" + saves;
+        assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);   // the dup and the pop around the save keep the stack shape
+        byte[] both = RegionWorkerFast.rewrite(out, ClassLoader.getSystemClassLoader());   // regionWorkerFast rewrites the same class
+        assert both != null && ClassFile.of().verify(both).isEmpty() : "both rewrites on one class";
         assert RegionLeakFixes.rewrite(out, ClassLoader.getSystemClassLoader()) == null;   // already rewritten: no bare save+pop left
     }
 

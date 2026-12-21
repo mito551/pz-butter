@@ -15,9 +15,9 @@ public final class RenderPoolFixes {
     public static final Guard guard = new Guard("renderPoolLeakFix");
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(RenderPoolFixes::scrubRenderDataPool); }
+    public static void init() { if (guard.arm()) WorldExitCleanup.register(RenderPoolFixes::scrubRenderDataPool); }   // the hook runs with worldExitCleanupFix off too: only when this key is on
 
-    /** Nulls the three references of every pooled entry. */
+    /** Nulls the three references of every pooled entry (world exit: no model is drawn then; a racing draw's exception is caught by the hook runner). */
     public static void scrubRenderDataPool() {
         try {
             Object pool = Game.peek(Class.forName("zombie.core.rendering.RenderList"), "RDPool", null);
@@ -32,8 +32,8 @@ public final class RenderPoolFixes {
         }
     }
 
-    /** RenderJob.init(BodyParams) exit: the params are a throwaway whose transforms were copied. */
-    @Guarded("guard")
+    /** RenderJob.init(BodyParams) exit: the params are a throwaway whose transforms were copied. Stock while the key is off. */
+    @Guarded(value = "guard", check = true)
     public static void releaseTempBodyParams(Object bodyParams) {
         if (bodyParams == null) return;
         VarHandle h = died(bodyParams.getClass());

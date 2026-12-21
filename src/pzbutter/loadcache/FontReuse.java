@@ -13,7 +13,7 @@ public final class FontReuse {
     private FontReuse() {}
 
     public static final Guard guard = new Guard("fontReuse");
-    private static long last = Long.MIN_VALUE;
+    private static Object last;
     private static boolean have;
     static int skipped, loaded;
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("fontReuse");
@@ -21,25 +21,15 @@ public final class FontReuse {
     @Guarded("guard")
     public static void init() { guard.arm(); WorldExitCleanup.register(() -> have = false); }
 
-    /** Order-independent signature of the font files: counts and hashes every active "media/fonts/" entry with where it comes from. */
-    static long fileSig(Map<String, String> active) {
-        long sum = 0;
-        int n = 0;
-        for (Map.Entry<String, String> e : active.entrySet()) {
-            String k = e.getKey();
-            if (!k.startsWith("media/fonts/")) continue;
-            n++;
-            sum += (long) k.hashCode() * 31 + e.getValue().hashCode();
-        }
-        return sum * 31 + n;
-    }
-
-    static long signature(String lang, boolean dyslexic, int size, Map<String, String> active) {
-        return fileSig(active) * 31 + lang.hashCode() * 7L + (dyslexic ? 1 : 0) + size * 1000003L;
+    /** What a font load depends on, compared with equals (no hash can collide): the language, the two options and every active "media/fonts/" entry with where it comes from. */
+    static Object signature(String lang, boolean dyslexic, int size, Map<String, String> active) {
+        Map<String, String> fonts = new java.util.HashMap<>();
+        for (Map.Entry<String, String> e : active.entrySet()) if (e.getKey().startsWith("media/fonts/")) fonts.put(e.getKey(), e.getValue());
+        return java.util.Arrays.asList(lang, dyslexic, size, fonts);
     }
 
     @SuppressWarnings("unchecked")
-    private static long now() {
+    private static Object now() {
         var core = zombie.core.Core.getInstance();
         var active = (Map<String, String>) Game.peek(zombie.ZomboidFileSystem.class, "activeFileMap", zombie.ZomboidFileSystem.instance);
         return signature(zombie.core.Translator.getLanguage().name(), core.getOptionEnableDyslexicFont(), core.getOptionFontSizeReal(), active);
@@ -49,7 +39,7 @@ public final class FontReuse {
     public static boolean unchanged() {
         if (!guard.on || !have) return false;
         try {
-            if (now() != last) return false;
+            if (!now().equals(last)) return false;
             skipped++; WORK.increment();
             return true;
         } catch (Throwable t) { guard.fail(t); return false; }

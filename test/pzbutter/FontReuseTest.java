@@ -9,17 +9,17 @@ public final class FontReuseTest {
         Map<String, String> a = new HashMap<>();
         for (int i = 0; i < 50; i++) a.put("media/fonts/EN/f" + i + ".fnt", "/game/media/fonts/EN/f" + i + ".fnt");
         a.put("media/lua/x.lua", "/game/x.lua");   // not a font file
-        long base = FontReuse.signature("EN", false, 1, a);
-        assert FontReuse.signature("EN", false, 1, new HashMap<>(a)) == base : "same content, same signature";
+        Object base = FontReuse.signature("EN", false, 1, a);
+        assert FontReuse.signature("EN", false, 1, new HashMap<>(a)).equals(base) : "same content, same signature";
         Map<String, String> b = new HashMap<>(a);
         b.put("media/lua/y.lua", "/mod/y.lua");
-        assert FontReuse.signature("EN", false, 1, b) == base : "other files do not count";
+        assert FontReuse.signature("EN", false, 1, b).equals(base) : "other files do not count";
         b.put("media/fonts/EN/f3.fnt", "/mod/media/fonts/EN/f3.fnt");
-        assert FontReuse.signature("EN", false, 1, b) != base : "a mod replaced one font";
+        assert !FontReuse.signature("EN", false, 1, b).equals(base) : "a mod replaced one font";
         Map<String, String> c = new HashMap<>(a);
         c.put("media/fonts/FR/g.fnt", "/mod/g.fnt");
-        assert FontReuse.signature("EN", false, 1, c) != base : "a mod added one font";
-        assert FontReuse.signature("FR", false, 1, a) != base && FontReuse.signature("EN", true, 1, a) != base && FontReuse.signature("EN", false, 2, a) != base;
+        assert !FontReuse.signature("EN", false, 1, c).equals(base) : "a mod added one font";
+        assert !FontReuse.signature("FR", false, 1, a).equals(base) && !FontReuse.signature("EN", true, 1, a).equals(base) && !FontReuse.signature("EN", false, 2, a).equals(base);
         FontReuse.guard.on = false;
         assert !FontReuse.unchanged() : "guard off: always load";
         System.out.println("FontReuseTest ok");

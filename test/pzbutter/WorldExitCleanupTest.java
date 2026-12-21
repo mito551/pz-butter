@@ -23,13 +23,16 @@ public final class WorldExitCleanupTest {
 
     static void clearsRegisteredHooksAndIsolatesErrors() {
         int[] ran = {0, 0};
+        boolean was = WorldExitCleanup.guard.on;
         try {
             WorldExitCleanup.register(() -> { ran[0]++; throw new IllegalStateException("boom"); });
             WorldExitCleanup.register(() -> ran[1]++);
             WorldExitCleanup.register(null);
+            WorldExitCleanup.guard.on = false;   // key off (enabled=false): the game's statics stay, other features' own clears still run
+            WorldExitCleanup.cleared = 0;
             WorldExitCleanup.onWorldExit();
-            assert ran[0] == 1 && ran[1] == 1;
-        } finally { WorldExitCleanup.resetForTest(); }
+            assert ran[0] == 1 && ran[1] == 1 && WorldExitCleanup.cleared == 0 : ran[0] + "/" + ran[1] + "/" + WorldExitCleanup.cleared;
+        } finally { WorldExitCleanup.resetForTest(); WorldExitCleanup.guard.on = was; }
     }
 
     static void nullAndMissingTargetsAreSafe() {

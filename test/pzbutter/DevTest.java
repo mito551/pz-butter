@@ -440,6 +440,12 @@ final class DevTest {
         SceneDriver.tick(1_000 + 20_048);
         SceneDriver.tick(1_000 + 20_064);
         assert java.nio.file.Files.readAllLines(f).size() == 2 : "three refusals in a row inside the wait do not end the scene";
+        // each settle wait ends in a new request (FakeWalk refuses it once more): 8 waits of 2.5 s, then a refusal counts
+        for (long now = 20_100; now <= 37_000; now += 100) SceneDriver.tick(1_000 + now);
+        assert java.nio.file.Files.readAllLines(f).size() == 2 : "still asking again while the settle tries last";
+        for (long now = 37_100; now <= 50_000; now += 100) SceneDriver.tick(1_000 + now);
+        java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
+        assert lines.size() == 4 && lines.get(3).contains("failed: path failed") : "after the settle tries the refusals count and end the scene: " + lines;
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }

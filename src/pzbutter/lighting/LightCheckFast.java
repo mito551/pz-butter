@@ -37,7 +37,7 @@ public final class LightCheckFast {
     public static synchronized boolean has(List<?> list, Object o) {
         if (!guard.on) return list.contains(o);
         WORK.increment();
-        if (!built) { set.clear(); for (Object x : List.copyOf(list)) set.put(x, Boolean.TRUE); built = true; }
+        if (!built) { set.clear(); for (Object x : list.toArray()) set.put(x, Boolean.TRUE); built = true; }   // toArray: one locked copy, nulls allowed
         return set.containsKey(o);
     }
 
@@ -50,6 +50,8 @@ public final class LightCheckFast {
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
         if (m == null || Rewrites.count(m, LightCheckFast::contains) != 1) return null;
+        var ck = Rewrites.method(m, "checkLights", "()V");   // the one call must be in checkLights, which the transform below touches
+        if (ck == null || ck.code().isEmpty() || ck.code().get().elementList().stream().noneMatch(LightCheckFast::contains)) return null;
         ClassDesc me = ClassDesc.of("pzbutter.LightCheckFast");
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString("checkLights"), new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) { cb.invokestatic(me, "reset", MethodTypeDesc.of(ConstantDescs.CD_void)); }

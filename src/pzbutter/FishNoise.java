@@ -160,9 +160,12 @@ public final class FishNoise {
 
     /** updateFishingData entry (rewritten in): false when this game minute's run is already done. Any failure runs the game's. */
     public static boolean due(FishSchoolManager m) {
+        if (gateBroken) return true;
         try { bind(); return newMinute((int) clock.invokeExact(m)); }
-        catch (Throwable t) { return true; }
+        catch (Throwable t) { gateBroken = true; Log.say("worldSoundFast: fish update gate off: " + t); return true; }   // no reflective throw every frame
     }
+
+    private static volatile boolean gateBroken;
 
     private static boolean isExpiry(CodeElement e) {
         return e instanceof InvokeInstruction i && i.name().equalsString("remove") && i.owner().asInternalName().startsWith("gnu/trove/iterator/");

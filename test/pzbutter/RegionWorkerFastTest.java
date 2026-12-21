@@ -63,6 +63,7 @@ public final class RegionWorkerFastTest {
                 if (i.name().equalsString("isAlive")) isAlive++;
             }
         assert mine == 3 && isAlive == 0 : mine + "/" + isAlive;
+        assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);
         assert RegionWorkerFast.rewrite(out, ClassLoader.getSystemClassLoader()) == null;
         assert RegionWorkerFast.rewrite(RegionWorkerFastTest.class.getResourceAsStream("RegionWorkerFastTest.class").readAllBytes(), null) == null;
     }

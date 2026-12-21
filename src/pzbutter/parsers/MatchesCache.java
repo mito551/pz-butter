@@ -22,9 +22,9 @@ public final class MatchesCache {
     private static final ConcurrentHashMap<String, Pattern> patterns = new ConcurrentHashMap<>();
     static final java.util.concurrent.atomic.AtomicInteger compiled = new java.util.concurrent.atomic.AtomicInteger();   // loader threads compile in parallel
 
-    /** s.matches(regex). Public: the rewritten class calls it. */
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("worldGenRegexCache");
 
+    /** s.matches(regex). Public: the rewritten class calls it. */
     public static boolean matches(String s, String regex) {
         Pattern p = patterns.get(regex);
         WORK.increment();

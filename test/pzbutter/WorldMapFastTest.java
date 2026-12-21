@@ -38,6 +38,9 @@ public final class WorldMapFastTest {
         });
         byte[] big = new byte[100_000];
         assert drip.read(big, 0, big.length) == big.length && java.util.Arrays.equals(big, 0, big.length, data, 0, big.length) : "short read across the refill";
+        var sk = new WorldMapFast.Buf(new ByteArrayInputStream(data));
+        sk.read();
+        assert sk.skip(100_000) == 100_000 && sk.read() == (data[100_001] & 0xff) && !sk.markSupported() : "skip goes through this buffer, not around it";
 
         byte[] out = WorldMapFast.rewriteBinary(read(WorldMapFast.BINARY), ClassLoader.getSystemClassLoader());
         assert out != null && count(out, "java/io/BufferedInputStream") == 0 && ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);

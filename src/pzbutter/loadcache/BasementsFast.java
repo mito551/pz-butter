@@ -38,7 +38,7 @@ public final class BasementsFast {
     private static int setSize = -1;
 
     /** Start of addBasementBuildingDefsToMetaGrid: nothing from an earlier call is trusted. */
-    public static void resetContains() { setList = null; pending = null; setSize = -1; set.clear(); }
+    public static synchronized void resetContains() { setList = null; pending = null; setSize = -1; set.clear(); }
 
     /** list.contains(o) for a list that only grows by the appends this call is followed by (BuildingDef has identity equals). */
     public static synchronized boolean contains(ArrayList<?> list, Object o) {

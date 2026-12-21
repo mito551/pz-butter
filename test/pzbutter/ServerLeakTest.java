@@ -59,12 +59,21 @@ public final class ServerLeakTest {
     static final class Worker { final java.util.zip.Deflater compressor = new java.util.zip.Deflater(); }
 
     static void workerExitEndsDeflater() {
-        Worker w = new Worker();
-        ServerLeakFixes.endWorkerDeflater(w);
-        boolean threw = false;
-        try { w.compressor.deflate(new byte[8]); } catch (IllegalStateException e) { threw = true; }   // JDK 25: "Deflater has been closed"
-        assert threw;
-        ServerLeakFixes.endWorkerDeflater(w);   // twice: no throw
+        boolean was = ServerLeakFixes.guard.on;
+        try {
+            Worker w = new Worker();
+            ServerLeakFixes.guard.on = false;
+            ServerLeakFixes.endWorkerDeflater(w);
+            w.compressor.deflate(new byte[8]);      // key off: stock, the deflater is still open
+            ServerLeakFixes.guard.on = true;
+            ServerLeakFixes.endWorkerDeflater(w);
+            boolean threw = false;
+            try { w.compressor.deflate(new byte[8]); } catch (IllegalStateException e) { threw = true; }   // JDK 25: "Deflater has been closed"
+            assert threw;
+            int fails = ServerLeakFixes.guard.failures();
+            ServerLeakFixes.endWorkerDeflater(w);   // twice: no throw
+            assert ServerLeakFixes.guard.failures() == fails : "a second end() is not a failure";
+        } finally { ServerLeakFixes.guard.on = was; }
     }
 
     static void sendLargeAreaRewriteRemovesGlobalPoolClear() throws Exception {

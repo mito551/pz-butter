@@ -34,7 +34,7 @@ public final class WorldMapFast {
     static final String BINARY = "zombie/worldMap/WorldMapBinary", PYRAMID = "zombie/worldMap/FileTask_LoadImagePyramidTexture";
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(shared::clear); }
+    public static void init() { guard.arm(); WorldExitCleanup.register(() -> { synchronized (WorldMapFast.class) { shared.clear(); } }); }   // intern holds the same lock
 
     // ---- (1) interning ----
     private static final WeakHashMap<Object, HashMap<Map<String, String>, WorldMapProperties>> shared = new WeakHashMap<>();
@@ -111,6 +111,20 @@ public final class WorldMapFast {
         }
 
         @Override public int available() throws IOException { return lim - pos + src.available(); }
+
+        /** The parent's skip, mark and reset work on its own (unused) buffer and would bypass this one. */
+        @Override public long skip(long n) throws IOException {
+            if (n <= 0) return 0;
+            int inBuf = (int) Math.min(n, lim - pos);
+            pos += inBuf;
+            return inBuf < n ? inBuf + src.skip(n - inBuf) : inBuf;
+        }
+
+        @Override public boolean markSupported() { return false; }
+
+        @Override public void mark(int readLimit) { }
+
+        @Override public void reset() throws IOException { throw new IOException("mark/reset not supported"); }
 
         @Override public void close() throws IOException { src.close(); }
     }

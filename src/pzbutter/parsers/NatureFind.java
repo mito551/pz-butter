@@ -22,9 +22,9 @@ public final class NatureFind {
 
     static final String CLS = "zombie/erosion/categories/NatureGeneric";
 
-    /** The first object whose getEntry(name) is not null, or null. */
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("natureFindFast");
 
+    /** The first object whose getEntry(name) is not null, or null. */
     public static ErosionObj find(List<ErosionObj> objs, String name) {
         WORK.increment();
         for (int i = 0, n = objs.size(); i < n; i++) {

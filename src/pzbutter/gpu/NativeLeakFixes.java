@@ -69,7 +69,7 @@ public final class NativeLeakFixes {
         SHADER = Game.field(zombie.core.rendering.ShaderPropertyBlock.class, "shader", zombie.core.skinnedmodel.shader.Shader.class);
         DATA = Game.field(zombie.core.rendering.ShaderPropertyBlock.class, "data", ByteBuffer.class);
         PARAMS = Game.field(zombie.core.rendering.ShaderPropertyBlock.class, "parameters", HashMap.class);
-        if (SHADER == null || DATA == null || PARAMS == null || Game.field(zombie.core.rendering.ShaderBuffer.class, "data", ByteBuffer.class) == null) return;
+        if (SHADER == null || DATA == null || PARAMS == null) return;
         guard.arm();
     }
 

@@ -63,7 +63,6 @@ final class UnitTest {
         Guard.ALL.remove(a); Guard.ALL.remove(b);
     }
 
-    /** mipmapArrays crashed the game, their unit being on does not turn them on; overrides still can (inputLatch now defaults on, defaultsRev 10). */
     /** A hidden role=param key cannot be switched on from the file: its line and its overrides token are dropped on load (-Dpzbutter.devOn=key is the dev route). */
     private static void hiddenParamIsFileProof() {
         Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\nluaZombieLod=true\n"));
@@ -75,13 +74,16 @@ final class UnitTest {
 
     /** Every key of the 42.23 audit waves is off on a fresh file until an in-game A/B run measures it (index plan rule 7). */
     private static void auditKeysStartOff() {
+        String[] keys = {"processItemsFast", "metaGridBounds", "basementsFast", "missingFileFast", "fontReuse", "worldMapFast", "translatorFast", "xmlShareFast",
+                "pathSlashNoRegex", "scriptHeaderFast", "natureFindFast", "cutawayNoRegex", "regionWorkerFast", "worldGenRegexCache", "lightCheckFast", "visPolyOrphan", "fboPoolTrimFix", "sqliteWal"};
         Settings.load(SelfTest.write("enabled=true\n"));
-        for (String k : new String[] {"processItemsFast", "metaGridBounds", "basementsFast", "missingFileFast", "fontReuse", "worldMapFast", "translatorFast", "xmlShareFast",
-                "pathSlashNoRegex", "scriptHeaderFast", "natureFindFast", "cutawayNoRegex", "regionWorkerFast", "worldGenRegexCache", "lightCheckFast", "visPolyOrphan", "fboPoolTrimFix", "sqliteWal"})
-            assert !Settings.flag(k) : k + " must start off";
+        for (String k : keys) assert !Settings.flag(k) : k + " must start off";
+        Settings.load(SelfTest.write("enabled=true\noverrides=+" + String.join(" +", keys) + "\n"));
+        for (String k : keys) assert Settings.flag(k) : k + " must still switch on from the file (an A/B arm needs it)";
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 
+    /** mipmapArrays crashed the game: its unit being on does not turn it on; an override still can (inputLatch left this list: on by default since defaultsRev 10). */
     private static void crashersStayOff() {
         Settings.load(SelfTest.write("enabled=true\n"));
         assert !Settings.flag("mipmapArrays") && Settings.flag("uniformCache") : "mipmapArrays is off by default while its unit is on";

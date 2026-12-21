@@ -11,12 +11,20 @@ public final class XmlShareTest {
     static void run() throws Exception {
         XmlShare.guard.on = true;
         var a = XmlShare.context(new Class<?>[] {Thing.class});
-        int made = XmlShare.created;
+        int made = XmlShare.created.get();
         for (int i = 0; i < 100; i++) assert XmlShare.context(new Class<?>[] {Thing.class}) == a;
-        assert XmlShare.created == made : "one context for 100 asks";
+        assert XmlShare.created.get() == made : "one context for 100 asks";
         assert XmlShare.context(new Class<?>[] {Thing.class, String.class}) != a;   // several classes: stock
         XmlShare.guard.on = false;
         assert XmlShare.context(new Class<?>[] {Thing.class}) != a;                // guard off: stock
+        org.xml.sax.XMLReader r = javax.xml.parsers.SAXParserFactory.newInstance().newSAXParser().getXMLReader();
+        XmlShare.keep(r);                                                          // key off: not kept
+        XmlShare.guard.on = true;
+        assert XmlShare.reader() == null : "a reader handed over with the key off is not kept";
+        XmlShare.keep(r);
+        assert XmlShare.reader() == r : "this thread's reader is kept";
+        XmlShare.guard.on = false;
+        assert XmlShare.reader() == null : "guard off: the game builds its reader";
 
         for (String cls : XmlShare.CLASSES) {
             byte[] out = XmlShare.rewrite(read(cls), ClassLoader.getSystemClassLoader(), cls);

@@ -26,6 +26,17 @@ public final class RenderPoolFixesTest {
         Object[] arr = {new Object(), null, new Object()};
         RenderPoolFixes.releaseAll(arr, o -> released[0]++);
         assert released[0] == 2;
+        boolean was = RenderPoolFixes.guard.on;
+        try { corpseTransforms(); } finally { RenderPoolFixes.guard.on = was; }
+    }
+
+    static void corpseTransforms() {
+        RenderPoolFixes.guard.on = false;   // key off: the hook leaves the params as stock does
+        Body off = new Body();
+        off.diedBoneTransforms = new Object[] {new Object()};
+        RenderPoolFixes.releaseTempBodyParams(off);
+        assert off.diedBoneTransforms != null : "guard off: stock";
+        RenderPoolFixes.guard.on = true;
         Body b = new Body();
         RenderPoolFixes.releaseTempBodyParams(null);
         RenderPoolFixes.releaseTempBodyParams(b);   // no transforms: nothing to do

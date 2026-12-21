@@ -23,9 +23,9 @@ public final class ScriptTokenHeader {
         "zombie/scripting/objects/ScriptModule", "zombie/scripting/objects/UniqueRecipe", "zombie/scripting/objects/Fixing", "zombie/scripting/objects/EvolvedRecipe"};
     static final String PATTERN = "[{}]";
 
-    /** Exactly s.split("[{}]"): pieces between braces, trailing empty pieces dropped, the whole string when it has no brace. */
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("scriptHeaderFast");
 
+    /** Exactly s.split("[{}]"): pieces between braces, trailing empty pieces dropped, the whole string when it has no brace. */
     public static String[] braceSplit(String s) {
         WORK.increment();
         int n = s.length(), first = -1;
@@ -50,10 +50,20 @@ public final class ScriptTokenHeader {
             && i.type().equalsString("(Ljava/lang/String;)[Ljava/lang/String;");
     }
 
+    /** How many "[{}]" constants are followed at once by String.split: exactly the places the transform swaps. */
+    static int pairs(ClassModel m) {
+        int n = 0;
+        for (var mm : m.methods()) if (mm.code().isPresent()) {
+            CodeElement prev = null;
+            for (CodeElement e : mm.code().get().elementList()) { if (prev != null && isPattern(prev) && isSplit(e)) n++; prev = e; }
+        }
+        return n;
+    }
+
     /** Null when the class has no split("[{}]") call (changed game, or already rewritten). */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || Rewrites.count(m, ScriptTokenHeader::isPattern) == 0) return null;
+        if (m == null || pairs(m) == 0) return null;
         ClassDesc me = ClassDesc.of("pzbutter.ScriptTokenHeader");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_String.arrayType(), ConstantDescs.CD_String);
         return Rewrites.apply(m, loader, null, new CodeTransform() {

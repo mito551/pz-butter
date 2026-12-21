@@ -41,13 +41,13 @@ public final class WorldExitCleanup {
 
     public static void init() { guard.arm(); }
 
-    /** Other caches add their clear here; it runs on every world exit, in registration order, one throwing hook never stops the rest. */
+    /** Other caches add their clear here; it runs on every world exit (also with this key off), in registration order, one throwing hook never stops the rest. */
     public static void register(Runnable onWorldExit) { if (onWorldExit != null) hooks.add(onWorldExit); }
 
-    /** IngameState.exit, after the game's own: public (advice inlines it). */
+    /** IngameState.exit, after the game's own: public (advice inlines it). The game's statics only with the key on; the hooks (other features' own state) always. */
     @Guarded("guard")
     public static void onWorldExit() {
-        for (Target t : TARGETS) clear(t);
+        if (guard.on) for (Target t : TARGETS) clear(t);
         for (Runnable r : hooks) { try { r.run(); } catch (Throwable x) { Log.say("worldExitCleanupFix: hook " + x); } }
     }
 
