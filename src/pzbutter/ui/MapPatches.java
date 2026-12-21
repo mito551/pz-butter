@@ -228,11 +228,12 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisited", methodName = "updateTextureData")
-    @Uses({"ui"})
+    @Uses({"ui", "mapVisitedPartial"})
     public static class Visited {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) ByteBuffer buf, @Patch.Argument(1) int width,
                                     @Patch.Local("v") Object v) {
+            MapVisitedUpload.record(self);   // before fillVisited clears the changed rectangle
             v = fillVisited(self, buf, width);
             return v != null;
         }

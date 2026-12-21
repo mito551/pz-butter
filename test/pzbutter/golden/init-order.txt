@@ -208,3 +208,4 @@ StatIdleGate
 VehicleParkedSync
 MpStreamWake
 PlayerSaveBuf
+MapVisitedUpload

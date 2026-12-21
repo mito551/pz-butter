@@ -24,10 +24,10 @@ public final class Work {
         return ALL.computeIfAbsent(key, k -> new LongAdder());
     }
 
-    /** The line, or null when nothing fired. */
+    /** The line, or null when no counter exists. A registered counter that never fired prints as 0: "never ran" and "not loaded" differ. */
     static String line() {
         StringBuilder b = new StringBuilder();
-        for (var e : new TreeMap<>(ALL).entrySet()) if (e.getValue().sum() != 0) b.append(' ').append(e.getKey()).append('=').append(e.getValue().sum());
+        for (var e : new TreeMap<>(ALL).entrySet()) b.append(' ').append(e.getKey()).append('=').append(e.getValue().sum());
         return b.length() == 0 ? null : "work:" + b;
     }
 

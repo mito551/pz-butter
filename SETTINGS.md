@@ -468,6 +468,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `uiRetainedMods` | speedup | `true` | its unit | windows from mods are reused too (false: only the game's own windows). With modProfile=custom. |
 | `uiRetainExclude` | speedup | `ObjectTooltip,ISToolTip,ISToolTipInv` | fixed | windows that are always drawn live (Java class name or Lua Type), comma separated. |
 | `queryCache` | speedup | `true` | its unit | the texture-compression capability question is answered once instead of one blocking render-thread trip per ask (the options screen asks several times per open), and an unchanged display-mode request is skipped the same way. |
+| `mapVisitedPartial` | speedup | `false` | overrides | when new parts of the map are uncovered, only the changed rows of the map's fog texture are uploaded to the graphics card instead of the whole texture. |
 | `uiTickStagger` | speedup | `true` | its unit | each window runs its 10-per-second Lua update in its own slot instead of all in one frame. |
 | `uiLuaFast` | speedup | `true` | its unit | the inventory item list skips its second drawing pass when nothing is dragged. |
 | `textWidthCache` | speedup | `true` | its unit | measured text widths are kept (context menus re-measure every option on every opening). |
