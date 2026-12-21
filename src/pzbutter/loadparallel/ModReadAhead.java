@@ -22,6 +22,9 @@ public final class ModReadAhead {
 
     public static final Guard guard = new Guard("modReadAhead");
 
+    /** Mod roots handed to the warm pass: proof that the searchFolders advice runs beside another mod's patch of the same method. */
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("modReadAhead");
+
     @Guarded("guard")
     static void init() {
         guard.arm();
@@ -45,6 +48,7 @@ public final class ModReadAhead {
         try {
             if (budget.get() >= BUDGET) return;
             if (!warmed.add(dir.getPath())) return;
+            WORK.increment();
             Consumer<Thread> custom = LAUNCH;
             if (custom != null) {
                 Thread t = Threads.daemon(() -> warmDir(dir), "pzbutter-modReadAhead");
