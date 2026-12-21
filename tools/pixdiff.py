@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Pixel gate for render features: python3 tools/pixdiff.py A.png B.png [--threshold 8].
+"""Pixel gate for render features: python3 tools/pixdiff.py A.png B.png [--threshold 8] [--crop x,y,w,h] [--exclude x,y,w,h]... [--grid CxR].
+--crop compares only that rectangle; --exclude (repeatable) leaves rectangles out (a clock, the HUD, a moving corner); --grid 8x4 also prints
+the share of pixels over the threshold per tile, so a region that moves between two stock shots shows up as one hot tile.
 Prints the share of pixels whose largest channel difference exceeds the threshold, the mean absolute error per channel (0..255)
 and the largest difference. Exit 0 always; the caller compares against the stock-vs-stock noise floor. PNG only, 8-bit RGB/RGBA/gray
 without interlace, stdlib only (zlib)."""
@@ -42,29 +44,58 @@ def read_png(path):
     return w, h, ch, rows
 
 
+def rect(v):
+    x, y, w, h = (int(t) for t in v.split(","))
+    return x, y, w, h
+
+
 def main(argv):
-    thr = 8
-    if "--threshold" in argv:
-        i = argv.index("--threshold"); thr = int(argv[i + 1]); del argv[i:i + 2]
+    thr, crop, excl, grid = 8, None, [], None
+    argv = list(argv)
+    while True:
+        for flag in ("--threshold", "--crop", "--exclude", "--grid"):
+            if flag in argv:
+                i = argv.index(flag); v = argv[i + 1]; del argv[i:i + 2]
+                if flag == "--threshold": thr = int(v)
+                elif flag == "--crop": crop = rect(v)
+                elif flag == "--exclude": excl.append(rect(v))
+                else: grid = tuple(int(t) for t in v.lower().split("x"))
+                break
+        else:
+            break
     if len(argv) != 3:
         raise SystemExit(__doc__)
     w1, h1, c1, r1 = read_png(argv[1]); w2, h2, c2, r2 = read_png(argv[2])
     if (w1, h1, c1) != (w2, h2, c2):
         raise SystemExit(f"size differs: {w1}x{h1}x{c1} vs {w2}x{h2}x{c2}")
+    cx, cy, cw, ch = crop if crop else (0, 0, w1, h1)
     over = tot = mx = 0
     s = 0
     n = min(c1, 3)
-    for y in range(h1):
+    gc, gr = grid if grid else (1, 1)
+    tile_over = [[0] * gc for _ in range(gr)]
+    tile_tot = [[0] * gc for _ in range(gr)]
+    for y in range(max(0, cy), min(h1, cy + ch)):
         a, b = r1[y], r2[y]
-        for x in range(w1):
+        ex = [e for e in excl if e[1] <= y < e[1] + e[3]]
+        for x in range(max(0, cx), min(w1, cx + cw)):
+            if any(e[0] <= x < e[0] + e[2] for e in ex): continue
             m = 0
             for k in range(n):
                 d = abs(a[x * c1 + k] - b[x * c1 + k]); s += d
                 if d > m: m = d
             tot += 1
-            if m > thr: over += 1
+            ty, tx = min(gr - 1, y * gr // h1), min(gc - 1, x * gc // w1)
+            tile_tot[ty][tx] += 1
+            if m > thr: over += 1; tile_over[ty][tx] += 1
             if m > mx: mx = m
-    print(f"pixels over {thr}: {100.0 * over / tot:.3f} %  mean abs error {s / (tot * n):.3f}  max diff {mx}  ({w1}x{h1})")
+    if tot == 0:
+        raise SystemExit("nothing left to compare")
+    print(f"pixels over {thr}: {100.0 * over / tot:.3f} %  mean abs error {s / (tot * n):.3f}  max diff {mx}  ({w1}x{h1}, {tot} compared)")
+    if grid:
+        print(f"share over per tile ({gc}x{gr}), %:")
+        for row_o, row_t in zip(tile_over, tile_tot):
+            print("  " + " ".join(f"{100.0 * o / t:6.2f}" if t else "   -  " for o, t in zip(row_o, row_t)))
 
 
 if __name__ == "__main__":
