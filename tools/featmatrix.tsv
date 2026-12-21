@@ -326,3 +326,20 @@ mod:PZButter_ThisIsYourLife	mod			mod optimization	GAP:new patch, one q1217 run 
 fastRejoin	perf	fastRejoin=true		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	C-353: MP only, auto-continue a rejoin after the join text; needs the MP rig (P-043)	bootscreens
 vehicleRemoteMode	perf	vehicleRemoteMode=smooth vehicleRemoteSmooth=true	vehicleRemoteSmooth	multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	C-364: preset of the remote-vehicle smoothing (realtime/balanced/smooth); needs the MP rig (P-043)	server
 serverDisconnectLeakFix	perf	serverDisconnectLeakFix=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+mpZombieParseFast	perf	mpZombieParseFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+serverTickFast	perf	serverTickFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+metaEntitySaveSec	perf	metaEntitySaveSec=15		server	S12	bare	Sandbox/pzb-test-bare	none		server
+emptyActionTick	perf	emptyActionTick=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+chunkChecksumFast	perf	chunkChecksumFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+bloodRelevanceCull	perf	bloodRelevanceCull=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+statIdleGate	perf	statIdleGate=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+vehicleParkedSyncSec	perf	vehicleParkedSyncSec=15		server	S12	bare	Sandbox/pzb-test-bare	none		server
+mpStreamWakeFast	perf	mpStreamWakeFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		streaming
+mpZeroDebugPing	perf	mpZeroDebugPing=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+playerSaveBuf	perf	playerSaveBuf=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+downloadDeflateFast	perf	downloadDeflateFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+mapVisitedPartial	perf	mapVisitedPartial=true		ui	S6	bare	Sandbox/pzb-test-bare	none		ui
+glRestoreBatch	perf	glRestoreBatch=true		render	S3,S4	bare	Sandbox/pzb-test-bare	none	pixel gate	gpu
+blendAttribCache	perf	blendAttribCache=true		render	S3,S4	bare	Sandbox/pzb-test-bare	none		gpu
+enumValuesCache	perf	enumValuesCache=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+whitelistIndex	perf	whitelistIndex=true		server	S12	bare	Sandbox/pzb-test-bare	none		server

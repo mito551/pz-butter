@@ -215,13 +215,16 @@ public final class ArchTest {
         check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
         check(Keys.keysOn(Keys.Where.SERVER).equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
-            "serverPathfinding", "serverSqliteAsyncSave", "serverDisconnectLeakFix")), "Side SERVER");
+            "serverPathfinding", "serverSqliteAsyncSave", "serverDisconnectLeakFix",
+            "serverTickFast", "metaEntitySaveSec", "chunkChecksumFast", "bloodRelevanceCull", "statIdleGate", "playerSaveBuf", "downloadDeflateFast",
+            "enumValuesCache", "whitelistIndex")), "Side SERVER");
         java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
         for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) bothExpected.add(u.key());
         bothExpected.addAll(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
             "modWatchAsync", "modDamnlib", "modSizeMatter", "modViewpointAtmospherics", "modVFE", "modProjectFullHD", "modRepairableWindows", "handlerCensus", "patchTable", "squareDefer",
             "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
             "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
+        bothExpected.addAll(java.util.Set.of("mpZombieParseFast", "emptyActionTick", "vehicleParkedSyncSec"));
         check(Keys.keysOn(Keys.Where.BOTH).equals(bothExpected), "Side BOTH");
     }
 
@@ -290,6 +293,7 @@ public final class ArchTest {
         "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: DevPatches.ShaderLink + ShaderBinaryPatches.Link (one)",
         "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)",
         // the horde crowd's blood pack can replace renderOneLevel_Blood (it is folded into BloodBake); the run-count layer probe only observes
+        "patches: overlap zombie.core.skinnedmodel.model.ModelSlotRenderData.performRenderCharacter: GlRestoreBatch.Character + HordeAnimPatches.Character (one)",
         "patches: overlap zombie.iso.fboRenderChunk.FBORenderCell.renderOneLevel_Blood: ChunkPatches.BloodBake + DevPatches.LayerBlood (one)");
 
     static void patchTableOverlaps() {

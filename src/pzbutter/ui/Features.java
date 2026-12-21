@@ -216,7 +216,21 @@ row("JvmJson", JvmJson::init),
         row("FontReuse", FontReuse::init),
         row("LightCheckFast", LightCheckFast::init),
         row("MissingFileFast", MissingFileFast::init),
-        row("VisPolyOrphan", VisPolyOrphan::init));
+        row("VisPolyOrphan", VisPolyOrphan::init),
+        row("ZombieParseFast", ZombieParseFast::init),
+        row("ServerTickFast", ServerTickFast::init),
+        row("EmptyTick", EmptyTick::init),
+        row("ChunkCrcFast", ChunkCrcFast::init),
+        row("BloodCull", BloodCull::init),
+        row("StatIdleGate", StatIdleGate::init),
+        row("VehicleParkedSync", VehicleParkedSync::init),
+        row("MpStreamWake", MpStreamWake::init),
+        row("PlayerSaveBuf", PlayerSaveBuf::init),
+        row("MapVisitedUpload", MapVisitedUpload::init),
+        row("GlRestoreBatch", GlRestoreBatch::init),
+        row("BlendAttribCache", BlendAttribCache::init),
+        row("WhitelistIndex", WhitelistIndex::init),
+        row("EnumValuesCache", EnumValuesCache::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {

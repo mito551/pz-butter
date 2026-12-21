@@ -30,7 +30,7 @@ public final class LightCheckFastTest {
         assert LightCheckFast.rewrite(out, ClassLoader.getSystemClassLoader()) == null : "second pass finds no Stack.contains";
         LightCheckFast.guard.on = true;
         LightCheckFast.has(s, all[1]);
-        assert Work.line() != null && Work.line().contains("lightCheckFast="): Work.line();   // the exit line reports the work
+        assert Work.line() != null && java.util.regex.Pattern.compile("lightCheckFast=[1-9]").matcher(Work.line()).find() : Work.line();   // the exit line reports the work (a counter that never fired prints 0)
         LightCheckFast.guard.on = false;
         System.out.println("LightCheckFastTest ok");
     }

@@ -199,3 +199,17 @@ FontReuse
 LightCheckFast
 MissingFileFast
 VisPolyOrphan
+ZombieParseFast
+ServerTickFast
+EmptyTick
+ChunkCrcFast
+BloodCull
+StatIdleGate
+VehicleParkedSync
+MpStreamWake
+PlayerSaveBuf
+MapVisitedUpload
+GlRestoreBatch
+BlendAttribCache
+WhitelistIndex
+EnumValuesCache

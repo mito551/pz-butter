@@ -41,7 +41,7 @@ final class Rewrites {
         }
 
         boolean enabled() {
-            if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
+            if (cls.equals(BootRewrites.GS)) return Settings.enabled && Settings.bool(Settings.raw(key), false);   // the rule's own key, raw, read as Settings.flag reads a value (luaPrecompile for the Lua rewrite); GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
             if (LuajitCoord.skips(cls)) return false;   // H3: pz-luajit swapped this class
             if ("fileInflight".equals(key))
                 return Settings.enabled && (Settings.flag("bootPump")
@@ -72,6 +72,16 @@ final class Rewrites {
         for (String c : RegexSwap.PATH_CLASSES) ALL.add(new R("pathSlashNoRegex", c, false, (b, l) -> RegexSwap.rewrite(b, l, c)));
         ALL.add(new R("worldMapFast", WorldMapFast.BINARY, false, WorldMapFast::rewriteBinary));
         ALL.add(new R("worldMapFast", WorldMapFast.PYRAMID, false, WorldMapFast::rewritePyramid));
+        ALL.add(new R("downloadDeflateFast", DownloadDeflate.CLS, false, DownloadDeflate::rewrite));
+        for (String c : new String[] {EnumValuesCache.ANTI, EnumValuesCache.SERVER}) ALL.add(new R("enumValuesCache", c, false, (b, l) -> EnumValuesCache.rewrite(b, l, c)));
+        ALL.add(new R("playerSaveBuf", PlayerSaveBuf.CLS, false, PlayerSaveBuf::rewrite));
+        ALL.add(new R("mpZeroDebugPing", ZeroDebugPing.CLS, false, ZeroDebugPing::rewrite));
+        ALL.add(new R("mpStreamWakeFast", MpStreamWake.CLS, false, MpStreamWake::rewrite));
+        ALL.add(new R("vehicleParkedSyncSec", VehicleParkedSync.CLS, false, VehicleParkedSync::rewrite));
+        ALL.add(new R("bloodRelevanceCull", BloodCull.CLS, false, BloodCull::rewrite));
+        ALL.add(new R("serverTickFast", ServerTickFast.MAP, false, (b, l) -> ServerTickFast.rewriteContains(b, l)));
+        ALL.add(new R("metaEntitySaveSec", ServerTickFast.MAP, false, (b, l) -> ServerTickFast.rewriteSave(b, l)));
+        for (String c : ZombieParseFast.CLASSES) ALL.add(new R("mpZombieParseFast", c, false, (b, l) -> ZombieParseFast.rewrite(b, l, c)));
         for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
         for (String c : SqliteWal.CLASSES) ALL.add(new R("sqliteWal", c, false, (b, l) -> SqliteWal.rewrite(b, l, c)));
         ALL.add(new R("lightCheckFast", "zombie/iso/LightingJNI", false, LightCheckFast::rewrite));

@@ -182,6 +182,23 @@ xmlShareFast BOOT SPEEDUP unit=parsers role=option
 translatorFast BOOT SPEEDUP unit=parsers role=option
 worldMapFast BOOT SPEEDUP unit=parsers role=option
 worldGenRegexCache WORLD SPEEDUP unit=parsers role=option
+mpZombieParseFast SERVER SPEEDUP unit=server role=option
+serverTickFast SERVER SPEEDUP unit=server role=option
+emptyActionTick SERVER SPEEDUP unit=server role=option
+chunkChecksumFast SERVER SPEEDUP unit=server role=option
+bloodRelevanceCull SERVER TRADEOFF unit=server role=option
+statIdleGate SERVER TRADEOFF unit=server role=option
+vehicleParkedSyncSec SERVER TRADEOFF 0 60 stock=0 unit=server role=option
+mpStreamWakeFast WORLD SPEEDUP unit=streaming role=option
+mpZeroDebugPing SERVER TRADEOFF unit=server role=option
+playerSaveBuf SERVER SPEEDUP unit=server role=option
+mapVisitedPartial UI SPEEDUP unit=ui role=option
+blendAttribCache ENTITIES SPEEDUP unit=gpu role=option
+enumValuesCache SERVER SPEEDUP unit=server role=option
+whitelistIndex SERVER SPEEDUP unit=server role=option
+glRestoreBatch ENTITIES SPEEDUP unit=gpu role=option
+downloadDeflateFast SERVER TRADEOFF unit=server role=option
+metaEntitySaveSec SERVER TRADEOFF 0 60 stock=0 unit=server role=option
 fontReuse BOOT SPEEDUP unit=loadcache role=option
 missingFileFast BOOT SPEEDUP unit=loadcache role=option
 sqliteWal WORLD TRADEOFF unit=streaming role=option
@@ -941,6 +958,23 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("lightCheckFast", FLAG, "false", CLIENT, false, "lightCheckFast: the lighting update checks every light the lighting library knows against the list of lamp posts with a locked list scan each, which is slow in towns with many lights; the list is looked up through an identity set instead, with the same result.");
         r.key("missingFileFast", FLAG, "false", CLIENT, false, "missingFileFast: the boot reads optional files (fileGuidTable.xml, clothing decals, hair, beard and voice styles) once per mod and most mods have none, so hundreds of file-not-found errors were thrown and dropped; a missing file now raises the same error without the stack trace.");
         r.key("fontReuse", FLAG, "false", CLIENT, false, "fontReuse: the game loads all its fonts a second time after the mods are loaded; that second load is skipped when the language, the font options and the font files (including any a mod adds or replaces) are the same as in the first, so the fonts load once.");
+        r.key("mpZombieParseFast", FLAG, "false", BOTH, false, "mpZombieParseFast: a multiplayer server and client no longer search the whole zombie list for every zombie of every packet: a zombie remembers where it sits in the list, and the real search runs only when that is stale. Same answers as stock.");
+        r.key("serverTickFast", FLAG, "false", SERVER, false, "serverTickFast (server): the server's list of cells near players is asked 'is this cell in it' without walking the list: a cell remembers where it sits and the real search runs only when that is stale. Same answers as stock.");
+        r.key("emptyActionTick", FLAG, "false", BOTH, false, "emptyActionTick: the per-tick update of player actions and transactions is skipped while none is queued, instead of building empty lists and streams every tick. The same result, less garbage.");
+        r.key("chunkChecksumFast", FLAG, "false", SERVER, false, "chunkChecksumFast (server): the checksum of a chunk file that a joining player is sent is read in 64 KB pieces instead of 1 KB, so the server makes a sixty-fourth of the read calls. The same checksum.");
+        r.key("bloodRelevanceCull", FLAG, "false", SERVER, false, "bloodRelevanceCull (server): a blood splatter is sent only to players whose view covers the spot, not to every player on the server. A player far away does not see a splatter they could not see anyway.");
+        r.key("statIdleGate", FLAG, "false", SERVER, false, "statIdleGate (server): while Prometheus is off and no admin has asked for statistics, the server gathers its network statistics every 30 seconds instead of every second. The statistics console command then shows values up to 30 seconds old.");
+        r.key("vehicleParkedSyncSec", NUM, "0", BOTH, false, "vehicleParkedSyncSec: seconds between passenger updates of an empty, unchanged parked vehicle, on a server and on its clients; 0 is stock (every vehicle every second). A vehicle with somebody in it, or whose occupants just changed, still updates every second, so entering and leaving a car is not delayed.");
+        r.key("mpStreamWakeFast", FLAG, "false", CLIENT, false, "mpStreamWakeFast: on a multiplayer client, chunk data that arrives from the server wakes the world streamer thread at once instead of waiting out its 20-140 ms sleep, and a received chunk is inflated through a 32 KB buffer instead of 1 KB.");
+        r.key("mpZeroDebugPing", FLAG, "false", CLIENT, false, "mpZeroDebugPing: a multiplayer client no longer holds each received packet for 5 ms before processing it, so server answers (item moves, vehicle and zombie updates) show up a few milliseconds earlier. Packets are still handled in the order they arrived.");
+        r.key("playerSaveBuf", FLAG, "false", SERVER, false, "playerSaveBuf (server): a player save starts with a buffer as large as the biggest save seen so far instead of 32 KB, so a heavily geared player is serialized once instead of up to eight times. The saved bytes are identical.");
+        r.key("downloadDeflateFast", FLAG, "false", SERVER, false, "downloadDeflateFast (server): map chunks sent to players are compressed at the fastest zlib level instead of the default one: less server CPU per chunk, somewhat more network traffic. Players receive the same data.");
+        r.key("mapVisitedPartial", FLAG, "false", CLIENT, false, "mapVisitedPartial: when new parts of the map are uncovered, only the changed rows of the map's fog texture are uploaded to the graphics card instead of the whole texture.");
+        r.key("glRestoreBatch", FLAG, "false", CLIENT, false, "glRestoreBatch: while a character is drawn, the graphics state is restored once at the end instead of after every piece of clothing and every attachment.");
+        r.key("blendAttribCache", FLAG, "false", CLIENT, false, "blendAttribCache: the two bone attribute positions of a model's vertex format are remembered instead of searched after every skinned draw.");
+        r.key("enumValuesCache", FLAG, "false", SERVER, false, "enumValuesCache (server): two lists the server copied for every connection and every pair of players each tick are kept and reused.");
+        r.key("whitelistIndex", FLAG, "false", SERVER, false, "whitelistIndex (server): adds a database index so a login looks up the player's name without reading the whole whitelist. The index stays in the server's database.");
+        r.key("metaEntitySaveSec", NUM, "0", SERVER, false, "metaEntitySaveSec (server): seconds between saves of the entity data file while chunks are being written; 0 is stock (once a second, on the game thread). A longer wait means fewer hitches on a busy server and up to that many seconds of entity changes lost in a crash; world saves and shutdown still save at once.");
         r.key("worldGenRegexCache", FLAG, "false", CLIENT, false, "worldGenRegexCache: generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed.");
         r.key("worldMapFast", FLAG, "false", CLIENT, false, "worldMapFast: loading the world map file looks up each feature's shared properties in a hash map instead of comparing against every distinct set, reads the map file through an unlocked buffer, and buffers the map image files; the same map is loaded.");
         r.key("translatorFast", FLAG, "false", CLIENT, false, "translatorFast: loading the translation files skips the disk lookup for every mod that has no folder for the language, and skips the text-pattern pass over every translation line that has no percent sign; same text is shown, boot is a little shorter.");

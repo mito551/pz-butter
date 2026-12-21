@@ -216,7 +216,10 @@ public final class ModScanPatches {
     @Uses({"loadParallel"})
     public static class ModScan {
         @Patch.OnEnter
-        public static void enter() { ModScanPatches.loadModEnter(); }
+        public static void enter(@Patch.This Object self, @Patch.Argument(0) String modId) {
+            ModScanPatches.loadModEnter();
+            ModReadAhead.warmMod(self, modId);   // not only from searchFolders: another mod's skipping patch there swallows ours
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class)
         public static void exit() { ModScanPatches.loadModExit(); }
