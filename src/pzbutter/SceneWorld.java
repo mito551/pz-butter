@@ -109,6 +109,10 @@ public interface SceneWorld {
         @Override public void teleport(int x, int y, int z) {
             zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
             if (p == null) return;
+            try {   // a player teleported into a car cannot walk: step out first
+                var v = p.getVehicle();
+                if (v != null) { v.exit(p); p.setVehicle(null); Log.say("devScene: left vehicle " + v + " before the teleport"); }
+            } catch (Throwable t) { Log.say("devScene: leaving the vehicle failed " + t); }
             p.setX(x + 0.5f); p.setY(y + 0.5f); p.setZ(z);
             p.setLastX(x + 0.5f); p.setLastY(y + 0.5f); p.setLastZ(z);
             p.setCurrentSquareFromPosition(x + 0.5f, y + 0.5f, z);
