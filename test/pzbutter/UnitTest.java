@@ -13,6 +13,7 @@ final class UnitTest {
             everyKeyHasUnitOrRole();
             componentsWorkWithUnitsOff();
             crashersStayOff();
+            hiddenParamIsFileProof();
         } finally {
             Settings.legacyLines = true;
             Side.forTest(false, false);
@@ -62,6 +63,15 @@ final class UnitTest {
     }
 
     /** mipmapArrays crashed the game, inputLatch is unmeasured (D-008): their unit being on does not turn them on; overrides still can. */
+    /** A hidden role=param key cannot be switched on from the file: its line and its overrides token are dropped on load (-Dpzbutter.devOn=key is the dev route). */
+    private static void hiddenParamIsFileProof() {
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\nluaZombieLod=true\n"));
+        assert !Settings.flag("luaZombieLod") : "a param's own line is dropped";
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\noverrides=+luaZombieLod\n"));
+        assert !Settings.flag("luaZombieLod") : "a param's overrides token is dropped";
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
     private static void crashersStayOff() {
         Settings.load(SelfTest.write("enabled=true\n"));
         assert !Settings.flag("mipmapArrays") && Settings.flag("uniformCache") : "mipmapArrays is off by default while its unit is on";

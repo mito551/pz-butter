@@ -288,6 +288,10 @@ public final class Settings {
     /** DevToggle: the keys that read as off from now on (empty set = none); the memo is dropped so every read sees it. */
     static void liveOff(java.util.Set<String> keys) { liveOff = keys; clearMemo(); }
 
+    /** Dev runs only: -Dpzbutter.devOn=key1,key2 switches single flags on, parts and params included (their file lines are dropped on load, so props cannot). A closed gate still wins. */
+    private static final java.util.Set<String> DEV_ON =
+        java.util.Set.of(System.getProperty("pzbutter.devOn", "").split(","));
+
     /** Watched diagnosis only (C-200): -Dpzbutter.devAllowUnsafe=key lifts one KNOWN_UNSAFE key for that launch; never set by a profile or the options page. */
     private static final java.util.Set<String> DEV_ALLOW_UNSAFE =
         java.util.Set.of(System.getProperty("pzbutter.devAllowUnsafe", "").split(","));
@@ -336,6 +340,7 @@ public final class Settings {
         Gate g = gate(key, k);
         if (g == Gate.OFF) return false;
         if (g == Gate.STOCK) return k != null && k.stockOn();
+        if (DEV_ON.contains(key)) return true;
         if (k != null && !legacyLines) {   // Plan 39: a part answers like its unit, a fix is always on; the file's line for either is ignored
             if (k.role() == Keys.Role.PART) return flag(k.unit().key());
             if (k.role() == Keys.Role.FIX) return true;

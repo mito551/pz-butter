@@ -159,15 +159,23 @@ final class LuaTick {
 
     // per frame: time inside handlers luaTick let run (worst frame of the 600), and how big the stand-in multipliers k were
     private static long frameRunNs, maxFrameNs, maxRunNs;
+    private static boolean maxRunScaled;
+    private static Object maxRunFn;
+    private static Object[] splitFn;   // the function of each call in flight, kept only while the split is on
     private static final long[] kHist = new long[5];   // k = 2, 3, 4-7, 8-15, 16 and more
+
+    private static String pathOfFn(Object fn) {
+        try { String p = fn == null ? null : LuaBudget.pathOf.apply(fn); return p == null ? "unknown handler" : p; } catch (Throwable t) { return "unknown handler"; }
+    }
 
     private static void splitK(int k) { kHist[k < 4 ? k - 2 : k < 8 ? 2 : k < 16 ? 3 : 4]++; }
 
     private static void splitFrame() { if (frameRunNs > maxFrameNs) maxFrameNs = frameRunNs; frameRunNs = 0; }
 
     private static void splitReport() {
-        Log.say("devLuaTickSplit: worst frame " + maxFrameNs / 1000 + " us in luaTick-run handlers, worst single run " + maxRunNs / 1000 + " us; stand-in multiplier k=2: " + kHist[0] + ", 3: " + kHist[1] + ", 4-7: " + kHist[2] + ", 8-15: " + kHist[3] + ", 16+: " + kHist[4]);
+        Log.say("devLuaTickSplit: worst frame " + maxFrameNs / 1000 + " us in luaTick-run handlers, worst single run " + maxRunNs / 1000 + " us (" + (maxRunScaled ? "with a stand-in multiplier" : "at the normal multiplier") + ", " + pathOfFn(maxRunFn) + "); stand-in multiplier k=2: " + kHist[0] + ", 3: " + kHist[1] + ", 4-7: " + kHist[2] + ", 8-15: " + kHist[3] + ", 16+: " + kHist[4]);
         maxFrameNs = maxRunNs = 0;
+        maxRunFn = null;
         Arrays.fill(kHist, 0);
         for (int s = 0; 3 * s + 3 <= splitCnt.length; s++) {
             long r = splitCnt[3 * s], b = splitCnt[3 * s + 1], t = splitCnt[3 * s + 2];
@@ -273,6 +281,10 @@ final class LuaTick {
         if (2 * callTop + 2 > calls.length) calls = Arrays.copyOf(calls, calls.length * 2);
         if (callTop >= savedPom.length) savedPom = Arrays.copyOf(savedPom, savedPom.length * 2);
         savedPom[callTop] = Float.NaN;
+        if (splitOn) {
+            if (splitFn == null || callTop >= splitFn.length) splitFn = Arrays.copyOf(splitFn == null ? new Object[64] : splitFn, Math.max(64, 2 * callTop + 2));
+            splitFn[callTop] = fn;
+        }
         if (kind == K_MEASURE) {
             int i = i0;   // the entry found above: nothing moved the table since
             long fires = slot < slotFires.length ? slotFires[slot] : 0;
@@ -290,7 +302,8 @@ final class LuaTick {
     static void callExit() {
         if (callTop == 0) return;
         callTop--;
-        if (!Float.isNaN(savedPom[callTop])) {
+        boolean wasScaled = !Float.isNaN(savedPom[callTop]);
+        if (wasScaled) {
             zombie.GameTime gt = zombie.GameTime.instance;
             if (gt != null) gt.perObjectMultiplier = savedPom[callTop];
             savedPom[callTop] = Float.NaN;
@@ -302,7 +315,7 @@ final class LuaTick {
             int slot = (int) ((w >>> 2) & 0x3FFFFFFFL);
             int h = (int) (w >>> 32);
             long took = System.nanoTime() - calls[p + 1];
-            if (splitOn) { frameRunNs += took; if (took > maxRunNs) maxRunNs = took; }
+            if (splitOn) { frameRunNs += took; if (took > maxRunNs) { maxRunNs = took; maxRunScaled = wasScaled; maxRunFn = splitFn != null && callTop < splitFn.length ? splitFn[callTop] : null; } }
             ran(slot, h, took);
         }
     }
