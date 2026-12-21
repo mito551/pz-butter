@@ -342,6 +342,7 @@ devSceneSettleSec DEV DEV 0 86400
 devSceneSec DEV DEV 0 86400
 devSceneShot DEV DEV
 devSceneShotName DEV DEV
+devSceneShotFrame DEV DEV 0 100000
 devShaderCompileTime DEV DEV
 devLootTiming DEV DEV
 devRunCount DEV DEV
@@ -1091,6 +1092,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devScene", TEXT, "off", CLIENT, false, "devScene: off | stand | walk | drive | ui | map. stand keeps the clock only; ui cycles inventory, crafting, character info and a context menu every 5 s; map opens the world map and pans and zooms it.");
         r.key("devSceneSettle", TEXT, "fixed", CLIENT, false, "devSceneSettle: fixed | auto. auto starts the scene when the frame time is stable and chunks have loaded, with a 60 s timeout (needs devScene).");
         r.key("devSceneSettleSec", NUM, "20", CLIENT, false, "devSceneSettleSec: seconds after world ready before scene.start (needs devScene).");
+        r.key("devSceneShotFrame", NUM, "0", CLIENT, false, "devSceneShotFrame: with devSceneShotName, takes the still at this frame of the scene window instead of half way through its time, so two launches show the same game moment (a pixel gate that wall-clock timing cannot give). 0: by time.");
         r.key("devSceneShotName", TEXT, "", CLIENT, false, "devSceneShotName: with devScene=stand, saves one still of the finished frame as Zomboid/Screenshots/<name>.png half way through the scene window, camera and zoom as they are (a pixel gate for render features: stock against feature on, fixed devHour and devWeather, a save with no zombies near). Empty: no still.");
         r.key("devSceneShot", FLAG, "false", CLIENT, false, "devSceneShot: diagnostic for the drive scene: zooms the camera all the way out and takes the game's own full screenshot (Zomboid/Screenshots) when the car is not moving and once a minute while driving (needs devScene with the drive scene). Default off.");
         r.key("devShaderCompileTime", FLAG, "false", CLIENT, false, "devShaderCompileTime: diagnostic, changes nothing: adds up the time of every glCompileShader and glLinkProgram call (game and mods, every thread) and logs the totals every 20 s, to size a compiled-shader cache. Default off.");

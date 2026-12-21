@@ -14,6 +14,7 @@ cutawayRadius 0 64
 devDriveKmh 0 10000
 devPopulation 0 1000000
 devSceneSec 0 86400
+devSceneShotFrame 0 100000
 devSceneSettleSec 0 86400
 fileInflight -1 256
 fileThreads -1 32

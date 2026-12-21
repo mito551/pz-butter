@@ -92,6 +92,7 @@ keep devSceneSettle
 keep devSceneSettleSec
 keep devSceneShot
 keep devSceneShotName
+keep devSceneShotFrame
 keep devSceneSec
 keep devZoom
 keep devSceneQuit
