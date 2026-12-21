@@ -31,6 +31,7 @@ final class DevTest {
         routeBadIsNull();
         walkNextWaypoint();
         walkFailedEndsScene();
+        walkRefusedBeforeFirstStepAsksAgain();
         walkHops();
         walkEndsWhenStuck();
         virtualKeyHold();
@@ -416,6 +417,33 @@ final class DevTest {
     }
 
     static void walkFailedEndsScene() throws Exception {
+        int tries = SceneWalk.SETTLE_TRIES;
+        SceneWalk.SETTLE_TRIES = 0;
+        try { walkFailedEndsScene0(); } finally { SceneWalk.SETTLE_TRIES = tries; }
+    }
+
+    /** A walker refused before its first step asks again after the settle wait, and a walker that never gets an answer still ends the scene. */
+    static void walkRefusedBeforeFirstStepAsksAgain() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\ndevScene=walk\ndevRoute=1,0\n"));
+        SceneDriver.resetForTest();
+        SceneDriver.init();
+        SceneFakes.FakeWalk fake = new SceneFakes.FakeWalk(SceneWalk.Result.FAILED);
+        SceneDriver.action = new SceneWalk(fake);
+        Path f = SelfTest.tmp("scene/walksettle.out").toPath();
+        SceneDriver.world = new SceneFakes.FakeWorld(f);
+        SceneDriver.onWorldReady();
+        SceneDriver.tick(1_000);
+        SceneDriver.tick(1_000 + 20_000);
+        SceneDriver.tick(1_000 + 20_016);   // refused: held for SETTLE_MS, no failure counted
+        SceneDriver.tick(1_000 + 20_032);
+        SceneDriver.tick(1_000 + 20_048);
+        SceneDriver.tick(1_000 + 20_064);
+        assert java.nio.file.Files.readAllLines(f).size() == 2 : "three refusals in a row inside the wait do not end the scene";
+        Settings.load(SelfTest.write("enabled=true\n"));
+        SceneDriver.resetForTest();
+    }
+
+    static void walkFailedEndsScene0() throws Exception {
         Settings.load(SelfTest.write("enabled=true\ndevScene=walk\ndevRoute=1,0\n"));
         SceneDriver.resetForTest();
         SceneDriver.init();
@@ -467,6 +495,8 @@ final class DevTest {
         // a failed far request retries closer (30, 15, 7, 3 tiles) before it counts and skips the waypoint
         SceneFakes.FakeWalk no = new SceneFakes.FakeWalk(SceneWalk.Result.FAILED);
         SceneWalk v = new SceneWalk(no);
+        int tries = SceneWalk.SETTLE_TRIES;
+        SceneWalk.SETTLE_TRIES = 0;   // this test is about the hop sizes, not the first-step wait
         v.start();
         assert no.lastX == 30 : no.lastX;
         v.frame(2_000); assert no.lastX == 15 : no.lastX;
@@ -474,6 +504,7 @@ final class DevTest {
         v.frame(2_032); assert no.lastX == 3 : no.lastX;
         v.frame(2_048); // counted: on to waypoint 2 (0,0), which is the start square itself
         assert no.lastX == 0 && no.lastY == 0 : no.lastX + "," + no.lastY;
+        SceneWalk.SETTLE_TRIES = tries;
         SceneDriver.resetForTest();
         Settings.load(SelfTest.write("enabled=true\n"));
     }

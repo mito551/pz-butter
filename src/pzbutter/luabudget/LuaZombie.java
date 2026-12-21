@@ -27,6 +27,7 @@ public final class LuaZombie {
 
     static void init() {
         on = Settings.flag("luaZombieLod");
+        if (on || Settings.flag("devLuaZombieSplit")) Log.say("luaZombieLod: " + (on ? "on" : "off") + ", luaBudget " + (Settings.flag("luaBudget") ? "on" : "off") + (Settings.flag("luaZombieReadSkip") ? ", luaZombieReadSkip on" : ""));
         rsOn = on && Settings.flag("luaZombieReadSkip");
         near = 12;
         budgetNs = 2000 * 1000L;

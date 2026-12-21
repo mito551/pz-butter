@@ -20,6 +20,10 @@ import zombie.core.Core;
 public final class LuaPatches {
     private LuaPatches() {}
 
+    // devLuaTickSplit: what luaTick's per-call hook costs (calls through it and nanoseconds in it), on the "work:" line at exit
+    private static final boolean TICK_DEV = Settings.flag("devLuaTickSplit");
+    private static final java.util.concurrent.atomic.LongAdder TICK_CALLS = Work.counter("devLuaTickHookCalls"), TICK_NS = Work.counter("devLuaTickHookNs");
+
     // devLuaZombieSplit: the cost of luaZombieLod's per-call gate against the calls it skips (diagnostic, changes nothing); read as "work:" at exit
     private static final boolean GATE_DEV = Settings.flag("devLuaZombieSplit");
     private static final java.util.concurrent.atomic.LongAdder GATE_CALLS = Work.counter("devLuaZombieGateCalls"), GATE_NS = Work.counter("devLuaZombieGateNs"),
@@ -53,7 +57,11 @@ public final class LuaPatches {
             skip = a2 instanceof Object[] za && LuaZombie.skip(fn, za);
             if (GATE_DEV) { GATE_CALLS.increment(); GATE_NS.add(System.nanoTime() - g0); if (skip) GATE_SKIPPED.increment(); }
         } catch (Throwable t) { LuaZombie.on = false; }
-        if (LuaTick.guard.on) try { skip |= LuaTick.callEnter(fn, skip); } catch (Throwable t) { LuaTick.guard.fail(t); }
+        if (LuaTick.guard.on) try {
+            long h0 = TICK_DEV ? System.nanoTime() : 0;
+            skip |= LuaTick.callEnter(fn, skip);
+            if (TICK_DEV) { TICK_CALLS.increment(); TICK_NS.add(System.nanoTime() - h0); }
+        } catch (Throwable t) { LuaTick.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.callEnter(fn, skip); } catch (Throwable t) { LuaTiming.guard.fail(t); }
         return skip;
     }

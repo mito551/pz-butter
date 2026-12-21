@@ -47,6 +47,9 @@ public final class SceneWalk implements SceneDriver.Action {
     static final int HOP_TILES = 30;
     /** Path failures in a row that end the scene (one failure skips to the next waypoint). */
     static final int MAX_FAILS = 3;
+    /** A walker that has not moved yet and is refused may stand before a pathfinder that has not got its chunks (a big save): ask again this often, this far apart. */
+    static int SETTLE_TRIES = 8;   // not final: the test of a plain refusal sets it to 0
+    static final long SETTLE_MS = 2500;
 
     /** An ended walk-to succeeded: at the target, or at least 2 tiles moved from where it began. */
     static boolean arrived(double x, double y, int tx, int ty, double fromX, double fromY) {
@@ -72,6 +75,8 @@ public final class SceneWalk implements SceneDriver.Action {
     private boolean finalHop; // the request in flight ends at the waypoint itself
     private int lastX, lastY; // the request in flight
     private int fails;
+    private int settleTries;
+    private long retryAtMs = -1;   // a refused first leg is asked again at this time (-1: none pending)
     private int hopLen = HOP_TILES; // halves after a failed far request
     // the scene's proof of work, logged once at its end: tiles walked, 8x8 chunks the player stood in
     private double walked, seenX = Double.NaN, seenY;
@@ -112,6 +117,8 @@ public final class SceneWalk implements SceneDriver.Action {
             stuckMs = -1;
             legMs = -1;
             fails = 0;
+            settleTries = 0;
+            retryAtMs = -1;
             hopLen = HOP_TILES;
             request();
         } catch (Throwable t) { SceneDriver.guard.fail(t); }
@@ -122,6 +129,7 @@ public final class SceneWalk implements SceneDriver.Action {
         if (!hasRoute) return;
         try {
             track(walker.x(), walker.y());
+            if (retryAtMs >= 0) { if (nowMs >= retryAtMs) { retryAtMs = -1; legMs = nowMs; stuckX = Double.NaN; request(); } return; }
             if (walker.dead()) { SceneDriver.end("player dead"); return; }
             Result r = walker.update();
             if (r == Result.SUCCEEDED || r == Result.FAILED) {
@@ -130,6 +138,12 @@ public final class SceneWalk implements SceneDriver.Action {
                     legMs = nowMs;
                     stuckX = Double.NaN;
                     request();
+                    return;
+                }
+                if (r == Result.FAILED && walked < 1 && settleTries < SETTLE_TRIES) {
+                    settleTries++;
+                    retryAtMs = nowMs + SETTLE_MS;
+                    Log.say("devScene walk: refused before the first step, asking again in " + SETTLE_MS + " ms (" + settleTries + "/" + SETTLE_TRIES + ")");
                     return;
                 }
                 if (r == Result.FAILED) {

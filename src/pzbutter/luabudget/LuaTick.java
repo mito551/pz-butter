@@ -42,6 +42,8 @@ final class LuaTick {
     // handler table: tab[3i] key (EMPTY when free), tab[3i+1] last-run frame, tab[3i+2] cost EWMA ns; flags[i]
     private static long[] tab = new long[3 * 64];
     private static int[] flags = new int[64];
+    /** identityHashCode of the function whose bits an entry holds: the same function again needs no lookup of its path and scan. */
+    private static int[] fnHash = new int[64];
     private static long[] dueFrame = new long[64];   // stagger: the frame the handler is next due on
     private static long[] lastFire = new long[64];   // the handler's event fire count when it last ran (0: never)
     private static long[] slotFires = new long[0];   // per event slot: how many times the event fired
@@ -234,14 +236,16 @@ final class LuaTick {
     }
 
     static boolean callEnter(Object fn, boolean alreadySkipped) {
-        int kind = K_UNTRACKED, slot = -1, h = 0;
+        int kind = K_UNTRACKED, slot = -1, h = 0, i0 = -1;
         boolean skip = false;
         long start = 0;
         if (guard.on && evTop > 0 && evBase[evTop - 1] == callTop && evSlot[evTop - 1] >= 0) {
             slot = evSlot[evTop - 1];
             h = evNext[evTop - 1]++;
-            int i = find(key(slot, h), true);
-            applyFn(i, fn);
+            i0 = find(key(slot, h), true);
+            int i = i0;
+            int fh = System.identityHashCode(fn);
+            if (fnHash[i] != fh) { applyFn(i, fn); fnHash[i] = fh; }   // flags other than these bits do not depend on the function
             if (alreadySkipped) {
                 kind = K_SKIPPED;
                 if (splitOn) split(slot, 1);
@@ -259,7 +263,7 @@ final class LuaTick {
         if (callTop >= savedPom.length) savedPom = Arrays.copyOf(savedPom, savedPom.length * 2);
         savedPom[callTop] = Float.NaN;
         if (kind == K_MEASURE) {
-            int i = find(key(slot, h), false);
+            int i = i0;   // the entry found above: nothing moved the table since
             long fires = slot < slotFires.length ? slotFires[slot] : 0;
             int k = missed(lastFire[i], fires);
             lastFire[i] = fires;
@@ -352,6 +356,7 @@ final class LuaTick {
                 lastRunNs[i] = prevNs;
                 runs[i] = 0;
                 planned[i] = -1;
+                fnHash[i] = 0;
                 count++;
                 return i;
             }
@@ -369,6 +374,8 @@ final class LuaTick {
         lastFire = new long[cap];
         lastRunNs = new long[cap];
         runs = new int[cap];
+        int[] oldFn = fnHash;
+        fnHash = new int[cap];
         long[] oldPlanned = planned;
         planned = newPlanned(cap);
         for (int i = 0; i < cap; i++) tab[3 * i] = EMPTY;
@@ -385,6 +392,7 @@ final class LuaTick {
             lastFire[i] = oldFire[j];
             lastRunNs[i] = oldNs[j];
             runs[i] = oldRuns[j];
+            fnHash[i] = oldFn[j];
             planned[i] = oldPlanned[j];
         }
     }
