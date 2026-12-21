@@ -288,6 +288,7 @@ public final class SelfTest {
         MpStreamWakeTest.run();
         ZeroDebugPingTest.run();
         PlayerSaveBufTest.run();
+        DownloadDeflateTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();

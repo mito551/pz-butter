@@ -72,6 +72,7 @@ final class Rewrites {
         for (String c : RegexSwap.PATH_CLASSES) ALL.add(new R("pathSlashNoRegex", c, false, (b, l) -> RegexSwap.rewrite(b, l, c)));
         ALL.add(new R("worldMapFast", WorldMapFast.BINARY, false, WorldMapFast::rewriteBinary));
         ALL.add(new R("worldMapFast", WorldMapFast.PYRAMID, false, WorldMapFast::rewritePyramid));
+        ALL.add(new R("downloadDeflateFast", DownloadDeflate.CLS, false, DownloadDeflate::rewrite));
         ALL.add(new R("playerSaveBuf", PlayerSaveBuf.CLS, false, PlayerSaveBuf::rewrite));
         ALL.add(new R("mpZeroDebugPing", ZeroDebugPing.CLS, false, ZeroDebugPing::rewrite));
         ALL.add(new R("mpStreamWakeFast", MpStreamWake.CLS, false, MpStreamWake::rewrite));

@@ -337,3 +337,4 @@ vehicleParkedSyncSec	perf	vehicleParkedSyncSec=15		server	S12	bare	Sandbox/pzb-t
 mpStreamWakeFast	perf	mpStreamWakeFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		streaming
 mpZeroDebugPing	perf	mpZeroDebugPing=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 playerSaveBuf	perf	playerSaveBuf=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+downloadDeflateFast	perf	downloadDeflateFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server

@@ -192,6 +192,7 @@ vehicleParkedSyncSec SERVER TRADEOFF 0 60 stock=0 unit=server role=option
 mpStreamWakeFast WORLD SPEEDUP unit=streaming role=option
 mpZeroDebugPing SERVER TRADEOFF unit=server role=option
 playerSaveBuf SERVER SPEEDUP unit=server role=option
+downloadDeflateFast SERVER TRADEOFF unit=server role=option
 metaEntitySaveSec SERVER TRADEOFF 0 60 stock=0 unit=server role=option
 fontReuse BOOT SPEEDUP unit=loadcache role=option
 missingFileFast BOOT SPEEDUP unit=loadcache role=option
@@ -962,6 +963,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("mpStreamWakeFast", FLAG, "false", CLIENT, false, "mpStreamWakeFast: on a multiplayer client, chunk data that arrives from the server wakes the world streamer thread at once instead of waiting out its 20-140 ms sleep, and a received chunk is inflated through a 32 KB buffer instead of 1 KB.");
         r.key("mpZeroDebugPing", FLAG, "false", CLIENT, false, "mpZeroDebugPing: a multiplayer client no longer holds each received packet for 5 ms before processing it, so server answers (item moves, vehicle and zombie updates) show up a few milliseconds earlier. Packets are still handled in the order they arrived.");
         r.key("playerSaveBuf", FLAG, "false", SERVER, false, "playerSaveBuf (server): a player save starts with a buffer as large as the biggest save seen so far instead of 32 KB, so a heavily geared player is serialized once instead of up to eight times. The saved bytes are identical.");
+        r.key("downloadDeflateFast", FLAG, "false", SERVER, false, "downloadDeflateFast (server): map chunks sent to players are compressed at the fastest zlib level instead of the default one: less server CPU per chunk, somewhat more network traffic. Players receive the same data.");
         r.key("metaEntitySaveSec", NUM, "0", SERVER, false, "metaEntitySaveSec (server): seconds between saves of the entity data file while chunks are being written; 0 is stock (once a second, on the game thread). A longer wait means fewer hitches on a busy server and up to that many seconds of entity changes lost in a crash; world saves and shutdown still save at once.");
         r.key("worldGenRegexCache", FLAG, "false", CLIENT, false, "worldGenRegexCache: generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed.");
         r.key("worldMapFast", FLAG, "false", CLIENT, false, "worldMapFast: loading the world map file looks up each feature's shared properties in a hash map instead of comparing against every distinct set, reads the map file through an unlocked buffer, and buffers the map image files; the same map is loaded.");
