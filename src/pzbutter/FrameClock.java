@@ -35,7 +35,8 @@ public final class FrameClock {
 
     @Guarded("guard")
     static void init() {
-        on = Settings.enabled;
+        // C-383: a stock arm (enabled=false) still needs the clock: it names the main thread, which the harness ticks check.
+        on = Settings.enabled || Settings.frameLog || Settings.flag("devAutoContinue");
         guard.on = on;
         if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
     }
