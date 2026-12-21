@@ -75,6 +75,7 @@ final class Rewrites {
         for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
         for (String c : SqliteWal.CLASSES) ALL.add(new R("sqliteWal", c, false, (b, l) -> SqliteWal.rewrite(b, l, c)));
         ALL.add(new R("lightCheckFast", "zombie/iso/LightingJNI", false, LightCheckFast::rewrite));
+        for (String c : MissingFileFast.CLASSES) ALL.add(new R("missingFileFast", c, false, (b, l) -> MissingFileFast.rewrite(b, l, c)));
         ALL.add(new R("natureFindFast", NatureFind.CLS, false, NatureFind::rewrite));
         ALL.add(new R("cutawayNoRegex", RegexSwap.CLS, false, RegexSwap::rewrite));
         ALL.add(new R("regionJobLeakFix", RegionLeakFixes.CLS, false, RegionLeakFixes::rewrite));

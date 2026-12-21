@@ -72,9 +72,11 @@ public final class WorldMapFast {
         public static void exit(@Patch.Return(readOnly = false) WorldMapProperties ret, @Patch.Local("r") WorldMapProperties r) { if (r != null) ret = r; }
     }
 
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("worldMapFast");
+
     public static WorldMapProperties answer(Object self, WorldMapProperties p) {
         if (!guard.on || p == null) return null;
-        try { return intern(self, p); } catch (Throwable t) { guard.fail(t); return null; }
+        try { WorldMapProperties r = intern(self, p); if (r != null) WORK.increment(); return r; } catch (Throwable t) { guard.fail(t); return null; }
     }
 
     // ---- (2) the unlocked buffered stream ----

@@ -24,7 +24,10 @@ public final class ScriptTokenHeader {
     static final String PATTERN = "[{}]";
 
     /** Exactly s.split("[{}]"): pieces between braces, trailing empty pieces dropped, the whole string when it has no brace. */
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("scriptHeaderFast");
+
     public static String[] braceSplit(String s) {
+        WORK.increment();
         int n = s.length(), first = -1;
         for (int i = 0; i < n; i++) { char c = s.charAt(i); if (c == '{' || c == '}') { first = i; break; } }
         if (first < 0) return new String[] {s};

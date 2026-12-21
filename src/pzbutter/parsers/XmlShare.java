@@ -31,9 +31,12 @@ public final class XmlShare {
     public static void init() { guard.arm(); WorldExitCleanup.register(contexts::clear); }
 
     /** JAXBContext.newInstance(types) answered once per single class; several classes build as stock. */
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("xmlShareFast");
+
     public static JAXBContext context(Class<?>[] types) throws JAXBException {
         if (types.length != 1 || !guard.on) return JAXBContext.newInstance(types);
         JAXBContext c = contexts.get(types[0]);
+        if (c != null) WORK.increment();
         if (c == null) { c = JAXBContext.newInstance(types); created++; JAXBContext old = contexts.putIfAbsent(types[0], c); if (old != null) c = old; }
         return c;
     }

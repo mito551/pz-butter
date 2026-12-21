@@ -28,6 +28,10 @@ public final class LightCheckFastTest {
         assert calls == 1 && resets == 1 : calls + "," + resets;
         assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);
         assert LightCheckFast.rewrite(out, ClassLoader.getSystemClassLoader()) == null : "second pass finds no Stack.contains";
+        LightCheckFast.guard.on = true;
+        LightCheckFast.has(s, all[1]);
+        assert Work.line() != null && Work.line().contains("lightCheckFast="): Work.line();   // the exit line reports the work
+        LightCheckFast.guard.on = false;
         System.out.println("LightCheckFastTest ok");
     }
 }

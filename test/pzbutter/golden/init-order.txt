@@ -197,3 +197,4 @@ TranslatorFast
 WorldMapFast
 FontReuse
 LightCheckFast
+MissingFileFast

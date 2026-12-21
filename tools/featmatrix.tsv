@@ -119,6 +119,7 @@ shaderCache	perf	shaderCache=true		boot / load / asset pipeline	S2,S6	bare	Sandb
 metaGridBounds	perf	metaGridBounds=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
 basementsFast	perf	basementsFast=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
 fontReuse	perf	fontReuse=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
+missingFileFast	perf	missingFileFast=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
 lotReadFast	perf	lotReadFast=true		boot / load / asset pipeline	S2,S4	bare	Sandbox/pzb-test-bare	none		parsers
 qualityGovernor	perf	qualityGovernor=true qualityTargetFps=144		frame pacing / delivery	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: qualityTargetFps qualityScaleBlood; target set above the uncapped fps so it acts; lowers visuals by design	present
 nullModelGuard	fix	nullModelGuard=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	default on	fixes

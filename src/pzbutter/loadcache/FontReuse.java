@@ -16,6 +16,7 @@ public final class FontReuse {
     private static long last = Long.MIN_VALUE;
     private static boolean have;
     static int skipped, loaded;
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("fontReuse");
 
     @Guarded("guard")
     public static void init() { guard.arm(); WorldExitCleanup.register(() -> have = false); }
@@ -49,7 +50,7 @@ public final class FontReuse {
         if (!guard.on || !have) return false;
         try {
             if (now() != last) return false;
-            skipped++;
+            skipped++; WORK.increment();
             return true;
         } catch (Throwable t) { guard.fail(t); return false; }
     }

@@ -1,0 +1,35 @@
+package pzbutter;
+
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.LongAdder;
+
+/**
+ * Work counters of the audit features: how many times each took its fast path, printed as one line when the process exits
+ * ("work: key=N ..."), so a run with no gain can be told from a run where the feature never fired. A counter is a LongAdder
+ * resolved once into a static field; hitting it costs one uncontended add. Never throws.
+ */
+public final class Work {
+    private Work() {}
+
+    private static final Map<String, LongAdder> ALL = new ConcurrentHashMap<>();
+    private static boolean hooked;
+
+    public static synchronized LongAdder counter(String key) {
+        if (!hooked) {
+            hooked = true;
+            try { Runtime.getRuntime().addShutdownHook(new Thread(Work::print, "pzb-work-exit")); } catch (Throwable ignored) { }
+        }
+        return ALL.computeIfAbsent(key, k -> new LongAdder());
+    }
+
+    /** The line, or null when nothing fired. */
+    static String line() {
+        StringBuilder b = new StringBuilder();
+        for (var e : new TreeMap<>(ALL).entrySet()) if (e.getValue().sum() != 0) b.append(' ').append(e.getKey()).append('=').append(e.getValue().sum());
+        return b.length() == 0 ? null : "work:" + b;
+    }
+
+    static void print() { try { String l = line(); if (l != null) Log.say(l); } catch (Throwable ignored) { } }
+}

@@ -23,8 +23,11 @@ public final class MatchesCache {
     static int compiled;
 
     /** s.matches(regex). Public: the rewritten class calls it. */
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("worldGenRegexCache");
+
     public static boolean matches(String s, String regex) {
         Pattern p = patterns.get(regex);
+        WORK.increment();
         if (p == null) {
             if (patterns.size() >= MAX) return s.matches(regex);
             p = Pattern.compile(regex);   // a bad pattern throws here exactly as String.matches does

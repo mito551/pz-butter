@@ -28,12 +28,14 @@ public final class MetaGridBounds {
         return null;
     }
 
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("metaGridBounds");
+
     /** True when the cell is outside the box any map folder covers: skipOn for loadCell(int, int). */
     @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean outside(Object loader, int wX, int wY) {
         var g = (zombie.iso.IsoMetaGrid) OUTER.get(loader);
         boolean out = outside(wX, wY, g.minNonProceduralX, g.minNonProceduralY, g.maxNonProceduralX, g.maxNonProceduralY);
-        if (out) skipped++; else ran++;
+        if (out) { skipped++; WORK.increment(); } else ran++;
         return out;
     }
 

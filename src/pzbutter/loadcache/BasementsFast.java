@@ -31,6 +31,7 @@ public final class BasementsFast {
     public static final Guard guard = new Guard("basementsFast");
 
     // ---- (1) contains ----
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("basementsFast");
     private static ArrayList<?> setList;
     private static final IdentityHashMap<Object, Boolean> set = new IdentityHashMap<>();
     private static Object pending;
@@ -42,6 +43,7 @@ public final class BasementsFast {
     /** list.contains(o) for a list that only grows by the appends this call is followed by (BuildingDef has identity equals). */
     public static synchronized boolean contains(ArrayList<?> list, Object o) {
         if (!guard.on) return list.contains(o);
+        WORK.increment();
         int n = list.size();
         if (setList == list && pending != null && n == setSize + 1 && list.get(n - 1) == pending) { set.put(pending, Boolean.TRUE); setSize = n; }
         else if (setList != list || n != setSize) {

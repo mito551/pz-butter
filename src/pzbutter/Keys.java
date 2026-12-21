@@ -183,6 +183,7 @@ translatorFast BOOT SPEEDUP unit=parsers role=part
 worldMapFast BOOT SPEEDUP unit=parsers role=part
 worldGenRegexCache WORLD SPEEDUP unit=parsers role=part
 fontReuse BOOT SPEEDUP unit=loadcache role=part
+missingFileFast BOOT SPEEDUP unit=loadcache role=part
 sqliteWal WORLD TRADEOFF unit=streaming role=option
 pathSlashNoRegex BOOT SPEEDUP unit=parsers role=part
 regionWorkerFast WORLD SPEEDUP unit=streaming role=part
@@ -932,6 +933,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("processItemsFast", FLAG, "false", CLIENT, false, "processItemsFast: the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing.");
         r.key("sqliteWal", FLAG, "false", CLIENT, false, "sqliteWal: the vehicle and player databases keep a write-ahead log instead of a journal that is truncated at every commit, so saving many vehicles syncs the disk less often; a committed vehicle still survives a crash. While a world is open there are two extra files (vehicles.db-wal and vehicles.db-shm) beside the database: back up the whole folder, not the .db file alone.");
         r.key("lightCheckFast", FLAG, "false", CLIENT, false, "lightCheckFast: the lighting update checks every light the lighting library knows against the list of lamp posts with a locked list scan each, which is slow in towns with many lights; the list is looked up through an identity set instead, with the same result.");
+        r.key("missingFileFast", FLAG, "false", CLIENT, false, "missingFileFast: the boot reads optional files (fileGuidTable.xml, clothing decals, hair, beard and voice styles) once per mod and most mods have none, so hundreds of file-not-found errors were thrown and dropped; a missing file now raises the same error without the stack trace.");
         r.key("fontReuse", FLAG, "false", CLIENT, false, "fontReuse: the game loads all its fonts a second time after the mods are loaded; that second load is skipped when the language, the font options and the font files (including any a mod adds or replaces) are the same as in the first, so the fonts load once.");
         r.key("worldGenRegexCache", FLAG, "false", CLIENT, false, "worldGenRegexCache: generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed.");
         r.key("worldMapFast", FLAG, "false", CLIENT, false, "worldMapFast: loading the world map file looks up each feature's shared properties in a hash map instead of comparing against every distinct set, reads the map file through an unlocked buffer, and buffers the map image files; the same map is loaded.");

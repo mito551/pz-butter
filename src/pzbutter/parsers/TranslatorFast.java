@@ -27,7 +27,8 @@ public final class TranslatorFast {
 
     /** formatFixer entry: the string itself when the format pattern would not change it, else null (stock runs). */
     @Guarded(value = "guard", orElse = "null", check = true)
-    public static String fixed(String s) { return unchanged(s) ? s : null; }
+    public static String fixed(String s) { if (!unchanged(s)) return null; WORK.increment(); return s; }
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("translatorFast");
 
     /** True when the string has nothing for the format pattern to change. */
     public static boolean unchanged(String s) { return s != null && s.indexOf('%') < 0; }
@@ -38,6 +39,7 @@ public final class TranslatorFast {
         String key = root + "|" + language;
         Boolean has = dirs.get(key);
         if (has == null) { has = new File(root + "/media/lua/shared/Translate/" + language).isDirectory(); dirs.put(key, has); probes++; }
+        if (!has) WORK.increment();
         return !has;
     }
 

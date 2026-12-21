@@ -25,6 +25,8 @@ public final class RegexSwap {
     static final String[] PATH_CLASSES = {"zombie/iso/worldgen/WorldGenUtils", "zombie/core/textures/Texture", "zombie/core/skinnedmodel/population/PopTemplateManager",
         "zombie/core/skinnedmodel/population/ClothingItemAssetManager", "zombie/core/skinnedmodel/advancedanimation/AnimatedModel"};
 
+    private static final java.util.concurrent.atomic.LongAdder SLASH = Work.counter("pathSlashNoRegex");
+
     /** Same result as s.replaceAll(regex, repl). Public: the rewritten class calls it. */
     public static String replaceAll(String s, String regex, String repl) {
         if (repl.isEmpty() && "(.*)_".equals(regex) && s.indexOf('\n') < 0 && s.indexOf('\r') < 0
@@ -32,7 +34,7 @@ public final class RegexSwap {
             int i = s.lastIndexOf('_');
             return i < 0 ? s : s.substring(i + 1);   // greedy (.*)_ ends at the last '_'; the rest of the string is kept
         }
-        if ("/".equals(repl) && "\\\\".equals(regex)) return s.replace('\\', '/');   // the regex \\ is one backslash; the replacement has no $ or \
+        if ("/".equals(repl) && "\\\\".equals(regex)) { SLASH.increment(); return s.replace('\\', '/'); }   // the regex \\ is one backslash; the replacement has no $ or \
         return s.replaceAll(regex, repl);
     }
 

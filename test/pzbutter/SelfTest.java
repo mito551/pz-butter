@@ -277,6 +277,7 @@ public final class SelfTest {
         FontReuseTest.run();
         SqliteWalTest.run();
         LightCheckFastTest.run();
+        MissingFileFastTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();

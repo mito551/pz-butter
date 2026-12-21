@@ -25,6 +25,7 @@ public final class LightCheckFast {
     public static final Guard guard = new Guard("lightCheckFast");
     private static final IdentityHashMap<Object, Boolean> set = new IdentityHashMap<>();
     private static boolean built;
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("lightCheckFast");
 
     @Guarded("guard")
     public static void init() { guard.arm(); }
@@ -35,6 +36,7 @@ public final class LightCheckFast {
     /** {@code list.contains(o)} for a list this call does not change. */
     public static synchronized boolean has(List<?> list, Object o) {
         if (!guard.on) return list.contains(o);
+        WORK.increment();
         if (!built) { set.clear(); for (Object x : List.copyOf(list)) set.put(x, Boolean.TRUE); built = true; }
         return set.containsKey(o);
     }
