@@ -46,7 +46,7 @@ public final class SceneDriver {
 
 
     static void init() {
-        guard.on = Settings.enabled && !"off".equalsIgnoreCase(Settings.text("devScene"));
+        guard.on = !"off".equalsIgnoreCase(Settings.text("devScene"));   // C-383: a stock arm runs the scene too (devScene is a DEV key, allowed when disabled)
         state.sceneSet = guard.on;
         state.devSceneQuit = Settings.flag("devSceneQuit");
         state.settleSec = Settings.num("devSceneSettleSec");
