@@ -278,6 +278,16 @@ public final class SelfTest {
         SqliteWalTest.run();
         LightCheckFastTest.run();
         MissingFileFastTest.run();
+        ZombieParseFastTest.run();
+        ServerTickFastTest.run();
+        EmptyTickTest.run();
+        ChunkCrcFastTest.run();
+        BloodCullTest.run();
+        StatIdleGateTest.run();
+        VehicleParkedSyncTest.run();
+        MpStreamWakeTest.run();
+        ZeroDebugPingTest.run();
+        PlayerSaveBufTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();
