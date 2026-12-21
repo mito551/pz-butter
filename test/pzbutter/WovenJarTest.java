@@ -427,6 +427,7 @@ final class WovenJarTest {
             manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
             manifest.getMainAttributes().putValue("Premain-Class", Agent.class.getName());
             manifest.getMainAttributes().putValue("Can-Retransform-Classes", "true");
+            manifest.getMainAttributes().putValue("Can-Redefine-Classes", "true");
             Path agent = t.dir.resolve("agent.jar"), cache = t.dir.resolve("c.aot"), log = t.dir.resolve("load.log");
             new java.util.jar.JarOutputStream(Files.newOutputStream(agent), manifest).close();
 
@@ -445,6 +446,9 @@ final class WovenJarTest {
             check(!Files.exists(t.list) && Files.exists(t.jar), "marked unusable");
             String after = child(t, agent, "-XX:AOTCache=" + cache);
             check(after.contains("who=game"), "the launcher still names the unusable jar: " + after);
+            // C-348: a class loaded before the hook keeps the saved copy until the first frame hands it back
+            String missed = child(t, agent, "-Dmissed=true");
+            check(missed.contains("who=woven") && missed.contains("after=game"), "a missed class gets the game's bytes back: " + missed);
             Files.delete(t.jar);   // what the player is told to do before removing PZ Butter
             String gone = child(t, agent, "-XX:AOTCache=" + cache);
             check(gone.contains("who=game"), "the launcher names a jar that is gone: " + gone);
@@ -480,6 +484,7 @@ final class WovenJarTest {
         static java.lang.instrument.Instrumentation inst;
         public static void premain(String dir, java.lang.instrument.Instrumentation i) {
             inst = i;
+            if (Boolean.getBoolean("missed")) try { Class.forName("wv.W", false, ClassLoader.getSystemClassLoader()); } catch (ClassNotFoundException x) { throw new AssertionError(x); }
             WovenJar.start(Path.of(dir), System.getProperty("java.class.path"), java.io.File.pathSeparator, true, Set.of(), t -> i.addTransformer(t, false));
             WovenResources.install(i, System.getProperty("java.class.path"), java.io.File.pathSeparator);
         }
@@ -489,6 +494,7 @@ final class WovenJarTest {
         public static void main(String[] args) throws Exception {
             Class<?> w = Class.forName("wv.W");
             System.out.println("who=" + w.getMethod("who").invoke(null));
+            if (Boolean.getBoolean("missed")) { WovenJar.handBackMissed(Agent.inst); System.out.println("after=" + w.getMethod("who").invoke(null)); }
             // the game casts every system property to String as it lists them: one other value kills the launch
             for (var p : System.getProperties().entrySet()) { String k = (String) p.getKey(), v = (String) p.getValue(); }
             try (var in = Child.class.getClassLoader().getResourceAsStream("wv/W.class")) {   // a mod that reads a class file as a resource

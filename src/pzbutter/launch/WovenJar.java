@@ -230,7 +230,8 @@ public final class WovenJar {
         try { var m = read(list); var jars = new LinkedHashSet<>(m.inputs().keySet()); jars.addAll(m.modJars().keySet()); paths = withJars(classPath, separator, jars); }
         catch (Exception x) { Log.say("wovenJar: no list, mod classes keep the saved copy: " + x); }   // ponytail: a broken list only
         fallbackNames = inJar;
-        handBack(inJar, originalsFrom(paths, separator), install);
+        fallbackOriginals = originalsFrom(paths, separator);
+        handBack(inJar, fallbackOriginals, install);
         LuaJitCache.discard(jar.getParent());
         try { Files.deleteIfExists(list); }   // never used again; the jar goes once a launch no longer names it
         catch (IOException io) { Log.say("wovenJar: " + io); }
@@ -241,6 +242,7 @@ public final class WovenJar {
     /** C-348 diagnosis: the classes the hand-back hook replaced, and those the saved jar holds (fallback launches). */
     private static final Set<String> handed = ConcurrentHashMap.newKeySet();
     private static volatile Set<String> fallbackNames = Set.of();
+    private static volatile Function<String, byte[]> fallbackOriginals = n -> null;
 
     private static void handBack(Set<String> names, Function<String, byte[]> game, java.util.function.Consumer<ClassFileTransformer> install) {
         install.accept(new ClassFileTransformer() {
@@ -459,28 +461,43 @@ public final class WovenJar {
         return names;
     }
 
-    /** C-348: which classes of the discarded jar are loaded from it without having been handed back. One line, first 12 named. */
-    private static void diagnoseFallback() {
+    /**
+     * C-348: a class loaded from the saved jar that no load hook saw (loaded before the hook, or while another transformer ran) keeps
+     * the woven bytes, the patches weave onto them a second time, and the first world does not simulate. Redefining it with the game's
+     * bytes runs the patches again on the original. One class at a time: a refused one must not keep the others. The log line names
+     * the first 12.
+     */
+    static void handBackMissed(Instrumentation inst) {
         try {
-            Instrumentation inst = ZbAccess.instrumentation();
-            var miss = new ArrayList<String>();
+            var miss = new ArrayList<Class<?>>();
+            var names = new ArrayList<String>();
             var loaders = new TreeMap<String, Integer>();
             int fromJarN = 0;
             for (Class<?> c : inst.getAllLoadedClasses()) {
                 String n = c.getName().replace('.', '/');
                 if (!fallbackNames.contains(n) || !fromWoven(c.getProtectionDomain().getCodeSource())) continue;
                 fromJarN++;
-                if (!handed.contains(n) && !n.startsWith("pzbutter/")) { miss.add(n); loaders.merge(c.getClassLoader() == null ? "boot" : c.getClassLoader().getClass().getName(), 1, Integer::sum); }
+                if (!handed.contains(n) && !n.startsWith("pzbutter/")) { miss.add(c); names.add(n); loaders.merge(c.getClassLoader() == null ? "boot" : c.getClassLoader().getClass().getName(), 1, Integer::sum); }
             }
             Log.say("wovenJar: discard launch, " + handed.size() + " classes handed back, " + fromJarN + " loaded from the jar, " + miss.size() + " of them never handed back"
-                + (miss.isEmpty() ? "" : " by loader " + loaders + ": " + String.join(", ", miss.subList(0, Math.min(12, miss.size())))));
-            if (miss.size() > 12) Log.say("wovenJar: discard launch, the other never handed back: " + String.join(", ", miss.subList(12, miss.size())));
+                + (miss.isEmpty() ? "" : " by loader " + loaders + ": " + String.join(", ", names.subList(0, Math.min(12, names.size())))));
+            if (names.size() > 12) Log.say("wovenJar: discard launch, the other never handed back: " + String.join(", ", names.subList(12, names.size())));
+            int done = 0;
+            for (Class<?> c : miss) {
+                try {
+                    byte[] original = fallbackOriginals.apply(c.getName().replace('.', '/'));
+                    if (original == null) continue;
+                    inst.redefineClasses(new java.lang.instrument.ClassDefinition(c, original));
+                    done++;
+                } catch (Throwable t) { Log.say("wovenJar: " + c.getName() + " keeps the saved copy: " + t); }
+            }
+            if (!miss.isEmpty()) Log.say("wovenJar: " + done + " of " + miss.size() + " got the game's bytes back at the first frame");
         } catch (Throwable t) { Log.say("wovenJar: diagnosis " + t); }
     }
 
     /** Main thread, once every mod's patches are in: saves the classes, or reports the served ones. */
     static void atFirstFrame(Runnable onSaved) {
-        if (mode == Mode.FALLBACK) { diagnoseFallback(); return; }
+        if (mode == Mode.FALLBACK) { handBackMissed(ZbAccess.instrumentation()); return; }
         if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
