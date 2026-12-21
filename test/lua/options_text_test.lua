@@ -17,15 +17,15 @@ PZAPI = { ModOptions = { create = function() return {
 local RANGE = { audioLimiterCeilingDb = { -12, 0 } }
 local stored = {}
 PZButter = {
-    -- Keys.pageRows as Java sends it (Plan 38 T7): a section title, the group switch, then the group's trade-offs
+    -- Keys.pageRows as Java sends it (Plan 38 T7): the crowd engine switch, then per group a section title and its trade-offs
     settingRows = function() return table.concat({
-        "flag\tenabled\tTOP", "title\tFRAME\tFrame delivery and pacing", "flag\tframeFeatures\tFRAME", "mode\tpresentPacing\tFRAME",
-        "mode\tvrr\tFRAME", "title\tRENDER\tRendering", "flag\trenderFeatures\tRENDER", "num\tlightSwitchCheckMs\tRENDER",
-        "flag\ttreesInChunkTexture\tRENDER", "title\tSOUND\tSound", "flag\tsoundFeatures\tSOUND", "flag\taudioLimiter\tSOUND",
-        "num\taudioLimiterCeilingDb\tSOUND", "title\tMODS\tOther mods", "flag\tmodsFeatures\tMODS", "mode\tmodCompat\tMODS" }, "\n") end,
+        "flag\thorde\tTOP", "title\tFRAME\tFrame delivery and pacing", "mode\tpresentPacing\tFRAME",
+        "mode\tvrr\tFRAME", "title\tRENDER\tRendering", "num\tlightSwitchCheckMs\tRENDER",
+        "flag\ttreesInChunkTexture\tRENDER", "title\tSOUND\tSound", "flag\taudioLimiter\tSOUND",
+        "num\taudioLimiterCeilingDb\tSOUND", "title\tMODS\tOther mods", "mode\tmodCompat\tMODS" }, "\n") end,
     setting = function() return false end,
     setFromUi = function() return false end,
-    settingDefault = function(key) return key == "enabled" or key == "limiterSleep" end,
+    settingDefault = function(key) return key == "horde" or key == "limiterSleep" end,
     settingValue = function(key) return PZButter.settingChoices(key) and "off" or "0" end,
     settingRange = function(key) local r = RANGE[key] or { 0, 100 }; return r[1], r[2] end,
     settingChoices = function(key)   -- only the mode keys have choices
@@ -46,11 +46,11 @@ PZButter = {
 }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
-assert(#ticks == 7, "tick box count: " .. #ticks)
+assert(#ticks == 3, "tick box count: " .. #ticks)
 assert(#nums == 2, "number box count: " .. #nums)
 assert(#combos == 3, "dropdown count: " .. #combos)
 assert(#titles == 4 and titles[1] == "Frame delivery and pacing", "one section title per group, in Java's order")
-assert(ticks[1].key == "enabled" and ticks[2].key == "frameFeatures", "master switch first, then each group's switch first")
+assert(ticks[1].key == "horde", "crowd engine switch first")
 -- the warning is the first thing on the page: large, red, and it names both hazards and the way out of each
 assert(#notes == 1 and notes[1].boxesBefore == 0, "one warning, above every tick box")
 for _, part in ipairs({ "<SIZE:large>", "<RGB:1,0", "WARNING", "wovenJar", "woven.jar", "ZombieBuddy", "will not start", "unverified", "join" }) do
@@ -72,7 +72,7 @@ for _, w in ipairs(nums) do assert(w.label:find(" [", 1, true) and w.label:find(
 local function find(list, key)
     for _, w in ipairs(list) do if w.key == key then return w end end
 end
-assert(find(ticks, "enabled").tip:find("Default: on.", 1, true), "enabled defaults on")
+assert(find(ticks, "horde").tip:find("Default: on.", 1, true), "a default of true reads on")
 assert(find(ticks, "treesInChunkTexture").tip:find("Default: off.", 1, true), "treesInChunkTexture defaults off")
 assert(find(ticks, "devScene") == nil and find(nums, "devPopulation") == nil, "dev keys are not on the page")
 assert(find(nums, "lightSwitchCheckMs").label:find(" [0 to 100]", 1, true), "range in the name")

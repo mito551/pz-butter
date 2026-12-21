@@ -1656,23 +1656,31 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         return b.toString();
     }
 
+    /** The unit switches and safe clear wins: set in PZButter.properties only, never on the options page. */
+    static java.util.Set<String> offPage() {
+        java.util.Set<String> safe = new java.util.HashSet<>(List.of("shaderBinaryCache", "inputLatch", "bindlessMdi"));
+        for (Unit u : Unit.values()) safe.add(u.key());
+        return safe;
+    }
+
     /**
      * The options page, one row per line: "title<TAB>group<TAB>text" opens a section, "<type><TAB>id<TAB>group" is a
-     * setting (flag, num or mode). The master switch, then per group its switch and its visible trade-offs.
+     * setting (flag, num or mode). User rule 2026-12-21: only numbers, modes, unsafe switches and trade-offs; the master,
+     * group and unit switches and the safe clear wins are set in PZButter.properties only.
      */
     static String pageRows() {
-        StringBuilder b = new StringBuilder("flag\tenabled\tTOP\n");
-        b.append("flag\thorde\tTOP\n");   // the crowd engine's one options-page switch; its sub-keys stay in the properties file
+        java.util.Set<String> safe = offPage();
+        StringBuilder b = new StringBuilder("flag\thorde\tTOP\n");   // the crowd engine's one options-page switch; its sub-keys stay in the properties file
         for (Group g : Group.values()) {
-            String sw = Overrides.groupSwitch(g);
-            if (sw == null) continue;
-            b.append("title\t").append(g).append('\t').append(groupTitle(g)).append('\n');
-            b.append("flag\t").append(sw).append('\t').append(g).append('\n');
-            for (Key k : visibleIn(g))
-                if (k.name().equals("bootScreen") && !LugliCoord.flInstalled() || k.name().equals("luajitMode") && !LuajitCoord.present()) continue;
-                else if (k.name().startsWith("horde") && !k.name().equals("horde")) continue;   // horde sub-keys: properties only
-                else if (k.kind() == Kind.TRADEOFF && k.type() != Type.TEXT)
-                    b.append(k.type().name().toLowerCase(java.util.Locale.ROOT)).append('\t').append(k.name()).append('\t').append(g).append('\n');
+            if (Overrides.groupSwitch(g) == null) continue;
+            boolean titled = false;
+            for (Key k : visibleIn(g)) {
+                if (k.kind() != Kind.TRADEOFF || k.type() == Type.TEXT || safe.contains(k.name()) || k.name().startsWith("horde")
+                        || k.name().equals("bootScreen") && !LugliCoord.flInstalled() || k.name().equals("luajitMode") && !LuajitCoord.present()) continue;
+                if (!titled) b.append("title\t").append(g).append('\t').append(groupTitle(g)).append('\n');
+                titled = true;
+                b.append(k.type().name().toLowerCase(java.util.Locale.ROOT)).append('\t').append(k.name()).append('\t').append(g).append('\n');
+            }
         }
         return b.toString();
     }
