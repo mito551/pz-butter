@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Delete local git branches named in a list file. Dry run unless --yes.
 #
-#   tools/delete-branches.sh LIST [--yes] [--with-worktrees]
+#   tools/delete-branches.sh LIST [--yes] [--with-worktrees] [--backup FILE]
 #
 # LIST: one branch name or glob per line (gs1-var-*), '#' starts a comment, blank lines ignored.
 # Protected branches are never deleted: main, test-day, pz-42.22, pz-42.21, private/*.
@@ -11,16 +11,20 @@
 # A line 'wt:GLOB' removes clean worktrees whose path matches GLOB (absolute, or relative to the
 # repo's parent folder: wt:pz-butter-wt/gate-1130/*), detached ones included; dirty ones are kept,
 # the main checkout and worktrees of protected branches never match. Missing worktrees are pruned.
+# --backup FILE: with --yes, first writes every listed branch to a git bundle; restore one with
+# git fetch FILE BRANCH:BRANCH. If the bundle fails, nothing is deleted.
 set -u
 LIST="${1:-}"
-[ -n "$LIST" ] && [ -f "$LIST" ] || { echo "usage: $0 LIST [--yes] [--with-worktrees]" >&2; exit 2; }
+[ -n "$LIST" ] && [ -f "$LIST" ] || { echo "usage: $0 LIST [--yes] [--with-worktrees] [--backup FILE]" >&2; exit 2; }
 LIST="$(cd "$(dirname "$LIST")" && pwd)/$(basename "$LIST")"   # read after the cd below
 shift
-YES=0 WT=0
-for a in "$@"; do
+YES=0 WT=0 BACKUP=""
+while [ $# -gt 0 ]; do
+    a="$1"; shift
     case "$a" in
         --yes) YES=1 ;;
         --with-worktrees) WT=1 ;;
+        --backup) [ -n "${1:-}" ] || { echo "--backup needs a file" >&2; exit 2; }; BACKUP="$(realpath -m "$1")"; shift ;;
         *) echo "unknown option: $a" >&2; exit 2 ;;
     esac
 done
@@ -63,6 +67,11 @@ done < "$LIST"
 
 [ "${#branches[@]}" = 0 ] && [ "${#wtglobs[@]}" = 0 ] && { echo "nothing to delete"; exit 0; }
 
+if [ "$YES" = 1 ] && [ -n "$BACKUP" ] && [ "${#branches[@]}" -gt 0 ]; then
+    [ -e "$BACKUP" ] && { echo "backup file exists, nothing deleted: $BACKUP" >&2; exit 1; }
+    mkdir -p "$(dirname "$BACKUP")" && git bundle create "$BACKUP" "${branches[@]/#/refs/heads/}" || { echo "backup failed, nothing deleted" >&2; exit 1; }
+fi
+
 deleted=0 skipped=0
 # worktrees named by wt: lines (path -> branch, empty when detached)
 declare -A WTBRANCH=()
@@ -80,7 +89,9 @@ while IFS= read -r line; do
         echo "KEEP   worktree $w (uncommitted changes)"; skipped=$((skipped + 1)); continue
     fi
     if [ "$YES" = 0 ]; then echo "WOULD  remove worktree $w (${wb:-detached})"; continue; fi
-    if git worktree remove "$w"; then echo "REMOVED worktree $w"; deleted=$((deleted + 1))
+    if git worktree remove "$w"; then
+        echo "REMOVED worktree $w"; deleted=$((deleted + 1))
+        [ -n "$wb" ] && unset "WTREE[$wb]"   # its branch is free to delete below
     else echo "KEEP   worktree $w (remove failed)"; skipped=$((skipped + 1)); fi
 done < <(git worktree list --porcelain | grep '^worktree ')
 [ "$YES" = 1 ] && git worktree prune
