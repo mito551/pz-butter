@@ -28,6 +28,27 @@ public final class TranslatorFastTest {
         }
         assert TranslatorFast.probes.get() - before == 2 : "two stats for 1,000 asks";
         assert !TranslatorFast.noFolder(null, "EN");
+        // flat parser: what it accepts equals JSONObject's toMap, order included; the rest is stock's
+        String[] bits = {"a", "Z", " ", "%1", "\\n", "\\t", "\\\"", "\\\\", "\\/", "\\u00e9", "\\b", "\\f", "\\r", "é", "\t", "{", "}", ",", ":", "/*"};
+        for (int n = 0; n < 2000; n++) {
+            StringBuilder doc = new StringBuilder("{\n");
+            for (int i = 0, keys = r.nextInt(30); i < keys; i++) {
+                doc.append(i == 0 ? "" : ",\r\n").append(" \"k").append(i).append(bits[r.nextInt(bits.length)]).append("\" : \"");
+                for (int j = r.nextInt(8); j > 0; j--) doc.append(bits[r.nextInt(bits.length)]);
+                doc.append('"');
+            }
+            String json = doc.append("\n}\n").toString();
+            var mine = TranslatorFast.parseFlat(json);
+            var stock = new org.json.JSONObject(json).toMap();
+            assert mine != null && mine.equals(stock) : json;
+            assert java.util.List.copyOf(mine.keySet()).equals(java.util.List.copyOf(stock.keySet())) : json;
+        }
+        for (String odd : new String[] {"", "[]", "{\"a\":1}", "{\"a\":null}", "{\"a\":{}}", "{a:\"b\"}", "{'a':'b'}", "{\"a\":\"b\",}", "{\"a\":\"b\",\"a\":\"c\"}",
+                "{\"a\":\"b\"} x", "{\"a\":\"b\nc\"}", "{\"a\":\"\\q\"}", "{\"a\":\"\\u12\"}", "{\"a\":\"b", "//c\n{}", "\uFEFF{}"})
+            assert TranslatorFast.parseFlat(odd) == null : odd;
+        var into = new java.util.HashMap<String, String>(java.util.Map.of("keep", "old", "swap", "old"));
+        TranslatorFast.merge(java.util.Map.of("keep", "", "swap", "new", "add", ""), into, v -> v);
+        assert into.equals(java.util.Map.of("keep", "old", "swap", "new", "add", "")) : into;
         System.out.println("TranslatorFastTest ok");
     }
 }
