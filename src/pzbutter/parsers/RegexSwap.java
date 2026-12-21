@@ -21,6 +21,9 @@ public final class RegexSwap {
     private RegexSwap() {}
 
     static final String CLS = "zombie/iso/IsoGridSquare";
+    /** Classes that turn backslashes to slashes with replaceAll("\\\\", "/"). */
+    static final String[] PATH_CLASSES = {"zombie/iso/worldgen/WorldGenUtils", "zombie/core/textures/Texture", "zombie/core/skinnedmodel/population/PopTemplateManager",
+        "zombie/core/skinnedmodel/population/ClothingItemAssetManager", "zombie/core/skinnedmodel/advancedanimation/AnimatedModel"};
 
     /** Same result as s.replaceAll(regex, repl). Public: the rewritten class calls it. */
     public static String replaceAll(String s, String regex, String repl) {
@@ -29,6 +32,7 @@ public final class RegexSwap {
             int i = s.lastIndexOf('_');
             return i < 0 ? s : s.substring(i + 1);   // greedy (.*)_ ends at the last '_'; the rest of the string is kept
         }
+        if ("/".equals(repl) && "\\\\".equals(regex)) return s.replace('\\', '/');   // the regex \\ is one backslash; the replacement has no $ or \
         return s.replaceAll(regex, repl);
     }
 
@@ -38,8 +42,11 @@ public final class RegexSwap {
     }
 
     /** Null when the class has no replaceAll call (changed game). */
-    static byte[] rewrite(byte[] bytes, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(bytes, CLS);
+    static byte[] rewrite(byte[] bytes, ClassLoader loader) { return rewrite(bytes, loader, CLS); }
+
+    /** The same swap for any class that calls String.replaceAll (pathSlashNoRegex: backslash to slash in file names). */
+    static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
+        ClassModel m = Rewrites.parseAs(bytes, cls);
         if (m == null || Rewrites.count(m, RegexSwap::isReplaceAll) == 0) return null;
         ClassDesc me = ClassDesc.of("pzbutter.RegexSwap");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_String, ConstantDescs.CD_String, ConstantDescs.CD_String, ConstantDescs.CD_String);

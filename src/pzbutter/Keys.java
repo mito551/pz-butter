@@ -178,6 +178,13 @@ processItemsFast ENTITIES SPEEDUP unit=entity role=part
 cutawayNoRegex WORLD SPEEDUP unit=parsers role=part
 natureFindFast WORLD SPEEDUP unit=parsers role=part
 scriptHeaderFast BOOT SPEEDUP unit=parsers role=part
+xmlShareFast BOOT SPEEDUP unit=parsers role=part
+translatorFast BOOT SPEEDUP unit=parsers role=part
+worldMapFast BOOT SPEEDUP unit=parsers role=part
+worldGenRegexCache WORLD SPEEDUP unit=parsers role=part
+fontReuse BOOT SPEEDUP unit=loadcache role=part
+sqliteWal WORLD TRADEOFF unit=streaming role=option
+pathSlashNoRegex BOOT SPEEDUP unit=parsers role=part
 regionWorkerFast WORLD SPEEDUP unit=streaming role=part
 luaStringPool LUA SPEEDUP unit=luaengine role=part
 wovenJar BOOT TRADEOFF unit=launch role=option
@@ -922,6 +929,13 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("metaGridBounds", FLAG, "false", CLIENT, false, "metaGridBounds: while the world map loads, the 8 loader threads skip every cell outside the area the map folders cover instead of looking up a header name for each of the 250,000 cells of the widened grid; the same cells load.");
         r.key("basementsFast", FLAG, "false", CLIENT, false, "basementsFast: basement placement at world load checks each building against an index instead of the whole building list, the basement file is read and written through a buffer, and each streamed-in chunk checks only the basements that overlap it instead of all of them; same basements appear.");
         r.key("processItemsFast", FLAG, "false", CLIENT, false, "processItemsFast: the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing.");
+        r.key("sqliteWal", FLAG, "false", CLIENT, false, "sqliteWal: the vehicle and player databases keep a write-ahead log instead of a journal that is truncated at every commit, so saving many vehicles syncs the disk less often; a committed vehicle still survives a crash. While a world is open there are two extra files (vehicles.db-wal and vehicles.db-shm) beside the database: back up the whole folder, not the .db file alone.");
+        r.key("fontReuse", FLAG, "false", CLIENT, false, "fontReuse: the game loads all its fonts a second time after the mods are loaded; that second load is skipped when the language, the font options and the font files (including any a mod adds or replaces) are the same as in the first, so the fonts load once.");
+        r.key("worldGenRegexCache", FLAG, "false", CLIENT, false, "worldGenRegexCache: generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed.");
+        r.key("worldMapFast", FLAG, "false", CLIENT, false, "worldMapFast: loading the world map file looks up each feature's shared properties in a hash map instead of comparing against every distinct set, reads the map file through an unlocked buffer, and buffers the map image files; the same map is loaded.");
+        r.key("translatorFast", FLAG, "false", CLIENT, false, "translatorFast: loading the translation files skips the disk lookup for every mod that has no folder for the language, and skips the text-pattern pass over every translation line that has no percent sign; same text is shown, boot is a little shorter.");
+        r.key("xmlShareFast", FLAG, "false", CLIENT, false, "xmlShareFast: the game's XML loader builds the class description for each data type once instead of once per loader thread, and each thread reuses its XML reader instead of building a new one for every file; the same data is read, boot is a little shorter.");
+        r.key("pathSlashNoRegex", FLAG, "false", CLIENT, false, "pathSlashNoRegex: turning backslashes in file and texture names into slashes is a plain character swap instead of a text pattern compiled every time; same names come out.");
         r.key("scriptHeaderFast", FLAG, "false", CLIENT, false, "scriptHeaderFast: while the game reads its script files, the part of each block in front of the first brace is cut out with a plain character search instead of a text pattern that is compiled for every block; same text comes out, boot is a little shorter.");
         r.key("natureFindFast", FLAG, "false", CLIENT, false, "natureFindFast: finding the grass or tile type of a square while a chunk loads is a plain loop instead of building a stream, a closure and an Optional for every grass tile; same type is found.");
         r.key("cutawayNoRegex", FLAG, "false", CLIENT, false, "cutawayNoRegex: the cutaway drawing of medical and roof tiles reads the number at the end of a tile name with a plain string search instead of compiling a text pattern every time; same number comes out.");

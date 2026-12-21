@@ -68,6 +68,12 @@ final class Rewrites {
         ALL.add(new R("regionWorkerFast", RegionWorkerFast.CLS, false, RegionWorkerFast::rewrite));
         for (String c : ScriptTokenHeader.CLASSES) ALL.add(new R("scriptHeaderFast", c, false, (b, l) -> ScriptTokenHeader.rewrite(b, l, c)));
         ALL.add(new R("basementsFast", BasementsFast.CLS, false, BasementsFast::rewrite));
+        for (String c : XmlShare.CLASSES) ALL.add(new R("xmlShareFast", c, false, (b, l) -> XmlShare.rewrite(b, l, c)));
+        for (String c : RegexSwap.PATH_CLASSES) ALL.add(new R("pathSlashNoRegex", c, false, (b, l) -> RegexSwap.rewrite(b, l, c)));
+        ALL.add(new R("worldMapFast", WorldMapFast.BINARY, false, WorldMapFast::rewriteBinary));
+        ALL.add(new R("worldMapFast", WorldMapFast.PYRAMID, false, WorldMapFast::rewritePyramid));
+        for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
+        for (String c : SqliteWal.CLASSES) ALL.add(new R("sqliteWal", c, false, (b, l) -> SqliteWal.rewrite(b, l, c)));
         ALL.add(new R("natureFindFast", NatureFind.CLS, false, NatureFind::rewrite));
         ALL.add(new R("cutawayNoRegex", RegexSwap.CLS, false, RegexSwap::rewrite));
         ALL.add(new R("regionJobLeakFix", RegionLeakFixes.CLS, false, RegionLeakFixes::rewrite));

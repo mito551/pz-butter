@@ -192,3 +192,7 @@ RenderPoolFixes
 ProcessItemsFast
 MetaGridBounds
 BasementsFast
+XmlShare
+TranslatorFast
+WorldMapFast
+FontReuse

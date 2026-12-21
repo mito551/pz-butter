@@ -270,6 +270,12 @@ public final class SelfTest {
         ScriptTokenHeaderTest.run();
         MetaGridBoundsTest.run();
         BasementsFastTest.run();
+        XmlShareTest.run();
+        TranslatorFastTest.run();
+        WorldMapFastTest.run();
+        MatchesCacheTest.run();
+        FontReuseTest.run();
+        SqliteWalTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();

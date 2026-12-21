@@ -22,6 +22,7 @@ public final class RegexSwapTest {
             check(sb.toString());
         }
         for (String s : fixed) check(s);
+        for (String p : new String[] {"", "a\\b", "\\\\x\\", "a/b\\c\\\\d", "no slash"}) assert RegexSwap.replaceAll(p, "\\\\", "/").equals(p.replaceAll("\\\\", "/")) : p;
         assert RegexSwap.replaceAll("a.b", "\\.", "-").equals("a-b");   // another pattern: stock
         assert RegexSwap.replaceAll("a_b", "(.*)_", "X").equals("a_b".replaceAll("(.*)_", "X"));
     }

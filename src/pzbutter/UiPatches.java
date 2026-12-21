@@ -91,10 +91,19 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.ui.TextManager", methodName = "Init")
-    @Uses({"ui", "uiRetainCheck"})
+    @Uses({"ui", "uiRetainCheck", "fontReuse"})
     public static class FontsInit {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Local("s") boolean s) {
+            s = FontReuse.unchanged();   // the second initFonts, with nothing changed since the first: keep the fonts
+            return s;
+        }
+
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { onFontsLoaded(); }
+        public static void exit(@Patch.Local("s") boolean s, @Patch.Thrown Throwable thrown) {
+            if (!s) FontReuse.loadedNow(thrown != null);
+            onFontsLoaded();
+        }
     }
 
     @Patch(className = "zombie.ui.UIElement", methodName = "update")
