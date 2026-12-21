@@ -32,6 +32,12 @@ public final class WorldMapFastTest {
         int n1, n2;
         while ((n1 = buf.read(a, 0, a.length)) > 0) { n2 = ref.read(b, 0, n1); assert n1 == n2 && java.util.Arrays.equals(a, 0, n1, b, 0, n1); }
         assert buf.read() == -1 && buf.read(a, 0, 1) == -1;
+        // a read that crosses the 64 KB refill returns the whole len, as BufferedInputStream does (readStringTable ignores the count)
+        var drip = new WorldMapFast.Buf(new java.io.FilterInputStream(new ByteArrayInputStream(data)) {
+            @Override public int read(byte[] d, int o, int l) throws java.io.IOException { return super.read(d, o, Math.min(l, 40_000)); }
+        });
+        byte[] big = new byte[100_000];
+        assert drip.read(big, 0, big.length) == big.length && java.util.Arrays.equals(big, 0, big.length, data, 0, big.length) : "short read across the refill";
 
         byte[] out = WorldMapFast.rewriteBinary(read(WorldMapFast.BINARY), ClassLoader.getSystemClassLoader());
         assert out != null && count(out, "java/io/BufferedInputStream") == 0 && ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);

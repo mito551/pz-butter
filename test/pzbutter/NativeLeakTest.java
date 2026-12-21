@@ -15,8 +15,6 @@ public final class NativeLeakTest {
         reallocAssignsMovedBufferAndZeroesLeaks();
         nonInstancedToInstancedAllocatesAndStores();
         cleanerFreesAbandonedPropertyBlock();
-        shaderBufferReleaseFreesExactClassOnly();
-        instancedBufferSubclassDoesNotMemFree();
         System.out.println("NativeLeakTest ok");
     }
 
@@ -51,20 +49,4 @@ public final class NativeLeakTest {
         } finally { NativeLeakFixes.resetForTest(); }
     }
 
-    static void shaderBufferReleaseFreesExactClassOnly() {
-        Counting o = new Counting();
-        ByteBuffer d = ByteBuffer.allocateDirect(8); o.live++;
-        d = NativeLeakFixes.releaseData(Base.class, Base.class, d, o);
-        assert d == null && o.frees == 1;
-        assert NativeLeakFixes.releaseData(Base.class, Base.class, d, o) == null && o.frees == 1;   // Release twice
-    }
-
-    static void instancedBufferSubclassDoesNotMemFree() {
-        Counting o = new Counting();
-        ByteBuffer d = ByteBuffer.allocateDirect(8);
-        assert NativeLeakFixes.releaseData(Sub.class, Base.class, d, o) == d && o.frees == 0;
-    }
-
-    static class Base {}
-    static final class Sub extends Base {}
 }

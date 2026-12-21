@@ -13,8 +13,7 @@ import org.lwjgl.system.MemoryUtil;
 /**
  * nativeShaderLeakFix (audit M-01, M-02): ShaderPropertyBlock.SetShader dropped the buffer memRealloc returned (the old
  * pointer was freed or moved, the field kept it), called memRealloc(null) after a non-instanced shader, and never freed
- * the buffer when the block was collected without SetShader(null); ShaderBuffer.Release cleared its memAlloc'ed buffer
- * without freeing it. Subclasses (InstancedBuffer) allocate through BufferUtils, so only the exact ShaderBuffer class is freed.
+ * the buffer when the block was collected without SetShader(null); (ShaderBuffer.Release is not patched: the game only builds its InstancedBuffer subclass, which allocates through BufferUtils.)
  */
 @On(Threads.Kind.ANY)
 public final class NativeLeakFixes {
@@ -92,23 +91,6 @@ public final class NativeLeakFixes {
         return true;
     }
 
-    private static VarHandle SB_DATA;
-
-    /** Release exit: free the buffer of an exact ShaderBuffer (a subclass owns a BufferUtils buffer the JVM frees). */
-    @Guarded("guard")
-    public static void onShaderBufferRelease(Object buffer) {
-        if (SB_DATA == null) SB_DATA = Game.field(zombie.core.rendering.ShaderBuffer.class, "data", ByteBuffer.class);
-        var sb = (zombie.core.rendering.ShaderBuffer) buffer;
-        SB_DATA.set(sb, releaseData(sb.getClass(), zombie.core.rendering.ShaderBuffer.class, (ByteBuffer) SB_DATA.get(sb), ops));
-    }
-
-    /** The data field after Release: freed and null for the exact class, untouched for a subclass; idempotent. */
-    static ByteBuffer releaseData(Class<?> actual, Class<?> exact, ByteBuffer d, Ops o) {
-        if (actual != exact || d == null) return d;
-        o.free(d);
-        return null;
-    }
-
     static void resetForTest() { ops = LWJGL; cells.clear(); guard.rearm(); }
 
     @Patch(className = "zombie.core.rendering.ShaderPropertyBlock", methodName = "SetShader")
@@ -116,12 +98,5 @@ public final class NativeLeakFixes {
     public static class SetShader {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object shader) { return NativeLeakFixes.onSetShader(self, shader); }
-    }
-
-    @Patch(className = "zombie.core.rendering.ShaderBuffer", methodName = "Release")
-    @Uses({"nativeShaderLeakFix"})
-    public static class Release {
-        @Patch.OnExit(suppress = Throwable.class)
-        public static void exit(@Patch.This Object self) { NativeLeakFixes.onShaderBufferRelease(self); }
     }
 }

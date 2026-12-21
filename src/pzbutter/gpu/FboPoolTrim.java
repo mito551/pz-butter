@@ -11,7 +11,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * fboPoolTrimFix (audit M-07): FBORenderChunkManager keeps every pooled chunk of each height bucket, with its 6-24 MiB
  * framebuffer, until the world resets, so the pool stays at its peak. Chunks idle in the pool for 600 frames are destroyed,
  * at most 2 per second, keeping 2 per bucket. A destroyed chunk leaves the pool, so the next request builds a fresh one
- * as stock does when the bucket is empty. TextureFBO.destroy() runs its GL calls on the render context.
+ * as stock does when the bucket is empty. TextureFBO.destroy() runs its GL calls on the render context and waits for them (two round trips at most every 60 frames), so the key is an option, default off, until measured.
  */
 @On(Threads.Kind.ANY)
 public final class FboPoolTrim {
@@ -21,6 +21,7 @@ public final class FboPoolTrim {
 
     /** Frame a chunk was first seen in the pool; only pooled chunks are in it. */
     static final IdentityHashMap<Object, Long> seen = new IdentityHashMap<>();
+    private static final java.util.Set<Object> live = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     static long lastTick = Long.MIN_VALUE, lastSeenFrame = Long.MIN_VALUE;
     /** Chunks kept per bucket: the floor, or more while renderChunkTopUp wants more free ones. */
     static int keep = MIN_KEEP_PER_BUCKET;
@@ -38,9 +39,10 @@ public final class FboPoolTrim {
 
     /** Notes which pooled chunks are new at {@code frame} and forgets those that left the pool (reused). */
     static <T> void touch(Map<Integer, ? extends List<T>> store, long frame) {
-        java.util.Set<Object> live = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        live.clear();   // one set for the life of the game: no allocation per frame
         for (List<T> l : store.values()) for (T c : l) { live.add(c); seen.putIfAbsent(c, frame); }
         seen.keySet().retainAll(live);
+        live.clear();   // do not keep the chunks alive between calls
     }
 
     /** Destroys up to MAX_DESTROYS_PER_TICK idle chunks beyond the keep floor, oldest first. Returns how many. */
@@ -61,7 +63,7 @@ public final class FboPoolTrim {
     }
 
     /** FBORenderChunkManager.recycle exit (game thread). */
-    @Guarded("guard")
+    @Guarded(value = "guard", check = true)
     @SuppressWarnings("unchecked")
     public static void onRecycle(Object manager) {
         long f = FrameClock.frameNo;

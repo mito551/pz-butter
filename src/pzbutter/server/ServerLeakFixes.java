@@ -58,8 +58,7 @@ public final class ServerLeakFixes {
         Object animals = null;
         try { animals = get("zombie.popman.animal.AnimalSynchronizationManager", "extraUpdate", null); } catch (IllegalStateException e) { /* absent: stock */ }
         Object lw = get("zombie.core.TransactionManager", "lightweightData", null);
-        Object[] players = conn instanceof zombie.core.raknet.UdpConnection u ? u.players : null;
-        purge(conn, players, java.util.Arrays.<Map<?, ?>>asList(packer.zombiesToSend, (Map<?, ?>) animals), (Map<?, ?>) lw, null, null, connOf);
+        purge(conn, null, java.util.Arrays.<Map<?, ?>>asList(packer.zombiesToSend, (Map<?, ?>) animals), (Map<?, ?>) lw, null, null, connOf);
     }
 
     /** GameServer.disconnectPlayer exit. */
@@ -93,7 +92,14 @@ public final class ServerLeakFixes {
             && i.owner().asInternalName().equals("java/util/concurrent/ConcurrentLinkedQueue");
     }
 
-    /** sendLargeArea wipes the static buffer pool every other player's chunk requests draw from: that getstatic + clear pair is removed. Null if not exactly one. */
+    static final int POOL_KEEP = 16;
+
+    /** The pool after a large area is sent: stock cleared it (starving other players' requests), the audit asks to keep it, so it keeps POOL_KEEP buffers and frees the rest. */
+    public static void trimPool(java.util.concurrent.ConcurrentLinkedQueue<?> q) {
+        try { while (q.size() > POOL_KEEP && q.poll() != null) { } } catch (Throwable ignored) { }
+    }
+
+    /** sendLargeArea wipes the static buffer pool every other player's chunk requests draw from: the clear after the getstatic becomes trimPool. Null if not exactly one. */
     static byte[] stripFreeBuffersClear(byte[] bytes, ClassLoader loader) {
         var m = Rewrites.parseAs(bytes, WORKER);
         var mm = m == null ? null : Rewrites.method(m, "sendLargeArea", "(Lzombie/network/ClientChunkRequest;)V");
@@ -107,8 +113,8 @@ public final class ServerLeakFixes {
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
                 if (held != null) {
                     java.lang.classfile.CodeElement h = held; held = null;
-                    if (isClear(e)) return;          // the pair is dropped
                     cb.with(h);
+                    if (isClear(e)) { cb.invokestatic(java.lang.constant.ClassDesc.of("pzbutter.ServerLeakFixes"), "trimPool", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void, java.lang.constant.ClassDesc.of("java.util.concurrent.ConcurrentLinkedQueue"))); return; }
                 }
                 if (isPoolGet(e)) { held = e; return; }
                 cb.with(e);

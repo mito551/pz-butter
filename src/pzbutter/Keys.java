@@ -172,21 +172,21 @@ nativeShaderLeakFix SYSTEM SPEEDUP unit=memory role=fix
 regionJobLeakFix WORLD SPEEDUP unit=streaming role=fix
 worldExitCleanupFix SYSTEM SPEEDUP unit=memory role=fix
 serverDisconnectLeakFix SERVER SPEEDUP unit=server role=fix
-fboPoolTrimFix RENDER SPEEDUP unit=bakes role=fix
+fboPoolTrimFix RENDER SPEEDUP unit=bakes role=option
 renderPoolLeakFix RENDER SPEEDUP unit=gpu role=fix
-processItemsFast ENTITIES SPEEDUP unit=entity role=part
-cutawayNoRegex WORLD SPEEDUP unit=parsers role=part
-natureFindFast WORLD SPEEDUP unit=parsers role=part
-scriptHeaderFast BOOT SPEEDUP unit=parsers role=part
-xmlShareFast BOOT SPEEDUP unit=parsers role=part
-translatorFast BOOT SPEEDUP unit=parsers role=part
-worldMapFast BOOT SPEEDUP unit=parsers role=part
-worldGenRegexCache WORLD SPEEDUP unit=parsers role=part
-fontReuse BOOT SPEEDUP unit=loadcache role=part
-missingFileFast BOOT SPEEDUP unit=loadcache role=part
+processItemsFast ENTITIES SPEEDUP unit=entity role=option
+cutawayNoRegex WORLD SPEEDUP unit=parsers role=option
+natureFindFast WORLD SPEEDUP unit=parsers role=option
+scriptHeaderFast BOOT SPEEDUP unit=parsers role=option
+xmlShareFast BOOT SPEEDUP unit=parsers role=option
+translatorFast BOOT SPEEDUP unit=parsers role=option
+worldMapFast BOOT SPEEDUP unit=parsers role=option
+worldGenRegexCache WORLD SPEEDUP unit=parsers role=option
+fontReuse BOOT SPEEDUP unit=loadcache role=option
+missingFileFast BOOT SPEEDUP unit=loadcache role=option
 sqliteWal WORLD TRADEOFF unit=streaming role=option
-pathSlashNoRegex BOOT SPEEDUP unit=parsers role=part
-regionWorkerFast WORLD SPEEDUP unit=streaming role=part
+pathSlashNoRegex BOOT SPEEDUP unit=parsers role=option
+regionWorkerFast WORLD SPEEDUP unit=streaming role=option
 luaStringPool LUA SPEEDUP unit=luaengine role=part
 wovenJar BOOT TRADEOFF unit=launch role=option
 wovenJarMods BOOT TRADEOFF needs=wovenJar unit=launch role=part
@@ -241,8 +241,8 @@ audioLimiterCeilingDb SOUND TRADEOFF -12 0 needs=audioLimiter unit=sound role=pa
 audioLimiterStereoFold SOUND SPEEDUP unit=sound role=part
 occlusionSkipLightingOnly RENDER SPEEDUP unit=lighting role=part
 lightInfoOncePerFrame RENDER SPEEDUP unit=lighting role=part
-lightCheckFast RENDER SPEEDUP unit=lighting role=part
-visPolyOrphan RENDER SPEEDUP unit=gpu role=part
+lightCheckFast RENDER SPEEDUP unit=lighting role=option
+visPolyOrphan RENDER SPEEDUP unit=gpu role=option
 lightSwitchCheckMs RENDER TRADEOFF 0 2000 stock=0 unit=lighting role=option
 gridStackInterval RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideDebounceFrames RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
@@ -390,8 +390,8 @@ skipIdChecks BOOT SPEEDUP unit=parsers role=part
 vboQuadFast RENDER SPEEDUP unit=gpu role=part
 noLoadFade BOOT SPEEDUP unit=bootscreens role=part
 shaderCache BOOT SPEEDUP unit=loadcache role=part
-metaGridBounds BOOT SPEEDUP unit=loadcache role=part
-basementsFast BOOT SPEEDUP unit=loadcache role=part
+metaGridBounds BOOT SPEEDUP unit=loadcache role=option
+basementsFast BOOT SPEEDUP unit=loadcache role=option
 shaderBinaryCache BOOT TRADEOFF unit=loadcache role=option
 lotReadFast BOOT SPEEDUP unit=parsers role=part
 qualityGovernor RENDER TRADEOFF unit=present role=part
@@ -931,7 +931,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("regionJobLeakFix", FLAG, "true", CLIENT, false, "regionJobLeakFix: single player; the region worker hands each saved chunk-update job back to the engine's pool instead of dropping it, which stock leaks a 64 KB buffer per region update. Servers are untouched.");
         r.key("worldExitCleanupFix", FLAG, "true", CLIENT, false, "worldExitCleanupFix: leaving a world empties the static lists and maps the game fills while playing (floor and shadow squares, bodies, fishing and trading state, zones, vehicle cache) so their contents can be freed; a second world starts from the same empty state a fresh launch has.");
         r.key("serverDisconnectLeakFix", FLAG, "true", SERVER, false, "serverDisconnectLeakFix (server): a player who disconnects is removed from the zombie ownership, request and send tables, the animal extra-update table and the trading data, and finished trades are dropped; stock keeps them, and everything they point to, until the server stops.");
-        r.key("fboPoolTrimFix", FLAG, "true", CLIENT, false, "fboPoolTrimFix: the chunk framebuffer pool no longer stays at its peak size; chunks unused for ten seconds of frames are freed, two per second, keeping two per height, so video memory drops after a busy area and the next request builds a fresh one like an empty pool does.");
+        r.key("fboPoolTrimFix", FLAG, "false", CLIENT, false, "fboPoolTrimFix: the chunk framebuffer pool no longer stays at its peak size; chunks unused for ten seconds of frames are freed, two per second, keeping two per height, so video memory drops after a busy area and the next request builds a fresh one like an empty pool does.");
         r.key("renderPoolLeakFix", FLAG, "true", CLIENT, false, "renderPoolLeakFix: the model render pool lets go of the last frame's model data when you leave a world, and the throwaway body description built for each corpse draw gives its bone transforms back to the pool instead of dropping them; saves allocation churn and a little memory, nothing changes on screen.");
         r.key("metaGridBounds", FLAG, "false", CLIENT, false, "metaGridBounds: while the world map loads, the 8 loader threads skip every cell outside the area the map folders cover instead of looking up a header name for each of the 250,000 cells of the widened grid; the same cells load.");
         r.key("basementsFast", FLAG, "false", CLIENT, false, "basementsFast: basement placement at world load checks each building against an index instead of the whole building list, the basement file is read and written through a buffer, and each streamed-in chunk checks only the basements that overlap it instead of all of them; same basements appear.");

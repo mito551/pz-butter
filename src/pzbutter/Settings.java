@@ -290,7 +290,7 @@ public final class Settings {
 
     /** Dev runs only: -Dpzbutter.devOn=key1,key2 switches single flags on, parts and params included (their file lines are dropped on load, so props cannot). A closed gate still wins. */
     private static final java.util.Set<String> DEV_ON =
-        java.util.Set.of(System.getProperty("pzbutter.devOn", "").split(","));
+        java.util.Set.copyOf(java.util.Arrays.asList(System.getProperty("pzbutter.devOn", "").split(",")));   // copyOf: a repeated name is fine
 
     /** Watched diagnosis only (C-200): -Dpzbutter.devAllowUnsafe=key lifts one KNOWN_UNSAFE key for that launch; never set by a profile or the options page. */
     private static final java.util.Set<String> DEV_ALLOW_UNSAFE =

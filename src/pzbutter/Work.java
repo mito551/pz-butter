@@ -31,5 +31,6 @@ public final class Work {
         return b.length() == 0 ? null : "work:" + b;
     }
 
-    static void print() { try { String l = line(); if (l != null) Log.say(l); } catch (Throwable ignored) { } }
+    static void print() { try { if (!Settings.flag("frameLog")) return; String l = line();   // a player gets no extra line at exit; test runs have frameLog on
+             if (l != null) Log.say(l); } catch (Throwable ignored) { } }
 }

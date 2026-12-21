@@ -75,7 +75,12 @@ public final class ServerLeakTest {
         var m = java.lang.classfile.ClassFile.of().parse(out);
         for (var mm : m.methods()) if (mm.methodName().equalsString("sendLargeArea"))
             for (var e : mm.code().get().elementList())
-                assert !(e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("freeBuffers")) : "pool still touched";
+                assert !(e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("clear") && i.owner().asInternalName().equals("java/util/concurrent/ConcurrentLinkedQueue")) : "pool still cleared";
+        assert java.lang.classfile.ClassFile.of().verify(out).isEmpty() : java.lang.classfile.ClassFile.of().verify(out);
+        var q = new java.util.concurrent.ConcurrentLinkedQueue<Integer>();
+        for (int i = 0; i < 40; i++) q.add(i);
+        ServerLeakFixes.trimPool(q);
+        assert q.size() == ServerLeakFixes.POOL_KEEP : q.size();
         assert ServerLeakFixes.stripFreeBuffersClear(out, ClassLoader.getSystemClassLoader()) == null;   // already stripped
         assert ServerLeakFixes.stripFreeBuffersClear(in, ClassLoader.getSystemClassLoader()) != null;
     }

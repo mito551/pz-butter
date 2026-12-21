@@ -30,5 +30,15 @@ public final class RenderPoolFixesTest {
         RenderPoolFixes.releaseTempBodyParams(null);
         RenderPoolFixes.releaseTempBodyParams(b);   // no transforms: nothing to do
         assert b.diedBoneTransforms == null;
+        // a body with pooled transforms: each is released once, the field is nulled, and a second call does nothing
+        int[] rel = {0}; boolean[] free = {false};
+        Object t = java.lang.reflect.Proxy.newProxyInstance(RenderPoolFixesTest.class.getClassLoader(), new Class<?>[] {zombie.util.IPooledObject.class}, (p, m, a) -> {
+            switch (m.getName()) { case "isFree": return free[0]; case "release": rel[0]++; free[0] = true; return null; default: return null; }
+        });
+        b.diedBoneTransforms = new Object[] {t, null, t};
+        RenderPoolFixes.releaseTempBodyParams(b);
+        assert rel[0] == 1 && b.diedBoneTransforms == null : "released once (the second slot is already free), field nulled: " + rel[0];
+        RenderPoolFixes.releaseTempBodyParams(b);
+        assert rel[0] == 1;
     }
 }

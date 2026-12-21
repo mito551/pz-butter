@@ -20,7 +20,7 @@ public final class MatchesCache {
     static final String[] CLASSES = {"zombie/iso/worldgen/WorldGenChunk"};
     static final int MAX = 4096;
     private static final ConcurrentHashMap<String, Pattern> patterns = new ConcurrentHashMap<>();
-    static int compiled;
+    static final java.util.concurrent.atomic.AtomicInteger compiled = new java.util.concurrent.atomic.AtomicInteger();   // loader threads compile in parallel
 
     /** s.matches(regex). Public: the rewritten class calls it. */
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("worldGenRegexCache");
@@ -31,7 +31,7 @@ public final class MatchesCache {
         if (p == null) {
             if (patterns.size() >= MAX) return s.matches(regex);
             p = Pattern.compile(regex);   // a bad pattern throws here exactly as String.matches does
-            if (patterns.putIfAbsent(regex, p) == null) compiled++;
+            if (patterns.putIfAbsent(regex, p) == null) compiled.incrementAndGet();
         }
         return p.matcher(s).matches();
     }

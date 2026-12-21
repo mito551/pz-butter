@@ -1,5 +1,6 @@
 package pzbutter;
 
+import java.lang.invoke.VarHandle;
 import java.util.function.Consumer;
 import me.zed_0xff.zombie_buddy.Patch;
 
@@ -35,10 +36,24 @@ public final class RenderPoolFixes {
     @Guarded("guard")
     public static void releaseTempBodyParams(Object bodyParams) {
         if (bodyParams == null) return;
-        if (Game.peek(bodyParams.getClass(), "diedBoneTransforms", bodyParams) instanceof Object[] arr) {
+        VarHandle h = died(bodyParams.getClass());
+        if (h != null && h.get(bodyParams) instanceof Object[] arr) {
             releaseAll(arr, o -> { if (o instanceof zombie.util.IPooledObject p && !p.isFree()) p.release(); });
-            Game.poke(bodyParams.getClass(), "diedBoneTransforms", bodyParams, null);
+            h.set(bodyParams, null);
         }
+    }
+
+    private static Class<?> diedOwner;
+    private static VarHandle diedHandle;
+
+    /** The BodyParams field, bound once per class (one class in the game): no reflection per corpse job. */
+    private static synchronized VarHandle died(Class<?> c) {
+        if (c != diedOwner) {
+            diedHandle = null;
+            try { diedHandle = Game.field(c, "diedBoneTransforms", Game.fieldOf(c, "diedBoneTransforms").getType()); } catch (IllegalStateException e) { /* absent: stock */ }
+            diedOwner = c;
+        }
+        return diedHandle;
     }
 
     static void releaseAll(Object[] arr, Consumer<Object> release) {

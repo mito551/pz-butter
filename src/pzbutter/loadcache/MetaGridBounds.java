@@ -13,7 +13,6 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class MetaGridBounds {
     public static final Guard guard = new Guard("metaGridBounds");
 
-    static long skipped, ran;
     private static VarHandle OUTER;
 
     @Guarded("guard")
@@ -35,13 +34,13 @@ public final class MetaGridBounds {
     public static boolean outside(Object loader, int wX, int wY) {
         var g = (zombie.iso.IsoMetaGrid) OUTER.get(loader);
         boolean out = outside(wX, wY, g.minNonProceduralX, g.minNonProceduralY, g.maxNonProceduralX, g.maxNonProceduralY);
-        if (out) { skipped++; WORK.increment(); } else ran++;
+        if (out) WORK.increment();
         return out;
     }
 
     static boolean outside(int x, int y, int minX, int minY, int maxX, int maxY) { return x < minX || x > maxX || y < minY || y > maxY; }
 
-    static void resetForTest() { skipped = ran = 0; guard.rearm(); }
+    static void resetForTest() { guard.rearm(); }
 
     @Patch(className = "zombie.iso.IsoMetaGrid$MetaGridLoaderThread", methodName = "loadCell", strictMatch = true)
     @Uses({"metaGridBounds"})

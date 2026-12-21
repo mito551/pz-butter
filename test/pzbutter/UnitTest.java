@@ -14,6 +14,7 @@ final class UnitTest {
             componentsWorkWithUnitsOff();
             crashersStayOff();
             hiddenParamIsFileProof();
+            auditKeysStartOff();
         } finally {
             Settings.legacyLines = true;
             Side.forTest(false, false);
@@ -62,13 +63,22 @@ final class UnitTest {
         Guard.ALL.remove(a); Guard.ALL.remove(b);
     }
 
-    /** mipmapArrays crashed the game, inputLatch is unmeasured (D-008): their unit being on does not turn them on; overrides still can. */
+    /** mipmapArrays crashed the game, their unit being on does not turn them on; overrides still can (inputLatch now defaults on, defaultsRev 10). */
     /** A hidden role=param key cannot be switched on from the file: its line and its overrides token are dropped on load (-Dpzbutter.devOn=key is the dev route). */
     private static void hiddenParamIsFileProof() {
         Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\nluaZombieLod=true\n"));
         assert !Settings.flag("luaZombieLod") : "a param's own line is dropped";
         Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\noverrides=+luaZombieLod\n"));
         assert !Settings.flag("luaZombieLod") : "a param's overrides token is dropped";
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    /** Every key of the 42.23 audit waves is off on a fresh file until an in-game A/B run measures it (index plan rule 7). */
+    private static void auditKeysStartOff() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        for (String k : new String[] {"processItemsFast", "metaGridBounds", "basementsFast", "missingFileFast", "fontReuse", "worldMapFast", "translatorFast", "xmlShareFast",
+                "pathSlashNoRegex", "scriptHeaderFast", "natureFindFast", "cutawayNoRegex", "regionWorkerFast", "worldGenRegexCache", "lightCheckFast", "visPolyOrphan", "fboPoolTrimFix", "sqliteWal"})
+            assert !Settings.flag(k) : k + " must start off";
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 

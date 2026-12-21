@@ -17,23 +17,23 @@ public final class VisPolyOrphan {
 
     public static final Guard guard = new Guard("visPolyOrphan");
     static final String CLS = "zombie.vispoly.VisibilityPolygon2$Drawer$PolygonData";
-    static final int ARRAY_BUFFER = 34962, DYNAMIC_DRAW = 35048, BYTES = 15360 * 4;   // the game's own buffer: 15360 floats, glBufferData(.., 35048)
-    private static VarHandle ID;
+    static final int ARRAY_BUFFER = 34962, DYNAMIC_DRAW = 35048;   // glBufferData(.., 35048) as the game allocates it
+    private static VarHandle ID, DATA;
     private static final LongAdder WORK = Work.counter("visPolyOrphan");
 
     @Guarded("guard")
     public static void init() {
-        try { ID = Game.field(Class.forName(CLS), "bufferId", int.class); } catch (ClassNotFoundException e) { return; }
-        if (ID != null) guard.arm();
+        try { Class<?> c = Class.forName(CLS); ID = Game.field(c, "bufferId", int.class); DATA = Game.field(c, "data", java.nio.FloatBuffer.class); } catch (ClassNotFoundException e) { return; }
+        if (ID != null && DATA != null) guard.arm();
     }
 
     /** PolygonData.draw entry: orphan the buffer. The draw binds it again itself. */
-    @Guarded("guard")
+    @Guarded(value = "guard", check = true)
     public static void orphan(Object self) {
         int id = (int) ID.get(self);
         if (id < 0) return;
         GL15.glBindBuffer(ARRAY_BUFFER, id);
-        GL15.glBufferData(ARRAY_BUFFER, (long) BYTES, DYNAMIC_DRAW);
+        GL15.glBufferData(ARRAY_BUFFER, (long) ((java.nio.FloatBuffer) DATA.get(self)).capacity() * 4L, DYNAMIC_DRAW);   // the store keeps the game's own size
         WORK.increment();
     }
 

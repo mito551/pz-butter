@@ -16,7 +16,7 @@ public final class TranslatorFast {
 
     public static final Guard guard = new Guard("translatorFast");
     private static final ConcurrentHashMap<String, Boolean> dirs = new ConcurrentHashMap<>();
-    static int probes;
+    static final java.util.concurrent.atomic.AtomicInteger probes = new java.util.concurrent.atomic.AtomicInteger();   // several threads read translations
 
     @Guarded("guard")
     public static void init() { guard.arm(); WorldExitCleanup.register(dirs::clear); }
@@ -38,7 +38,7 @@ public final class TranslatorFast {
         if (root == null) return false;
         String key = root + "|" + language;
         Boolean has = dirs.get(key);
-        if (has == null) { has = new File(root + "/media/lua/shared/Translate/" + language).isDirectory(); dirs.put(key, has); probes++; }
+        if (has == null) { has = new File(root + "/media/lua/shared/Translate/" + language).isDirectory(); dirs.put(key, has); probes.incrementAndGet(); }
         if (!has) WORK.increment();
         return !has;
     }

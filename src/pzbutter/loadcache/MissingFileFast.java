@@ -19,8 +19,8 @@ import java.util.List;
  * missingFileFast (audit B-11, the exception half): the boot reads an optional file once per mod and per folder (fileGuidTable.xml,
  * and the clothing decal, hair, beard and voice style lists) with {@code new FileInputStream(path)} inside a catch of
  * FileNotFoundException; most mods have none, so a few hundred real exceptions with filled-in stack traces are thrown and dropped.
- * The constructor call becomes {@link #open}: a file that exists is opened exactly as before, one that does not throws the same
- * exception type and message without the stack trace.
+ * The constructor call becomes {@link #open}: a file that exists is opened exactly as before (after one exists() check, a stat
+ * per open in these classes), one that does not throws the same exception type and message without the stack trace.
  */
 @On(Threads.Kind.ANY)
 public final class MissingFileFast {
@@ -38,6 +38,17 @@ public final class MissingFileFast {
 
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("missingFileFast");
 
+    /** The JDK's own reason text for a missing file on this OS, probed once ("(No such file or directory)" on Linux, Windows has its own). */
+    private static final String REASON = probeReason();
+
+    private static String probeReason() {
+        try { new FileInputStream(new File("pzb-no-such-file-" + System.nanoTime())).close(); } catch (FileNotFoundException e) {
+            String m = e.getMessage(); int i = m == null ? -1 : m.lastIndexOf(" (");
+            if (i >= 0) return m.substring(i);
+        } catch (Throwable ignored) { }
+        return " (No such file or directory)";
+    }
+
     @Guarded("guard")
     public static void init() { guard.arm(); }
 
@@ -48,7 +59,7 @@ public final class MissingFileFast {
         if (guard.on && path != null && path.indexOf('\0') < 0) {
             try {
                 File f = new File(path);
-                if (!f.exists()) { WORK.increment(); throw new Missing(path + " (No such file or directory)"); }
+                if (!f.exists()) { WORK.increment(); throw new Missing(path + REASON); }
             } catch (Missing m) { throw m; } catch (Throwable t) { guard.fail(t); }
         }
         return file != null ? new FileInputStream(file) : new FileInputStream(path);
@@ -72,6 +83,12 @@ public final class MissingFileFast {
         int news = Rewrites.count(m, MissingFileFast::isNew), inits = Rewrites.count(m, MissingFileFast::isInit);
         int allInits = Rewrites.count(m, e -> e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/io/FileInputStream") && i.name().equalsString("<init>"));
         if (news == 0 || news != inits || inits != allInits) return null;
+        for (var mm : m.methods()) {   // every new is followed by dup: the rewrite drops that dup with the constructor
+            if (mm.code().isEmpty()) continue;
+            var els = mm.code().get().elementList();
+            for (int i = 0; i < els.size(); i++)
+                if (isNew(els.get(i)) && !(i + 1 < els.size() && els.get(i + 1) instanceof StackInstruction s && s.opcode() == Opcode.DUP)) return null;
+        }
         ClassDesc fis = ClassDesc.of("java.io.FileInputStream");
         return Rewrites.apply(m, loader, null, new CodeTransform() {
             boolean dropDup;

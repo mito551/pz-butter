@@ -21,12 +21,12 @@ public final class TranslatorFastTest {
 
         Path root = Files.createTempDirectory("tr");
         Files.createDirectories(root.resolve("media/lua/shared/Translate/EN"));
-        int before = TranslatorFast.probes;
+        int before = TranslatorFast.probes.get();
         for (int i = 0; i < 500; i++) {
             assert !TranslatorFast.noFolder(root.toString(), "EN");
             assert TranslatorFast.noFolder(root.toString(), "FR");
         }
-        assert TranslatorFast.probes - before == 2 : "two stats for 1,000 asks";
+        assert TranslatorFast.probes.get() - before == 2 : "two stats for 1,000 asks";
         assert !TranslatorFast.noFolder(null, "EN");
         System.out.println("TranslatorFastTest ok");
     }

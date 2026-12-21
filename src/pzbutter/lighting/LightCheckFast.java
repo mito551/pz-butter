@@ -28,7 +28,7 @@ public final class LightCheckFast {
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("lightCheckFast");
 
     @Guarded("guard")
-    public static void init() { guard.arm(); }
+    public static void init() { guard.arm(); WorldExitCleanup.register(LightCheckFast::reset); }   // the set holds lights, each holding its chunk
 
     /** Start of checkLights: the set of the last call is stale. */
     public static synchronized void reset() { built = false; set.clear(); }

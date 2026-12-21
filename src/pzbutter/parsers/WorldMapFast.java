@@ -99,11 +99,15 @@ public final class WorldMapFast {
 
         @Override public int read(byte[] d, int off, int len) throws IOException {
             if (len == 0) return 0;
-            if (pos >= lim && !fill()) return -1;
-            int n = Math.min(len, lim - pos);
-            System.arraycopy(b, pos, d, off, n);
-            pos += n;
-            return n;
+            int got = 0;
+            while (got < len) {   // like BufferedInputStream: keep reading until len is met or the stream ends (callers ignore the count)
+                if (pos >= lim && !fill()) return got == 0 ? -1 : got;
+                int n = Math.min(len - got, lim - pos);
+                System.arraycopy(b, pos, d, off + got, n);
+                pos += n;
+                got += n;
+            }
+            return got;
         }
 
         @Override public int available() throws IOException { return lim - pos + src.available(); }

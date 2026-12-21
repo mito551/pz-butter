@@ -10,13 +10,13 @@ public final class MatchesCacheTest {
         String[] globs = {"^floors_*", "^walls_exterior_.*", "^blends_natural_01_?", "^a\\.b", "^", "^.*"};
         Random r = new Random(2);
         String alpha = "ab_.1\n*";
-        int before = MatchesCache.compiled;
+        int before = MatchesCache.compiled.get();
         for (int n = 0; n < 3000; n++) {
             StringBuilder sb = new StringBuilder();
             for (int i = r.nextInt(14); i > 0; i--) sb.append(alpha.charAt(r.nextInt(alpha.length())));
             for (String g : globs) assert MatchesCache.matches(sb.toString(), g) == sb.toString().matches(g) : g + " / " + sb;
         }
-        assert MatchesCache.compiled - before == globs.length : "one compile per pattern";
+        assert MatchesCache.compiled.get() - before == globs.length : "one compile per pattern";
         try { MatchesCache.matches("x", "("); assert false; } catch (java.util.regex.PatternSyntaxException expected) { }
         for (String cls : MatchesCache.CLASSES) {
             byte[] in;

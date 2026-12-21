@@ -79,7 +79,16 @@ public final class BasementsFast {
             PX = Game.field(placement, "x", int.class); PY = Game.field(placement, "y", int.class);
             PW = Game.field(placement, "w", int.class); PH = Game.field(placement, "h", int.class);
         } catch (ClassNotFoundException e) { return; }
-        if (PLACEMENTS != null && PX != null && PY != null && PW != null && PH != null) guard.arm();
+        if (PLACEMENTS != null && PX != null && PY != null && PW != null && PH != null) { guard.arm(); WorldExitCleanup.register(BasementsFast::forgetWorld); }
+    }
+
+    /** World exit: drop every reference to the finished world's building and placement lists. */
+    static synchronized void forgetWorld() {
+        resetContains();
+        builtFor = null; builtEpoch = -1; builtSize = -1;
+        index.clear();
+        memo = null; memoWx = Integer.MIN_VALUE; memoEpoch = -1;
+        epoch++;
     }
 
     static long key(int wx, int wy) { return ((long) wx << 32) | (wy & 0xffffffffL); }
@@ -131,6 +140,14 @@ public final class BasementsFast {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
         if (m == null || Rewrites.count(m, BasementsFast::contains) != 1 || Rewrites.count(m, RegionWorkerFast::isIn) < 1) return null;
         for (var mm : m.methods()) if (mm.code().isPresent() && mm.code().get().elementList().stream().anyMatch(e -> is(e, "pzbutter/BasementsFast", "changed"))) return null;
+        for (String n : new String[] {"chunkHasBasement", "onNewChunkLoaded"}) {   // each must be an instance method taking the chunk and read basementPlacements, or the rewrite's aload(1) is wrong
+            boolean ok = false;
+            for (var mm : m.methods())
+                if (mm.methodName().equalsString(n) && !mm.flags().has(java.lang.reflect.AccessFlag.STATIC) && mm.methodTypeSymbol().parameterCount() == 1
+                    && mm.methodTypeSymbol().parameterType(0).descriptorString().equals("Lzombie/iso/IsoChunk;") && mm.code().isPresent()
+                    && mm.code().get().elementList().stream().anyMatch(BasementsFast::placements)) ok = true;
+            if (!ok) return null;
+        }
         ClassDesc me = ClassDesc.of("pzbutter.BasementsFast");
         ClassDesc ins = ClassDesc.of("java.io.InputStream"), outs = ClassDesc.of("java.io.OutputStream"), al = ClassDesc.of("java.util.ArrayList");
         MethodTypeDesc none = MethodTypeDesc.of(ConstantDescs.CD_void);
