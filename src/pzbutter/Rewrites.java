@@ -87,6 +87,7 @@ final class Rewrites {
         ALL.add(new R("lightCheckFast", "zombie/iso/LightingJNI", false, LightCheckFast::rewrite));
         for (String c : MissingFileFast.CLASSES) ALL.add(new R("missingFileFast", c, false, (b, l) -> MissingFileFast.rewrite(b, l, c)));
         ALL.add(new R("natureFindFast", NatureFind.CLS, false, NatureFind::rewrite));
+        for (String c : RegexSwap.GLOB_CLASSES) ALL.add(new R("worldGenGlobCache", c, false, (b, l) -> RegexSwap.rewriteMatches(b, l, c)));
         ALL.add(new R("cutawayNoRegex", RegexSwap.CLS, false, RegexSwap::rewrite));
         ALL.add(new R("regionJobLeakFix", RegionLeakFixes.CLS, false, RegionLeakFixes::rewrite));
         ALL.add(new R("ecsLookupFast", FastTransform.ECS, false, FastTransform::ecs));

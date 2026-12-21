@@ -7,6 +7,17 @@ import java.util.Random;
 /** cutawayNoRegex: oracle (same string as replaceAll on random names) and probe (the rewritten class has no String.replaceAll left). */
 public final class RegexSwapTest {
     static void run() throws Exception {
+        for (String g : new String[]{"blends_natural_.*", ".*_grass_.*", "floors_.*_0"})
+            for (String s : new String[]{"blends_natural_01_5", "d_grass_x", "floors_interior_0", "", "blends_natural_"})
+                assert RegexSwap.matches(s, g) == s.matches(g) : g + " / " + s;
+        for (String c : RegexSwap.GLOB_CLASSES) {
+            byte[] in;
+            try (var st = ClassLoader.getSystemResourceAsStream(c + ".class")) { in = st.readAllBytes(); }
+            byte[] out = RegexSwap.rewriteMatches(in, ClassLoader.getSystemClassLoader(), c);
+            assert out != null : c;
+            assert java.lang.classfile.ClassFile.of().verify(out).isEmpty() : c;
+            assert RegexSwap.rewriteMatches(out, ClassLoader.getSystemClassLoader(), c) == null : "already rewritten " + c;
+        }
         sameAsStock();
         rewriteRemovesStockCalls();
         System.out.println("RegexSwapTest ok");
