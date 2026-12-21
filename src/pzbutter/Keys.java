@@ -240,6 +240,7 @@ audioLimiterCeilingDb SOUND TRADEOFF -12 0 needs=audioLimiter unit=sound role=pa
 audioLimiterStereoFold SOUND SPEEDUP unit=sound role=part
 occlusionSkipLightingOnly RENDER SPEEDUP unit=lighting role=part
 lightInfoOncePerFrame RENDER SPEEDUP unit=lighting role=part
+lightCheckFast RENDER SPEEDUP unit=lighting role=part
 lightSwitchCheckMs RENDER TRADEOFF 0 2000 stock=0 unit=lighting role=option
 gridStackInterval RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideDebounceFrames RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
@@ -324,7 +325,7 @@ spikeSpans DIAG DIAG
 stallCapture DIAG DIAG
 hitchSampler DIAG DIAG
 bootSampler DIAG DIAG
-zbScanCache BOOT SPEEDUP unit=loadcache role=part unsafe 	 # ZB defect, Plan 30 (a comment never parses: needs=x gated reset=9 choices=a|b role=fix)
+zbScanCache BOOT SPEEDUP unit=loadcache role=part unsafe 	 # ZB defect, Plan 30 (a comment never parses: needs=x gated reset=99 choices=a|b role=fix)
 zbsFetchParallel BOOT SPEEDUP
 zbRetransformBatch BOOT SPEEDUP unit=loadcache role=option reset=6
 zbsKeyCacheHours BOOT SPEEDUP 0 6 unit=loadcache role=param
@@ -374,7 +375,7 @@ glCounters DIAG DIAG
 patchTable DIAG DIAG
 gcPauseStream DIAG DIAG
 telemetryLevel DIAG DIAG
-inputLatch FRAME TRADEOFF unit=present role=option
+inputLatch FRAME TRADEOFF unit=present role=option reset=10
 keyboardFresh FRAME SPEEDUP unit=present role=part
 frameStartGate FRAME SPEEDUP unit=present role=option reset=6
 cursorLatch FRAME SPEEDUP unit=present role=part
@@ -853,7 +854,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "9", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "10", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -930,6 +931,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("basementsFast", FLAG, "false", CLIENT, false, "basementsFast: basement placement at world load checks each building against an index instead of the whole building list, the basement file is read and written through a buffer, and each streamed-in chunk checks only the basements that overlap it instead of all of them; same basements appear.");
         r.key("processItemsFast", FLAG, "false", CLIENT, false, "processItemsFast: the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing.");
         r.key("sqliteWal", FLAG, "false", CLIENT, false, "sqliteWal: the vehicle and player databases keep a write-ahead log instead of a journal that is truncated at every commit, so saving many vehicles syncs the disk less often; a committed vehicle still survives a crash. While a world is open there are two extra files (vehicles.db-wal and vehicles.db-shm) beside the database: back up the whole folder, not the .db file alone.");
+        r.key("lightCheckFast", FLAG, "false", CLIENT, false, "lightCheckFast: the lighting update checks every light the lighting library knows against the list of lamp posts with a locked list scan each, which is slow in towns with many lights; the list is looked up through an identity set instead, with the same result.");
         r.key("fontReuse", FLAG, "false", CLIENT, false, "fontReuse: the game loads all its fonts a second time after the mods are loaded; that second load is skipped when the language, the font options and the font files (including any a mod adds or replaces) are the same as in the first, so the fonts load once.");
         r.key("worldGenRegexCache", FLAG, "false", CLIENT, false, "worldGenRegexCache: generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed.");
         r.key("worldMapFast", FLAG, "false", CLIENT, false, "worldMapFast: loading the world map file looks up each feature's shared properties in a hash map instead of comparing against every distinct set, reads the map file through an unlocked buffer, and buffers the map image files; the same map is loaded.");
@@ -1122,7 +1124,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("patchTable", FLAG, "false", BOTH, false, "patchTable: print one line per PZ Butter patch target at startup (class.method, mode, owner keys, on/off/yielded/foreign); a diagnostic.");
         r.key("gcPauseStream", FLAG, "false", CLIENT, false, "gcPauseStream: prints a line for every garbage collector pause of 25 ms or more (JFR stream, needs jdk.jfr in the runtime); a diagnostic.");
         r.key("telemetryLevel", TEXT, "off", CLIENT, false, "telemetryLevel: once a minute one console line (and telemetry.csv) says whether the game is CPU- or GPU-bound, what each thread allocated, what the GC did and the host memory. off, light, full or deep; light and above switch glCounters on. A diagnostic.");
-        r.key("inputLatch", FLAG, "false", CLIENT, false, "inputLatch: a fresh input poll when the frame starts.");
+        r.key("inputLatch", FLAG, "true", CLIENT, false, "inputLatch: a fresh input poll when the frame starts.");
         r.key("keyboardFresh", FLAG, "true", CLIENT, false, "keyboardFresh: the keyboard is read from the poll this frame swapped in.");
         r.key("frameStartGate", FLAG, "false", CLIENT, false, "frameStartGate: wait for the render thread before reading input.");
         r.key("cursorLatch", FLAG, "false", CLIENT, false, "cursorLatch: the cursor is moved to the newest pointer position just before the frame is drawn.");

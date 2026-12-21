@@ -64,10 +64,9 @@ final class UnitTest {
     /** mipmapArrays crashed the game, inputLatch is unmeasured (D-008): their unit being on does not turn them on; overrides still can. */
     private static void crashersStayOff() {
         Settings.load(SelfTest.write("enabled=true\n"));
-        for (String k : new String[] {"mipmapArrays", "inputLatch"})
-            assert !Settings.flag(k) && Settings.flag("uniformCache") : k + " is off by default while its unit is on";
-        Settings.load(SelfTest.write("enabled=true\noverrides=+mipmapArrays +inputLatch\n"));
-        assert Settings.flag("mipmapArrays") && Settings.flag("inputLatch") : "an override still turns them on for an investigation";
+        assert !Settings.flag("mipmapArrays") && Settings.flag("uniformCache") : "mipmapArrays is off by default while its unit is on";
+        Settings.load(SelfTest.write("enabled=true\noverrides=+mipmapArrays\n"));
+        assert Settings.flag("mipmapArrays") : "an override still turns it on for an investigation";
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 

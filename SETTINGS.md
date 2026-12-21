@@ -19,7 +19,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | master switch. When false every feature below stays off and the game runs stock. |
-| `defaultsRev` | `9` | written by PZ Butter; do not edit. |
+| `defaultsRev` | `10` | written by PZ Butter; do not edit. |
 | `overrides` | `` | every other setting, as +id (on), -id (off) or id=value, separated by spaces. Example: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4 The ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line. |
 | `frameFeatures` | `true` | Frame delivery and pacing. false: every setting of this group acts as in the unmodded game. |
 | `systemFeatures` | `true` | CPU, GPU and memory. false: every setting of this group acts as in the unmodded game. |
@@ -46,7 +46,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `reflexCapFps` | `0` | with vsync, the cap (0: auto, refresh - refresh^2/3600). |
 | `vblankLock` | `false` | with vsync, frames start a measured time before vblank (X11 + NVIDIA). |
 | `zoomEaseMs` | `150` | a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame). |
-| `inputLatch` | `false` | a fresh input poll when the frame starts. |
+| `inputLatch` | `true` | a fresh input poll when the frame starts. |
 | `driveLookSmooth` | `false` | the camera follows its offset at the same speed at every frame rate, and keeps the fraction of the look-ahead (driving, aiming, panning); models, trees, shadows and overlays follow it in fractional pixels, the ground keeps whole pixels. |
 | `cameraScreenPixels` | `false` | zoomed in, the look-ahead that models, trees, shadows and overlays follow moves in whole screen pixels; the ground keeps whole offscreen pixels. |
 | `slackWork` | `false` | at a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit. |
@@ -225,7 +225,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `zoomEase` | speedup | `0.25,0.1,0.25,1.0` | fixed | the zoom curve as a cubic Bezier x1,y1,x2,y2 (CSS "ease"); only with zoomEaseMs. |
 | `windowPump` | speedup | `false` | overrides | Windows only. While the game thread holds a frame for 300 ms during the join, a background thread pumps the window's message queue so the window does not turn 'Not Responding'; it ignores close requests during the hold and stops after 6 minutes. Windows untested. Linux and macOS do nothing. |
 | `frameThreads` | speedup | `2` | overrides | width of PZ Butter's frame worker pool for parallel frame passes (0 or 1 = no pool; auto-off below 6 logical cores). Needs luaWorkerGate and one restart after it changes. Max 32. |
-| `inputLatch` | tradeoff | `false` | line | a fresh input poll when the frame starts. |
+| `inputLatch` | tradeoff | `true` | line | a fresh input poll when the frame starts. |
 | `keyboardFresh` | speedup | `true` | its unit | the keyboard is read from the poll this frame swapped in. |
 | `frameStartGate` | speedup | `false` | overrides | wait for the render thread before reading input. |
 | `cursorLatch` | speedup | `false` | its unit | the cursor is moved to the newest pointer position just before the frame is drawn. |
@@ -490,6 +490,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `visibility` | tradeoff | `true` | line | unit switch for Visibility & occlusion. false: every part of this unit acts as in the unmodded game. |
 | `fboPoolTrimFix` | speedup | always on | fixed | the chunk framebuffer pool no longer stays at its peak size; chunks unused for ten seconds of frames are freed, two per second, keeping two per height, so video memory drops after a busy area and the next request builds a fresh one like an empty pool does. |
 | `renderPoolLeakFix` | speedup | always on | fixed | the model render pool lets go of the last frame's model data when you leave a world, and the throwaway body description built for each corpse draw gives its bone transforms back to the pool instead of dropping them; saves allocation churn and a little memory, nothing changes on screen. |
+| `lightCheckFast` | speedup | `false` | its unit | the lighting update checks every light the lighting library knows against the list of lamp posts with a locked list scan each, which is slow in towns with many lights; the list is looked up through an identity set instead, with the same result. |
 | `occlusionSkipLightingOnly` | speedup | `false` | its unit | the wall occlusion grid is rebuilt only when something other than light changed, so light updates cost less. |
 | `lightInfoOncePerFrame` | speedup | `false` | its unit | a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less. |
 | `lightSwitchCheckMs` | tradeoff | `0` | line | a light switch reuses its power answer for this many milliseconds of real time (0 = stock; 250 = a quarter second at any frame rate), so a power change shows that late. |

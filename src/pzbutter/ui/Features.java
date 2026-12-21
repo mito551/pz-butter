@@ -213,7 +213,8 @@ row("JvmJson", JvmJson::init),
         row("XmlShare", XmlShare::init),
         row("TranslatorFast", TranslatorFast::init),
         row("WorldMapFast", WorldMapFast::init),
-        row("FontReuse", FontReuse::init));
+        row("FontReuse", FontReuse::init),
+        row("LightCheckFast", LightCheckFast::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {
