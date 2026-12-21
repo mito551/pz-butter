@@ -30,7 +30,14 @@ import java.util.jar.JarFile;
 final class WovenResources {
     private WovenResources() {}
 
-    static final String KEY = "pzb.woven.res";
+    /**
+     * Where the patched java.base code finds the function, by reflection through the system class loader. Not a system property: the game
+     * casts every property to String as it lists them at start, so a function there crashed every launch from a woven jar.
+     */
+    public static final class Hook {
+        private Hook() {}
+        public static volatile BiFunction<String, Object, Object> fn;
+    }
     private static final String TARGET = "jdk/internal/loader/BuiltinClassLoader";
 
     /** Premain: only when a woven jar is on the class path. Never throws; a failure leaves the class loader as it was. */
@@ -47,12 +54,12 @@ final class WovenResources {
             // a JDK class that was redefined cannot be archived: the recording launch would lose BuiltinClassLoader and write no AOT file at all
             if (JvmFlags.isAotRecording(java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())) return;
             var files = new ConcurrentHashMap<Path, JarFile>();
-            System.getProperties().put(KEY, (BiFunction<String, Object, Object>) (name, v) -> v instanceof URL u ? redirect(name, u, originals, files) : v instanceof java.util.Enumeration<?> en ? redirectAll(name, en, originals, files) : v);
+            Hook.fn = (name, v) -> v instanceof URL u ? redirect(name, u, originals, files) : v instanceof java.util.Enumeration<?> en ? redirectAll(name, en, originals, files) : v;
             inst.addTransformer(new Patch(), true);
             inst.retransformClasses(Class.forName(TARGET.replace('/', '.')));
             Log.say("wovenJar: class files read as resources come from " + originals.size() + " original jar(s), not the woven one");
         } catch (Throwable t) {
-            System.getProperties().remove(KEY);
+            Hook.fn = null;
             Log.say("wovenJar: class files are read from the jar as resources: " + t);
         }
     }
@@ -84,24 +91,28 @@ final class WovenResources {
         return java.util.Collections.enumeration(out.values());
     }
 
-    /** findResource(String) and findResources(String) return through the property's function. */
+    /** findResource(String) and findResources(String) return through {@link Hook#fn}. */
     static byte[] patch(byte[] bytes) {
         ClassFile cf = ClassFile.of();
         // one pass per method: two body transforms chained with andThen leave the class unchanged
-        byte[] one = cf.transformClass(cf.parse(bytes), viaProperty("findResource", "(Ljava/lang/String;)Ljava/net/URL;", ClassDesc.of("java.net.URL")));
-        return cf.transformClass(cf.parse(one), viaProperty("findResources", "(Ljava/lang/String;)Ljava/util/Enumeration;", ClassDesc.of("java.util.Enumeration")));
+        byte[] one = cf.transformClass(cf.parse(bytes), viaHook("findResource", "(Ljava/lang/String;)Ljava/net/URL;", ClassDesc.of("java.net.URL")));
+        return cf.transformClass(cf.parse(one), viaHook("findResources", "(Ljava/lang/String;)Ljava/util/Enumeration;", ClassDesc.of("java.util.Enumeration")));
     }
 
-    private static ClassTransform viaProperty(String method, String desc, ClassDesc ret) {
-        ClassDesc props = ClassDesc.of("java.util.Properties"), obj = ClassDesc.of("java.lang.Object"), fn = ClassDesc.of("java.util.function.BiFunction"),
-            sys = ClassDesc.of("java.lang.System");
+    private static ClassTransform viaHook(String method, String desc, ClassDesc ret) {
+        ClassDesc loader = ClassDesc.of("java.lang.ClassLoader"), cls = ClassDesc.of("java.lang.Class"), field = ClassDesc.of("java.lang.reflect.Field"),
+            str = ClassDesc.of("java.lang.String"), obj = ClassDesc.of("java.lang.Object"), fn = ClassDesc.of("java.util.function.BiFunction");
         return ClassTransform.transformingMethodBodies(m -> m.methodName().equalsString(method) && m.methodType().equalsString(desc), (cb, e) -> {
             if (e instanceof ReturnInstruction r && r.opcode() == Opcode.ARETURN) {
                 int found = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
                 cb.astore(found)
-                  .invokestatic(sys, "getProperties", MethodTypeDesc.of(props))
-                  .ldc(KEY)
-                  .invokevirtual(props, "get", MethodTypeDesc.of(obj, obj))
+                  .invokestatic(loader, "getSystemClassLoader", MethodTypeDesc.of(loader))
+                  .ldc(Hook.class.getName())
+                  .invokevirtual(loader, "loadClass", MethodTypeDesc.of(cls, str))
+                  .ldc("fn")
+                  .invokevirtual(cls, "getField", MethodTypeDesc.of(field, str))
+                  .aconst_null()
+                  .invokevirtual(field, "get", MethodTypeDesc.of(obj, obj))
                   .checkcast(fn)
                   .aload(1).aload(found)
                   .invokeinterface(fn, "apply", MethodTypeDesc.of(obj, obj, obj))

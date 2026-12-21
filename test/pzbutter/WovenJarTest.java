@@ -489,6 +489,8 @@ final class WovenJarTest {
         public static void main(String[] args) throws Exception {
             Class<?> w = Class.forName("wv.W");
             System.out.println("who=" + w.getMethod("who").invoke(null));
+            // the game casts every system property to String as it lists them: one other value kills the launch
+            for (var p : System.getProperties().entrySet()) { String k = (String) p.getKey(), v = (String) p.getValue(); }
             try (var in = Child.class.getClassLoader().getResourceAsStream("wv/W.class")) {   // a mod that reads a class file as a resource
                 System.out.println("res=" + (in == null ? "none" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1).contains("game") ? "game" : "woven"));
             }
