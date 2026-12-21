@@ -333,8 +333,10 @@ final class ZombieLod {
     }
 
     /** After a grant that was not rewritten: a first-time add costs its time against the cull's budget. */
+    private static final java.util.concurrent.atomic.LongAdder PAIRS = Work.counter("devZombieLodPricedPairs");   // nanoTime pairs taken for the model-add price
+
     static void granted(boolean added, long ns) {
-        if (!added) { adds++; addNs += ns; FrameBudget.spent(FrameBudget.Lane.MODEL_ADD, ns); }
+        if (!added) { adds++; addNs += ns; PAIRS.increment(); FrameBudget.spent(FrameBudget.Lane.MODEL_ADD, ns); }
     }
 
     static void resetForTest() {

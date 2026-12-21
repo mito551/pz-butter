@@ -20,6 +20,11 @@ import zombie.core.Core;
 public final class LuaPatches {
     private LuaPatches() {}
 
+    // devLuaZombieSplit: the cost of luaZombieLod's per-call gate against the calls it skips (diagnostic, changes nothing); read as "work:" at exit
+    private static final boolean GATE_DEV = Settings.flag("devLuaZombieSplit");
+    private static final java.util.concurrent.atomic.LongAdder GATE_CALLS = Work.counter("devLuaZombieGateCalls"), GATE_NS = Work.counter("devLuaZombieGateNs"),
+        GATE_SKIPPED = Work.counter("devLuaZombieGateSkipped");
+
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
@@ -43,7 +48,11 @@ public final class LuaPatches {
             else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
         if (LuaZombie.on) LuaZombie.callEnter();
-        if (!skip && LuaZombie.on) try { skip = a2 instanceof Object[] za && LuaZombie.skip(fn, za); } catch (Throwable t) { LuaZombie.on = false; }
+        if (!skip && LuaZombie.on) try {
+            long g0 = GATE_DEV ? System.nanoTime() : 0;
+            skip = a2 instanceof Object[] za && LuaZombie.skip(fn, za);
+            if (GATE_DEV) { GATE_CALLS.increment(); GATE_NS.add(System.nanoTime() - g0); if (skip) GATE_SKIPPED.increment(); }
+        } catch (Throwable t) { LuaZombie.on = false; }
         if (LuaTick.guard.on) try { skip |= LuaTick.callEnter(fn, skip); } catch (Throwable t) { LuaTick.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.callEnter(fn, skip); } catch (Throwable t) { LuaTiming.guard.fail(t); }
         return skip;

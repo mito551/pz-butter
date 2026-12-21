@@ -116,6 +116,7 @@ final class LuaTick {
         eventNames = new TreeSet<>(ev).toArray(new String[0]);
         modList = mods.clone();
         guard.on = hzNew > 0;
+        splitOn = Settings.flag("devLuaTickSplit");
     }
 
     static void reset() {
@@ -144,8 +145,27 @@ final class LuaTick {
         return frame;
     }
 
+    // ---- devLuaTickSplit: who skips the handler calls (diagnostic, changes nothing) ----
+    static boolean splitOn;
+    private static long[] splitCnt = new long[0];
+
+    /** Counts one call of event {@code slot}: kind 0 ran, 1 skipped by LuaBudget before luaTick looked, 2 skipped by luaTick. */
+    private static void split(int slot, int kind) {
+        if (3 * slot + 3 > splitCnt.length) splitCnt = Arrays.copyOf(splitCnt, Math.max(3 * slot + 3, 3 * eventNames.length));
+        splitCnt[3 * slot + kind]++;
+    }
+
+    private static void splitReport() {
+        for (int s = 0; 3 * s + 3 <= splitCnt.length; s++) {
+            long r = splitCnt[3 * s], b = splitCnt[3 * s + 1], t = splitCnt[3 * s + 2];
+            if (r + b + t > 0) Log.say("devLuaTickSplit: " + (s < eventNames.length ? eventNames[s] : "slot " + s) + ": " + r + " ran, " + b + " skipped by LuaBudget, " + t + " skipped by luaTick, in the last 600 frames");
+        }
+        Arrays.fill(splitCnt, 0);
+    }
+
     static void frameEnd(long nowNs) {
         frame++;
+        if (splitOn && frame % 600 == 0) splitReport();
         if (stagger && guard.on && frame % REBALANCE == 0) for (int s = 0; s < eventNames.length; s++) rebalance(s);
         if (havePrev) {
             long dt = nowNs - prevNs;
@@ -224,11 +244,14 @@ final class LuaTick {
             applyFn(i, fn);
             if (alreadySkipped) {
                 kind = K_SKIPPED;
+                if (splitOn) split(slot, 1);
             } else if (!dueAt(i, frame)) {
                 kind = K_SKIPPED;
                 skip = true;
+                if (splitOn) split(slot, 2);
             } else {
                 kind = K_MEASURE;
+                if (splitOn) split(slot, 0);
                 start = sampleAt(i) ? System.nanoTime() : 0;
             }
         }
