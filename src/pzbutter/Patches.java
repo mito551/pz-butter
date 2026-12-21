@@ -36,9 +36,12 @@ public final class Patches {
     @Uses({"luaEngine", "logs", "luaBudget", "luaBoundary", "luaTiming", "present", "bakes", "lighting", "cutaway", "sound", "ui", "uiTiming", "uiCensus", "uiRetainCheck", "entityTiming", "spikeContext", "spikeThresholdMs", "spikeContextWindowMs", "hitchSampler", "stallProbe", "qualityGovernor", "slackWork", "lootDefer", "animatorParallel", "chunkPreRead", "corePlacement", "devAutoContinue", "devBakeRecordCheck", "devBorderBitsCheck", "devCensus", "devMark", "devPairMemoCheck", "devRagdollGateCheck", "devRecalcDeferCheck", "devScene", "devStates", "devViewpoint", "devWovenCheck", "devZoom", "entityUpdatePipeline", "frameThreads", "gcForced", "ghostChunk", "glCounters", "handoffBorderBits", "handoffLinkDefer", "handoffPairMemo", "handoffRecalcFast", "hostMemGovernor", "hotsaveIntervalSec", "hotsaveSlack", "hotsaveStaged", "lootDeferNear", "modClassReadAhead", "modMegapack", "parallel", "softHeapAdaptive", "spikeSpans", "stallCapture", "telemetryLevel", "vehicleAnimIdleSkip", "wake", "workers", "wovenJarMods", "zeroAllocArena", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class Frame {
         @Patch.OnEnter
-        public static void enter() { LuaPatches.onFrameYield(); DeliveryPatches.onFrameGate(); FrameClock.enter(); DeliveryPatches.onFrameStarted(); LuaBudget.frameStart(); }
+        public static void enter() {
+            if (!Settings.enabled) { FrameClock.enter(); return; }
+            LuaPatches.onFrameYield(); DeliveryPatches.onFrameGate(); FrameClock.enter(); DeliveryPatches.onFrameStarted(); LuaBudget.frameStart();
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { FrameClock.exit(); DeliveryPatches.onFrameEnd(); LuaBudget.frameEnd(); LuaBoundary.frameEnd(); LuaPatches.onFrameEndFiles(); Quality.onFrame(); MemoryCare.onFrame(); LogPatches.onFrameEnd(); Patches.onFrameEnd(); ZombiePatches.onFrameEnd(); if (LuaZombie.on) try { LuaZombie.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaZombie.on = false; } /*@dev*/ if (Census.guard.on) Census.frameEnd(System.nanoTime()); /*@end*/ }
+        public static void exit() { /* C-383: enabled=false runs the harness only */ if (!Settings.enabled) { FrameClock.exit(); Patches.onFrameEnd(); return; } FrameClock.exit(); DeliveryPatches.onFrameEnd(); LuaBudget.frameEnd(); LuaBoundary.frameEnd(); LuaPatches.onFrameEndFiles(); Quality.onFrame(); MemoryCare.onFrame(); LogPatches.onFrameEnd(); Patches.onFrameEnd(); ZombiePatches.onFrameEnd(); if (LuaZombie.on) try { LuaZombie.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaZombie.on = false; } /*@dev*/ if (Census.guard.on) Census.frameEnd(System.nanoTime()); /*@end*/ }
     }
 }
