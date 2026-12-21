@@ -202,6 +202,7 @@ downloadDeflateFast SERVER TRADEOFF unit=server role=option
 metaEntitySaveSec SERVER TRADEOFF 0 60 stock=0 unit=server role=option
 fontReuse BOOT SPEEDUP unit=loadcache role=option
 missingFileFast BOOT SPEEDUP unit=loadcache role=option
+debugDumpSkip BOOT TRADEOFF unit=loadcache role=option
 sqliteWal WORLD TRADEOFF unit=streaming role=option
 pathSlashNoRegex BOOT SPEEDUP unit=parsers role=option
 regionWorkerFast WORLD SPEEDUP unit=streaming role=option
@@ -976,6 +977,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("enumValuesCache", FLAG, "false", SERVER, false, "enumValuesCache (server): two lists the server copied for every connection and every pair of players each tick are kept and reused.");
         r.key("whitelistIndex", FLAG, "false", SERVER, false, "whitelistIndex (server): adds a database index so a login looks up the player's name without reading the whole whitelist. The index stays in the server's database.");
         r.key("worldGenGlobCache", FLAG, "false", BOTH, false, "worldGenGlobCache: while generating new map areas the game prepares each tile-name pattern once instead of again for every square.");
+        r.key("debugDumpSkip", FLAG, "false", BOTH, false, "debugDumpSkip: outside debug mode the game no longer writes its two text listings (AllRecipes.txt at boot, WorldDictionaryReadable.lua at world load and save); nothing reads them back, so they just stop updating; boot and saving are a little shorter.");
         r.key("metaEntitySaveSec", NUM, "0", SERVER, false, "metaEntitySaveSec (server): seconds between saves of the entity data file while chunks are being written; 0 is stock (once a second, on the game thread). A longer wait means fewer hitches on a busy server and up to that many seconds of entity changes lost in a crash; world saves and shutdown still save at once.");
         r.key("worldGenRegexCache", FLAG, "false", CLIENT, false, "worldGenRegexCache: generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed.");
         r.key("worldMapFast", FLAG, "false", CLIENT, false, "worldMapFast: loading the world map file looks up each feature's shared properties in a hash map instead of comparing against every distinct set, reads the map file through an unlocked buffer, and buffers the map image files; the same map is loaded.");

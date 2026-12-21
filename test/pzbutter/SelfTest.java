@@ -278,6 +278,7 @@ public final class SelfTest {
         SqliteWalTest.run();
         LightCheckFastTest.run();
         MissingFileFastTest.run();
+        DebugDumpSkipTest.run();
         ZombieParseFastTest.run();
         ServerTickFastTest.run();
         EmptyTickTest.run();

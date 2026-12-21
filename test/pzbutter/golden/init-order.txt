@@ -198,6 +198,7 @@ WorldMapFast
 FontReuse
 LightCheckFast
 MissingFileFast
+DebugDumpSkip
 VisPolyOrphan
 ZombieParseFast
 ServerTickFast

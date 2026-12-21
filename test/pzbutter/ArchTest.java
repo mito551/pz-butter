@@ -224,7 +224,7 @@ public final class ArchTest {
             "modWatchAsync", "modDamnlib", "modSizeMatter", "modViewpointAtmospherics", "modVFE", "modProjectFullHD", "modRepairableWindows", "handlerCensus", "patchTable", "squareDefer",
             "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
             "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
-        bothExpected.addAll(java.util.Set.of("mpZombieParseFast", "emptyActionTick", "vehicleParkedSyncSec", "worldGenGlobCache"));
+        bothExpected.addAll(java.util.Set.of("mpZombieParseFast", "emptyActionTick", "vehicleParkedSyncSec", "worldGenGlobCache", "debugDumpSkip"));
         check(Keys.keysOn(Keys.Where.BOTH).equals(bothExpected), "Side BOTH");
     }
 

@@ -56,7 +56,7 @@ final class ModCompat {
         DistributionInsertPatches.class, ModelPatches.class, ModScanPatches.class, BootDirPatches.class, LightingPatches.class, BootPatches.class,
         CpuPatches.class, GlPatches.class, TelemetryPatches.class, PathPatches.class, SquareDeferPatches.class, PipePatches.class, WindGate.class,
         LateGlobals.class,
-        pzbutter.horde.HordeCorePatches.class, MetaGridBounds.class, EmptyTick.class, ChunkCrcFast.class, StatIdleGate.class, MpStreamWake.class, MapVisitedUpload.class, GlRestoreBatch.class, BlendAttribCache.class, WhitelistIndex.class, XmlShare.class, VisPolyOrphan.class, TranslatorFast.class, WorldMapFast.class, pzbutter.horde.HordeSchedPatches.class, pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class, pzbutter.horde.HordePerfPatches.class, NativeLeakFixes.class, ServerLeakFixes.class, FboPoolTrim.class, RenderPoolFixes.class, ProcessItemsFast.class};
+        pzbutter.horde.HordeCorePatches.class, MetaGridBounds.class, EmptyTick.class, ChunkCrcFast.class, DebugDumpSkip.class, StatIdleGate.class, MpStreamWake.class, MapVisitedUpload.class, GlRestoreBatch.class, BlendAttribCache.class, WhitelistIndex.class, XmlShare.class, VisPolyOrphan.class, TranslatorFast.class, WorldMapFast.class, pzbutter.horde.HordeSchedPatches.class, pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class, pzbutter.horde.HordePerfPatches.class, NativeLeakFixes.class, ServerLeakFixes.class, FboPoolTrim.class, RenderPoolFixes.class, ProcessItemsFast.class};
 
     private static final String PATCH = "Lme/zed_0xff/zombie_buddy/Patch;";
     private static final String ON_ENTER = "Lme/zed_0xff/zombie_buddy/Patch$OnEnter;";

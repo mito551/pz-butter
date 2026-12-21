@@ -9,6 +9,7 @@ if not api or not PZButter or not PZButter.setting or not PZButter.setFromUi or 
 -- The name each tick box shows, and what it does. The default is added from Java (settingDefault), so it stays correct.
 local TEXT = {
 	weatherFxAuto = { "Half-size weather effects when the GPU is busy", "While the graphics card limits the frame rate, rain, snow and fog effects are drawn at half size and stretched back (softer edges). Full size again after 3 calm seconds." },
+	debugDumpSkip = { "Skip the game's debug text listings", "Outside debug mode the game stops writing AllRecipes.txt and WorldDictionaryReadable.lua. Nothing reads them back; mod authors who do should leave this off." },
 	modHookSafety = { "Catch errors in other mods' hooks", "When a hook of another Java mod throws an error, it is logged once and that call does nothing, instead of the error reaching the game." },
 	borderlessFullscreen = { "Borderless window as true fullscreen", "The borderless window becomes a fullscreen window at the desktop mode (auto: with VRR)." },
 	-- not a page row today (a parameter of audioLimiter, set in overrides); options_text_test uses it for the negative-range number box
