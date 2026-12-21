@@ -242,6 +242,7 @@ audioLimiterStereoFold SOUND SPEEDUP unit=sound role=part
 occlusionSkipLightingOnly RENDER SPEEDUP unit=lighting role=part
 lightInfoOncePerFrame RENDER SPEEDUP unit=lighting role=part
 lightCheckFast RENDER SPEEDUP unit=lighting role=part
+visPolyOrphan RENDER SPEEDUP unit=gpu role=part
 lightSwitchCheckMs RENDER TRADEOFF 0 2000 stock=0 unit=lighting role=option
 gridStackInterval RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideDebounceFrames RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
@@ -340,6 +341,7 @@ devSceneSettle DEV DEV
 devSceneSettleSec DEV DEV 0 86400
 devSceneSec DEV DEV 0 86400
 devSceneShot DEV DEV
+devSceneShotName DEV DEV
 devShaderCompileTime DEV DEV
 devLootTiming DEV DEV
 devRunCount DEV DEV
@@ -934,6 +936,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("basementsFast", FLAG, "false", CLIENT, false, "basementsFast: basement placement at world load checks each building against an index instead of the whole building list, the basement file is read and written through a buffer, and each streamed-in chunk checks only the basements that overlap it instead of all of them; same basements appear.");
         r.key("processItemsFast", FLAG, "false", CLIENT, false, "processItemsFast: the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing.");
         r.key("sqliteWal", FLAG, "false", CLIENT, false, "sqliteWal: the vehicle and player databases keep a write-ahead log instead of a journal that is truncated at every commit, so saving many vehicles syncs the disk less often; a committed vehicle still survives a crash. While a world is open there are two extra files (vehicles.db-wal and vehicles.db-shm) beside the database: back up the whole folder, not the .db file alone.");
+        r.key("visPolyOrphan", FLAG, "false", CLIENT, false, "visPolyOrphan: the visibility polygon rewrites one vertex buffer every frame while the graphics card may still be reading last frame's copy, which makes the driver wait; the buffer is replaced by a fresh store of the same size first, the picture is the same.");
         r.key("lightCheckFast", FLAG, "false", CLIENT, false, "lightCheckFast: the lighting update checks every light the lighting library knows against the list of lamp posts with a locked list scan each, which is slow in towns with many lights; the list is looked up through an identity set instead, with the same result.");
         r.key("missingFileFast", FLAG, "false", CLIENT, false, "missingFileFast: the boot reads optional files (fileGuidTable.xml, clothing decals, hair, beard and voice styles) once per mod and most mods have none, so hundreds of file-not-found errors were thrown and dropped; a missing file now raises the same error without the stack trace.");
         r.key("fontReuse", FLAG, "false", CLIENT, false, "fontReuse: the game loads all its fonts a second time after the mods are loaded; that second load is skipped when the language, the font options and the font files (including any a mod adds or replaces) are the same as in the first, so the fonts load once.");
@@ -1088,6 +1091,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devScene", TEXT, "off", CLIENT, false, "devScene: off | stand | walk | drive | ui | map. stand keeps the clock only; ui cycles inventory, crafting, character info and a context menu every 5 s; map opens the world map and pans and zooms it.");
         r.key("devSceneSettle", TEXT, "fixed", CLIENT, false, "devSceneSettle: fixed | auto. auto starts the scene when the frame time is stable and chunks have loaded, with a 60 s timeout (needs devScene).");
         r.key("devSceneSettleSec", NUM, "20", CLIENT, false, "devSceneSettleSec: seconds after world ready before scene.start (needs devScene).");
+        r.key("devSceneShotName", TEXT, "", CLIENT, false, "devSceneShotName: with devScene=stand, saves one still of the finished frame as Zomboid/Screenshots/<name>.png half way through the scene window, camera and zoom as they are (a pixel gate for render features: stock against feature on, fixed devHour and devWeather, a save with no zombies near). Empty: no still.");
         r.key("devSceneShot", FLAG, "false", CLIENT, false, "devSceneShot: diagnostic for the drive scene: zooms the camera all the way out and takes the game's own full screenshot (Zomboid/Screenshots) when the car is not moving and once a minute while driving (needs devScene with the drive scene). Default off.");
         r.key("devShaderCompileTime", FLAG, "false", CLIENT, false, "devShaderCompileTime: diagnostic, changes nothing: adds up the time of every glCompileShader and glLinkProgram call (game and mods, every thread) and logs the totals every 20 s, to size a compiled-shader cache. Default off.");
         r.key("devLootTiming", FLAG, "false", CLIENT, false, "devLootTiming: diagnostic (C-272, SPEC 6.5 lootTiming): once a minute, one log line with the count and time of a chunk join (doLoadGridsquare), of each square in it (loadGridSquareIfNeeded: its container rolls and its LoadGridsquare Lua event), of the container rolls alone (fillContainer) and of building stories (ChunkLoaded). The rows nest, so they overlap. It decides whether lootDefer is worth building. Nothing changes in the game.");

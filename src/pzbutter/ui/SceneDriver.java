@@ -59,6 +59,7 @@ public final class SceneDriver {
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
         else if ("pan".equalsIgnoreCase(scene)) action = new ScenePan();
         else if ("training".equalsIgnoreCase(scene)) action = TrainingScene.game();
+        else if ("stand".equalsIgnoreCase(scene) && !Settings.text("devSceneShotName").isEmpty()) action = new SceneStill();
         else if ("ui".equalsIgnoreCase(scene) || "map".equalsIgnoreCase(scene) || "horse".equalsIgnoreCase(scene) || "hop".equalsIgnoreCase(scene)) action = new SceneUi(scene.toLowerCase());
     }
 

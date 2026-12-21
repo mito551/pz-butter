@@ -198,3 +198,4 @@ WorldMapFast
 FontReuse
 LightCheckFast
 MissingFileFast
+VisPolyOrphan

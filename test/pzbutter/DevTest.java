@@ -32,6 +32,7 @@ final class DevTest {
         walkNextWaypoint();
         walkFailedEndsScene();
         walkRefusedBeforeFirstStepAsksAgain();
+        standStillIsChosenByShotName();
         walkHops();
         walkEndsWhenStuck();
         virtualKeyHold();
@@ -441,6 +442,20 @@ final class DevTest {
         assert java.nio.file.Files.readAllLines(f).size() == 2 : "three refusals in a row inside the wait do not end the scene";
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
+    }
+
+    /** devScene=stand with devSceneShotName takes the still scene; without it the stand scene stays a bare clock. */
+    static void standStillIsChosenByShotName() {
+        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevSceneShotName=pzb-test\n"));
+        SceneDriver.resetForTest();
+        SceneDriver.init();
+        assert SceneDriver.action instanceof SceneStill : SceneDriver.action;
+        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\n"));
+        SceneDriver.resetForTest();
+        SceneDriver.init();
+        assert SceneDriver.action == null;
+        SceneDriver.resetForTest();
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     static void walkFailedEndsScene0() throws Exception {

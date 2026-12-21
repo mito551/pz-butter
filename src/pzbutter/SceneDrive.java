@@ -116,7 +116,15 @@ public final class SceneDrive implements SceneDriver.Action {
         } catch (Throwable t) { Log.say("devSceneShot: " + t); }
     }
 
-    private static void shotTick() {
+    /** devSceneShotName (stand scene): the finished frame at the camera as it is, saved as {@code name}.png once; no zoom change. */
+    static void shotAs(String name) {
+        if (shotName != null) return;
+        shotName = name + ".png";
+        shotDueMs = System.currentTimeMillis() + 500;
+        Log.say("devSceneShot: still " + shotName);
+    }
+
+    static void shotTick() {
         if (shotName == null || System.currentTimeMillis() < shotDueMs) return;
         String name = shotName;
         shotName = null;
