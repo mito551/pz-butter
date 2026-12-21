@@ -73,6 +73,7 @@ final class Rewrites {
         ALL.add(new R("worldMapFast", WorldMapFast.BINARY, false, WorldMapFast::rewriteBinary));
         ALL.add(new R("worldMapFast", WorldMapFast.PYRAMID, false, WorldMapFast::rewritePyramid));
         ALL.add(new R("downloadDeflateFast", DownloadDeflate.CLS, false, DownloadDeflate::rewrite));
+        for (String c : new String[] {EnumValuesCache.ANTI, EnumValuesCache.SERVER}) ALL.add(new R("enumValuesCache", c, false, (b, l) -> EnumValuesCache.rewrite(b, l, c)));
         ALL.add(new R("playerSaveBuf", PlayerSaveBuf.CLS, false, PlayerSaveBuf::rewrite));
         ALL.add(new R("mpZeroDebugPing", ZeroDebugPing.CLS, false, ZeroDebugPing::rewrite));
         ALL.add(new R("mpStreamWakeFast", MpStreamWake.CLS, false, MpStreamWake::rewrite));

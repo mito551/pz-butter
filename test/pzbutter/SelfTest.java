@@ -291,6 +291,9 @@ public final class SelfTest {
         DownloadDeflateTest.run();
         MapVisitedUploadTest.run();
         GlRestoreBatchTest.run();
+        BlendAttribCacheTest.run();
+        WhitelistIndexTest.run();
+        EnumValuesCacheTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();

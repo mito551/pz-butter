@@ -340,3 +340,6 @@ playerSaveBuf	perf	playerSaveBuf=true		server	S12	bare	Sandbox/pzb-test-bare	non
 downloadDeflateFast	perf	downloadDeflateFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 mapVisitedPartial	perf	mapVisitedPartial=true		ui	S6	bare	Sandbox/pzb-test-bare	none		ui
 glRestoreBatch	perf	glRestoreBatch=true		render	S3,S4	bare	Sandbox/pzb-test-bare	none	pixel gate	gpu
+blendAttribCache	perf	blendAttribCache=true		render	S3,S4	bare	Sandbox/pzb-test-bare	none		gpu
+enumValuesCache	perf	enumValuesCache=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
+whitelistIndex	perf	whitelistIndex=true		server	S12	bare	Sandbox/pzb-test-bare	none		server

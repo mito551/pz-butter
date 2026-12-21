@@ -227,7 +227,9 @@ row("JvmJson", JvmJson::init),
         row("MpStreamWake", MpStreamWake::init),
         row("PlayerSaveBuf", PlayerSaveBuf::init),
         row("MapVisitedUpload", MapVisitedUpload::init),
-        row("GlRestoreBatch", GlRestoreBatch::init));
+        row("GlRestoreBatch", GlRestoreBatch::init),
+        row("BlendAttribCache", BlendAttribCache::init),
+        row("WhitelistIndex", WhitelistIndex::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {

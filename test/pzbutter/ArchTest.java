@@ -216,7 +216,8 @@ public final class ArchTest {
         check(Keys.keysOn(Keys.Where.SERVER).equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave", "serverDisconnectLeakFix",
-            "serverTickFast", "metaEntitySaveSec", "chunkChecksumFast", "bloodRelevanceCull", "statIdleGate", "playerSaveBuf", "downloadDeflateFast")), "Side SERVER");
+            "serverTickFast", "metaEntitySaveSec", "chunkChecksumFast", "bloodRelevanceCull", "statIdleGate", "playerSaveBuf", "downloadDeflateFast",
+            "enumValuesCache", "whitelistIndex")), "Side SERVER");
         java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
         for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) bothExpected.add(u.key());
         bothExpected.addAll(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
