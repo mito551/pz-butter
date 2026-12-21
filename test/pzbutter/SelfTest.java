@@ -279,6 +279,7 @@ public final class SelfTest {
         LightCheckFastTest.run();
         MissingFileFastTest.run();
         DebugDumpSkipTest.run();
+        AttachStreamsTest.run();
         ZombieParseFastTest.run();
         ServerTickFastTest.run();
         EmptyTickTest.run();

@@ -345,3 +345,4 @@ blendAttribCache	perf	blendAttribCache=true		render	S3,S4	bare	Sandbox/pzb-test-
 enumValuesCache	perf	enumValuesCache=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 whitelistIndex	perf	whitelistIndex=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 worldGenGlobCache	perf	worldGenGlobCache=true		worldgen	S6	bare	Sandbox/pzb-test-bare	none	unexplored area	parsers
+worldGenAttachFast	perf	worldGenAttachFast=true		worldgen	S6	bare	Sandbox/pzb-test-bare	none	unexplored area	parsers
