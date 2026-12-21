@@ -157,7 +157,18 @@ final class LuaTick {
         splitCnt[3 * slot + kind]++;
     }
 
+    // per frame: time inside handlers luaTick let run (worst frame of the 600), and how big the stand-in multipliers k were
+    private static long frameRunNs, maxFrameNs, maxRunNs;
+    private static final long[] kHist = new long[5];   // k = 2, 3, 4-7, 8-15, 16 and more
+
+    private static void splitK(int k) { kHist[k < 4 ? k - 2 : k < 8 ? 2 : k < 16 ? 3 : 4]++; }
+
+    private static void splitFrame() { if (frameRunNs > maxFrameNs) maxFrameNs = frameRunNs; frameRunNs = 0; }
+
     private static void splitReport() {
+        Log.say("devLuaTickSplit: worst frame " + maxFrameNs / 1000 + " us in luaTick-run handlers, worst single run " + maxRunNs / 1000 + " us; stand-in multiplier k=2: " + kHist[0] + ", 3: " + kHist[1] + ", 4-7: " + kHist[2] + ", 8-15: " + kHist[3] + ", 16+: " + kHist[4]);
+        maxFrameNs = maxRunNs = 0;
+        Arrays.fill(kHist, 0);
         for (int s = 0; 3 * s + 3 <= splitCnt.length; s++) {
             long r = splitCnt[3 * s], b = splitCnt[3 * s + 1], t = splitCnt[3 * s + 2];
             if (r + b + t > 0) Log.say("devLuaTickSplit: " + (s < eventNames.length ? eventNames[s] : "slot " + s) + ": " + r + " ran, " + b + " skipped by LuaBudget, " + t + " skipped by luaTick, in the last 600 frames");
@@ -167,7 +178,7 @@ final class LuaTick {
 
     static void frameEnd(long nowNs) {
         frame++;
-        if (splitOn && frame % 600 == 0) splitReport();
+        if (splitOn) { splitFrame(); if (frame % 600 == 0) splitReport(); }
         if (stagger && guard.on && frame % REBALANCE == 0) for (int s = 0; s < eventNames.length; s++) rebalance(s);
         if (havePrev) {
             long dt = nowNs - prevNs;
@@ -256,7 +267,7 @@ final class LuaTick {
             } else {
                 kind = K_MEASURE;
                 if (splitOn) split(slot, 0);
-                start = sampleAt(i) ? System.nanoTime() : 0;
+                start = sampleAt(i) || splitOn ? System.nanoTime() : 0;   // the split times every run
             }
         }
         if (2 * callTop + 2 > calls.length) calls = Arrays.copyOf(calls, calls.length * 2);
@@ -267,7 +278,7 @@ final class LuaTick {
             long fires = slot < slotFires.length ? slotFires[slot] : 0;
             int k = missed(lastFire[i], fires);
             lastFire[i] = fires;
-            if (k > 1) scale(k);
+            if (k > 1) { scale(k); if (splitOn) splitK(k); }
         }
         int p = 2 * callTop;
         calls[p] = kind == K_UNTRACKED ? K_UNTRACKED : (kind | ((long) slot << 2) | ((long) h << 32));
@@ -290,7 +301,9 @@ final class LuaTick {
         if ((w & 3) == K_MEASURE && calls[p + 1] != 0) {
             int slot = (int) ((w >>> 2) & 0x3FFFFFFFL);
             int h = (int) (w >>> 32);
-            ran(slot, h, System.nanoTime() - calls[p + 1]);
+            long took = System.nanoTime() - calls[p + 1];
+            if (splitOn) { frameRunNs += took; if (took > maxRunNs) maxRunNs = took; }
+            ran(slot, h, took);
         }
     }
 

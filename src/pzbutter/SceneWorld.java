@@ -112,6 +112,11 @@ public interface SceneWorld {
             p.setX(x + 0.5f); p.setY(y + 0.5f); p.setZ(z);
             p.setLastX(x + 0.5f); p.setLastY(y + 0.5f); p.setLastZ(z);
             p.setCurrentSquareFromPosition(x + 0.5f, y + 0.5f, z);
+            try {
+                var sq = p.getCurrentSquare();
+                Log.say("devScene: teleport readback " + p.getX() + "," + p.getY() + "," + p.getZ() + ", square " + (sq == null ? "none" : sq.getX() + "," + sq.getY() + "," + sq.getZ())
+                    + ", vehicle " + p.getVehicle() + ", state " + (p.getCurrentState() == null ? "none" : p.getCurrentState().getClass().getSimpleName()));
+            } catch (Throwable t) { Log.say("devScene: teleport readback failed " + t); }
         }
 
         @Override public int wound(int n) {
