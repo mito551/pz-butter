@@ -16,14 +16,17 @@ public final class Dump {
                 System.out.print(Files.readString(f.toPath()));
                 f.delete();
             }
-            case "keys" -> {   // every registered key: name type dflt side stockOn group kind role unit(seed) stock needs min max skip(1 = a group or unit switch, or a key that is declared but not written)
+            case "keys" -> {   // every registered key: name type dflt side stockOn group kind role unit(seed) stock needs min max skip(1 = a group or unit switch, or a key that is declared but not written) gated unsafe resets choices
                 java.util.Set<String> loop = new java.util.HashSet<>();
                 for (Keys.Group g : Keys.Group.values()) if (Overrides.groupSwitch(g) != null) loop.add(Overrides.groupSwitch(g));
                 for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) loop.add(u.key());   // luaBudget is declared on its own
                 for (Keys.Key k : Keys.BY_NAME.values())
                     System.out.println(String.join("\t", k.name(), k.type().name(), k.dflt(), k.side().name(), String.valueOf(k.stockOn()), k.group().name(), k.kind().name(),
                         k.role().name().toLowerCase(), k.unit() == null ? "" : k.unit().seed(), k.stockValue(), String.join(",", k.needs()),
-                        String.valueOf(k.min()), String.valueOf(k.max()), loop.contains(k.name()) || k.doc() == null ? "1" : "0"));
+                        String.valueOf(k.min()), String.valueOf(k.max()), loop.contains(k.name()) || k.doc() == null ? "1" : "0",
+                        k.revisionGated() ? "gated" : "", k.knownUnsafe() ? "unsafe" : "",
+                        Keys.DEFAULT_RESETS.entrySet().stream().filter(e -> e.getValue().contains(k.name())).map(e -> String.valueOf(e.getKey())).sorted().collect(java.util.stream.Collectors.joining(",")),
+                        String.join("|", Keys.choices(k.name()))));
             }
             case "coord" -> {   // the coordination tables' default sides: chad|lugli, part, SIDE
                 for (ChadCoord.Row r : ChadCoord.TABLE) System.out.println("chad\t" + r.part() + "\t" + r.winner());
