@@ -119,7 +119,9 @@ public final class AsyncChunkSave {
             return;
         }
         try {
-            if (worker.toSaveQueue.isEmpty()) return;
+            // Update() is what clears `saving`, and the streamer skips its sleep while it is set: an early return must clear it, or
+            // a queue drained by the writer or a sync flush leaves World Streamer spinning a full core
+            if (worker.toSaveQueue.isEmpty()) { worker.saving = false; return; }
             if (loadingChunk != null && isPendingCoord(worker, loadingChunk)) {
                 synchronized (SAVE_LOCK) {
                     worker.Update(loadingChunk);
@@ -129,6 +131,7 @@ public final class AsyncChunkSave {
             }
             offloaded++;
             ensureWriter(worker);
+            if (loadingChunk == null) LockSupport.parkNanos(1_000_000L);   // idle streamer, writer busy: do not spin beside it
         } catch (Throwable t) {
             guard.fail(t);
             worker.Update(loadingChunk);
