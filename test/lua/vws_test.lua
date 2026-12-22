@@ -145,4 +145,13 @@ now = now + 4000
 tick2(1)
 assert(beginTreesCalls > b3, "a changed chunk count restarts the cycle")
 
+-- C-370: a layer that stays silent is told once, not on every mix
+local sent = {}
+WindSound.setLayer = function(slot, _, v) if v <= 0.002 then sent[slot] = (sent[slot] or 0) + 1 end end
+local tick3 = load()
+for _ = 1, 20 do now = now + 40; tick3(1) end
+local silent = 0
+for slot, n in pairs(sent) do silent = silent + 1; assert(n == 1, "slot " .. tostring(slot) .. " told " .. n .. " times") end
+assert(silent > 0, "some layer was silent")
+
 Stubs.realPrint("ok")
