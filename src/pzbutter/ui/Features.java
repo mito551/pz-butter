@@ -97,6 +97,8 @@ row("JvmJson", JvmJson::init),
         row("ZombieSight", ZombieSight::init),
         row("CompositeCensus", CompositeCensus::init),   // @dev
         row("CompositeReuse", CompositeReuse::init),
+        row("VboRunCensus", VboRunCensus::init),
+        row("GlAttribProbe", GlAttribProbe::init),
         row("BodyModel", BodyModel::init),
         row("GpuPatches", GpuPatches::init),
         row("GlShadow.initUc", GlShadow::initUc),

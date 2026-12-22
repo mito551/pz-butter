@@ -223,6 +223,9 @@ final class Rewrites {
         ALL.add(new R("roomSquareIndex", RoomRewrites.ROOM, false, RoomRewrites::squares));
         ALL.add(new R("treeCutawayReach", LightRewrites.CELL, false, BakeRewrites::reach));
         ALL.add(new R("treeBakeDirect", LightRewrites.CELL, false, BakeRewrites::treeDirect));
+        String slot = "zombie/core/skinnedmodel/model/ModelSlotRenderData";
+        ALL.add(new R("devGlAttribProbe", slot, false, swap(slot, "performRenderCharacter", "org/lwjgl/opengl/GL11.glPushAttrib(I)V", 1, "pzbutter/GlAttribProbe", "pushAttrib")));
+        ALL.add(new R("devGlAttribProbe", slot, false, swap(slot, "performRenderCharacter", "org/lwjgl/opengl/GL11.glPopAttrib()V", 1, "pzbutter/GlAttribProbe", "popAttrib")));
         ALL.add(new R("weatherFxAuto", "zombie/iso/weather/fx/WeatherFxMask", false, WeatherFxScale::rewrite));   // Plan 38 T28
         ALL.add(new R("puddleCache", LightRewrites.CELL, false, BakeRewrites::puddleEntry));
         ALL.add(new R("puddleCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::puddleClear));

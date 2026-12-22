@@ -88,6 +88,8 @@ keep devAutoContinue
 keep devLuaTickSplit
 keep devLuaZombieSplit
 keep devReenter
+keep devVboRunCensus
+keep devGlAttribProbe
 keep devScene
 keep devSceneSettle
 keep devSceneSettleSec
