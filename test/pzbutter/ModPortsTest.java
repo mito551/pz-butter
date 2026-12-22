@@ -37,6 +37,12 @@ final class ModPortsTest {
             for (var e : mm.code().orElseThrow())
                 assert !(e instanceof InvokeInstruction i && ModPorts.isPzList(i)) : "nothing names PZArrayList";
 
+        // the repackaged jar: invokevirtual on the List interface throws until it is an invokeinterface
+        byte[] bad = sizeClass("test/Repacked");
+        assert ModPorts.classRefOnList(bad) && !ModPorts.classRefOnList(listClass("test/OldWalk2"));
+        out = ModPorts.rewrite(bad);
+        assert out != null && load("test.Repacked", out).getMethod("size", java.util.List.class).invoke(null, java.util.List.of(1, 2)).equals(2);
+
         assert ModPremain.isModClass("trippingzombies/reallimbs/Skullys") && ModPremain.isModClass("vpp/Seat") && !ModPremain.isModClass("zombie/Lua/LuaManager");
         System.out.println("ModPortsTest ok");
     }
@@ -72,6 +78,14 @@ final class ModPortsTest {
                 code -> code.aload(0).invokevirtual(square, "getObjects", MethodTypeDesc.of(list)).astore(1)
                     .aload(1).iconst_0().invokevirtual(list, "get", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_int)).pop()
                     .aload(1).invokevirtual(list, "size", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn()));
+    }
+
+    /** public class {name} { public static int size(List l) { invokevirtual List.size } } : not expressible in Java */
+    static byte[] sizeClass(String name) {
+        ClassDesc list = ClassDesc.of("java.util.List");
+        return ClassFile.of().build(ClassDesc.ofInternalName(name), cb -> cb.withFlags(ClassFile.ACC_PUBLIC)
+            .withMethodBody("size", MethodTypeDesc.of(ConstantDescs.CD_int, list), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                code -> code.aload(0).invokevirtual(list, "size", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn()));
     }
 
     /** public class {name} { public static ArrayList list() { return IsoPlayer.getPlayers(); } } */

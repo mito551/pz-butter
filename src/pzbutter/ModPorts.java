@@ -5,6 +5,7 @@ import java.lang.classfile.ClassModel;
 import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
+import java.lang.classfile.constantpool.MethodRefEntry;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
@@ -18,7 +19,8 @@ import java.lang.constant.MethodTypeDesc;
  *   <li>C-380 {@code invokestatic IsoPlayer.getPlayers()ArrayList} -> {@code GameCompat.players()} (42.23 returns List: NoSuchMethodError in
  *       Viewpoint Physics Props' chair-facing seats);</li>
  *   <li>C-449 {@code IsoGridSquare.getObjects()PZArrayList} and the calls on that list -> the same calls through {@code java.util.List}
- *       (the class is gone in 42.23: IncompatibleClassChangeError in Viewpoint Living Props' Mannequins).</li>
+ *       (the class is gone in 42.23: IncompatibleClassChangeError in Viewpoint Living Props' Mannequins). Also
+ *       {@code invokevirtual java/util/List}, left by a repackaged copy of that jar that renamed the type but kept the opcode.</li>
  * </ul>
  * A rule is active only when the running game jar lacks its member.
  */
@@ -31,6 +33,7 @@ public final class ModPorts {
     static final String SQUARE = "zombie/iso/IsoGridSquare";
     static final String PZ_LIST = "zombie/util/list/PZArrayList";
     private static final byte[] PZ_LIST_ASCII = ModPremain.ascii(PZ_LIST);
+    private static final byte[] LIST_ASCII = ModPremain.ascii("java/util/List");
     private static final ClassDesc LIST = ClassDesc.of("java.util.List");
     private static final ClassDesc COMPAT = ClassDesc.ofInternalName("pzbutter/GameCompat");
     private static final MethodTypeDesc FULL_NAME = MethodTypeDesc.ofDescriptor("(L" + PROTO + ";)Ljava/lang/String;");
@@ -64,7 +67,14 @@ public final class ModPorts {
 
     private static boolean mentions(byte[] b) {
         return fileRule && ModPremain.containsAscii(b, FILENAME) && ModPremain.containsAscii(b, PROTO_ASCII) || playersRule && ModPremain.containsAscii(b, GET_PLAYERS)
-            || listRule && ModPremain.containsAscii(b, PZ_LIST_ASCII);
+            || listRule && (ModPremain.containsAscii(b, PZ_LIST_ASCII) || ModPremain.containsAscii(b, LIST_ASCII) && classRefOnList(b));
+    }
+
+    /** A class-method reference (not an interface one) on java.util.List: no valid compiler emits it, and it throws when run. */
+    static boolean classRefOnList(byte[] bytes) {
+        for (var e : ClassFile.of().parse(bytes).constantPool())
+            if (e instanceof MethodRefEntry r && r.owner().asInternalName().equals("java/util/List")) return true;
+        return false;
     }
 
     static boolean isFileRead(CodeElement e) {
@@ -80,7 +90,7 @@ public final class ModPorts {
     /** A getObjects() that asks for the removed list type, or a call on that type. */
     static boolean isPzList(CodeElement e) {
         return e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
-            && (i.owner().asInternalName().equals(PZ_LIST)
+            && (i.owner().asInternalName().equals(PZ_LIST) || i.owner().asInternalName().equals("java/util/List")
                 || i.owner().asInternalName().equals(SQUARE) && i.name().equalsString("getObjects") && i.type().equalsString("()L" + PZ_LIST + ";"));
     }
 
