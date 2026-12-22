@@ -91,6 +91,7 @@ final class Rewrites {
         ALL.add(new R("metaEntitySaveSec", ServerTickFast.MAP, false, (b, l) -> ServerTickFast.rewriteSave(b, l)));
         for (String c : ZombieParseFast.CLASSES) ALL.add(new R("mpZombieParseFast", c, false, (b, l) -> ZombieParseFast.rewrite(b, l, c)));
         for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
+        ALL.add(new R("emptyActionTick", EmptyTick.TX, false, EmptyTick::rewrite));
         for (String c : SqliteWal.CLASSES) ALL.add(new R("sqliteWal", c, false, (b, l) -> SqliteWal.rewrite(b, l, c)));
         ALL.add(new R("lightCheckFast", "zombie/iso/LightingJNI", false, LightCheckFast::rewrite));
         for (String c : MissingFileFast.CLASSES) ALL.add(new R("missingFileFast", c, false, (b, l) -> MissingFileFast.rewrite(b, l, c)));
