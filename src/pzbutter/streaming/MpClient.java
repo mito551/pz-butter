@@ -157,6 +157,14 @@ public final class MpClient {
         REFILL.present(x, y);
     }
 
+    /** A streamer with work of its own, or a moving vehicle, waits longer before a hole counts as dropped. */
+    static boolean busy(boolean streamerHasWork, float kmh) { return streamerHasWork || Math.abs(kmh) >= 5f; }
+
+    private static float drivingKmh() {
+        var player = zombie.characters.IsoPlayer.players[0];
+        return player == null || player.getVehicle() == null ? 0f : player.getVehicle().getCurrentSpeedKmHour();
+    }
+
     public static List<Hole> holes(long nowMs, boolean busy) {
         return REFILL.pass(nowMs, busy);
     }
@@ -164,9 +172,7 @@ public final class MpClient {
     @Guarded("refillGuard")
     private static void refill(long now) {
         if (IsoWorld.instance == null || IsoWorld.instance.currentCell == null) return;
-        // ponytail: streamer busy is not observable here; the quiet 4 s rule is the
-        // safe one, and moving within one chunk is rare enough to wait for it.
-        List<Hole> due = holes(now, false);
+        List<Hole> due = holes(now, busy(zombie.iso.WorldStreamer.instance.isBusy(), drivingKmh()));
         if (due.isEmpty()) return;
         IsoCell cell = IsoWorld.instance.currentCell;
         IsoChunkMap map = cell.getChunkMap(0);
