@@ -103,6 +103,7 @@ local TEXT = {
 	treesInChunkTexture = { "Bake trees and fences into map textures", "Trees that are not fading, fences, railings, signs and wall decorations are drawn into the map textures instead of every frame." },
 	uiRetained = { "Reuse unchanged UI windows", "A window that read nothing new since its last frame is drawn from its saved draw list." },
 	invTooltipCache = { "Reuse inventory tooltip sizes", "The tooltip is measured at most every 250 ms; it is still drawn every frame." },
+	luaChecksumSkip = { "Quicker join: skip unused Lua check", "On a server that does not check Lua files, they are not read again when you join." },
 	grassTrailGuard = { "Grassier Grass freeze guard", "Skips a grass mark with an impossible position, which would otherwise freeze the game." },
 	radioInitCallbacks = { "Vehicle radio setup fix", "Creates the radio setup functions vehicle scripts ask for and the game does not have." },
 	contextMenuWidthCache = { "Quicker right-click menus", "Each menu line is measured once instead of again for every line added." },
