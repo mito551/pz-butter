@@ -36,9 +36,9 @@ public final class VhState {
         }
     }
 
-    /** C2 (held): allow parked rigs (engine off or running steadily, speed under 1 km/h) with neutral driver controls to sleep. */
+    /** C2 (on since 2026-12-22, C-372: S6 with a parked driven car, 24 solver substeps a frame -> 0): allow parked rigs (engine off or running steadily, speed under 1 km/h) with neutral driver controls to sleep. */
     public static final class OccupiedSleep {
-        public static final AddonGate gate = AddonGate.held(Addons.VH, "occupiedSleep");
+        public static final AddonGate gate = new AddonGate(Addons.VH, "occupiedSleep");
         public static Thread scanning;
 
         private OccupiedSleep() {}
