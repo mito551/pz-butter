@@ -151,13 +151,7 @@ fi
 if ! pgrep -x steam >/dev/null 2>&1; then
     if (( DRY )); then echo "[step1] steam not running (would refuse in real run)"; else echo "refusing: steam is not running"; exit 1; fi
 fi
-# soft memory check: never refuses. Under 3 GB available it waits up to 90 s for the host to free some, then launches anyway.
-# (2026-12-01: a host OOM killed a stray 4.8 GB process and Steam during queues)
-MEM_START_TS="$(date '+%Y-%m-%d %H:%M:%S')"
-_mem_avail_mb() { awk '/^MemAvailable:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 99999; }
-_mw=0
-while (( ! DRY && _mw < 90 )) && (( $(_mem_avail_mb) < 3072 )); do sleep 10; _mw=$((_mw + 10)); done
-echo "[mem] available $(_mem_avail_mb) MB, waited ${_mw} s$( (( $(_mem_avail_mb) < 3072 )) && echo ' (LOW: launching anyway; top: '"$(ps -eo rss=,comm= --sort=-rss 2>/dev/null | head -3 | awk '{printf "%s %dMB; ", $2, $1/1024}')"')')"
+MEM_START_TS="$(date '+%Y-%m-%d %H:%M:%S')"   # the host-OOM report counts kills from here
 echo "[step1] ok"
 # only with no game running: a live run's files must stay as they are
 if (( ! DRY )); then recover_pending "$Z" "$PZ_DIR" || die "an earlier run's files are not restored"; fi
@@ -173,6 +167,10 @@ while [[ -e "$RUN_DIR" ]]; do
 done
 BAK="$RUN_DIR/.backup"
 mkdir -p "$RUN_DIR" "$BAK" || die "cannot create run dir $RUN_DIR"
+# C-332: a launch on a swapping or memory-short machine measures nothing. MEMGATE=0 skips the check.
+if (( ! DRY )) && [[ "${MEMGATE:-1}" != 0 ]]; then
+    bash "$(dirname "${BASH_SOURCE[0]}")/memgate.sh" "$RUN_DIR/memgate.log" || die "memory gate: machine not quiet (see $RUN_DIR/memgate.log)"
+fi
 SYSMON_PID=""
 PERF_PID=""
 _RESTORED=0
