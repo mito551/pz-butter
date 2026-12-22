@@ -162,6 +162,21 @@ public final class MapPatches {
 
     // ---- holders ----
 
+    @Patch(className = "zombie.worldMap.WorldMapRenderer$Drawer", methodName = "filterFeatures", strictMatch = true)
+    @Uses({"worldMapFilterReuse"})
+    public static class Filter {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Local("reused") boolean reused) {
+            reused = MapFilterReuse.reuse(self);
+            return reused;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self, @Patch.Local("reused") boolean reused) {
+            if (!reused) MapFilterReuse.sorted(self);
+        }
+    }
+
     @Patch(className = "zombie.worldMap.streets.WorldMapStreet", methodName = "getLength")
     @Uses({"ui"})
     public static class Length {
