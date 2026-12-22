@@ -134,7 +134,8 @@ end
 
 function Ki5.dispatch(player)
     if not player then return end
-    local now = Ki5.now()
+    local ok, now = pcall(Ki5.now)
+    if not ok then now = nil end   -- no clock: every handler runs, unthrottled
     local veh = player:getVehicle()
     local vtype, seat
     if veh then
@@ -153,9 +154,9 @@ function Ki5.dispatch(player)
     local node = plan.nxt
     while node do
         local e = node.e
-        if now >= e.till then
+        if not now or now >= e.till then
             local last = node.last
-            if not (node.sync and last and now - last < node.ms) then
+            if not (now and node.sync and last and now - last < node.ms) then
                 if node.sync then node.last = now end
                 local h = node.h
                 local ok, err = pcall(h.fn, player)
@@ -164,7 +165,7 @@ function Ki5.dispatch(player)
                 else
                     local n = e.n + 1
                     e.n = n
-                    e.till = now + (n == 1 and 1000 or n == 2 and 5000 or 30000)
+                    e.till = (now or -1e300) + (n == 1 and 1000 or n == 2 and 5000 or 30000)
                     if n == 1 then
                         print("[PZButter_KI5] " .. tostring(h.row.name) .. " error: " .. tostring(err))
                     end
