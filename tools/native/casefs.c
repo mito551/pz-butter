@@ -227,6 +227,27 @@ int openat(int dirfd, const char *path, int flags, ...) {
     return r;
 }
 
+/* A JVM built against glibc before 2.33 (the game's own JRE, Temurin) calls stat and lstat through these, with a version argument.
+ * glibc keeps them as old-version symbols only, so plain dlsym does not find them. */
+#define OLD_STAT(name, type) \
+    int name(int ver, const char *path, type *st) { \
+        static int (*real)(int, const char *, type *); \
+        if (!real) real = dlvsym(RTLD_NEXT, #name, "GLIBC_2.2.5"); \
+        if (!real) real = dlsym(RTLD_NEXT, #name); \
+        if (!real) { errno = ENOSYS; return -1; } \
+        int r = real(ver, path, st); \
+        if (r != 0 && errno == ENOENT) { \
+            int e = errno; char fx[PATH_MAX]; \
+            if (fix_path(AT_FDCWD, path, fx, sizeof fx) && (r = real(ver, fx, st)) == 0) return 0; \
+            errno = e; r = -1; \
+        } \
+        return r; \
+    }
+OLD_STAT(__xstat, struct stat)
+OLD_STAT(__xstat64, struct stat64)
+OLD_STAT(__lxstat, struct stat)
+OLD_STAT(__lxstat64, struct stat64)
+
 static int read_mode(const char *m) { return m && (m[0] == 'r') && !strchr(m, '+'); }
 FILE *fopen64(const char *path, const char *mode) {
     NEXT(FILE *, fopen64, (const char *, const char *));
