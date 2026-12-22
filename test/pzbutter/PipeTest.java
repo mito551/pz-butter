@@ -538,9 +538,9 @@ final class PipeTest {
     static void batchInstallsTheStatsHandOff() {
         Rewrites.R row = Rewrites.ALL.stream().filter(r -> r.key().equals("zombieStatsFold")).findFirst().orElseThrow();
         try {
-            SelfTest.load("enabled=true\nentityUpdateParallel=false\n");
+            SelfTest.load("enabled=true\nentityUpdateParallel=false\nzombieStatsFold=false\n");
             assert !row.enabled() : "both keys off: stock";
-            SelfTest.load("enabled=true\nentityUpdateParallel=true\n");
+            SelfTest.load("enabled=true\nentityUpdateParallel=true\nzombieStatsFold=false\n");
             assert row.enabled() : "the batch needs the swap with zombieStatsFold off";
         } finally {
             SelfTest.load("enabled=true\n");

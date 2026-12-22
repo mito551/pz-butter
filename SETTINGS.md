@@ -469,7 +469,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `uiRetainedChildCheapUs` | speedup | `2` | fixed | with uiRetainedChildren, a nested element whose drawing averages under this many microseconds is drawn every time instead of recorded and checked (0 = record every one; up to 1000). |
 | `uiRetainedChildLearned` | speedup | `false` | its unit | with uiRetainedChildren, once checking a nested element's record has been timed, the element is recorded only if drawing it takes longer than checking it, in place of the fixed uiRetainedChildCheapUs limit. |
 | `uiVerify` | speedup | `true` | its unit | uiRetained checks everything a window read before reusing it; uiRetained needs it. |
-| `uiRetainedMods` | speedup | `true` | its unit | windows from mods are reused too (false: only the game's own windows). With modProfile=custom. |
+| `uiRetainedMods` | speedup | `true` | overrides | windows from mods are reused too (false: only the game's own windows). With modProfile=custom. |
 | `uiRetainExclude` | speedup | `ObjectTooltip,ISToolTip,ISToolTipInv` | fixed | windows that are always drawn live (Java class name or Lua Type), comma separated. |
 | `queryCache` | speedup | `true` | its unit | the texture-compression capability question is answered once instead of one blocking render-thread trip per ask (the options screen asks several times per open), and an unchanged display-mode request is skipped the same way. |
 | `mapVisitedPartial` | speedup | `false` | overrides | when new parts of the map are uncovered, only the changed rows of the map's fog texture are uploaded to the graphics card instead of the whole texture. |

@@ -33,15 +33,15 @@ public final class HordePerfTest {
 
     /** A changed horde gate bumps HordeCore.epoch; an unchanged run does not. */
     private static void epochBump() throws Exception {
-        pzbutter.pzbutter.SelfTest.load("enabled=true\ndefaultsRev=2\n");
+        pzbutter.SelfTest.load("enabled=true\ndefaultsRev=2\n");
         Sched.gates();
         int e = HordeCore.epoch;
         Sched.gates();
         assert HordeCore.epoch == e : "an unchanged gate run does not bump";
-        pzbutter.pzbutter.SelfTest.load("enabled=true\ndefaultsRev=2\nhordeNear=true\n");
+        pzbutter.SelfTest.load("enabled=true\ndefaultsRev=2\nhordeNear=true\n");
         Sched.gates();
         assert HordeCore.epoch == e + 1 : "a changed gate bumps the epoch";
-        pzbutter.pzbutter.SelfTest.load("enabled=true\ndefaultsRev=2\n");
+        pzbutter.SelfTest.load("enabled=true\ndefaultsRev=2\n");
         Sched.gates();
     }
 

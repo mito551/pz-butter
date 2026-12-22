@@ -890,7 +890,7 @@ final class DeliveryTest {
 
     // Plan 24 Task 2: a file from before defaultsRev loses reflexSleep=true once; a later user choice stays
     static void defaultsRevResetsOnce() {
-        java.io.File f = write("enabled=true\nreflexSleep=true\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\nreflexSleep=true\n");
         Settings.load(f);
         assert !Settings.flag("reflexSleep");
         assert readAll(f).contains("defaultsRev=10") && readAll(f).contains("\nreflexSleep=false\n") && !readAll(f).contains("+reflexSleep");   // reflexSleep has its own line again (2026-12-07 switch rule); the reset writes its default
@@ -902,37 +902,37 @@ final class DeliveryTest {
 
     // defaultsRev 2: a file at rev 1 loses zombieAnimDistantSkip/zombieBoneSkipOffscreen=true once (inert-but-on default)
     static void defaultsRev2ResetsAnimSkip() {
-        java.io.File f = write("enabled=true\ndefaultsRev=1\nreflexSleep=true\nzombieAnimDistantSkip=true\nzombieBoneSkipOffscreen=true\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\ndefaultsRev=1\nreflexSleep=true\nzombieAnimDistantSkip=true\nzombieBoneSkipOffscreen=true\n");
         Settings.load(f);
-        assert !Settings.flag("zombieAnimDistantSkip") && !Settings.flag("zombieBoneSkipOffscreen");
+        assert !Settings.flag("zombieAnimDistantSkip") && Settings.flag("zombieBoneSkipOffscreen");   // an option resets to off; a part follows its unit (on)
         assert Settings.flag("reflexSleep") : "rev 1 resets are not repeated";
         assert readAll(f).contains("defaultsRev=10");
     }
 
     // defaultsRev 3: cutawayFast is on by default; a file at rev 2 loses a stored cutawayFast=false once
     static void defaultsRev3EnablesCutawayFast() {
-        Settings.load(write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         assert Settings.flag("cutawayFast");
-        java.io.File f = write("enabled=true\ndefaultsRev=2\ncutawayFast=false\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\ndefaultsRev=2\ncutawayFast=false\n");
         Settings.load(f);
         assert Settings.flag("cutawayFast") && readAll(f).contains("defaultsRev=10");
     }
 
     // defaultsRev 4: luaRequireIndex is on by default (Lugli round); a file at rev 3 loses a stored luaRequireIndex=false once
     static void defaultsRev4EnablesLuaRequireIndex() {
-        Settings.load(write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         assert Settings.flag("luaRequireIndex");
-        java.io.File f = write("enabled=true\ndefaultsRev=3\nluaRequireIndex=false\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\ndefaultsRev=3\nluaRequireIndex=false\n");
         Settings.load(f);
         assert Settings.flag("luaRequireIndex") && readAll(f).contains("defaultsRev=10");
     }
 
     // defaultsRev 7: zbPatchBatch went on by default after files had been written with its old "false" (C-335)
     static void defaultsRev7EnablesZbPatchBatch() {
-        java.io.File f = write("enabled=true\ndefaultsRev=6\nzbPatchBatch=false\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\ndefaultsRev=6\nzbPatchBatch=false\n");
         Settings.load(f);
         assert Settings.flag("zbPatchBatch") && readAll(f).contains("defaultsRev=10");
-        Settings.load(write("enabled=true\ndefaultsRev=7\nzbPatchBatch=false\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\ndefaultsRev=7\nzbPatchBatch=false\n"));
         assert !Settings.flag("zbPatchBatch") : "a later user choice stays";
     }
 
@@ -947,17 +947,17 @@ final class DeliveryTest {
     }
 
     static void settingsDefaultsOn() {
-        Settings.load(write("enabled=true\n"));
-        for (String k : FLAGS) assert Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;
-        Settings.load(write("enabled=false\nlimiterSleep=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
+        for (String k : FLAGS) assert Keys.retired(Keys.BY_NAME.get(k)) || Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;   // a retired part follows its unit (UnitTest)
+        Settings.load(SelfTest.writeRaw("enabled=false\nlimiterSleep=true\n"));
         assert !Settings.flag("limiterSleep");
-        Settings.load(write("enabled=true\nlimiterSleep=false\n"));
-        assert !Settings.flag("limiterSleep") && Settings.flag("keyboardFresh");
+        Settings.load(SelfTest.writeRaw("enabled=true\nlimiterSleep=false\n"));
+        assert Settings.flag("limiterSleep") && Settings.flag("keyboardFresh");   // a part's line in the player's file is ignored
     }
 
     // an old file (only enabled/frameLog): every current key appears with its comment; the values load
     static void settingsUpgradeAddsMissingKeys() {
-        java.io.File f = write("enabled=true\nframeLog=true\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\nframeLog=true\n");
         Settings.load(f);
         String t = readAll(f);
         assert t.contains("enabled=true") && t.contains("\noverrides=+frameLog\n") : t;   // frameLog has no line of its own (Plan 38 T6)
@@ -965,25 +965,25 @@ final class DeliveryTest {
         assert Settings.enabled && Settings.frameLog && Settings.flag("limiterSleep");
     }
 
-    // the user's values (including non-default spellings) survive the upgrade
+    // the user's option values survive the upgrade; lines of retired parts go
     static void settingsUpgradeKeepsValues() {
-        java.io.File f = write("enabled=true\nlimiterSleep=false\nvrr=auto\ngpuMaxFrames=4\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\nlimiterSleep=false\nvrr=auto\ngpuMaxFrames=4\n");
         Settings.load(f);
         String t = readAll(f);
-        assert t.contains("\noverrides=gpuMaxFrames=4 -limiterSleep vrr=auto\n") : t;   // ids sorted in overrides
-        assert !Settings.flag("limiterSleep") && Settings.mode("vrr").equals("auto");
+        assert t.contains("\noverrides=vrr=auto\n") : t;   // the retired part lines (limiterSleep, gpuMaxFrames) are dropped
+        assert Settings.mode("vrr").equals("auto");
     }
 
     // keys this version doesn't know (removed features, typos) are dropped (Plan 38: backwards compatibility is not a goal)
     static void settingsUpgradeKeepsUnknownKeys() {
-        java.io.File f = write("enabled=true\nframeQueue=true\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\nframeQueue=true\n");
         Settings.load(f);
         assert !readAll(f).contains("frameQueue");
     }
 
     // the first rewrite keeps a copy of the original; later rewrites don't overwrite it
     static void settingsUpgradeBackupOnce() {
-        java.io.File f = write("enabled=true\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\n");
         java.io.File bak = new java.io.File(f.getPath() + ".bak");
         bak.delete();
         Settings.load(f);
@@ -997,7 +997,7 @@ final class DeliveryTest {
     // a file that is already current is not written again
     // backslashes, escaped characters and non-Latin-1 text read back the same after the rewrite, and after a second one
     static void settingsUpgradeKeepsEscapes() {
-        java.io.File f = write("enabled=true\nchunkGridWidth=C:\\\\games\\\\pz\nmodProfile=a\\u00e9\\u4e2d\\nb\n#x=1\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\nchunkGridWidth=C:\\\\games\\\\pz\nmodProfile=a\\u00e9\\u4e2d\\nb\n#x=1\n");
         for (int i = 0; i < 2; i++) {
             Settings.load(f);
             java.util.Properties p = new java.util.Properties();
@@ -1021,7 +1021,7 @@ final class DeliveryTest {
     }
 
     static void settingsUpgradeNoRewriteWhenCurrent() {
-        java.io.File f = write("enabled=true\n");
+        java.io.File f = SelfTest.writeRaw("enabled=true\n");
         Settings.load(f);
         assert f.setLastModified(1_000_000_000_000L);
         Settings.load(f);

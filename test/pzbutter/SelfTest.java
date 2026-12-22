@@ -108,23 +108,26 @@ public final class SelfTest {
         return k != null && k.dflt().equals(kv.substring(e + 1));
     }
 
-    /** Loads text as a test means it: a part, param or fix line sets that one key (as -Dpzbutter.devOn does); the rest is a player's file. */
-    public static void load(String text) {
+    /** A settings file under the unit rules: every PART, PARAM and FIX key is pinned as a dev value (its line, else its default), so a test can set one part. */
+    public static File write(String text) {
         var p = new java.util.Properties();
         try { p.load(new java.io.StringReader(text)); } catch (IOException e) { throw new RuntimeException(e); }
         var lines = new java.util.HashMap<String, String>();
         for (String n : p.stringPropertyNames()) lines.put(n, p.getProperty(n));
-        lines.putAll(Overrides.resolve(p));
+        lines.putAll(Overrides.resolve(p));   // every declared default, so a test sees each part as declared; writeRaw for unit following
         lines.keySet().removeIf(n -> {
             Keys.Key k = Keys.BY_NAME.get(n);
             return k == null || k.role() != Keys.Role.PART && k.role() != Keys.Role.PARAM && k.role() != Keys.Role.FIX;
         });
-        Settings.load(write(text));
+        File f = writeRaw(text);
         Settings.devValuesForTest(lines);
+        return f;
     }
 
-    /** Also drops the last test's dev values: each written file starts clean. */
-    public static File write(String text) {
+    public static void load(String text) { Settings.load(write(text)); }
+
+    /** The player's rules: the file as it is, and the last test's dev values dropped. */
+    public static File writeRaw(String text) {
         Settings.devValuesForTest(java.util.Map.of());
         File f = tmp("s" + System.nanoTime() + ".properties");
         try (FileWriter w = new FileWriter(f)) { w.write(text); }
@@ -189,6 +192,7 @@ public final class SelfTest {
         assert Settings.flag("uiRetained");
         try (FileWriter w = new FileWriter(f)) { w.write("enabled=true\nuiRetained=false\nbakeFrameBudget=99\n"); }
         catch (IOException e) { throw new RuntimeException(e); }
+        Settings.devValuesForTest(java.util.Map.of("uiRetained", "false", "bakeFrameBudget", "99"));
         Settings.load(f);   // other bytes: parsed again
         assert !Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 99;
         load("enabled=true\n");

@@ -20,12 +20,12 @@ final class UnitTest {
         } finally {
 
             Side.forTest(false, false);
-            Settings.load(SelfTest.write("enabled=true\n"));
+            Settings.load(SelfTest.writeRaw("enabled=true\n"));
         }
     }
 
     private static void devValuesWin() {
-        Settings.load(SelfTest.write("enabled=true\ncutaway=false\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\ncutaway=false\n"));
         String num = Integer.toString(Keys.BY_NAME.get("bakeFrameBudget").max());
         try {
             Settings.devValuesForTest(java.util.Map.of("roofHideSpatial", "true", "bakeFrameBudget", num));
@@ -34,17 +34,17 @@ final class UnitTest {
             assert Settings.num("bakeFrameBudget") == Integer.parseInt(num) : "a param number is honoured";
             Settings.force(java.util.List.of("roofHideSpatial"));
             assert !Settings.flag("roofHideSpatial") : "a forced key stays off";
-            Settings.load(SelfTest.write("enabled=false\n"));
+            Settings.load(SelfTest.writeRaw("enabled=false\n"));
             assert !Settings.flag("roofHideSpatial") : "a closed gate wins";
         } finally {
             Settings.devValuesForTest(java.util.Map.of());
         }
-        Settings.load(SelfTest.write("enabled=true\ncutaway=false\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\ncutaway=false\n"));
         assert !Settings.flag("roofHideSpatial") : "an empty map restores the player's rules";
     }
 
     private static void unforcedReadLeavesForcesAlone() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         Settings.force(java.util.List.of("cutaway"));
         assert Settings.effectiveUnforced("cutaway").equals("true") : "the force is set aside";
         assert Settings.effectiveUnforced("roofHideSpatial").equals("true") : "a part asks its unit the same way";
@@ -55,31 +55,31 @@ final class UnitTest {
         reader.interrupt();
         try { reader.join(); } catch (InterruptedException e) { throw new AssertionError(e); }
         assert !leaked.get() : "another thread saw the forced key as on";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
     }
 
     private static void partFollowsUnit() {
-        Settings.load(SelfTest.write("enabled=true\ncutaway=false\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\ncutaway=false\n"));
         assert !Settings.flag("roofHideSpatial") : "unit off: its part is off";
         assert Settings.flag("lightInfoOncePerFrame") : "another unit is untouched";
-        Settings.load(SelfTest.write("enabled=true\ncutaway=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\ncutaway=true\n"));
         assert Settings.flag("roofHideSpatial") : "unit on: its part is on";
         assert Unit.of("roofHideSpatial") == Unit.CUTAWAY && Unit.CUTAWAY.key().equals("cutaway") && Unit.LUABUDGET.key().equals("luaBudget");
     }
 
     private static void retiredLinesIgnored() {
-        Settings.load(SelfTest.write("enabled=true\nroofHideSpatial=false\nbakeFrameBudget=3\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\nroofHideSpatial=false\nbakeFrameBudget=3\n"));
         assert Settings.flag("roofHideSpatial") : "a part line is ignored while its unit is on";
         assert Settings.num("bakeFrameBudget") == Integer.parseInt(Keys.BY_NAME.get("bakeFrameBudget").dflt()) : "a param stays its constant";
     }
 
     private static void fixAlwaysOn() {
-        Settings.load(SelfTest.write("enabled=true\nelectricityLevelRange=false\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\nelectricityLevelRange=false\n"));
         assert Settings.flag("electricityLevelRange");
     }
 
     private static void sideStillApplies() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         Side.forTest(true, false);
         try {
             assert Settings.flag("cutaway") : "a unit switch answers on the server";
@@ -88,7 +88,7 @@ final class UnitTest {
     }
 
     private static void partFailureStaysLocal() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         Guard a = new Guard("roofHideSpatial"), b = new Guard("windGate");
         a.arm(); b.arm();
         assert a.on && b.on;
@@ -101,38 +101,38 @@ final class UnitTest {
 
     /** A hidden role=param key cannot be switched on from the file: its line and its overrides token are dropped on load (-Dpzbutter.devOn=key is the dev route). */
     private static void hiddenParamIsFileProof() {
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\nluaZombieLod=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\ndefaultsRev=10\nluaZombieLod=true\n"));
         assert !Settings.flag("luaZombieLod") : "a param's own line is dropped";
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\noverrides=+luaZombieLod\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\ndefaultsRev=10\noverrides=+luaZombieLod\n"));
         assert !Settings.flag("luaZombieLod") : "a param's overrides token is dropped";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
     }
 
     /** Every key of the 42.23 audit waves is off on a fresh file until an in-game A/B run measures it (index plan rule 7). */
     private static void auditKeysStartOff() {
         String[] keys = {"processItemsFast", "deadBodyFast", "metaGridBounds", "basementsFast", "missingFileFast", "debugDumpSkip", "worldGenAttachFast", "fontReuse", "worldMapFast", "translatorFast", "xmlShareFast",
                 "pathSlashNoRegex", "scriptHeaderFast", "natureFindFast", "cutawayNoRegex", "regionWorkerFast", "worldGenRegexCache", "lightCheckFast", "visPolyOrphan", "fboPoolTrimFix", "sqliteWal"};
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         for (String k : keys) assert !Settings.flag(k) : k + " must start off";
-        Settings.load(SelfTest.write("enabled=true\noverrides=+" + String.join(" +", keys) + "\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\noverrides=+" + String.join(" +", keys) + "\n"));
         for (String k : keys) assert Settings.flag(k) : k + " must still switch on from the file (an A/B arm needs it)";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
     }
 
     /** mipmapArrays crashed the game: its unit being on does not turn it on; an override still can (inputLatch left this list: on by default since defaultsRev 10). */
     private static void crashersStayOff() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         assert !Settings.flag("mipmapArrays") && Settings.flag("uniformCache") : "mipmapArrays is off by default while its unit is on";
-        Settings.load(SelfTest.write("enabled=true\noverrides=+mipmapArrays\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\noverrides=+mipmapArrays\n"));
         assert Settings.flag("mipmapArrays") : "an override still turns it on for an investigation";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
     }
 
     /** Merged patches depend on components, not on units: with every unit off, the frame clock still counts and the budget still serves. */
     private static void componentsWorkWithUnitsOff() {
         StringBuilder s = new StringBuilder("enabled=true\n");
         for (Unit u : Unit.values()) s.append(u.key()).append("=false\n");
-        Settings.load(SelfTest.write(s.toString()));
+        Settings.load(SelfTest.writeRaw(s.toString()));
         boolean wasOn = FrameClock.on;
         long no = FrameClock.frameNo;
         try {
@@ -145,12 +145,12 @@ final class UnitTest {
         } finally {
             FrameClock.on = wasOn;
             FrameBudget.resetForTest();
-            Settings.load(SelfTest.write("enabled=true\n"));
+            Settings.load(SelfTest.writeRaw("enabled=true\n"));
         }
     }
 
     private static void modCompatForcesUnit() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         Settings.force(java.util.List.of("cutaway"));
         try {
             assert !Settings.flag("roofHideSpatial") && !Settings.flag("windGate") : "forced unit switches off its parts";

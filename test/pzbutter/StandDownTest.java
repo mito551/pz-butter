@@ -44,7 +44,7 @@ final class StandDownTest {
 
     private static void aUnitHoldingAnArmedRewriteWaits() {
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.writeRaw("enabled=true\n"));
         var part = new Rewrites.R("zombieCullSortFast", "p/T", true, (in, loader) -> in, List.of());
         try {
             assert part.enabled() : "a part of the characters unit, on by default";
@@ -53,7 +53,7 @@ final class StandDownTest {
             assert part.enabled() && !Settings.forced("characters");
         } finally {
 
-            Settings.load(SelfTest.write("enabled=true\n"));
+            Settings.load(SelfTest.writeRaw("enabled=true\n"));
         }
     }
 
