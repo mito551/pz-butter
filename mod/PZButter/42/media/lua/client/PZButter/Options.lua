@@ -32,6 +32,8 @@ local TEXT = {
 	centerFirstLoad = { "Load the area around you first", "At a world load the chunks nearest the spawn load first, the loader stops waiting once the 7 x 7 chunks around it are in, and the rest of the grid keeps streaming while you play. Single player only." },
 	chunkDispatch = { "Hand map-square handlers a whole chunk at once", "Patches that react to newly loaded map squares are called once per loaded chunk with only the squares they care about, instead of once for every square. They see a square slightly later, after its chunk has loaded. Needs a restart." },
 	chunkHandoffDivisor = { "New map pieces per frame: queue divisor", "Limits the map joins per frame to 1 plus the queued count divided by this number (0 = off)." },
+	chunkHandoffBacklogLimit = { "New map pieces per frame: longest paced queue", "Joins are only limited while no more map pieces than this are waiting (0 = as the game's map width)." },
+	chunkHandoffFrameBudgetUs = { "New map pieces per frame: time budget", "Microseconds of a frame that map joins may use before the rest wait (0 = off)." },
 	corpseFliesCap = { "Cap flies on corpse piles", "Counts the flies around a corpse pile up to 12. This also lowers corpse sickness next to piles above 12." },
 	cutawayRadius = { "Wall cutaway distance", "Wall cutaway checks only reach map chunks this close to you (0 = stock; 6). Only far, zoomed-out views change." },
 	driveLookSmooth = { "Smooth camera look-ahead while driving", "While driving, aiming or panning, the camera look-ahead moves smoothly with elapsed time, above the frame rate the game assumes. Models and shadows follow in fractional pixels; the ground stays on whole pixels." },
@@ -189,7 +191,7 @@ local function numbersOnly(option, signed, lo)
 end
 
 -- keys the game reads again while it runs (no restart)
-local LIVE = { luaBudgetFps = true }
+local LIVE = { luaBudgetFps = true, chunkHandoffDivisor = true, chunkHandoffFrameBudgetUs = true, chunkHandoffBacklogLimit = true }
 
 -- The page's rows come from Java (Keys.pageRows), in page order: a section title per group, then its trade-offs.
 local rows = {}

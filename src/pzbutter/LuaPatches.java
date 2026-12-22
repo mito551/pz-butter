@@ -260,6 +260,7 @@ public final class LuaPatches {
                     Object key = n > 0 ? frame.get(0) : null;
                     Object value = n > 1 ? frame.get(1) : null;
                     frame.push(Settings.setValueFromUi(key instanceof String s ? s : null, value instanceof String s ? s : String.valueOf(value)));
+                    if (key instanceof String s && s.startsWith("chunkHandoff")) ChunkPacer.init();   // applies without a restart
                     return 1;
                 }
             });

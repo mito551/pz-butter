@@ -40,6 +40,10 @@ final class FrameBudgetTest {
             assert !FrameBudget.take(FrameBudget.Lane.SPAWN, 5_000_000L) : "5 ms does not";
             assert ChunkPacer.hold(1, 0, 10, 15_000_000L, 5_000_000L, 0, 0) : "a second hand-off waits for the next frame";
             assert !ChunkPacer.hold(0, 0, 10, 15_000_000L, 5_000_000L, 0, 0) : "the first of a frame always goes";
+            assert !ChunkPacer.hold(1, 20, 16, 3_000_000L, 1_000_000L, 4, 2_500_000L) : "20 queued is past the stock limit of 16";
+            ChunkPacer.backlogLimit = 24;
+            try { assert ChunkPacer.hold(1, 20, 16, 3_000_000L, 1_000_000L, 4, 2_500_000L) : "paced up to the set limit"; }
+            finally { ChunkPacer.backlogLimit = 0; }
             lanes();
             SlackWork.uncapped();
             assert FrameBudget.take(FrameBudget.Lane.SPAWN, 5_000_000L) : "uncapped: no limit";

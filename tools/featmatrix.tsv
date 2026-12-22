@@ -142,6 +142,7 @@ sleepCheckMemo	perf	sleepCheckMemo=true		zombie simulation, zombie render, anima
 gloveBoxFix	fix	gloveBoxFix=true		fix / guard (no perf intent)	GAP:trigger is a vehicle whose GloveBox part has no container; the driven car has one	bare	Sandbox/pzb-test-bare	none	Plan 10b check	fixes
 vehicleAnimIdleSkip	perf	vehicleAnimIdleSkip=true		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	none	default on	entity
 chunkHandoffDivisor	perf	chunkHandoffDivisor=8 chunkHandoffFrameBudgetUs=1500		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffDivisor	sub-keys: chunkHandoffFrameBudgetUs; Plan 10a check: no pop-in beyond stock	streaming
+chunkHandoffBacklogLimit	perf	chunkHandoffBacklogLimit=8 chunkHandoffFrameBudgetUs=1500		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffBacklogLimit	sub-keys: chunkHandoffFrameBudgetUs; Plan 10a check: no pop-in beyond stock	streaming
 handoffRecalcFast	perf	handoffRecalcFast=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	handoffRecalcFast	default on	streaming
 driveLookSmooth	ux	driveLookSmooth=true		user-facing change	S5	bare	Sandbox/pzb-test-bare	driveLookSmooth	smoothness; user visual verdict, subjective gap	present
 cameraScreenPixels	ux	cameraScreenPixels=true		user-facing change	S5	bare	Sandbox/pzb-test-bare	cameraScreenPixels	smoothness; user visual verdict, subjective gap	present
