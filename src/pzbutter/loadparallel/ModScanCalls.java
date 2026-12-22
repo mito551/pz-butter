@@ -12,7 +12,8 @@ import java.lang.constant.MethodTypeDesc;
 /**
  * modScanWalk and bootDirCache (C-420): their advice on ZomboidFileSystem.searchFolders never ran beside ZombieBuddy, which patches
  * the same method. The game's calls to searchFolders are redirected here instead; anything we do not answer goes to the game's own
- * method (ZombieBuddy's patch included). With ZombieBuddy's folder hiding on, we answer nothing, so hidden folders stay hidden.
+ * method (ZombieBuddy's patch included). A folder holding something ZombieBuddy hides (its folder
+ * hiding is on by default) is left to the game's method too, so hidden folders stay hidden.
  */
 @On(Threads.Kind.ANY)
 public final class ModScanCalls {
@@ -31,7 +32,7 @@ public final class ModScanCalls {
     static boolean answer(Object self, File dir) {
         if (!ModScanPatches.guard.on && !BootDirs.guard.on) return false;
         try {
-            return !me.zed_0xff.zombie_buddy.DirHider.isEnabled() && ModScanPatches.searchFolders(self, dir);
+            return ModScanPatches.searchFolders(self, dir);
         } catch (Throwable t) {
             ModScanPatches.guard.fail(t);
             return false;
