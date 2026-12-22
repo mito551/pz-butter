@@ -61,10 +61,9 @@ public final class ModScanPatches {
     /** Whether ZombieBuddy hides any listed path or a folder between it and {@code dir}: such a list is the game's to build. */
     static boolean hidesAny(File dir, List<String> els) {
         if (!me.zed_0xff.zombie_buddy.DirHider.isEnabled()) return false;
-        var seen = new java.util.HashSet<String>();
-        for (String el : els)
-            for (File f = new File(el); f != null && f.getPath().length() > dir.getPath().length() && seen.add(f.getPath()); f = f.getParentFile())   // below dir only; listed paths may differ from it in case
-                if (me.zed_0xff.zombie_buddy.DirHider.shouldHide(f)) return true;
+        int below = dir.getPath().length();
+        for (String el : els)   // shouldHide matches any component, so ask about the part below dir only (lengths: listed paths may differ in case)
+            if (el.length() > below && me.zed_0xff.zombie_buddy.DirHider.shouldHide(new File(el.substring(below)))) return true;
         return false;
     }
 
