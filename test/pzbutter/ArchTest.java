@@ -294,6 +294,14 @@ public final class ArchTest {
                 for (int i = 1; i < code.size(); i++)
                     if (code.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction a && a.name().equalsString("arm")
                             && code.get(i - 1) instanceof java.lang.classfile.instruction.FieldInstruction g) armed.add(g.owner().asInternalName() + "." + g.name().stringValue());
+                for (int i = 1; i < code.size(); i++)   // or whose `on` it assigns: the guard is the nearest Guard static loaded before the store
+                    if (code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction w && w.opcode() == java.lang.classfile.Opcode.PUTFIELD
+                            && w.owner().asInternalName().equals("pzbutter/Guard") && w.name().equalsString("on"))
+                        for (int j = i - 1; j >= 0; j--)
+                            if (code.get(j) instanceof java.lang.classfile.instruction.FieldInstruction g && g.opcode() == java.lang.classfile.Opcode.GETSTATIC && g.type().equalsString("Lpzbutter/Guard;")) {
+                                armed.add(g.owner().asInternalName() + "." + g.name().stringValue());
+                                break;
+                            }
                 for (int i = 0; i < code.size(); i++) {
                     if (!(code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction g) || g.opcode() != java.lang.classfile.Opcode.GETSTATIC) continue;
                     if (g.type().equalsString("Lpzbutter/Guard;") && !(i + 1 < code.size() && code.get(i + 1) instanceof java.lang.classfile.instruction.FieldInstruction next && next.name().equalsString("on"))) continue;
