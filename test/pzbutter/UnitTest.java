@@ -74,7 +74,7 @@ final class UnitTest {
 
     /** Every key of the 42.23 audit waves is off on a fresh file until an in-game A/B run measures it (index plan rule 7). */
     private static void auditKeysStartOff() {
-        String[] keys = {"processItemsFast", "metaGridBounds", "basementsFast", "missingFileFast", "debugDumpSkip", "worldGenAttachFast", "fontReuse", "worldMapFast", "translatorFast", "xmlShareFast",
+        String[] keys = {"processItemsFast", "deadBodyFast", "metaGridBounds", "basementsFast", "missingFileFast", "debugDumpSkip", "worldGenAttachFast", "fontReuse", "worldMapFast", "translatorFast", "xmlShareFast",
                 "pathSlashNoRegex", "scriptHeaderFast", "natureFindFast", "cutawayNoRegex", "regionWorkerFast", "worldGenRegexCache", "lightCheckFast", "visPolyOrphan", "fboPoolTrimFix", "sqliteWal"};
         Settings.load(SelfTest.write("enabled=true\n"));
         for (String k : keys) assert !Settings.flag(k) : k + " must start off";

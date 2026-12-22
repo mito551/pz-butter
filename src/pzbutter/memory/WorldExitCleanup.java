@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import me.zed_0xff.zombie_buddy.Patch;
 
 /**
  * worldExitCleanupFix (audit M-06, M-09): static collections the game fills during play and never empties on leaving
@@ -39,7 +40,33 @@ public final class WorldExitCleanup {
     private static final List<Runnable> hooks = new CopyOnWriteArrayList<>();
     static volatile int cleared;
 
-    public static void init() { guard.arm(); }
+    private static Field soundParent;
+
+    public static void init() {
+        guard.arm();
+        try { soundParent = Game.fieldOf(Class.forName("fmod.fmod.FMODSoundEmitter$Sound"), "parent"); }
+        catch (Throwable t) { Log.say("worldExitCleanupFix: sound parent: " + t); }
+    }
+
+    /** A sound back in its emitter's pool keeps its parent object, and through it that square and chunk, until it is reused. */
+    public static void forgetParent(Object sound) {
+        if (!guard.on || soundParent == null) return;
+        try { soundParent.set(sound, null); } catch (Throwable t) { guard.fail(t); }
+    }
+
+    @Patch(className = "fmod.fmod.FMODSoundEmitter$EventSound", methodName = "release")
+    @Uses({"worldExitCleanupFix"})
+    public static class ReleaseEventSound {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.This Object self) { WorldExitCleanup.forgetParent(self); }
+    }
+
+    @Patch(className = "fmod.fmod.FMODSoundEmitter$FileSound", methodName = "release")
+    @Uses({"worldExitCleanupFix"})
+    public static class ReleaseFileSound {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.This Object self) { WorldExitCleanup.forgetParent(self); }
+    }
 
     /** Other caches add their clear here; it runs on every world exit (also with this key off), in registration order, one throwing hook never stops the rest. */
     public static void register(Runnable onWorldExit) { if (onWorldExit != null) hooks.add(onWorldExit); }

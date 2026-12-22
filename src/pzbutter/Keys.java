@@ -200,6 +200,7 @@ enumValuesCache SERVER SPEEDUP unit=server role=option
 whitelistIndex SERVER SPEEDUP unit=server role=option
 glRestoreBatch ENTITIES SPEEDUP unit=gpu role=option
 downloadDeflateFast SERVER TRADEOFF unit=server role=option
+deadBodyFast ENTITIES SPEEDUP unit=entity role=option
 metaEntitySaveSec SERVER TRADEOFF 0 60 stock=0 unit=server role=option
 fontReuse BOOT SPEEDUP unit=loadcache role=option
 missingFileFast BOOT SPEEDUP unit=loadcache role=option
@@ -980,6 +981,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("worldGenGlobCache", FLAG, "false", BOTH, false, "worldGenGlobCache: while generating new map areas the game prepares each tile-name pattern once instead of again for every square.");
         r.key("debugDumpSkip", FLAG, "false", BOTH, false, "debugDumpSkip: outside debug mode the game no longer writes its two text listings (AllRecipes.txt at boot, WorldDictionaryReadable.lua at world load and save); nothing reads them back, so they just stop updating; boot and saving are a little shorter.");
         r.key("worldGenAttachFast", FLAG, "false", BOTH, false, "worldGenAttachFast: while generating new map areas the floor materials around each square are collected with a plain loop instead of temporary streams; the same edge tiles are placed.");
+        r.key("deadBodyFast", FLAG, "false", BOTH, false, "deadBodyFast: rot stages and corpse removal are checked once per game minute instead of every frame, and every frame while a playing-dead zombie exists, so it still gets up on time.");
         r.key("metaEntitySaveSec", NUM, "0", SERVER, false, "metaEntitySaveSec (server): seconds between saves of the entity data file while chunks are being written; 0 is stock (once a second, on the game thread). A longer wait means fewer hitches on a busy server and up to that many seconds of entity changes lost in a crash; world saves and shutdown still save at once.");
         r.key("worldGenRegexCache", FLAG, "false", CLIENT, false, "worldGenRegexCache: generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed.");
         r.key("worldMapFast", FLAG, "false", CLIENT, false, "worldMapFast: loading the world map file looks up each feature's shared properties in a hash map instead of comparing against every distinct set, reads the map file through an unlocked buffer, and buffers the map image files; the same map is loaded.");

@@ -203,6 +203,7 @@ VisPolyOrphan
 ZombieParseFast
 ServerTickFast
 EmptyTick
+DeadBodyFast
 ChunkCrcFast
 BloodCull
 StatIdleGate

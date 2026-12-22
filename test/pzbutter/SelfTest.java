@@ -283,6 +283,7 @@ public final class SelfTest {
         ZombieParseFastTest.run();
         ServerTickFastTest.run();
         EmptyTickTest.run();
+        DeadBodyFastTest.run();
         ChunkCrcFastTest.run();
         BloodCullTest.run();
         StatIdleGateTest.run();
