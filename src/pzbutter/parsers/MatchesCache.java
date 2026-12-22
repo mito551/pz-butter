@@ -10,14 +10,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * worldGenRegexCache (audit B-10, the regex part): WorldGenChunk.isProtected and cleanChunk test tile names with String.matches,
+ * worldGenRegexCache (audit B-10, the regex part): WorldGenChunk.isProtected and cleanChunk and WorldGenUtils.canPlace test tile names with String.matches,
  * which compiles its pattern on every call (once per protected entry per tile of every generated chunk). Those calls become
  * {@link #matches}: the same answer from a compiled pattern kept per pattern text (at most {@value #MAX} texts; more run stock).
  */
 public final class MatchesCache {
     private MatchesCache() {}
 
-    static final String[] CLASSES = {"zombie/iso/worldgen/WorldGenChunk"};
+    static final String[] CLASSES = {"zombie/iso/worldgen/WorldGenChunk", "zombie/iso/worldgen/WorldGenUtils"};
     static final int MAX = 4096;
     private static final ConcurrentHashMap<String, Pattern> patterns = new ConcurrentHashMap<>();
     static final java.util.concurrent.atomic.AtomicInteger compiled = new java.util.concurrent.atomic.AtomicInteger();   // loader threads compile in parallel
