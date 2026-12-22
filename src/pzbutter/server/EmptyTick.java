@@ -49,7 +49,8 @@ public final class EmptyTick {
 
     public static String format(String format, Object[] args) { return noiseOn() ? String.format(format, args) : ""; }
 
-    public static String describe(zombie.network.packets.ItemTransactionPacket packet) { return noiseOn() ? packet.getDescription() : ""; }
+    // Object, not the packet type: a signature naming it would load a @PacketSetting class at preload
+    public static String describe(Object packet) { return noiseOn() ? ((zombie.network.packets.ItemTransactionPacket) packet).getDescription() : ""; }
 
     /** isConsistent's String.format and getDescription calls go through the two helpers above. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
@@ -64,7 +65,7 @@ public final class EmptyTick {
                 cb.invokestatic(self, "format", i.typeSymbol());
             } else if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals(PACKET) && i.name().equalsString("getDescription")) {
                 hits[1]++;
-                cb.invokestatic(self, "describe", MethodTypeDesc.of(ClassDesc.of("java.lang.String"), ClassDesc.ofInternalName(PACKET)));
+                cb.invokestatic(self, "describe", MethodTypeDesc.of(ClassDesc.of("java.lang.String"), ClassDesc.of("java.lang.Object")));
             } else cb.with(e);
         };
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
