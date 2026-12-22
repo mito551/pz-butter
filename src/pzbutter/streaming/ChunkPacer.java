@@ -126,7 +126,7 @@ public final class ChunkPacer {
             }
             int gw = IsoChunkMap.chunkGridWidth;
             long since = System.nanoTime() - FrameClock.frameStartNs;
-            boolean h = hold(finishedThisFrame, queued, gw, since, meanJoinNs, divisor, budgetNs);
+            boolean h = !ArrivalBurst.active && hold(finishedThisFrame, queued, gw, since, meanJoinNs, divisor, budgetNs);
             if (h) {
                 if (!heldThisFrame) {
                     heldThisFrame = true;

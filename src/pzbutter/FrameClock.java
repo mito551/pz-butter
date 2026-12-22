@@ -92,6 +92,7 @@ public final class FrameClock {
                 long now = System.currentTimeMillis();
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
+            if (ArrivalBurst.guard.on) ArrivalBurst.frameEnd();
             if (PerfProfile.active) PerfProfile.frameEnd(intervalNs, frameStartNs + stepNs);
             GpuTimer.tickOverTarget();
             HostMemGovernor.tick(frameStartNs);

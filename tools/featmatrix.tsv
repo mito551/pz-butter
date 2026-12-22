@@ -192,6 +192,7 @@ animFolderScope	perf	animFolderScope=true		boot / load / asset pipeline	S2	bare	
 workshopAutoInstall	ux	workshopAutoInstall=true		user-facing change	GAP:presses a Steam multiplayer-join confirm screen; the rig does not go through it	bare	Sandbox/pzb-test-bare	none		bootscreens
 rightDoubleTap	ux	rightDoubleTap=true		user-facing change	S9	bare	Sandbox/pzb-test-bare	none	default on; smoke + subjective gap	present
 invTooltipCache	perf	invTooltipCache=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	tooltip hover: the S9 driver may not hover; check uiTiming	ui
+arrivalCatchupBurst	perf	arrivalCatchupBurst=true		world entry, teleport	S4	bare	Sandbox/pzb-test-bare	none	load-in and teleport: time until nothing is hollow	streaming
 texCompressQualityGate	perf	texCompressQualityGate=true		texture upload	S6	bare	Sandbox/pzb-test-bare	none	with texCompress on: rejected count in the log	parsers
 preset	perf	preset=fps		several settings at once	S6	bare	Sandbox/pzb-test-bare	none	settings bundle; measure per part	ui
 luaChecksumSkip	perf	luaChecksumSkip=true		multiplayer join	S9	bare	Sandbox/pzb-test-bare	none	needs a server with DoLuaChecksum=false	loadcache
