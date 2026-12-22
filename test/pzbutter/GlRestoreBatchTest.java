@@ -1,6 +1,6 @@
 package pzbutter;
 
-/** glRestoreBatch: oracle (restores are held only inside a character, one is owed at the end) and guard off. */
+/** glRestoreBatch: oracle (inside a character the first restore runs and the rest are held, one is owed at the end) and guard off. */
 public final class GlRestoreBatchTest {
     static void run() {
         boolean was = GlRestoreBatch.guard.on;
@@ -8,7 +8,8 @@ public final class GlRestoreBatchTest {
         try {
             assert !GlRestoreBatch.skip() : "outside a character: stock";
             GlRestoreBatch.begin();
-            for (int i = 0; i < 9; i++) assert GlRestoreBatch.skip() : "held";
+            assert !GlRestoreBatch.skip() : "the first restore runs, as stock";
+            for (int i = 0; i < 8; i++) assert GlRestoreBatch.skip() : "held";
             assert GlRestoreBatch.end() : "one restore owed";
             assert !GlRestoreBatch.skip() : "cleared";
             GlRestoreBatch.begin();

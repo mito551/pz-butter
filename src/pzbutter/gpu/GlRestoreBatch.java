@@ -6,7 +6,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 /**
  * glRestoreBatch (audit R-08): while a character is rendered, Model.DrawChar re-applies 13 cached GL states after every clothing or
  * attachment sub-model, and performRenderCharacter does it once more at the end. With the key on the re-applications inside
- * performRenderCharacter are skipped and one runs when it returns. A sub-model that changes GL state behind the cache would now leak it
+ * performRenderCharacter after the first are skipped and one runs when it returns. A sub-model that changes GL state behind the cache would now leak it
  * to the next sub-model, so this stays off until a pixel check says otherwise. Render thread only.
  */
 @On(Threads.Kind.ANY)
@@ -17,12 +17,13 @@ public final class GlRestoreBatch {
     private static final LongAdder WORK = Work.counter("glRestoreBatch");
     private static boolean inChar;
     private static boolean skipped;
+    private static boolean first;
 
     @Guarded("guard")
     public static void init() { guard.arm(); }
 
     @Guarded(value = "guard", check = true)
-    public static void begin() { inChar = true; skipped = false; }
+    public static void begin() { inChar = true; skipped = false; first = true; }
 
     /** Leaves the character; true when a restore was held back and the caller has to run one now. */
     @Guarded(value = "guard", orElse = "false")
@@ -43,6 +44,8 @@ public final class GlRestoreBatch {
     @Guarded(value = "guard", orElse = "false")
     public static boolean skip() {
         if (!inChar) return false;
+        // the first one runs: it takes the character's draws from performRenderCharacter's raw state to the cached one, as stock
+        if (first) { first = false; return false; }
         skipped = true;
         WORK.increment();
         return true;
