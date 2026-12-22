@@ -3,6 +3,7 @@ package pzbutter;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.Locale;
+import java.util.Map;
 
 /** Plan 23: the architecture owners (Log, Dirs, Fmt, Threads, Keys, Features, PatchTable). */
 public final class ArchTest {
@@ -256,6 +257,56 @@ public final class ArchTest {
         for (Features.Feature f : Features.ALL) {
             for (String a : f.after()) check(seen.contains(a), f.name() + " is after " + a + " which is not earlier");
             seen.add(f.name());
+        }
+    }
+
+    /**
+     * A row whose init reads a static field of another row's class must name that row in {@code after} (C-440).
+     * Direct reads only: a read inside a method the init calls is not seen.
+     */
+    static void featuresReadsDeclared() throws Exception {
+        var features = classModel(Features.class);
+        Map<String, String> rowOfClass = new java.util.HashMap<>();
+        var impls = new java.util.LinkedHashMap<String, java.lang.constant.DirectMethodHandleDesc>();
+        String name = null;
+        for (var method : features.methods()) {
+            if (!method.methodName().equalsString("<clinit>")) continue;
+            for (var e : method.code().orElseThrow()) {
+                if (name == null && e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof String t) name = t;
+                if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction d) {
+                    impls.put(name, (java.lang.constant.DirectMethodHandleDesc) d.bootstrapArgs().get(1));
+                }
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("row")) name = null;
+            }
+        }
+        check(impls.size() == Features.ALL.size(), "rows read " + impls.size() + " of " + Features.ALL.size());
+        impls.forEach((row, h) -> { if (!internal(h).equals("pzbutter/ui/Features") && !internal(h).equals("pzbutter/Features")) rowOfClass.merge(internal(h), row, (a, b) -> a + "," + b); });
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (Features.Feature f : Features.ALL) {
+            var h = impls.get(f.name());
+            var owner = classModel(Class.forName(internal(h).replace('/', '.'), false, ArchTest.class.getClassLoader()));
+            for (var method : owner.methods()) {
+                if (!method.methodName().equalsString(h.methodName())) continue;
+                for (var e : method.code().orElseThrow()) {
+                    if (!(e instanceof java.lang.classfile.instruction.FieldInstruction g) || g.opcode() != java.lang.classfile.Opcode.GETSTATIC) continue;
+                    String read = g.owner().asInternalName(), rows = rowOfClass.get(read);
+                    if (rows == null || read.equals(internal(h))) continue;
+                    if (java.util.Arrays.stream(rows.split(",")).noneMatch(java.util.Arrays.asList(f.after())::contains))
+                        missing.add(f.name() + " reads " + read + "." + g.name().stringValue() + " (row " + rows + ")");
+                }
+            }
+        }
+        check(missing.isEmpty(), "undeclared orderings: " + missing);
+    }
+
+    private static String internal(java.lang.constant.DirectMethodHandleDesc h) {
+        String d = h.owner().descriptorString();
+        return d.substring(1, d.length() - 1);
+    }
+
+    private static java.lang.classfile.ClassModel classModel(Class<?> c) throws java.io.IOException {
+        try (var in = c.getResourceAsStream("/" + c.getName().replace('.', '/') + ".class")) {
+            return java.lang.classfile.ClassFile.of().parse(in.readAllBytes());
         }
     }
 
@@ -518,6 +569,7 @@ public final class ArchTest {
         patchTableCost();
         featuresOrder();
         featuresAfter();
+        featuresReadsDeclared();
         featureInitThrowsGuardOff();
         featureRunOk();
         featureInitFailureRunsTripActions();

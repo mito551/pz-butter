@@ -1,9 +1,5 @@
 ModCompat
-HordeCore
-HordeSched
-HordeAnim
-HordeRender
-HordePerf
+Horde
 ModCallSites
 ModCompat.reportPatchTable
 FrameClock
@@ -82,7 +78,6 @@ ZombieSight
 CompositeCensus
 CompositeReuse
 BodyModel
-SkinPalette
 GpuPatches
 GlShadow.initUc
 GlShadow.initTc2

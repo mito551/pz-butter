@@ -16,11 +16,7 @@ final class Features {
 
     static final List<Feature> ALL = List.of(
         row("ModCompat", ModCompat::init),
-        row("HordeCore", pzbutter.horde.HordeCore::init, "ModCompat"),
-        row("HordeSched", pzbutter.horde.Sched::init, "HordeCore"),
-        row("HordeAnim", pzbutter.horde.Bones::init, "HordeCore"),
-        row("HordeRender", pzbutter.horde.Crowd::init, "HordeCore"),
-        row("HordePerf", pzbutter.horde.HordePerfPatches::init, "HordeCore"),
+        row("Horde", Features::horde, "ModCompat"),
         row("ModCallSites", ModCallSites::init),   // Plan 38c M4: before mod jars load (ZombieBuddy loads the non-preload ones at game start)
         row("ModCompat.reportPatchTable", ModCompat::reportPatchTable),
         row("FrameClock", FrameClock::init),
@@ -99,7 +95,6 @@ row("JvmJson", JvmJson::init),
         row("CompositeCensus", CompositeCensus::init),   // @dev
         row("CompositeReuse", CompositeReuse::init),
         row("BodyModel", BodyModel::init),
-        row("SkinPalette", SkinPalette::init, "SkinPre"),
         row("GpuPatches", GpuPatches::init),
         row("GlShadow.initUc", GlShadow::initUc),
         row("GlShadow.initTc2", GlShadow::initTc2),
@@ -233,6 +228,15 @@ row("JvmJson", JvmJson::init),
         row("BlendAttribCache", BlendAttribCache::init),
         row("WhitelistIndex", WhitelistIndex::init),
         row("EnumValuesCache", EnumValuesCache::init));
+
+    /** The horde parts start as one row; {@link #run} keeps their failures apart. */
+    private static void horde() {
+        run("HordeCore", pzbutter.horde.HordeCore::init);
+        run("HordeSched", pzbutter.horde.Sched::init);
+        run("HordeAnim", pzbutter.horde.Bones::init);
+        run("HordeRender", pzbutter.horde.Crowd::init);
+        run("HordePerf", pzbutter.horde.HordePerfPatches::init);
+    }
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {
