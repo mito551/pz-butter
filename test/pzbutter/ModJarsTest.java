@@ -32,6 +32,9 @@ final class ModJarsTest {
 
         List<String> dropped = new ArrayList<>();
         assert ModJars.recheck(es, Set.of("modA", "pre", "modB"), (id, h) -> true, ModJars::sha256, dropped).equals(es) && dropped.isEmpty();
+        // a preload mod missing from the game's mod list is still run by ZombieBuddy
+        assert ModJars.withPreload(Set.of("modA"), states).equals(Set.of("modA", "pre")) : ModJars.withPreload(Set.of("modA"), states);
+        assert ModJars.withPreload(null, states) == null;
         // a disabled mod, a changed jar, a revoked approval: each is left out and named
         Files.writeString(b, "B2");
         List<ModJars.Entry> ok = ModJars.recheck(es, Set.of("modA", "modB"), (id, h) -> !id.equals("modA"), ModJars::sha256, dropped);

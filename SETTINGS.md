@@ -633,6 +633,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `processItemsFast` | speedup | `false` | overrides | the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing. |
 | `glRestoreBatch` | speedup | `false` | overrides | while a character is drawn, the graphics state is restored once at the end instead of after every piece of clothing and every attachment. |
 | `blendAttribCache` | speedup | `false` | overrides | the two bone attribute positions of a model's vertex format are remembered instead of searched after every skinned draw. |
+| `deadBodyFast` | speedup | `false` | overrides | rot stages and corpse removal are checked once per game minute instead of every frame, and every frame while a playing-dead zombie exists, so it still gets up on time. |
 | `zeroFacingFix` | speedup | always on | fixed | a character asked to face a zero-length direction keeps its facing instead of the game stopping with "Forward Direction cannot be zero length vector". |
 | `zombieSight` | tradeoff | always on | fixed | a zombie that stands in the open on a tile the game marks unseen, beside a tile you see, is still shown. |
 | `numberZombiesBlended` | tradeoff | `0` | line | how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less. |
