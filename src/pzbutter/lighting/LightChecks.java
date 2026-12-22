@@ -27,9 +27,28 @@ final class LightChecks {
         static final int SWITCH_MS = Settings.num("lightSwitchCheckMs");
     }
 
-    // private game members, read through handles (null when a member is missing: stock runs)
-    private static VarHandle perPlayer, onScreenChunks;
-    private static VarHandle square, updateTick, playerIndex;
+    /** Static-final handles in a lazy holder so C2 folds every field access without VarHandleGuards. */
+    private static final class Handles {
+        static final VarHandle PER_PLAYER, ON_SCREEN_CHUNKS, SQUARE, UPDATE_TICK, PLAYER_INDEX;
+        static final boolean CHUNK_OK, JNI_OK;
+        static {
+            VarHandle pp = null, osc = null, sq = null, ut = null, pi = null;
+            try {
+                Class<?> data = Class.forName("zombie.iso.fboRenderChunk.FBORenderCell$PerPlayerData", false,
+                                              FBORenderCell.class.getClassLoader());
+                pp = Game.field(FBORenderCell.class, "perPlayerData", Array.newInstance(data, 0).getClass());
+                osc = Game.field(data, "onScreenChunks", ArrayList.class);
+                sq = Game.field(LightingJNI.JNILighting.class, "square", IsoGridSquare.class);
+                ut = Game.field(LightingJNI.JNILighting.class, "updateTick", int.class);
+                pi = Game.field(LightingJNI.JNILighting.class, "playerIndex", int.class);
+            } catch (Throwable t) {
+                Log.say("lighting handles not found: " + t);
+            }
+            PER_PLAYER = pp; ON_SCREEN_CHUNKS = osc; SQUARE = sq; UPDATE_TICK = ut; PLAYER_INDEX = pi;
+            CHUNK_OK = pp != null && osc != null;
+            JNI_OK = sq != null && ut != null && pi != null;
+        }
+    }
 
     static void init() {
         WorldPatches.occlusionGuard.arm();
@@ -61,17 +80,8 @@ final class LightChecks {
     }
 
     private static void initHandles() {
-        try {
-            Class<?> data = Class.forName("zombie.iso.fboRenderChunk.FBORenderCell$PerPlayerData", false,
-                                          FBORenderCell.class.getClassLoader());
-            perPlayer = Game.field(FBORenderCell.class, "perPlayerData", Array.newInstance(data, 0).getClass());
-            onScreenChunks = Game.field(data, "onScreenChunks", ArrayList.class);
-            square = Game.field(LightingJNI.JNILighting.class, "square", IsoGridSquare.class);
-            updateTick = Game.field(LightingJNI.JNILighting.class, "updateTick", int.class);
-            playerIndex = Game.field(LightingJNI.JNILighting.class, "playerIndex", int.class);
-        } catch (Throwable t) {
-            Log.say("lighting handles not found: " + t);
-        }
+        // Trigger lazy holder initialization once when enabled.
+        boolean ignored = Handles.JNI_OK;
     }
 
     /** True when some on-screen level is dirty with a flag other than lighting. Levels dirty only for lighting do not count. */
@@ -82,13 +92,13 @@ final class LightChecks {
     }
 
     /** True when the on-screen chunk list can be read (the handles resolved). */
-    static boolean hasChunkHandles() { return perPlayer != null && onScreenChunks != null; }
+    static boolean hasChunkHandles() { return Handles.CHUNK_OK; }
 
     /** The player's on-screen chunk list; null when a handle is missing. */
     static ArrayList<?> onScreen(Object cell, int p) {
-        if (perPlayer == null || onScreenChunks == null) return null;
-        Object[] players = (Object[]) perPlayer.get(cell);
-        return (ArrayList<?>) onScreenChunks.get(players[p]);
+        if (!Handles.CHUNK_OK) return null;
+        Object[] players = (Object[]) Handles.PER_PLAYER.get((FBORenderCell) cell);
+        return (ArrayList<?>) Handles.ON_SCREEN_CHUNKS.get(players[p]);
     }
 
     /**
@@ -127,12 +137,13 @@ final class LightChecks {
 
     /** JNILighting.updateFBORenderChunk exit: a clean square takes the current counter, so later queries skip the native call. */
     static void lightInfoStamp(Object jni) {
-        if (square == null || updateTick == null || playerIndex == null) return;
-        IsoGridSquare sq = (IsoGridSquare) square.get(jni);
+        if (!Handles.JNI_OK) return;
+        LightingJNI.JNILighting jl = (LightingJNI.JNILighting) jni;
+        IsoGridSquare sq = (IsoGridSquare) Handles.SQUARE.get(jl);
         if (sq.chunk == null) return;
-        int counter = LightingJNI.getUpdateCounter((int) playerIndex.get(jni));
-        int tick = (int) updateTick.get(jni);
-        if (stampClean(tick, counter)) updateTick.set(jni, counter);
+        int counter = LightingJNI.getUpdateCounter((int) Handles.PLAYER_INDEX.get(jl));
+        int tick = (int) Handles.UPDATE_TICK.get(jl);
+        if (stampClean(tick, counter)) Handles.UPDATE_TICK.set(jl, counter);
     }
 
     // lightSwitchCheckMs: the answer per switch, with the real time (ms at frame start) it was asked at. Weak keys; identity (IsoObject

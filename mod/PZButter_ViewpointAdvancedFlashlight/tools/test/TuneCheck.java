@@ -39,6 +39,14 @@ public class TuneCheck {
         check(sink.getFloat(null) == 0.9f, "sink takes a write aimed at a spot object");
         sink.setFloat(null, 0.5f);
         check(pzbutter.vaf.Patches.sink == 0.5f, "sink takes a static write");
+        // Missing fields are remembered on first miss so subsequent calls skip reflection & NoSuchFieldException
+        Object spotObj = new Object();
+        check(!pzbutter.vaf.Patches.isMissingSf(spotObj, "flashCos"), "not marked missing before first miss");
+        check(pzbutter.vaf.Patches.missingSf(spotObj, "flashCos") == sink, "missingSf returns sink");
+        check(pzbutter.vaf.Patches.isMissingSf(spotObj, "flashCos"), "marked missing after first miss");
+        check(!pzbutter.vaf.Patches.isMissingTf(String.class, "flashHot"), "static not marked missing before first miss");
+        check(pzbutter.vaf.Patches.missingTf(String.class, "flashHot") == sink, "missingTf returns sink");
+        check(pzbutter.vaf.Patches.isMissingTf(String.class, "flashHot"), "static marked missing after first miss");
         System.out.println("TuneCheck ok");
     }
 

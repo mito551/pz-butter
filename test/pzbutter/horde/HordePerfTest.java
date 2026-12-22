@@ -18,6 +18,7 @@ public final class HordePerfTest {
         epochBump();
         packMod();
         tabPatchShape();
+        tabRefreshFlag();
         guardTrips();
         swapsResolve();
     }
@@ -74,6 +75,20 @@ public final class HordePerfTest {
         assert Tab.patch(pzbutter.FastTest.bytes("zombie/GameWindow.class"), null) == null : "another class";
         assert Tab.patch(pzbutter.FastTest.bytes("se/krka/kahlua/j2se/KahluaTableImpl.class"), null) != null
             : "the installed game's KahluaTableImpl has the expected rawget";
+    }
+
+    private static void tabRefreshFlag() throws Exception {
+        pzbutter.SelfTest.load("enabled=true\nhordeTab=false\n");
+        Tab.refresh();
+        assert !Tab.on : "hordeTab=false sets Tab.on false";
+        pzbutter.SelfTest.load("enabled=true\nhordeTab=true\n");
+        Tab.refresh();
+        assert Tab.on : "hordeTab=true sets Tab.on true";
+        pzbutter.SelfTest.load("enabled=false\nhordeTab=true\n");
+        Tab.refresh();
+        assert !Tab.on : "enabled=false sets Tab.on false";
+        pzbutter.SelfTest.load("enabled=true\n");
+        Tab.refresh();
     }
 
     private static void guardTrips() {

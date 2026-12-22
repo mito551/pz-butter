@@ -27,6 +27,7 @@ public final class HordeCore {
 
     public static void init() {
         guard.arm();
+        Tab.refresh();
         ZState.initField();
     }
 

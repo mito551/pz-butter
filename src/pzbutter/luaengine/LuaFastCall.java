@@ -26,9 +26,37 @@ public final class LuaFastCall {
 
     private static final class State {
         int calls;
-        Plan plan;
-        boolean none;
+        volatile Plan plan;
+        volatile boolean none;
     }
+
+    /** Lock-free read, copy-on-write grow identity table: eliminates global synchronizedMap monitor on every Lua->Java call. */
+    private static final class IdentityTable {
+        final Object[] keys;
+        final State[] vals;
+        final int mask;
+        int size;
+
+        IdentityTable(int cap) {
+            keys = new Object[cap];
+            vals = new State[cap];
+            mask = cap - 1;
+        }
+
+        State get(Object key) {
+            Object[] ks = keys;
+            int m = mask;
+            int i = (System.identityHashCode(key) * 0x9E3779B9) & m;
+            for (;;) {
+                Object k = ks[i];
+                if (k == key) return vals[i];
+                if (k == null) return null;
+                i = (i + 1) & m;
+            }
+        }
+    }
+
+    private static final Object[] EMPTY_ARGS = new Object[0];
 
     private record Plan(KahluaConverterManager manager, Class<?> clazz, Class<?>[] types, boolean hasSelf, KahluaRuntime.Invoker inv,
                         java.util.function.Function<Object, Object>[] conv, boolean[] bool, LuaStubs.Stub stub) {}
@@ -82,8 +110,8 @@ public final class LuaFastCall {
         catch (Throwable e) { return false; }
     }
 
-    /** Identity keyed: LuaJavaInvoker.equals and hashCode walk the caller, which would cost what the stub saves. */
-    private static final Map<Object, State> states = java.util.Collections.synchronizedMap(new IdentityHashMap<>());
+    /** Identity keyed: lock-free reads, rare synchronized insert/grow. */
+    private static volatile IdentityTable states = new IdentityTable(256);
 
     static volatile boolean inlineNumbers, stubs;
     /** Invokers that got a generated stub (the test reads it). */
@@ -95,7 +123,37 @@ public final class LuaFastCall {
         stubs = Settings.flag("luaJavaFastStubs");
     }
 
-    static void reset() { states.clear(); }
+    static synchronized void reset() { states = new IdentityTable(256); }
+
+    private static synchronized State getOrCreate(Object inv) {
+        IdentityTable t = states;
+        State existing = t.get(inv);
+        if (existing != null) return existing;
+        // Copy-on-write resize before publishing if load exceeds 50% (readers never see an inconsistent slot)
+        if ((t.size + 1) * 2 > t.keys.length) {
+            IdentityTable nt = new IdentityTable(t.keys.length * 2);
+            for (int j = 0; j < t.keys.length; j++) {
+                Object k = t.keys[j];
+                if (k != null) {
+                    int idx = (System.identityHashCode(k) * 0x9E3779B9) & nt.mask;
+                    while (nt.keys[idx] != null) idx = (idx + 1) & nt.mask;
+                    nt.keys[idx] = k;
+                    nt.vals[idx] = t.vals[j];
+                    nt.size++;
+                }
+            }
+            t = nt;
+            states = nt;
+        }
+        State s = new State();
+        int i = (System.identityHashCode(inv) * 0x9E3779B9) & t.mask;
+        while (t.keys[i] != null) i = (i + 1) & t.mask;
+        t.vals[i] = s;      // publish value before key so lock-free reader seeing keys[i]==inv always sees non-null vals[i]
+        java.lang.invoke.VarHandle.storeStoreFence();
+        t.keys[i] = inv;
+        t.size++;
+        return s;
+    }
 
     /** Null when the invoker is not of the covered shape. */
     private static Plan planOf(LuaJavaInvoker inv) throws Exception {
@@ -131,7 +189,8 @@ public final class LuaFastCall {
     @Guarded(value = "guard", orElse = "-1")
     public static int fast(LuaJavaInvoker inv, LuaCallFrame f, int n) {
         if (!guard.on) return -1;
-        State s = states.computeIfAbsent(inv, k -> new State());
+        State s = states.get(inv);
+        if (s == null) s = getOrCreate(inv);
         Plan p = s.plan;
         if (p == null) {
             if (s.none || ++s.calls < AFTER) return -1;
@@ -153,7 +212,7 @@ public final class LuaFastCall {
             if (r == LuaStubs.FALL) return -1;
             return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
         }
-        Object[] a = new Object[np];
+        Object[] a = np == 0 ? EMPTY_ARGS : new Object[np];
         for (int i = 0; i < np; i++) {
             Object v = f.get(off + i);
             Class<?> t = p.types[i];

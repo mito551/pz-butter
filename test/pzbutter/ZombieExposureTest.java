@@ -19,6 +19,16 @@ final class ZombieExposureTest {
         check(ZombieExposure.nearSeen(5, 5, (x, y) -> x == 6 && y == 6), "diagonal neighbour");
         check(!ZombieExposure.nearSeen(5, 5, (x, y) -> x == 5 && y == 5), "centre does not count");
         check(!ZombieExposure.nearSeen(5, 5, (x, y) -> x == 7), "two away");
+        // nearSeenToward checks the player-side neighbour first (1 lookup on the common exposed case)
+        int[] calls = {0};
+        check(ZombieExposure.nearSeenToward(5, 5, 10, 5, (x, y) -> { calls[0]++; return x == 6 && y == 5; }), "player-side neighbour hit");
+        check(calls[0] == 1, "player-side short-circuit takes 1 lookup, got " + calls[0]);
+        calls[0] = 0;
+        check(ZombieExposure.nearSeenToward(5, 5, 10, 10, (x, y) -> { calls[0]++; return x == 4 && y == 4; }), "opposite diagonal still checked");
+        check(calls[0] == 2, "player-side checked first, then (-1,-1) on fallback, got " + calls[0]);
+        calls[0] = 0;
+        check(!ZombieExposure.nearSeenToward(5, 5, 10, 5, (x, y) -> { calls[0]++; return x == 5 && y == 5; }), "centre never counts in nearSeenToward");
+        check(calls[0] == 8, "all 8 distinct neighbours checked without repeating player-side, got " + calls[0]);
         check(ZombieExposure.gate(false, 0, 100, 20), "in range");
         check(!ZombieExposure.gate(true, 0, 100, 20), "server");
         check(!ZombieExposure.gate(false, 1, 100, 20), "other level");

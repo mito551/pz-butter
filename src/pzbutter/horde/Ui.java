@@ -15,7 +15,7 @@ public final class Ui {
 
     public static int fps(Core c) {
         int o = c.getOptionUIRenderFPS();
-        if (!Sched.perfOn || !pzbutter.Settings.flag("hordeTab") || o <= MIN) return o;
+        if (!Sched.perfOn || !Tab.on || o <= MIN) return o;
         return Math.min(o, (int) cap);
     }
 

@@ -146,6 +146,7 @@ final class LuajitCoord {
 
     static void premain() {
         try {
+            VpPatches.luajitTableYield = active() && coordOn();
             forceYield();
         } catch (Throwable t) {
             Log.say("luajitCoord premain failed: " + t);
@@ -166,6 +167,7 @@ final class LuajitCoord {
     /** Main: Settings.load cleared the forced set, so force again; write or take back the kill switch; one log line. */
     static void main() {
         try {
+            VpPatches.luajitTableYield = active() && coordOn();
             if (!present()) return;   // silent: most players have no pz-luajit
             if (!coordOn()) { Log.say("luajitCoord: off"); return; }
             forceYield();

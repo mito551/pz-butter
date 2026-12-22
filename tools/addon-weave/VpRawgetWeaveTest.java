@@ -30,10 +30,23 @@ final class VpRawgetWeaveTest {
         try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", cl); }
         finally { System.setOut(out); System.setErr(err); }
         String log = buf.toString().replaceAll("(?m)^\\[ZB\\] (patching|Found patch class).*$", "");
-        assert !log.contains("ERROR") && !log.contains("Exception") && log.contains("Transformed: viewpoint.FixHooks") : log;
+        assert !log.contains("ERROR") && !log.contains("Exception") && log.contains("Transformed: viewpoint.FixHooks") && log.contains("Transformed: viewpoint.game.TableReads") : log;
         assert Boolean.FALSE.equals(skip.invoke(null, 5)) : "woven: an Integer key is still not ours";
         assert get.invoke(null, null, 5, r) == r : "woven: an Integer key still returns the result it was given";
         assert get.invoke(null, null, 7, r) == r : "woven: another Integer key";
+        // TableReadsYieldToLuajit: when pz-luajit is active, TableReads.ours yields (returns false) so pz-luajit's native C walk runs
+        Class<?> tr = Class.forName("viewpoint.game.TableReads", false, cl);
+        java.lang.reflect.Method ours = tr.getDeclaredMethod("ours", Object.class);
+        boolean isReady = Class.forName("viewpoint.game.HotPaths", true, cl).getField("ready").getBoolean(null);
+        boolean wasYield = VpPatches.luajitTableYield;
+        try {
+            VpPatches.luajitTableYield = false;
+            assert Boolean.valueOf(isReady).equals(ours.invoke(null, "Type")) : "without pz-luajit: TableReads.ours matches HotPaths.ready=" + isReady;
+            VpPatches.luajitTableYield = true;
+            assert Boolean.FALSE.equals(ours.invoke(null, "Type")) : "with pz-luajit: TableReads.ours yields to pz-luajit";
+        } finally {
+            VpPatches.luajitTableYield = wasYield;
+        }
         System.out.println("VpRawgetWeaveTest ok");
     }
 }

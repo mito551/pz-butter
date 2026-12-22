@@ -82,7 +82,10 @@ public final class LoaderWait {
     }
 
     private static boolean isBusyTest(CodeElement e) {
-        return e instanceof InvokeInstruction i && i.owner().asInternalName().equals(STREAMER) && i.name().equalsString("isBusy");
+        if (!(e instanceof InvokeInstruction i)) return false;
+        String owner = i.owner().asInternalName();
+        return owner.equals(STREAMER) && i.name().equalsString("isBusy")
+            || owner.equals("pzbutter/CenterFirst") && i.name().equalsString("loadBusy");
     }
 
     private static boolean isSleep(InvokeInstruction i) {

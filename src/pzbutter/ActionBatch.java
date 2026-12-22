@@ -52,6 +52,8 @@ public final class ActionBatch {
     /** The animator task's own state (per thread). */
     private static final class AnimCtx { boolean on; ArrayList<Object[]> events; }
     private static final FrameBatch.Phase<AnimCtx> ANIM = new FrameBatch.Phase<>(AnimCtx::new);
+    /** Active animator worker count: avoids ThreadLocal.get() on every callback/event outside animator batches. */
+    private static final java.util.concurrent.atomic.AtomicInteger activeAnimTasks = new java.util.concurrent.atomic.AtomicInteger();
     /** A task read an impure callback that has no snapshot. */
     static final class AnimFail extends RuntimeException { AnimFail(String key) { super("impure callback read on an animator task: " + key); } }
     static boolean dev;
@@ -87,6 +89,36 @@ public final class ActionBatch {
 
     static volatile Access access;
     private static volatile Set<String> pure;
+    private static volatile String[] pureTable;
+
+    private static String[] buildTable(Set<String> set) {
+        if (set == null || set.isEmpty()) return new String[0];
+        int cap = Math.max(16, Integer.highestOneBit(set.size() * 4 - 1) << 1);
+        String[] tbl = new String[cap];
+        int mask = cap - 1;
+        for (String s : set) {
+            int i = s.hashCode() & mask;
+            while (tbl[i] != null) i = (i + 1) & mask;
+            tbl[i] = s;
+        }
+        return tbl;
+    }
+
+    private static boolean pureContains(String k) {
+        if (k == null) return false;
+        String[] tbl = pureTable;
+        if (tbl == null) { pure(); tbl = pureTable; }
+        int len = tbl.length;
+        if (len == 0) return false;
+        int mask = len - 1;
+        int i = k.hashCode() & mask;
+        for (;;) {
+            String s = tbl[i];
+            if (s == null) return false;
+            if (s == k || s.equals(k)) return true;
+            i = (i + 1) & mask;
+        }
+    }
     static boolean collecting;
     private static Object[] zs = new Object[256], cs = new Object[256];
     private static byte[] state = new byte[256];
@@ -133,6 +165,7 @@ public final class ActionBatch {
         }
         out.removeAll(impure);
         if (!out.isEmpty()) out.addAll(TRACED_READS);   // empty = classification failed: nothing counts as pure
+        pureTable = buildTable(out);
         pure = out;
         return out;
     }
@@ -142,7 +175,7 @@ public final class ActionBatch {
     private static final java.util.List<String> TRACED_READS = java.util.List.of("bonfloor", "bknockeddown", "bmovingnetwork", "idle",
         "realstate", "reanimatetimer", "previousstate", "stateeventdelaytimer", "bbeinggrappled", "sharedgrappleanimnode");
 
-    static void pureForTest(Set<String> p) { pure = p; }
+    static void pureForTest(Set<String> p) { pureTable = p == null ? null : buildTable(p); pure = p; }
 
     // ---- the pass ----
 
@@ -310,7 +343,7 @@ public final class ActionBatch {
                 }
                 if (dev && s == OK && !a.sameAsKept(cs[i], i) && mismatches++ == 0) Log.say("devActionEvalCheck: a zombie's state evaluated on a worker differs from the stock evaluation");
             }
-            SNAP.clear();
+            if (!SNAP.isEmpty()) SNAP.clear();
             int[] work = new int[count];
             int nw = 0;
             for (int i = 0; i < count; i++) {
@@ -327,6 +360,7 @@ public final class ActionBatch {
             final java.util.function.IntConsumer body = k -> {
                 int i = work[k];
                 AnimCtx c = ANIM.ctx();
+                activeAnimTasks.incrementAndGet();
                 c.on = true;
                 c.events = ev[i] = new ArrayList<>();
                 PostBatch.enterTask();
@@ -339,6 +373,7 @@ public final class ActionBatch {
                     PostBatch.leaveTask();
                     c.on = false;
                     c.events = null;
+                    activeAnimTasks.decrementAndGet();
                 }
             };
             if (pipeOn && total > 0) {
@@ -349,7 +384,7 @@ public final class ActionBatch {
                 int tasks = (total + 3) / 4;
                 FrameBatch.run(tasks, t -> { for (int k = t * 4, to = Math.min(total, k + 4); k < to; k++) body.accept(k); });
             }
-            if (pipe == null) SNAP.clear();
+            if (pipe == null && !SNAP.isEmpty()) SNAP.clear();
             for (int i = 0; i < count; i++) {
                 if (st[i] == SKIP) continue;
                 if (armed[i] && pipe != null) pipe.await(kOf[i]);   // animatorPipeline: this zombie's events go out as soon as its task ended
@@ -371,7 +406,7 @@ public final class ActionBatch {
             }
         } finally {
             if (pipe != null) { try { pipe.finish(); } catch (Throwable t) { logTask("the animator pipeline ended badly", t); } }
-            SNAP.clear();
+            if (!SNAP.isEmpty()) SNAP.clear();
             try { tails(a, count); } finally {
                 stamps.clear();
                 Arrays.fill(zs, 0, count, null);
@@ -388,7 +423,7 @@ public final class ActionBatch {
 
     /** The callback slots' value getters: on a batch task, a callback that is not a plain read ends the task. */
     public static void callback(Object slot) {
-        if (!PostBatch.inTask() || ANIM.ctx().on) return;   // an animator task is served by snapshot()
+        if (!PostBatch.inTask() || (activeAnimTasks.get() != 0 && ANIM.ctx().on)) return;   // an animator task is served by snapshot()
         String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
         if (!mayRun(k)) {
             PostBatch.note("callback " + k);
@@ -397,21 +432,23 @@ public final class ActionBatch {
     }
 
     /** Whether an evaluation task may read this callback: a plain read, or a guarded value with its guards in place. */
-    static boolean mayRun(String k) { return pure().contains(k) || ActionGuards.GUARDED.contains(k) && ActionGuards.ready(); }
+    static boolean mayRun(String k) { return pureContains(k) || ActionGuards.GUARDED.contains(k) && ActionGuards.ready(); }
 
     /** AnimationVariableSlotCallback.getValue(): on an animator task, the game thread's snapshot of an impure callback; null runs the callback. */
     public static Object snapshot(Object slot) {
+        if (activeAnimTasks.get() == 0) return null;
         AnimCtx c = ANIM.ctx();
         if (!c.on) return null;
         Object v = SNAP.get(slot);
         if (v != null) return v;
         String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
-        if (!pure().contains(k)) throw new AnimFail(k);
+        if (!pureContains(k)) throw new AnimFail(k);
         return null;
     }
 
     /** IsoGameCharacter.OnAnimEvent: on an animator task the call is recorded (true), to be run on the game thread in queue order. */
     public static boolean captureEvent(Object character, Object layer, Object track, Object event) {
+        if (activeAnimTasks.get() == 0) return false;
         AnimCtx c = ANIM.ctx();
         if (!c.on || c.events == null) return false;
         c.events.add(new Object[] {character, layer, track, event});
@@ -428,16 +465,18 @@ public final class ActionBatch {
     // ---- the real access ----
 
     static final class Real implements Access {
-        private final MethodHandle rest;
-        private final VarHandle next, current;
+        private static final MethodHandle REST = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST, MethodType.methodType(void.class));
+        private static final VarHandle NEXT = Game.field(zombie.characters.action.ActionContext.class, "nextActionStateContainer", zombie.characters.action.ActionStateContainer.class);
+        private static final VarHandle CURRENT = Game.field(zombie.characters.action.ActionContext.class, "actionStateContainer", zombie.characters.action.ActionStateContainer.class);
+        private static final MethodHandle REST_A = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_A, MethodType.methodType(void.class));
+        private static final MethodHandle ANIM_H = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.ANIM, MethodType.methodType(void.class));
+        private static final MethodHandle REST_B = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_B, MethodType.methodType(void.class));
+        private static final MethodHandle TAIL = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.TAIL, MethodType.methodType(void.class));
         private java.util.concurrent.ConcurrentHashMap<Integer, Object> copies = new java.util.concurrent.ConcurrentHashMap<>();
 
         Real() {
-            rest = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST, MethodType.methodType(void.class));
-            next = Game.field(zombie.characters.action.ActionContext.class, "nextActionStateContainer", zombie.characters.action.ActionStateContainer.class);
-            current = Game.field(zombie.characters.action.ActionContext.class, "actionStateContainer", zombie.characters.action.ActionStateContainer.class);
-            if (rest == null) throw new IllegalStateException("actionEvalParallel: no IsoGameCharacter.pzb$rest (the class was not rewritten)");
-            if (next == null || current == null) throw new IllegalStateException("actionEvalParallel: ActionContext has no state container fields");
+            if (REST == null) throw new IllegalStateException("actionEvalParallel: no IsoGameCharacter.pzb$rest (the class was not rewritten)");
+            if (NEXT == null || CURRENT == null) throw new IllegalStateException("actionEvalParallel: ActionContext has no state container fields");
         }
 
         @Override public Object context(Object zombie) {
@@ -449,26 +488,20 @@ public final class ActionBatch {
         /** The evaluation half of updateInternal: copy the current state container into the next one and evaluate its transitions. */
         @Override public void eval(Object c) throws Throwable {
             var ctx = (zombie.characters.action.ActionContext) c;
-            var n = (zombie.characters.action.ActionStateContainer) next.get(ctx);
-            n.set((zombie.characters.action.ActionStateContainer) current.get(ctx));
+            var n = (zombie.characters.action.ActionStateContainer) NEXT.get(ctx);
+            n.set((zombie.characters.action.ActionStateContainer) CURRENT.get(ctx));
             n.evaluateCurrentState(ctx);
         }
 
-        @Override public void rest(Object z) throws Throwable { rest.invoke((zombie.characters.IsoGameCharacter) z); }
+        @Override public void rest(Object z) throws Throwable { REST.invokeExact((zombie.characters.IsoGameCharacter) z); }
 
         @Override public void ensure(int n) { }
 
-        private final MethodHandle restA = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_A, MethodType.methodType(void.class));
-        private final MethodHandle anim = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.ANIM, MethodType.methodType(void.class));
-        private final MethodHandle restB = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_B, MethodType.methodType(void.class));
+        @Override public void tail(Object z) throws Throwable { TAIL.invokeExact((zombie.characters.IsoGameCharacter) z); }
 
-        private final MethodHandle tail = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.TAIL, MethodType.methodType(void.class));
-
-        @Override public void tail(Object z) throws Throwable { tail.invoke((zombie.characters.IsoGameCharacter) z); }
-
-        @Override public void restA(Object z) throws Throwable { restA.invoke((zombie.characters.IsoGameCharacter) z); }
-        @Override public void anim(Object z) throws Throwable { anim.invoke((zombie.characters.IsoGameCharacter) z); }
-        @Override public void restB(Object z) throws Throwable { restB.invoke((zombie.characters.IsoGameCharacter) z); }
+        @Override public void restA(Object z) throws Throwable { REST_A.invokeExact((zombie.characters.IsoGameCharacter) z); }
+        @Override public void anim(Object z) throws Throwable { ANIM_H.invokeExact((zombie.characters.IsoGameCharacter) z); }
+        @Override public void restB(Object z) throws Throwable { REST_B.invokeExact((zombie.characters.IsoGameCharacter) z); }
 
         @Override public boolean armed(Object who) {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
@@ -477,16 +510,38 @@ public final class ActionBatch {
                 && !targetReadWrites(z.getTarget());
         }
 
-        // the pool never drops a handle and alloc() takes a global lock, so resolve each key once
+        // the pool never drops a handle and alloc() takes a global lock, so resolve each key and index once
         private static final zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle[] SNAP_HANDLES = java.util.Arrays.stream(SNAP_KEYS)
             .map(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle::alloc).toArray(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle[]::new);
+        private static final int[] SNAP_INDICES = java.util.Arrays.stream(SNAP_HANDLES)
+            .mapToInt(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle::getVariableIndex).toArray();
+        private static final VarHandle GV_SLOTS = Game.field(
+            zombie.core.skinnedmodel.advancedanimation.AnimationVariableSource.class,
+            "cachedGameVariableSlots",
+            zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot[].class);
 
         @Override public void snapshot(Object who) {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
             zombie.core.skinnedmodel.animation.AnimationPlayer ap = z.getAnimationPlayer();
             if (ap != null) ap.isReady();   // runs initSkinningData: a changed model is set up here, not in the animator task
+            zombie.characters.action.ActionContext ac = z.getActionContext();
+            boolean hasStateVars = ac != null && ac.hasStateVariables();
+            zombie.core.skinnedmodel.advancedanimation.AnimationVariableSource gv = z.getGameVariablesInternal();
+            if (!hasStateVars && gv != null && GV_SLOTS != null) {
+                var slots = (zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot[]) GV_SLOTS.get(gv);
+                if (slots != null) {
+                    int len = slots.length;
+                    for (int idx : SNAP_INDICES) {
+                        if (idx >= 0 && idx < len && slots[idx] instanceof zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlotCallback<?> cb) {
+                            Object v = cb.getValue();   // the slot's own value type; every typed getter reads through it
+                            if (v != null) SNAP.put(cb, v);
+                        }
+                    }
+                    return;
+                }
+            }
             for (zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle h : SNAP_HANDLES) {
-                zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot = z.getVariable(h);
+                zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot = hasStateVars ? z.getVariable(h) : gv.getVariable(h);
                 if (slot instanceof zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlotCallback<?> cb) {
                     Object v = cb.getValue();   // the slot's own value type; every typed getter reads through it
                     if (v != null) SNAP.put(slot, v);
@@ -501,13 +556,13 @@ public final class ActionBatch {
 
         @Override public void keep(Object c, int slot) {
             zombie.characters.action.ActionStateContainer copy = new zombie.characters.action.ActionStateContainer();
-            copy.set((zombie.characters.action.ActionStateContainer) next.get((zombie.characters.action.ActionContext) c));
+            copy.set((zombie.characters.action.ActionStateContainer) NEXT.get((zombie.characters.action.ActionContext) c));
             copies.put(slot, copy);
         }
 
         @Override public boolean sameAsKept(Object c, int slot) {
             zombie.characters.action.ActionStateContainer copy = (zombie.characters.action.ActionStateContainer) copies.remove(slot);
-            return copy == null || copy.equalTo((zombie.characters.action.ActionStateContainer) next.get((zombie.characters.action.ActionContext) c));
+            return copy == null || copy.equalTo((zombie.characters.action.ActionStateContainer) NEXT.get((zombie.characters.action.ActionContext) c));
         }
     }
 }

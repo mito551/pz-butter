@@ -219,6 +219,9 @@ public final class ModMegapack {
     static volatile java.util.function.UnaryOperator<String> resolver = p ->
         zombie.ZomboidFileSystem.instance != null ? zombie.ZomboidFileSystem.instance.getString(p) : p;
 
+    /** Hook at IndieFileLoader.getStreamReader(String) entry (42.23). Returns null to fall through to disk. */
+    public static InputStreamReader tryOpenReader(String path) { return tryOpenReader(path, false); }
+
     /** Hook at IndieFileLoader.getStreamReader(String, boolean) entry. Returns null to fall through to disk. */
     public static InputStreamReader tryOpenReader(String path, boolean bIgnoreZip) {
         if (!guard.on || path == null) return null;
@@ -285,17 +288,26 @@ public final class ModMegapack {
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(INDIE_LOADER)) return pzbutter.Miss.because("ModMegapack.rewrite: !m.thisClass().asInternalName().equals(INDIE_LOADER)");
-        String desc = "(Ljava/lang/String;Z)Ljava/io/InputStreamReader;";
-        if (Rewrites.method(m, "getStreamReader", desc) == null) return pzbutter.Miss.because("ModMegapack.rewrite: Rewrites.method(m, \"getStreamReader\", desc) == null");
+        String desc2 = "(Ljava/lang/String;Z)Ljava/io/InputStreamReader;";
+        String desc1 = "(Ljava/lang/String;)Ljava/io/InputStreamReader;";
+        boolean has2 = Rewrites.method(m, "getStreamReader", desc2) != null;
+        boolean has1 = !has2 && Rewrites.method(m, "getStreamReader", desc1) != null;
+        if (!has2 && !has1) return pzbutter.Miss.because("ModMegapack.rewrite: getStreamReader not found");
+        String desc = has2 ? desc2 : desc1;
         ClassDesc mm = ClassDesc.of("pzbutter.ModMegapack");
         ClassDesc str = ClassDesc.of("java.lang.String");
         ClassDesc isr = ClassDesc.of("java.io.InputStreamReader");
         CodeTransform ct = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {
                 Label miss = cb.newLabel();
-                cb.aload(0).iload(1)
-                    .invokestatic(mm, "tryOpenReader", MethodTypeDesc.of(isr, str, java.lang.constant.ConstantDescs.CD_boolean))
-                    .dup().ifnull(miss).areturn().labelBinding(miss).pop();
+                if (has2) {
+                    cb.aload(0).iload(1)
+                        .invokestatic(mm, "tryOpenReader", MethodTypeDesc.of(isr, str, java.lang.constant.ConstantDescs.CD_boolean));
+                } else {
+                    cb.aload(0)
+                        .invokestatic(mm, "tryOpenReader", MethodTypeDesc.of(isr, str));
+                }
+                cb.dup().ifnull(miss).areturn().labelBinding(miss).pop();
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };

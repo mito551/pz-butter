@@ -169,7 +169,7 @@ public final class AsyncChunkSave {
         };
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("threadLoop") && mm.methodType().equalsString("()V"), ct));
-        return hits[0] == 1 ? out : null;
+        return hits[0] >= 1 ? out : pzbutter.Miss.because("AsyncChunkSave.rewriteStreamer: hits[0] == 0");
     }
 
     static byte[] rewriteSaveWorker(byte[] classFile, ClassLoader loader) {

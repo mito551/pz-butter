@@ -188,15 +188,27 @@ public final class PlayerLos {
      * visibility byte (bit 2 = can see, bit 4 = could see); a dirty square is left to the stock call.
      */
     static final class Real implements Peek {
-        private final VarHandle vis, tick, pidx, counter;
+        private static final VarHandle VIS, TICK, PIDX, COUNTER;
+        private static final Throwable INIT_ERR;
+        static {
+            VarHandle v = null, t = null, p = null, c = null;
+            Throwable err = null;
+            try {
+                MethodHandles.Lookup l = Game.lookup(zombie.iso.LightingJNI.JNILighting.class);
+                v = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "vis", byte.class);
+                t = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "updateTick", int.class);
+                p = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "playerIndex", int.class);
+                c = Game.lookup(zombie.iso.LightingJNI.class)
+                    .findStaticVarHandle(zombie.iso.LightingJNI.class, "updateCounter", int[].class);
+            } catch (Throwable ex) { err = ex; }
+            VIS = v; TICK = t; PIDX = p; COUNTER = c; INIT_ERR = err;
+        }
 
         Real() throws ReflectiveOperationException {
-            MethodHandles.Lookup l = Game.lookup(zombie.iso.LightingJNI.JNILighting.class);
-            vis = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "vis", byte.class);
-            tick = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "updateTick", int.class);
-            pidx = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "playerIndex", int.class);
-            counter = Game.lookup(zombie.iso.LightingJNI.class)
-                .findStaticVarHandle(zombie.iso.LightingJNI.class, "updateCounter", int[].class);
+            if (INIT_ERR != null) {
+                if (INIT_ERR instanceof ReflectiveOperationException re) throw re;
+                throw new ReflectiveOperationException(INIT_ERR);
+            }
         }
 
         @Override public int peek(Object square, int pi) {
@@ -205,13 +217,13 @@ public final class PlayerLos {
             if (!(l instanceof zombie.iso.LightingJNI.JNILighting j)) {
                 return KNOWN | (l.bCouldSee() ? COULD : 0) | (l.bCanSee() ? CAN : 0);
             }
-            int lpi = (int) pidx.get(j);
+            int lpi = (int) PIDX.get(j);
             if (lpi == -1 || !GameCompat.fboRenderChunk()) return 0;
             if (sq.chunk != null) {
-                int c = ((int[]) counter.get())[lpi];
-                if (c != -1 && (int) tick.get(j) != c && zombie.iso.LightingJNI.getSquareDirty(lpi, sq.x, sq.y, sq.z + 32)) return 0;
+                int c = ((int[]) COUNTER.get())[lpi];
+                if (c != -1 && (int) TICK.get(j) != c && zombie.iso.LightingJNI.getSquareDirty(lpi, sq.x, sq.y, sq.z + 32)) return 0;
             }
-            byte v = (byte) vis.get(j);
+            byte v = (byte) VIS.get(j);
             return KNOWN | ((v & 4) != 0 ? COULD : 0) | ((v & 2) != 0 ? CAN : 0);
         }
     }

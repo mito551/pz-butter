@@ -110,7 +110,8 @@ public final class FastTransform implements ClassFileTransformer {
     static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer",
         SWITCH = "zombie/iso/objects/IsoLightSwitch", ANIM = "zombie/core/skinnedmodel/animation/AnimationPlayer",
         PUDDLE = "zombie/iso/IsoPuddles$RenderData", DEPTH = "zombie/iso/IsoDepthHelper",
-        WORLD_STREAMER = "zombie/iso/WorldStreamer", FILE_SYSTEM = "zombie/fileSystem/FileSystemImpl", TEXTURE_ID = "zombie/core/textures/TextureID";
+        WORLD_STREAMER = "zombie/iso/WorldStreamer", FILE_SYSTEM = "zombie/fileSystem/FileSystemImpl", TEXTURE_ID = "zombie/core/textures/TextureID",
+        UI_ELEMENT = "zombie/ui/UIElement";
 
     FastTransform() {}
 
@@ -355,8 +356,19 @@ public final class FastTransform implements ClassFileTransformer {
                 MethodTypeDesc.of(ConstantDescs.CD_Object, ClassDesc.of("java.lang.ThreadLocal")));
             else cb.with(e);
         };
-        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        var cf = FastTransform.classFile(loader);
+        byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("getInstance") && x.methodType().equalsString("()Lzombie/GameProfiler;"), ct));
+        ClassModel m2 = cf.parse(out);
+        if (Rewrites.method(m2, "isValidThread", "()Z") != null
+                && m2.fields().stream().anyMatch(f -> f.fieldName().equalsString("m_validThreadNames"))) {
+            out = replaceBody(m2, loader, "isValidThread", "()Z", cb -> cb
+                .getstatic(ClassDesc.of("zombie.GameProfiler"), "m_validThreadNames", ClassDesc.of("java.util.ArrayList"))
+                .invokestatic(ClassDesc.of("pzbutter.ProfilerFast"), "isValidThread",
+                    MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("java.util.ArrayList")))
+                .ireturn());
+        }
+        return out;
     }
 
     private static boolean isThreadLocalGet(CodeElement e) {
@@ -583,5 +595,54 @@ public final class FastTransform implements ClassFileTransformer {
             }
         };
         return classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(pred, ct));
+    }
+
+    /**
+     * UIElement.update() skips the controls/toTop scan and PZArrayUtil.addAll when toTop is empty (99.9%+ of frames).
+     * Leaves the UIManager.doTick .. LuaManager.caller.pcallvoid block untouched so pz-luajit's UiFastPath composes cleanly.
+     */
+    static byte[] uiElementUpdate(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(UI_ELEMENT)) return pzbutter.Miss.because("FastTransform.uiElementUpdate: wrong class");
+        var mm = Rewrites.method(m, "update", "()V");
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("FastTransform.uiElementUpdate: update()V missing");
+        var els = mm.code().get().elementList();
+        int retIdx = -1, bodyStartIdx = -1, doTickIdx = -1;
+        boolean hasToTopContains = false;
+        for (int i = 0; i < els.size(); i++) {
+            CodeElement e = els.get(i);
+            if (retIdx < 0) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == Opcode.RETURN) retIdx = i;
+                continue;
+            }
+            if (bodyStartIdx < 0 && e instanceof java.lang.classfile.Instruction) bodyStartIdx = i;
+            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == Opcode.GETSTATIC
+                    && f.owner().asInternalName().equals("zombie/ui/UIManager") && f.name().equalsString("doTick") && f.type().equalsString("Z")) {
+                if (doTickIdx >= 0) return pzbutter.Miss.because("FastTransform.uiElementUpdate: multiple doTick reads");
+                doTickIdx = i;
+            }
+            if (doTickIdx < 0 && e instanceof InvokeInstruction inv && inv.owner().asInternalName().equals("java/util/ArrayList")) {
+                if (inv.name().equalsString("isEmpty")) return pzbutter.Miss.because("FastTransform.uiElementUpdate: already guarded");
+                if (inv.name().equalsString("contains")) hasToTopContains = true;
+            }
+        }
+        if (retIdx < 0 || bodyStartIdx < 0 || doTickIdx <= bodyStartIdx || !hasToTopContains) return pzbutter.Miss.because("FastTransform.uiElementUpdate: anchor not found");
+        final int startIdx = bodyStartIdx, dIdx = doTickIdx;
+        ClassDesc ui = ClassDesc.of("zombie.ui.UIElement"), list = ClassDesc.of("java.util.ArrayList");
+        CodeTransform ct = CodeTransform.ofStateful(() -> new CodeTransform() {
+            int i;
+            Label skip;
+            @Override public void accept(CodeBuilder cb, CodeElement e) {
+                int cur = i++;
+                if (cur == startIdx) {
+                    skip = cb.newLabel();
+                    cb.aload(0).getfield(ui, "toTop", list).invokevirtual(list, "isEmpty", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifne(skip);
+                }
+                if (cur == dIdx && skip != null) cb.labelBinding(skip);
+                cb.with(e);
+            }
+        });
+        return classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
     }
 }

@@ -61,6 +61,16 @@ public final class ZombieExposure {
         return false;
     }
 
+    /** Checks the neighbour toward the player first so exposed zombies short-circuit in 1 lookup instead of scanning all 8. */
+    static boolean nearSeenToward(int x, int y, int px, int py, Seen s) {
+        int fx = Integer.compare(px, x), fy = Integer.compare(py, y);
+        if ((fx != 0 || fy != 0) && s.at(x + fx, y + fy)) return true;
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                if ((dx != 0 || dy != 0) && (dx != fx || dy != fy) && s.at(x + dx, y + dy)) return true;
+        return false;
+    }
+
     static boolean gate(boolean server, int dz, double distSq, double viewDist) {
         return !server && dz == 0 && distSq <= viewDist * viewDist;
     }
@@ -69,16 +79,18 @@ public final class ZombieExposure {
     private static final class View implements Grid, Seen {
         IsoCell cell;
         int z, player;
+        long frame;
+        boolean counting;
 
         @Override public boolean at(int x, int y) {
-            if (visCount()) tally(x, y, z, player);
-            if (!visCache()) return seen(x, y);
+            if (counting) tally(x, y, z, player);
+            long f = frame;
+            if (f == 0) return seen(x, y);
             long key = key(x, y, z, player);
             int slot = slot(key);
-            long frame = FrameClock.frameStartNs;
-            if (cacheFrames[slot] == frame && cacheKeys[slot] == key) return cacheSeen[slot];
+            if (cacheFrames[slot] == f && cacheKeys[slot] == key) return cacheSeen[slot];
             boolean b = seen(x, y);
-            cacheFrames[slot] = frame; cacheKeys[slot] = key; cacheSeen[slot] = b;
+            cacheFrames[slot] = f; cacheKeys[slot] = key; cacheSeen[slot] = b;
             return b;
         }
 
@@ -165,8 +177,12 @@ public final class ZombieExposure {
         view.cell = IsoWorld.instance.getCell();
         view.z = level;
         view.player = p.getPlayerNum();
-        if (visCount()) { visCalls++; visReport(); }
-        return nearSeen(s.getX(), s.getY(), view) && clear(p.getX(), p.getY(), z.getX(), z.getY(), view);
+        view.frame = FrameClock.frameStartNs;
+        boolean vc = visCount();
+        view.counting = vc;
+        if (vc) { visCalls++; visReport(); }
+        return nearSeenToward(s.getX(), s.getY(), (int) Math.floor(p.getX()), (int) Math.floor(p.getY()), view)
+            && clear(p.getX(), p.getY(), z.getX(), z.getY(), view);
     }
 
     // ---- stairs: the floor above is not drawn while you stand on the lower level ----

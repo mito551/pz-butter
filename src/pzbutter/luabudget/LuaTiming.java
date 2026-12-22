@@ -47,8 +47,11 @@ final class LuaTiming {
     private static int samples, reads, sampledCalls;
     /** The bean answered -1 in this window: the machine cannot report per-thread allocation, so say n/a, not 0. */
     private static boolean allocUnavailable;
+    private static final java.util.function.LongSupplier DEFAULT_CLOCK = System::nanoTime;
     private static java.util.function.LongSupplier allocReader = AllocGc::allocated;
-    static java.util.function.LongSupplier clock = System::nanoTime, wallClock = System::currentTimeMillis;
+    static java.util.function.LongSupplier clock = DEFAULT_CLOCK, wallClock = System::currentTimeMillis;
+    private static Prototype lastProto;
+    private static Stat lastStat;
     static java.util.function.Consumer<String> out = System.out::println;
     /** luaAdvise, cached: reading the key costs a couple of hundred nanoseconds and this runs per Lua call. */
     private static volatile boolean advise;
@@ -92,7 +95,7 @@ final class LuaTiming {
         int d = depth;
         if (d < MAX_DEPTH) {
             fns[d] = skipped ? null : fn;
-            starts[d] = clock.getAsLong();
+            starts[d] = clock == DEFAULT_CLOCK ? System.nanoTime() : clock.getAsLong();
             // One call in 16 is sampled for allocation; a nested call is never sampled, so its bytes are not counted twice.
             if (!skipped && Telemetry.level >= 3 && d == 0) {
                 boolean sample = (samples++ & 15) == 0;
@@ -126,7 +129,7 @@ final class LuaTiming {
             long before = allocStarts[depth];
             if (before >= 0 && after >= before) allocBytes = (after - before) * 16;
         }
-        long now = clock.getAsLong();
+        long now = clock == DEFAULT_CLOCK ? System.nanoTime() : clock.getAsLong();
         long ns = now - starts[depth];
         if (fn instanceof LuaClosure c && c.prototype != null) {
             record(c.prototype, ns, allocBytes);
@@ -151,12 +154,19 @@ final class LuaTiming {
     }
 
     private static void record(Prototype p, long ns, long allocBytes) {
-        Stat s = stats.get(p);
-        if (s == null) {
-            Object ev = eventDepth > 0 && eventDepth <= MAX_DEPTH ? events[eventDepth - 1] : null;
-            String name = ev instanceof Event e ? e.name : "-";
-            String file = GameCompat.label(p);
-            stats.put(p, s = new Stat(file, p.lines != null && p.lines.length > 0 ? p.lines[0] : 0, name));
+        Stat s;
+        if (p == lastProto) {
+            s = lastStat;
+        } else {
+            s = stats.get(p);
+            if (s == null) {
+                Object ev = eventDepth > 0 && eventDepth <= MAX_DEPTH ? events[eventDepth - 1] : null;
+                String name = ev instanceof Event e ? e.name : "-";
+                String file = GameCompat.label(p);
+                stats.put(p, s = new Stat(file, p.lines != null && p.lines.length > 0 ? p.lines[0] : 0, name));
+            }
+            lastProto = p;
+            lastStat = s;
         }
         s.ns += ns;
         s.calls++;
@@ -258,11 +268,13 @@ final class LuaTiming {
         depth = 0;
         eventDepth = 0;
         stats.clear();
+        lastProto = null;
+        lastStat = null;
         window.reset();
         lastSeenFrameNo = FrameClock.frameNo;
         curFrame = 1;
         lastSlowPrintMs = 0;
-        clock = System::nanoTime;
+        clock = DEFAULT_CLOCK;
         wallClock = System::currentTimeMillis;
         out = System.out::println;
         java.util.Arrays.fill(fns, null);
@@ -286,6 +298,8 @@ final class LuaTiming {
             } catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
+        lastProto = null;
+        lastStat = null;
         window.restart(now);
     }
 

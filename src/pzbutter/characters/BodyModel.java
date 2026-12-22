@@ -38,7 +38,17 @@ public final class BodyModel {
         try { EPOCH = MethodHandles.lookup().findStaticVarHandle(BodyModel.class, "epoch", int.class); }
         catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
     }
-    private static VarHandle BM;
+    private static final class Live {
+        static final VarHandle BM;
+        static {
+            VarHandle h = null;
+            try { h = MethodHandles.publicLookup().unreflectVarHandle(IsoGameCharacter.class.getField("pzb$bm")); }
+            catch (Throwable ignored) {}
+            BM = h;
+        }
+    }
+    private static VarHandle testBm;
+    private static volatile boolean live;
     public static volatile boolean on;
     static long hits, misses;
 
@@ -46,7 +56,16 @@ public final class BodyModel {
 
     public static void bump() { EPOCH.getAndAdd(1); }
 
-    static void bind(Class<?> chr) throws ReflectiveOperationException { BM = MethodHandles.publicLookup().unreflectVarHandle(chr.getField("pzb$bm")); }
+    static void bind(Class<?> chr) throws ReflectiveOperationException {
+        if (chr == IsoGameCharacter.class) {
+            if (Live.BM == null) throw new NoSuchFieldException("pzb$bm");
+            testBm = Live.BM;
+            live = true;
+        } else {
+            testBm = MethodHandles.publicLookup().unreflectVarHandle(chr.getField("pzb$bm"));
+            live = false;
+        }
+    }
 
     static void init() {
         guard.arm();
@@ -62,11 +81,14 @@ public final class BodyModel {
         try {
             int ep = (int) EPOCH.getVolatile();
             Object d = c.getDescriptor();
-            Entry e = (Entry) BM.get(c);
+            Entry e = (Entry) (live ? Live.BM.get(c) : testBm.get(c));
             if (e != null && e.desc == d && e.epoch == ep) { hits++; return e.model; }
             Model m = mm.getBodyModel(c);
             misses++;
-            if (m != null && d != null && !c.isAnimal()) BM.set(c, new Entry(d, ep, m));
+            if (m != null && d != null && !c.isAnimal()) {
+                Entry ne = new Entry(d, ep, m);
+                if (live) Live.BM.set(c, ne); else testBm.set(c, ne);
+            }
             return m;
         } catch (Throwable t) { guard.fail(t); return mm.getBodyModel(c); }
     }

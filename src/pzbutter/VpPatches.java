@@ -926,4 +926,22 @@ public final class VpPatches {
             try { return VpFloorBc.onCopy(arrayTex, srcTex, slices, index); } catch (Throwable t) { VpFloorBc.gate.fail(t); return false; }
         }
     }
+
+    /** Cached flag for advice inlined into Viewpoint's TableReads.ours (single volatile load on every rawget). */
+    public static volatile boolean luajitTableYield;
+
+    /**
+     * When pz-luajit is active, Viewpoint's TableReads.rawget intercepts KahluaTableImpl.rawget and replaces
+     * pz-luajit's single-C-call rawGetWithMetatable with Java delegate.get + containsKey + recursive metatable.rawget
+     * (measured 7.95%-9.80% of MainThread in CMP-mod-pzb-lj / CMP2-mod-pzb-lj). Returning false from TableReads.ours
+     * (by skipping its boolean body) lets pz-luajit's native C-side metatable walk run directly.
+     */
+    @Patch(className = "viewpoint.game.TableReads", methodName = "ours")
+    @Uses({"modViewpoint", "luajitCoord"})
+    public static class TableReadsYieldToLuajit {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            return VpPatches.luajitTableYield;
+        }
+    }
 }

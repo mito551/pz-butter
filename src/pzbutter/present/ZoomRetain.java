@@ -44,6 +44,7 @@ public final class ZoomRetain {
     static long bit(int level) { return 1L << (level + 32 & 63); }
 
     static boolean has(IdentityHashMap<IsoChunk, long[]> m, IsoChunk c, int level) {
+        if (m.isEmpty()) return false;
         long[] v = m.get(c);
         return v != null && (v[0] & bit(level)) != 0;
     }
@@ -53,6 +54,7 @@ public final class ZoomRetain {
     }
 
     static void clear(IdentityHashMap<IsoChunk, long[]> m, IsoChunk c, int level) {
+        if (m.isEmpty()) return;
         long[] v = m.get(c);
         if (v == null) return;
         v[0] &= ~bit(level);

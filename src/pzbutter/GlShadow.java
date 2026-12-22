@@ -209,12 +209,23 @@ public final class GlShadow {
         if (!ucGuard.on) ucClear();
     }
 
-    static final java.util.HashMap<Integer, Long> ucF = new java.util.HashMap<>();
-    static final java.util.HashMap<Integer, Long> ucI = new java.util.HashMap<>();
+    // Direct-indexed primitive uniform cache for locations 0..255 (99.9% of GLSL uniforms) with O(1) epoch clear; overflow map only for >=256.
+    private static final int UC_DIRECT = 256;
+    private static final int[] ucFGen = new int[UC_DIRECT], ucIGen = new int[UC_DIRECT];
+    private static final int[] ucFVal = new int[UC_DIRECT];
+    private static final long[] ucIVal = new long[UC_DIRECT];
+    private static int ucEpoch = 1;
+    private static final java.util.HashMap<Integer, Long> ucFOver = new java.util.HashMap<>(8);
+    private static final java.util.HashMap<Integer, Long> ucIOver = new java.util.HashMap<>(8);
 
     static void ucClear() {
-        ucF.clear();
-        ucI.clear();
+        if (++ucEpoch == 0) {
+            java.util.Arrays.fill(ucFGen, 0);
+            java.util.Arrays.fill(ucIGen, 0);
+            ucEpoch = 1;
+        }
+        if (!ucFOver.isEmpty()) ucFOver.clear();
+        if (!ucIOver.isEmpty()) ucIOver.clear();
     }
 
     /** The glUseProgram advice face: the cache means the CURRENT program only. */
@@ -226,7 +237,12 @@ public final class GlShadow {
     /** True when the exact same value is already uploaded at that location. kind: true = 1f, false = 1i. */
     @Guarded(value = "ucGuard", orElse = "false", check = true)
     public static boolean ucSame(int location, float v, boolean kind) {
-        java.util.HashMap<Integer, Long> m = kind ? ucF : ucI;
+        if ((location & ~(UC_DIRECT - 1)) == 0) {
+            if (kind) return ucFGen[location] == ucEpoch && ucFVal[location] == Float.floatToRawIntBits(v);
+            return ucIGen[location] == ucEpoch && ucIVal[location] == (long) v;
+        }
+        java.util.HashMap<Integer, Long> m = kind ? ucFOver : ucIOver;
+        if (m.isEmpty()) return false;
         long raw = kind ? (long) Float.floatToRawIntBits(v) : (long) v;
         Long cur = m.get(location);
         return cur != null && cur.longValue() == raw;
@@ -234,37 +250,66 @@ public final class GlShadow {
 
     @Guarded(value = "ucGuard", check = true)
     public static void ucThrough(int location, float v, boolean kind) {
-        (kind ? ucF : ucI).put(location, kind ? (long) Float.floatToRawIntBits(v) : (long) v);
+        if ((location & ~(UC_DIRECT - 1)) == 0) {
+            if (kind) { ucFGen[location] = ucEpoch; ucFVal[location] = Float.floatToRawIntBits(v); }
+            else { ucIGen[location] = ucEpoch; ucIVal[location] = (long) v; }
+            return;
+        }
+        (kind ? ucFOver : ucIOver).put(location, kind ? (long) Float.floatToRawIntBits(v) : (long) v);
     }
 
-    static java.lang.reflect.Field ucLocation, ucType, ucF1, ucI1;
-
-    static synchronized void ucReflect() throws Exception {
-        if (ucLocation != null) return;
-        Class<?> c = zombie.core.opengl.ShaderUniformSetter.class;
-        ucLocation = c.getDeclaredField("location");
-        ucType = c.getDeclaredField("type");
-        ucF1 = c.getDeclaredField("f1");
-        ucI1 = c.getDeclaredField("i1");
-        for (java.lang.reflect.Field f : new java.lang.reflect.Field[] {ucLocation, ucType, ucF1, ucI1}) f.setAccessible(true);
+    /** Static-final VarHandles for ShaderUniformSetter so ucInvoke needs zero reflection and zero synchronization. */
+    private static final class UcHandles {
+        static final java.lang.invoke.VarHandle LOC, TYPE, F1, I1;
+        static final Throwable ERR;
+        static {
+            java.lang.invoke.VarHandle loc = null, type = null, f1 = null, i1 = null;
+            Throwable err = null;
+            try {
+                Class<?> c = zombie.core.opengl.ShaderUniformSetter.class;
+                var l = Game.lookup(c);
+                loc = l.findVarHandle(c, "location", int.class);
+                type = l.findVarHandle(c, "type", c.getDeclaredField("type").getType());
+                f1 = l.findVarHandle(c, "f1", float.class);
+                i1 = l.findVarHandle(c, "i1", int.class);
+            } catch (Throwable t) { err = t; }
+            LOC = loc; TYPE = type; F1 = f1; I1 = i1; ERR = err;
+        }
     }
 
     /** The invoke advice face: true = skip the stock body (a 1f/1i already on the program); anything else stocks it. */
     public static boolean ucInvoke(Object self) {
         if (!ucGuard.on) return false;
         try {
-            ucReflect();
-            int ord = ((Enum<?>) ucType.get(self)).ordinal(); // 1 = 1f, 2 = 1i (the game's tableswitch order)
+            if (UcHandles.ERR != null) throw UcHandles.ERR;
+            var s = (zombie.core.opengl.ShaderUniformSetter) self;
+            int ord = ((Enum<?>) UcHandles.TYPE.get(s)).ordinal(); // 1 = 1f, 2 = 1i (the game's tableswitch order)
             if (ord == 1) {
-                int loc = ucLocation.getInt(self);
-                if (ucSame(loc, ucF1.getFloat(self), true)) return true;
-                ucThrough(loc, ucF1.getFloat(self), true);
+                int loc = (int) UcHandles.LOC.get(s);
+                int bits = Float.floatToRawIntBits((float) UcHandles.F1.get(s));
+                if ((loc & ~(UC_DIRECT - 1)) == 0) {
+                    if (ucFGen[loc] == ucEpoch && ucFVal[loc] == bits) return true;
+                    ucFGen[loc] = ucEpoch;
+                    ucFVal[loc] = bits;
+                    return false;
+                }
+                float fv = Float.intBitsToFloat(bits);
+                if (ucSame(loc, fv, true)) return true;
+                ucThrough(loc, fv, true);
                 return false;
             }
             if (ord == 2) {
-                int loc = ucLocation.getInt(self);
-                if (ucSame(loc, (float) ucI1.getInt(self), false)) return true;
-                ucThrough(loc, (float) ucI1.getInt(self), false);
+                int loc = (int) UcHandles.LOC.get(s);
+                long iv = (long) (float) (int) UcHandles.I1.get(s);
+                if ((loc & ~(UC_DIRECT - 1)) == 0) {
+                    if (ucIGen[loc] == ucEpoch && ucIVal[loc] == iv) return true;
+                    ucIGen[loc] = ucEpoch;
+                    ucIVal[loc] = iv;
+                    return false;
+                }
+                float fv = (float) (int) UcHandles.I1.get(s);
+                if (ucSame(loc, fv, false)) return true;
+                ucThrough(loc, fv, false);
                 return false;
             }
             return false;
@@ -284,18 +329,46 @@ public final class GlShadow {
         if (!tcGuard.on) tcClearAll();
     }
 
-    static final java.util.HashMap<Long, Integer> tcBound = new java.util.HashMap<>();   // (unit, target) -> name
+    // Flat (unit, target) -> texture name for standard units 0..15 and 4 common targets; fallback map only for rare units/targets.
+    private static final int[] tcBoundArr = new int[UNITS * 4];
+    private static final java.util.HashMap<Long, Integer> tcBoundOver = new java.util.HashMap<>(4);
     static int tcUnit = 33984;   // GL_TEXTURE0, the GL default
-    static final java.util.HashMap<Long, Integer> tcParams = new java.util.HashMap<>();
+
+    // Primitive open-addressed table for (name, pname, target) -> value; O(1) clear via epoch, zero boxing.
+    private static final int TC_SLOTS = 4096, TC_MASK = TC_SLOTS - 1;
+    private static final long[] tcKeys = new long[TC_SLOTS];
+    private static final int[] tcVals = new int[TC_SLOTS];
+    private static final int[] tcGen = new int[TC_SLOTS];
+    private static int tcEpoch = 1;
+    static { java.util.Arrays.fill(tcBoundArr, UNKNOWN); }
+
+    private static int tcHash(long key) { return (int) ((key * 0x9E3779B97F4A7C15L) >>> 52) & TC_MASK; }
+
+    private static int tcBoundIdx(int unit, int target) {
+        int u = unit - TEXTURE0;
+        if (u < 0 || u >= UNITS) return -1;
+        int s = targetSlot(target);
+        return s < 4 ? (u << 2) | s : -1;
+    }
+
+    private static void tcClearParams() {
+        if (++tcEpoch == 0) {
+            java.util.Arrays.fill(tcGen, 0);
+            tcEpoch = 1;
+        }
+    }
 
     static void tcClearAll() {
-        tcBound.clear();
-        tcParams.clear();
+        java.util.Arrays.fill(tcBoundArr, UNKNOWN);
+        if (!tcBoundOver.isEmpty()) tcBoundOver.clear();
+        tcClearParams();
     }
 
     @Guarded(value = "tcGuard", check = true)
     public static void tcBind(int target, int name) {
-        tcBound.put(((long) tcUnit << 32) | target, name);
+        int idx = tcBoundIdx(tcUnit, target);
+        if (idx >= 0) tcBoundArr[idx] = name;
+        else tcBoundOver.put(((long) tcUnit << 32) | target, name);
     }
 
     /** Tracked with the key off too, so the unit is right whenever the cache is on. */
@@ -305,32 +378,107 @@ public final class GlShadow {
 
     @Guarded(value = "tcGuard", check = true)
     public static void tcDeleted2(int name) {
-        tcParams.keySet().removeIf(k -> (k >>> 32) == (name & 0xffffffffL));
+        long targetName = name & 0xffffffffL;
+        int ep = tcEpoch;
+        for (int idx = 0; idx < TC_SLOTS; ) {
+            if (tcGen[idx] == ep && (tcKeys[idx] >>> 32) == targetName) {
+                int hole = idx;
+                int j = (hole + 1) & TC_MASK;
+                while (tcGen[j] == ep) {
+                    int h = tcHash(tcKeys[j]);
+                    if (((hole - h) & TC_MASK) < ((j - h) & TC_MASK)) {
+                        tcKeys[hole] = tcKeys[j];
+                        tcVals[hole] = tcVals[j];
+                        tcGen[hole] = ep;
+                        hole = j;
+                    }
+                    j = (j + 1) & TC_MASK;
+                }
+                tcGen[hole] = 0;
+                // Re-inspect idx in case a shifted entry also belonged to the deleted texture name.
+            } else {
+                idx++;
+            }
+        }
     }
 
     public static boolean tcParam(int name, int target, int pname, int value) {
         if (!tcGuard.on) return false;
         long key = ((long) name << 32) | ((long) (pname & 0xffff) << 16) | (target & 0xffff);
-        Integer cur = tcParams.get(key);
-        return cur != null && cur.intValue() == value;
+        int ep = tcEpoch;
+        int i = tcHash(key);
+        for (int probe = 0; probe < TC_SLOTS; probe++, i = (i + 1) & TC_MASK) {
+            if (tcGen[i] != ep) return false;
+            if (tcKeys[i] == key) return tcVals[i] == value;
+        }
+        return false;
     }
 
     public static void tcParamThrough(int name, int target, int pname, int value) {
         if (!tcGuard.on) return;
         long key = ((long) name << 32) | ((long) (pname & 0xffff) << 16) | (target & 0xffff);
-        tcParams.put(key, value);
+        int ep = tcEpoch;
+        int i = tcHash(key);
+        for (int probe = 0; probe < TC_SLOTS; probe++, i = (i + 1) & TC_MASK) {
+            if (tcGen[i] != ep) {
+                tcGen[i] = ep;
+                tcKeys[i] = key;
+                tcVals[i] = value;
+                return;
+            }
+            if (tcKeys[i] == key) {
+                tcVals[i] = value;
+                return;
+            }
+        }
+        // Table full: clear epoch and store so probe loops never saturate.
+        tcClearParams();
+        int s = tcHash(key);
+        tcGen[s] = tcEpoch;
+        tcKeys[s] = key;
+        tcVals[s] = value;
     }
 
     /** The param advice face: true = skip the stock send (same value for that texture already sent). */
     @Guarded(value = "tcGuard", orElse = "false", check = true)
     public static boolean onParam(int target, int pname, int value) {
-        Integer name = tcBound.get(((long) tcUnit << 32) | target);
-        if (name == null) {
-            tcParams.clear();
-            return false;
+        int name;
+        int idx = tcBoundIdx(tcUnit, target);
+        if (idx >= 0) {
+            name = tcBoundArr[idx];
+            if (name == UNKNOWN) {
+                tcClearParams();
+                return false;
+            }
+        } else {
+            Integer boxed = tcBoundOver.isEmpty() ? null : tcBoundOver.get(((long) tcUnit << 32) | target);
+            if (boxed == null) {
+                tcClearParams();
+                return false;
+            }
+            name = boxed;
         }
-        if (tcParam(name, target, pname, value)) return true;
-        tcParamThrough(name, target, pname, value);
+        long key = ((long) name << 32) | ((long) (pname & 0xffff) << 16) | (target & 0xffff);
+        int ep = tcEpoch;
+        int i = tcHash(key);
+        for (int probe = 0; probe < TC_SLOTS; probe++, i = (i + 1) & TC_MASK) {
+            if (tcGen[i] != ep) {
+                tcGen[i] = ep;
+                tcKeys[i] = key;
+                tcVals[i] = value;
+                return false;
+            }
+            if (tcKeys[i] == key) {
+                if (tcVals[i] == value) return true;
+                tcVals[i] = value;
+                return false;
+            }
+        }
+        tcClearParams();
+        int s = tcHash(key);
+        tcGen[s] = tcEpoch;
+        tcKeys[s] = key;
+        tcVals[s] = value;
         return false;
     }
 }

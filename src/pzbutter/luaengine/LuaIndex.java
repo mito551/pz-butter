@@ -35,8 +35,24 @@ public final class LuaIndex {
         catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
     }
 
-    /** The injected fields of the table class (bound at init, or by a test for a rewritten copy). */
-    private static VarHandle META, ICACHE;
+    /** Static-final handles for the live game KahluaTableImpl so C2 constant-folds without VarHandleGuards. */
+    private static final class Live {
+        static final VarHandle META, ICACHE;
+        static {
+            VarHandle m = null, c = null;
+            try {
+                var lookup = MethodHandles.publicLookup();
+                m = lookup.unreflectVarHandle(se.krka.kahlua.j2se.KahluaTableImpl.class.getField("pzb$meta"));
+                c = lookup.unreflectVarHandle(se.krka.kahlua.j2se.KahluaTableImpl.class.getField("pzb$icache"));
+            } catch (Throwable ignored) {}
+            META = m;
+            ICACHE = c;
+        }
+    }
+
+    /** Fallback handles when a test binds a synthetic rewritten KahluaTableImpl class. */
+    private static VarHandle testMeta, testIcache;
+    private static volatile boolean live;
 
     private record Entry(int g, int b, Object v) {}
 
@@ -58,8 +74,16 @@ public final class LuaIndex {
     static void bind(Class<?> table) throws ReflectiveOperationException {
         var lookup = MethodHandles.publicLookup();
         klass = null;
-        META = lookup.unreflectVarHandle(table.getField("pzb$meta"));
-        ICACHE = lookup.unreflectVarHandle(table.getField("pzb$icache"));
+        live = false;
+        if (table == se.krka.kahlua.j2se.KahluaTableImpl.class) {
+            if (Live.META == null || Live.ICACHE == null) throw new NoSuchFieldException("pzb$meta / pzb$icache");
+            testMeta = Live.META;
+            testIcache = Live.ICACHE;
+            live = true;
+        } else {
+            testMeta = lookup.unreflectVarHandle(table.getField("pzb$meta"));
+            testIcache = lookup.unreflectVarHandle(table.getField("pzb$icache"));
+        }
         klass = table;
     }
 
@@ -75,26 +99,57 @@ public final class LuaIndex {
 
     private static boolean plain(Object t) { Class<?> k = klass; return k != null && k.isInstance(t); }
 
-    private static void mark(Object t) { META.set(t, 1); }
+    private static void mark(Object t) {
+        if (live) Live.META.set((se.krka.kahlua.j2se.KahluaTableImpl) t, 1);
+        else testMeta.set(t, 1);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ConcurrentHashMap<String, Entry> cacheOf(Object mt) {
+        if (live) {
+            var impl = (se.krka.kahlua.j2se.KahluaTableImpl) mt;
+            var cache = (ConcurrentHashMap<String, Entry>) Live.ICACHE.get(impl);
+            if (cache == null) {
+                cache = new ConcurrentHashMap<>();
+                Live.META.set(impl, 1);
+                if (!Live.ICACHE.compareAndSet(impl, null, cache)) cache = (ConcurrentHashMap<String, Entry>) Live.ICACHE.get(impl);
+            }
+            return cache;
+        }
+        var cache = (ConcurrentHashMap<String, Entry>) testIcache.get(mt);
+        if (cache == null) {
+            cache = new ConcurrentHashMap<>();
+            testMeta.set(mt, 1);
+            if (!testIcache.compareAndSet(mt, null, cache)) cache = (ConcurrentHashMap<String, Entry>) testIcache.get(mt);
+        }
+        return cache;
+    }
 
     /** The value of {@code key} through the {@code __index} chain of {@code table}'s metatable, or UNHANDLED. */
     public static Object get(Object table, Object key) {
-        if (!(table instanceof KahluaTable o) || !(key instanceof String) || !plain(table)) return UNHANDLED;
-        Object v = o.rawget(key);
-        if (v != null) return v;
-        Object mt = o.getMetatable();
-        if (!plain(mt)) return UNHANDLED;
-        @SuppressWarnings("unchecked") var cache = (ConcurrentHashMap<String, Entry>) ICACHE.get(mt);
-        if (cache == null) {
-            cache = new ConcurrentHashMap<>();
-            mark(mt);
-            if (!ICACHE.compareAndSet(mt, null, cache)) { @SuppressWarnings("unchecked") var other = (ConcurrentHashMap<String, Entry>) ICACHE.get(mt); cache = other; }
+        if (!(key instanceof String sk)) return UNHANDLED;
+        KahluaTable o;
+        Object mt;
+        if (live) {
+            if (!(table instanceof se.krka.kahlua.j2se.KahluaTableImpl impl)) return UNHANDLED;
+            Object v = impl.rawget(sk);
+            if (v != null) return v;
+            mt = impl.getMetatable();
+            if (!(mt instanceof se.krka.kahlua.j2se.KahluaTableImpl)) return UNHANDLED;
+        } else {
+            if (!(table instanceof KahluaTable kt) || !plain(table)) return UNHANDLED;
+            o = kt;
+            Object v = o.rawget(sk);
+            if (v != null) return v;
+            mt = o.getMetatable();
+            if (!plain(mt)) return UNHANDLED;
         }
-        int g = (int) G.getVolatile(), b = (int) B.getVolatile(bucket, key.hashCode() & (BUCKETS - 1));
-        Entry e = cache.get(key);
+        ConcurrentHashMap<String, Entry> cache = cacheOf(mt);
+        int g = (int) G.getVolatile(), b = (int) B.getVolatile(bucket, sk.hashCode() & (BUCKETS - 1));
+        Entry e = cache.get(sk);
         if (e != null && e.g == g && e.b == b) return e.v == NIL ? null : e.v == UNHANDLED ? UNHANDLED : e.v;
-        Object r = walk((KahluaTable) mt, key);
-        cache.put((String) key, new Entry(g, b, r == null ? NIL : r));
+        Object r = walk((KahluaTable) mt, sk);
+        cache.put(sk, new Entry(g, b, r == null ? NIL : r));
         return r;
     }
 
@@ -124,7 +179,8 @@ public final class LuaIndex {
     static void resetForTest() {
         java.util.Arrays.fill(bucket, 0);
         G.setVolatile(0);
-        META = ICACHE = null;
+        testMeta = testIcache = null;
+        live = false;
         klass = null;
     }
 }

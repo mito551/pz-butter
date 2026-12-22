@@ -10,12 +10,25 @@ public final class Tab {
 
     public static final Object NO = new Object();
 
-    /** NO = let the game's code look. */
+    /** Cached from Settings.flag("hordeTab") in HordeCore.init() and Sched.gates() so rawget never queries Settings. */
+    public static volatile boolean on;
+
+    public static void refresh() { on = pzbutter.Settings.flag("hordeTab"); }
+
+    /** NO = let the game's code look. Iterative over KahluaTableImpl metatables to avoid recursive rawget re-entry. */
     public static Object get(KahluaTableImpl t, Object k) {
-        if (!pzbutter.Settings.flag("hordeTab") || k == null || t.reloadReplace != null || Core.debug) return NO;
-        Object v = t.delegate.get(k);
-        if (v != null || t.metatable == null) return v;
-        return t.delegate.containsKey(k) ? null : t.metatable.rawget(k);
+        if (!on || k == null || Core.debug) return NO;
+        for (int depth = 0; depth < 64; depth++) {
+            if (t.reloadReplace != null) return depth == 0 ? NO : t.rawget(k);
+            Object v = t.delegate.get(k);
+            if (v != null) return v;
+            var mt = t.metatable;
+            if (mt == null) return null;
+            if (t.delegate.containsKey(k)) return null;
+            if (!(mt instanceof KahluaTableImpl next)) return mt.rawget(k);
+            t = next;
+        }
+        return NO;
     }
 
     /** At the start of rawget(Object): r=Tab.get(this,k); if(r!=NO) return r; */

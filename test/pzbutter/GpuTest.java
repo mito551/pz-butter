@@ -1012,6 +1012,15 @@ final class GpuTest {
         assert GlShadow.ucSame(7, 3, false) : "same 1i skips";
         GlShadow.ucUse();
         assert !GlShadow.ucSame(7, 0.25f, true) : "a program bind clears the cache";
+        // Overflow uniform location (>= 256) uses overflow map and is cleared on program bind
+        assert !GlShadow.ucSame(300, 1.25f, true) : "overflow 1f uploads";
+        GlShadow.ucThrough(300, 1.25f, true);
+        assert GlShadow.ucSame(300, 1.25f, true) : "overflow 1f skips";
+        assert !GlShadow.ucSame(300, 9, false) : "overflow 1i uploads";
+        GlShadow.ucThrough(300, 9, false);
+        assert GlShadow.ucSame(300, 9, false) : "overflow 1i skips";
+        GlShadow.ucUse();
+        assert !GlShadow.ucSame(300, 1.25f, true) && !GlShadow.ucSame(300, 9, false) : "overflow cleared on program bind";
 
         SelfTest.load("enabled=true\n");
         GlShadow.initUc();
@@ -1040,6 +1049,17 @@ final class GpuTest {
         GlShadow.tcDeleted2(34);
         assert !GlShadow.tcParam(34, 3553, 10241, 9729) : "a deleted texture loses its params (fresh name reuse)";
         assert !GlShadow.onParam(3553, 10241, 9729) : "and it sends again";
+        // Deleting one texture must not break open-addressed probes for surviving textures (backward-shift deletion)
+        GlShadow.tcClearAll();
+        for (int tex = 100; tex < 260; tex++) {
+            GlShadow.tcBind(3553, tex);
+            GlShadow.onParam(3553, 10241, 9728 + (tex & 1));
+        }
+        for (int tex = 100; tex < 260; tex += 2) GlShadow.tcDeleted2(tex);
+        for (int tex = 100; tex < 260; tex++) {
+            boolean want = (tex & 1) == 1;
+            assert GlShadow.tcParam(tex, 3553, 10241, 9728 + (tex & 1)) == want : "tex " + tex + " want=" + want;
+        }
         // C-376: TextureID frees names through glDeleteTextures(IntBuffer); a reused name kept its old params, its filter was
         // never set, and the new chunk texture drew stale or empty
         GlShadow.tcBind(3553, 35);

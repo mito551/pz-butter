@@ -11,6 +11,8 @@ public final class FastTest {
         unknownShapeUntouched();
         profilerMemoPerThread();
         profilerRewritesOneCall();
+        profilerValidThreadCached();
+        uiElementUpdateRewritesCleanly();
         sleepMemoOncePerFrame();
         sleepRewriteKeepsShape();
         lightSwitchGetsOneField();
@@ -71,10 +73,34 @@ public final class FastTest {
     static void profilerRewritesOneCall() {
         byte[] tr = FastTransform.profiler(bytes("zombie/GameProfiler.class"), ClassLoader.getSystemClassLoader());
         assert tr != null;
-        String code = java.lang.classfile.ClassFile.of().parse(tr).methods().stream()
-            .filter(m -> m.methodName().equalsString("getInstance")).findFirst().orElseThrow().code().orElseThrow().toDebugString();
+        var m = java.lang.classfile.ClassFile.of().parse(tr);
+        String code = m.methods().stream()
+            .filter(x -> x.methodName().equalsString("getInstance")).findFirst().orElseThrow().code().orElseThrow().toDebugString();
         assert code.contains("pzbutter/ProfilerFast") && !code.contains("INVOKEVIRTUAL") : code;
+        String validCode = m.methods().stream()
+            .filter(x -> x.methodName().equalsString("isValidThread")).findFirst().orElseThrow().code().orElseThrow().toDebugString();
+        assert validCode.contains("pzbutter/ProfilerFast") && validCode.contains("isValidThread") : validCode;
         assert FastTransform.profiler(bytes("java/lang/Object.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void profilerValidThreadCached() throws Exception {
+        ProfilerFast.resetForTest();
+        var names = new java.util.ArrayList<>(java.util.List.of("MainThread", "RenderThread"));
+        boolean[] res = new boolean[3];
+        Thread a = new Thread(() -> { res[0] = ProfilerFast.isValidThread(names); res[1] = ProfilerFast.isValidThread(names); }, "MainThread");
+        Thread b = new Thread(() -> { res[2] = ProfilerFast.isValidThread(names); }, "OtherThread");
+        a.start(); a.join(); b.start(); b.join();
+        assert res[0] && res[1] && !res[2] : java.util.Arrays.toString(res);
+        ProfilerFast.resetForTest();
+    }
+
+    static void uiElementUpdateRewritesCleanly() {
+        byte[] orig = bytes("zombie/ui/UIElement.class");
+        byte[] tr = FastTransform.uiElementUpdate(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null : "UIElement.update() should rewrite";
+        assert FastTransform.verifyError(tr, ClassLoader.getSystemClassLoader()) == null : "rewritten UIElement verifies";
+        assert FastTransform.uiElementUpdate(tr, ClassLoader.getSystemClassLoader()) == null : "already-guarded UIElement is skipped";
+        assert FastTransform.uiElementUpdate(bytes("java/lang/Object.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 
     static void sleepMemoOncePerFrame() {

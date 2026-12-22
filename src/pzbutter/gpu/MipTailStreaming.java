@@ -55,11 +55,59 @@ public final class MipTailStreaming {
     private static final ConcurrentLinkedQueue<Entry> PROMOTE_QUEUE = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger DEMOTED_COUNT = new AtomicInteger();
 
+    /** Lock-free primitive snapshot for onBind: avoids ConcurrentHashMap.sumCount() and Integer boxing per texture bind. */
+    private static final class EntrySnap {
+        static final EntrySnap EMPTY = new EntrySnap(new int[0], new Entry[0], 0);
+        final int[] keys;
+        final Entry[] vals;
+        final int mask, count;
+
+        EntrySnap(int[] keys, Entry[] vals, int count) {
+            this.keys = keys;
+            this.vals = vals;
+            this.mask = keys.length - 1;
+            this.count = count;
+        }
+
+        Entry get(int idHash) {
+            int[] ks = keys;
+            int m = mask;
+            int i = (idHash * 0x9E3779B9) & m;
+            for (;;) {
+                Entry e = vals[i];
+                if (e == null) return null;
+                if (ks[i] == idHash) return e;
+                i = (i + 1) & m;
+            }
+        }
+    }
+
+    private static volatile EntrySnap snap = EntrySnap.EMPTY;
+
+    private static void rebuildSnap() {
+        int n = TRACKED.size();
+        if (n == 0) { snap = EntrySnap.EMPTY; return; }
+        int cap = Math.max(16, Integer.highestOneBit(n * 2 - 1) << 1);
+        int[] ks = new int[cap];
+        Entry[] vs = new Entry[cap];
+        int m = cap - 1, c = 0;
+        for (Map.Entry<Integer, Entry> me : TRACKED.entrySet()) {
+            int k = me.getKey();
+            int i = (k * 0x9E3779B9) & m;
+            while (vs[i] != null) i = (i + 1) & m;
+            ks[i] = k;
+            vs[i] = me.getValue();
+            if (++c * 2 >= cap) break;
+        }
+        snap = c == 0 ? EntrySnap.EMPTY : new EntrySnap(ks, vs, c);
+    }
+
     static long demotions, promotions;
 
     static void init() {
         guard.arm();
         TRACKED.clear();
+        snap = EntrySnap.EMPTY;
         DEMOTE_QUEUE.clear();
         PROMOTE_QUEUE.clear();
         DEMOTED_COUNT.set(0);
@@ -143,6 +191,7 @@ public final class MipTailStreaming {
             if (!eligible(w, h, path, isPack)) return;
             int idKey = System.identityHashCode(tid);
             TRACKED.put(idKey, new Entry(tid, path, w, h, FrameClock.frameNo));
+            rebuildSnap();
         } catch (Throwable t) {
             guard.fail(t);
         }
@@ -150,9 +199,11 @@ public final class MipTailStreaming {
 
     /** Hook at TextureID.bindalways() entry: stamps lastBoundFrame and triggers async promotion if demoted. */
     public static void onBind(Object tidObj) {
-        if (!guard.on || TRACKED.isEmpty()) return;
+        if (!guard.on) return;
+        EntrySnap s = snap;
+        if (s.count == 0) return;
         try {
-            Entry e = TRACKED.get(System.identityHashCode(tidObj));
+            Entry e = s.get(System.identityHashCode(tidObj));
             if (e == null) return;
             e.lastBoundFrame = FrameClock.frameNo;
             if (e.demoted && !e.promoting) {
@@ -202,10 +253,12 @@ public final class MipTailStreaming {
 
     static void registerForTest(Object key, String path, int w, int h, long frame) {
         TRACKED.put(System.identityHashCode(key), new Entry(key, path, w, h, frame));
+        rebuildSnap();
     }
 
     static void clearForTest() {
         TRACKED.clear();
+        snap = EntrySnap.EMPTY;
         DEMOTE_QUEUE.clear();
         PROMOTE_QUEUE.clear();
         DEMOTED_COUNT.set(0);

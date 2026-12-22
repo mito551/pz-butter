@@ -439,7 +439,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTouch", "hordeTune", "spikeSpans"})
+    @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTab", "hordeTouch", "hordeTune", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class SchedStart {
         /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */

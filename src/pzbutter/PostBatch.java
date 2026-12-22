@@ -37,7 +37,7 @@ public final class PostBatch {
 
     /** Called by the rewritten movement code before a shared-state call; a no-op anywhere but inside a batch task. */
     public static void hazard() {
-        if (!PHASE.ctx().in) return;
+        if (!inTask()) return;
         if (sampled.get() < SAMPLES) {
             try {
                 StackWalker.getInstance().walk(frames -> frames.skip(1).findFirst())
@@ -88,10 +88,19 @@ public final class PostBatch {
 
     static void resetWhyForTest() { sampled.set(0); reasons.clear(); }
 
+    /** Count of threads currently inside a batch task: avoids ThreadLocal.get() on every callback/hazard outside batches. */
+    private static final java.util.concurrent.atomic.AtomicInteger activeTasks = new java.util.concurrent.atomic.AtomicInteger();
+
     /** A batch task of another feature (ActionBatch) marks its thread so that hazard() bails there too. */
-    static void enterTask() { PHASE.ctx().in = true; }
-    static void leaveTask() { PHASE.ctx().in = false; }
-    static boolean inTask() { return PHASE.ctx().in; }
+    static void enterTask() {
+        Ctx c = PHASE.ctx();
+        if (!c.in) { c.in = true; activeTasks.incrementAndGet(); }
+    }
+    static void leaveTask() {
+        Ctx c = PHASE.ctx();
+        if (c.in) { c.in = false; activeTasks.decrementAndGet(); }
+    }
+    static boolean inTask() { return activeTasks.get() != 0 && PHASE.ctx().in; }
 
     private static final VarHandle MOD = Game.field(zombie.MovingObjectUpdateSchedulerUpdateBucket.class, "frameMod", int.class);
 
@@ -116,6 +125,7 @@ public final class PostBatch {
 
     /** The movement code's scratch vector: one per thread inside a batch task, the game's own static everywhere else. */
     public static zombie.iso.Vector2 tempo() {
+        if (activeTasks.get() == 0 && STOCK_TEMPO != null) return (zombie.iso.Vector2) STOCK_TEMPO.get();
         Ctx c = PHASE.ctx();
         return c.in || STOCK_TEMPO == null ? c.tempo : (zombie.iso.Vector2) STOCK_TEMPO.get();
     }
@@ -202,6 +212,7 @@ public final class PostBatch {
         final Object[] z = zs;
         final byte[] st = state;
         try { setMultiplier(mod); } catch (Throwable ignore) { }   // not under test: GameTime is the game's
+        activeTasks.incrementAndGet();
         try {
         PHASE.runChunked(n, chunk, (c, i) -> {
             a.save(z[i], 0, i);
@@ -218,7 +229,7 @@ public final class PostBatch {
                 st[i] = FAILED;
             } finally { c.in = false; }
         });
-        } finally { try { setMultiplier(1.0f); } catch (Throwable ignore) { } }
+        } finally { activeTasks.decrementAndGet(); try { setMultiplier(1.0f); } catch (Throwable ignore) { } }
         int size = Integer.highestOneBit(Math.max(8, n) * 2 - 1) << 1;
         if (keys.length < size) { keys = new Object[size]; vals = new int[size]; } else Arrays.fill(keys, 0, size, null);
         mask = size - 1;

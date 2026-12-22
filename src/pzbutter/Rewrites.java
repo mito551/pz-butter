@@ -102,6 +102,7 @@ final class Rewrites {
         ALL.add(new R("ecsLookupFast", FastTransform.ECS, false, FastTransform::ecs));
         for (String c : GlPops.CLASSES) ALL.add(new R("glCounters", c, false, GlPops::rewrite));   // C-317
         ALL.add(new R("profilerThreadMemo", FastTransform.PROFILER, false, FastTransform::profiler));
+        ALL.add(new R("uiTickStagger", FastTransform.UI_ELEMENT, false, FastTransform::uiElementUpdate));
         ALL.add(new R("sleepCheckMemo", FastTransform.PLAYER, false, FastTransform::sleep));
         ALL.add(new R("lightSwitchCheckMs", FastTransform.SWITCH, true, FastTransform::lightSwitch));
         ALL.add(new R("animBonesParallel", FastTransform.ANIM, true, FastTransform::anim));
@@ -321,6 +322,7 @@ final class Rewrites {
         ALL.add(new R("playerLosFast", LosFast.ZOMBIE, false, LosFast::sneak));
         ALL.add(new R("playerLosFast", LosFast.MOVING, true, LosFast::stamps));
         ALL.add(new R("worldSoundCleanupFast", WorldSounds.OWNER, false, WorldSounds::rewrite));
+        ALL.add(new R("hordeSched", pzbutter.horde.HordeSchedRewrites.MOVING, false, pzbutter.horde.HordeSchedRewrites::ecsSwap));   // before EcsFast on IsoMovingObject so separate() gets Fast.ecs and EcsFast rewrites the rest
         ALL.add(new R("ecsLookupFast", ZombieRewrites.CHARACTER, true, ZombieRewrites::stateMachineField));
         for (String c : EcsFast.SITE_CLASSES) ALL.add(new R("ecsLookupFast", c, false, EcsFast::rewrite));
         ALL.add(new R("lightingReadParallel", LightRead.SQUARE, false, LightRead::rewriteSquare));
@@ -338,7 +340,6 @@ final class Rewrites {
         ALL.add(new R("ghostChunk", GhostChunk.ISO_CHUNK, false, GhostChunk::rewrite));
         ALL.add(new R("kinematicCoast", KinematicCoast.ISO_ZOMBIE, false, KinematicCoast::rewrite));
         ALL.add(new R("hordeZState", pzbutter.horde.HordeRewrites.ZOMBIE, true, pzbutter.horde.HordeRewrites::hordeField));
-        ALL.add(new R("hordeSched", pzbutter.horde.HordeSchedRewrites.MOVING, false, pzbutter.horde.HordeSchedRewrites::ecsSwap));
         ALL.add(new R("hordePerf", "zombie/core/Core", false, pzbutter.horde.HordePerfRewrites::coreStartFrameUI));
         ALL.add(new R("hordePerf", "zombie/core/Core", false, pzbutter.horde.HordePerfRewrites::coreEndFrameUI));
         ALL.add(new R("hordePerf", "zombie/ui/UIManager", false, pzbutter.horde.HordePerfRewrites::uiManagerRender));
