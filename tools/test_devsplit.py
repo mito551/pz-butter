@@ -3,15 +3,11 @@ import devsplit as d
 
 KEYS = '''package pzbutter;
 final class Keys {
-    static final String META = """
-devFoo DEV DEV
-devKept DEV DEV
-foo FRAME SPEEDUP unsafe  # quotes "devFoo" and key devFoo in a comment
-""";
     static void reg() {
-        r.key("devFoo", FLAG, "false", CLIENT, false, "devFoo: x");
-        r.key("devKept", FLAG, "false", CLIENT, false, "devKept: x");
-        r.key("foo", FLAG, "true", CLIENT, false, "foo: x");
+        r.key("devFoo", FLAG, "false", CLIENT, false, "DEV DEV", "devFoo: x");
+        r.key("devKept", FLAG, "false", CLIENT, false, "DEV DEV", "devKept: x");
+        // quotes "devFoo" and key devFoo in a comment
+        r.key("foo", FLAG, "true", CLIENT, false, "FRAME SPEEDUP unsafe", "foo: x");
     }
 }
 '''
@@ -45,7 +41,7 @@ class DevSplit(unittest.TestCase):
     def test_comment_quoting_a_stripped_key_is_not_a_leftover(self):
         code, keys = run("key devFoo\nkeep devKept\n")
         self.assertEqual(code, 0)
-        self.assertIn('# quotes "devFoo"', keys)
+        self.assertIn('// quotes "devFoo"', keys)
 
     def test_dead_manifest_key_fails(self):
         code, _ = run("key devFoo\nkey nosuchkey\nkeep devKept\n")
