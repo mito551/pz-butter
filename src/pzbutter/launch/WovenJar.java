@@ -555,6 +555,19 @@ public final class WovenJar {
         return got;
     }
 
+    /**
+     * C-349: a class served from the jar reports the jar as its code source, so one that finds its files from there (Viewpoint
+     * Advanced Flashlight's Lua) looks in the wrong folder. Such a class is not saved; it loads from its own jar and is woven then.
+     */
+    // ponytail: only a class that itself asks; one asking about a sibling's location needs the class loader patched
+    static void dropSelfLocating(Map<String, byte[]> got) {
+        got.entrySet().removeIf(e -> {
+            boolean asks = new String(e.getValue(), StandardCharsets.ISO_8859_1).contains("getCodeSource");
+            if (asks) Log.say("wovenJar: " + e.getKey() + " asks for its own jar, not saved");
+            return asks;
+        });
+    }
+
     private static void dump(Instrumentation inst) throws Exception {
         if (unverified) { Log.say("wovenJar: nothing saved, a rewrite failed the bytecode check (see above)"); return; }
         long t0 = System.nanoTime();
@@ -562,6 +575,7 @@ public final class WovenJar {
         synchronized (collected) { all = new ArrayList<>(collected); }
         Plan plan = plan(all, changed, early);
         Map<String, byte[]> got = capture(inst, plan.classes());
+        dropSelfLocating(got);
         if (Settings.flag("luaJit")) {
             try { got.putAll(jitRuntime(Path.of(WovenJar.class.getProtectionDomain().getCodeSource().getLocation().toURI()))); }
             catch (Throwable t) { Log.say("wovenJar: the luaJit classes are not saved: " + t); }
@@ -656,6 +670,7 @@ public final class WovenJar {
         List<Class<?>> all;
         synchronized (collected) { all = new ArrayList<>(collected); }
         Map<String, byte[]> got = capture(inst, recapture);
+        dropSelfLocating(got);
         var targets = new java.util.LinkedHashMap<String, String>();
         var jars = new java.util.HashSet<Path>();
         for (Class<?> c : all) {
