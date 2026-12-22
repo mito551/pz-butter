@@ -55,22 +55,8 @@ public final class ZombieParseFast {
     /** {@code cell.getZombieList().contains(zombie)}. Public: the rewritten classes call it. */
     public static boolean has(ArrayList<?> list, Object zombie) { return ZOMBIES.has(list, zombie); }
 
-    private static boolean isContains(java.lang.classfile.CodeElement e) {
-        return e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("contains")
-            && i.type().equalsString("(Ljava/lang/Object;)Z");
-    }
-
-    /** Null unless parseZombie has exactly one ArrayList.contains call (the zombie list ask; the cell's object list is a HashSet), or when already rewritten. */
+    /** parseZombie has exactly one ArrayList.contains call (the zombie list ask; the cell's object list is a HashSet). */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
-        ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null) return null;
-        int n = 0;
-        for (var mm : m.methods())
-            if (mm.methodName().equalsString("parseZombie") && mm.code().isPresent())
-                for (var e : mm.code().get().elementList()) if (isContains(e)) n++;
-        if (n != 1) return null;
-        ClassDesc me = ClassDesc.of("pzbutter.ZombieParseFast");
-        MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("java.util.ArrayList"), ConstantDescs.CD_Object);
-        return Rewrites.apply(m, loader, x -> x.methodName().equalsString("parseZombie"), (cb, e) -> { if (isContains(e)) cb.invokestatic(me, "has", t); else cb.with(e); });
+        return Rewrites.swap(cls, "parseZombie", "java/util/ArrayList.contains(Ljava/lang/Object;)Z", 1, "pzbutter.ZombieParseFast", "has").apply(bytes, loader);
     }
 }

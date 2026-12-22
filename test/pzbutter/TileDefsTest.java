@@ -19,7 +19,7 @@ final class TileDefsTest {
 
     /** IsoWorld.init loads these files in this order with these numbers: a game update that changes them must fail here. */
     static void filesMatchBytecode() {
-        var m = ClassFile.of().parse(FastTest.bytes(BootRewrites.ISOWORLD + ".class"));
+        var m = ClassFile.of().parse(FastTest.bytes(Rewrites.ISOWORLD + ".class"));
         var init = m.methods().stream().filter(x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V")).findFirst().get();
         List<String> props = new ArrayList<>(), defs = new ArrayList<>();
         String lastStr = null; Integer lastInt = null; boolean fake = false;
@@ -43,16 +43,16 @@ final class TileDefsTest {
 
     static void rewrites() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.tileWorld(FastTest.bytes(BootRewrites.ISOWORLD + ".class"), cl);
+        byte[] a = TileDefs.tileWorld(FastTest.bytes(Rewrites.ISOWORLD + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
-        byte[] b = BootRewrites.tileSprites(FastTest.bytes(BootRewrites.SPRITEMGR + ".class"), cl);
+        byte[] b = TileDefs.tileSprites(FastTest.bytes(TileDefs.SPRITEMGR + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
-        byte[] c = BootRewrites.tileMenu(FastTest.bytes(BootRewrites.MAINSCREEN + ".class"), cl);
+        byte[] c = TileDefs.tileMenu(FastTest.bytes(Rewrites.MAINSCREEN + ".class"), cl);
         assert c != null && ZombieMemoTest.verified(c);
-        byte[] d = BootRewrites.tileStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] d = TileDefs.tileStart(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert d != null && ZombieMemoTest.verified(d);
         byte[] other = FastTest.bytes("zombie/characters/IsoZombie.class");
-        assert BootRewrites.tileWorld(other, cl) == null && BootRewrites.tileSprites(other, cl) == null && BootRewrites.tileMenu(other, cl) == null && BootRewrites.tileStart(other, cl) == null;
+        assert TileDefs.tileWorld(other, cl) == null && TileDefs.tileSprites(other, cl) == null && TileDefs.tileMenu(other, cl) == null && TileDefs.tileStart(other, cl) == null;
     }
 
     static void inertCases() {

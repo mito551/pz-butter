@@ -173,7 +173,8 @@ public final class FastTransform implements ClassFileTransformer {
                     // A retransform that does not give an added member back is refused as a schema change (IsoMovingObject at Main).
                     if (r.addsFields() && redefining != null) Log.say("fastTransform " + r.key() + " " + className + " redefined: " + (o != null ? "members added again" : "nothing returned"));
                     if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
-                } catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
+                } catch (Rewrites.Mismatch e) { mark(r.key(), className, "failed: " + e.getMessage()); Log.say("fastTransform " + r.key() + " " + className + " left stock: " + e.getMessage()); }
+                  catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
             return out;
         } catch (Throwable t) {

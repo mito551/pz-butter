@@ -19,7 +19,7 @@ public final class SelfTest {
      * The slowest test classes (53 of the 80 seconds of the whole run). build.sh runs everything else with --skip-heavy and each of these in its
      * own JVM at the same time (SelfTest <Class>); without arguments this runs them all in one JVM, as before. --heavy prints the names.
      */
-    static final String[] HEAVY = {"LuaJitTest", "WovenJarTest", "LuaVmTest", "PipeTest", "RewriteChainTest"};
+    static final String[] HEAVY = {"LuaJitTest", "WovenJarTest", "LuaVmTest", "PipeTest", "RewriteChainTest", "RewriteLinkTest"};
 
     public static void main(String[] args) throws Exception {
         boolean ea = false;
@@ -35,313 +35,54 @@ public final class SelfTest {
             System.out.println("[SelfTest] " + args[0] + " ok");
             return;
         }
-        boolean skipHeavy = args.length == 1 && args[0].equals("--skip-heavy");   // Plan 39: tests written before units isolate one feature by its own line; UnitTest turns it off for itself
-        settingsDefaultsWritten();
-        settingsRead();
-        settingsGarbage();
-        revisionGatesOnKnownRevisions();
-        setFromUiValid();
-        setFromUiRejects();
-        setFromUiUnknownKey();
-        setValueFromUiNumber();
-        setValueFromUiMode();
-        rangesMatchSource();
-        settingsCache();
-        settingsMemoSeesPageWrite();
-        FrameFeedTest.run();
-        SquaresTest.run();
-        ChunkSquaresTest.run();
-        settingsEntry();
-        frameEnd();
-        frameInterval();
-        frameEnterTwice();
-        exitAdviceSuppresses();
-        openLogUnwritable();
-        frameLogRotates();
-        frameFailureDisables();   // last: it switches the clock off
-        DeliveryTest.run();
-        GuardTest.run();
-        UnitTest.run();
-        NearnessTest.run();
-        BootScreenTest.run();
-        LateGlobalsTest.run();
-        CacheDirTest.run();
-        SlackWorkTest.run();
-        LuaTickTest.run();
-        LuaTickScanTest.run();
-        JvmJsonTest.run();
-        CoreIsolateTest.run();
-        NvmlTest.run();
-        LuaFastCallTest.run();
-        UiWritesTest.run();
-        LuaIndexTest.run();
-        ZombieSpawnTest.run();
-        BlendCacheTest.run();
-        PstateGovernorTest.run();
-        ZbOrderTest.run();
-        HotSaveStagesTest.run();
-        HotSaveSlackTest.run();
-        PhysicsStepTest.run();
-        ShadowPrepTest.run();
-        LazyPoseTest.run();
-        PoolStatsTest.run();
-        LightReadTest.run();
-        CullSortKeyTest.run();
-        VehicleNearTest.run();
-        StateMachineFieldTest.run();
-        EcsSitesTest.run();
-        CondFastTest.run();
-        LosFastTest.run();
-        LoaderWaitTest.run();
-        StateLevelsTest.run();
-        ListenerGateTest.run();
-        LuaLoadGateTest.run();
-        LuaErrorThrottleTest.run();
-        LuaOpCensusTest.run();
-        if (!skipHeavy) LuaJitTest.run();
-        LuaBakeTest.run();
-        WriterCensusTest.run();
-        SeeThroughBehindTest.run();
-        MapGateTest.run();
-        if (!skipHeavy) WovenJarTest.run();
-        TrainingTest.run();
-        GpuSliceTest.run();
-        BootPumpWideTest.run();
-        InputSpinTest.run();
-        ScriptPrepTest.run();
-        CostShareTest.run();
-        AnimalLosTest.run();
-        LosZonesTest.run();
-        ZombieExposureTest.run();
-        HotSaveWarmTest.run();
-        GridGateScansTest.run();
-        ScriptTokensTest.run();
-        JvmFlagsTest.run();
-        AotAssembleTest.run();
-        ZombieMemoTest.run();
-        InvokeQueueStatsTest.run();
-        LuaDebugGateTest.run();
-        LuaFrameKeepTest.run();
-        DevToggleTest.run();
-        GlPopsTest.run();
-        VpMeshBudgetTest.run();
-        LootTimingTest.run();
-        ClassReadAheadTest.run();
-        LootDeferTest.run();
-        ImmersiveProbeTest.run();
-        if (!skipHeavy) LuaVmTest.run();
-        LuaZombieTest.run();
-        StreamFastTest.run();
-        RecalcPoolTest.run();
-        CenterFirstTest.run();
-        JoinStepsTest.run();
-        LightQueueTest.run();
-        BakeMiscTest.run();
-        WindGateTest.run();
-        RoomSquaresTest.run();
-        WeatherTest.run();
-        RenderPrepTest.run();
-        HordeBatchTest.run();
-        BootFastTest.run();
-        TileDefsTest.run();
-        ArgWritableTest.run();
-        GridObjectsTest.run();
-        GameFieldsTest.run();
-        LuaBudgetTest.run();
-        LuaAdviceTest.run();
-        LuaBudgetAutoTest.run();
-        LuaUiTest.run();
-        UiRetainTest.run();
-        if (!skipHeavy) PipeTest.run();
-        PlayerLosTest.run();
-        SkinPreTest.run();
-        FrameBatchTest.run();
-        GlShadowTest.run();
-        SmTest.run();
-        PrTest.run();
-        RevivalTest.run();
-        GsTest.run();
-        VppPhysicsGateTest.run();
-        VhGateTest.run();
-        AtmGateTest.run();
-        ShelfTest.run();
-        CaseFsTest.run();
-        KjewTest.run();
-        VpMemoTest.run();
-        VpGateTest.run();
-        VpKnobsTest.run();
-        VpArtBuildTest.run();
-        VpDynResTest.run();
-        VpLaddersTest.run();
-        VpLodsTest.run();
-        VpModelCacheFilesTest.run();
-        VpModelCacheTest.run();
-        SepBatchTest.run();
-        PostBatchTest.run();
-        if (!skipHeavy) RewriteChainTest.run();
-        CallbackPurityTest.run();
-        ActionBatchTest.run();
-        SoundTest.run();
-        EarlyZTest.run();
-        WorldTest.run();
-        WorldIoTest.run();
-        ChunkTest.run();
-        ChunkSaveTest.run();
-        PathCaseTest.run();
-        MeshFreeTest.run();
-        LoaderMipsTest.run();
-        TexDiskCacheTest.run();
-        DrawRecorderTest.run();
-        WindowTest.run();
-        ModelTest.run();
-        NetTest.run();
-        TexTest.run();
-        BodyLocTest.run();
-        ScriptTest.run();
-        EnumTest.run();
-        ModScanTest.run();
-        ModReadTest.run();
-        WindowPumpTest.run();
-        LightTest.run();
-        LuaGateTest.run();
-        LuaGlobalsTest.run();
-        DevTest.run();
-        SceneUiTest.run();
-        SpikeTest.run();
-        SpansTest.run();
-        ChunkShimTest.run();
-        FastTest.run();
-        AnimTest.run();
-        ZbTransformTest.run();
-        BootIoTest.run();
-        RetransformBatchTest.run();
-        PatchBatchTest.run();
-        BootSamplerTest.run();
-        BootDirsTest.run();
-        BootDirPatchesTest.run();
-        ZbScanTest.run();
-        ZbsKeysTest.run();
-        KeysMetaTest.run();
-        HordeKeysTest.run();
-        pzbutter.horde.HordeCoreTest.run();
-        pzbutter.horde.HordeSchedTest.run();
-        pzbutter.horde.HordeAnimTest.run();
-        pzbutter.horde.HordeRenderTest.run();
-        pzbutter.horde.HordePerfTest.run();
-        RewritesEnabledTest.run();
-        OverridesTest.run();
-        ResolveTest.run();
-        FoldTest.run();
-        GuardedTest.run();
-        ModJarsTest.run();
-        ModCallSitesTest.run();
-        HookSafetyTest.run();
-        FrameBudgetTest.run();
-        LadderTest.run();
-        WeatherFxScaleTest.run();
-        BoostTest.run();
-        CpuTest.run();
-        ZombieTest.run();
-        AnimSkipTest.run();
-        PzvoYieldTest.run();
-        MemoryCareTest.run();
-        GpuMipsTest.run();
-        Bc7Test.run();
-        WorkerTest.run();
-        RuntimeTest.run();
-        CoresTest.run();
-        CensusTest.run();
-        GpuTest.run();
-        Bc3Test.run();
-        StreamTest.run();
-        LoadTest.run();
-        DemandPrioTest.run();
-        VehicleWarmTest.run();
-        SmallPartsTest.run();
-        NativeLeakTest.run();
-        RegionLeakTest.run();
-        WorldExitCleanupTest.run();
-        ServerLeakTest.run();
-        FboPoolTrimTest.run();
-        RenderPoolFixesTest.run();
-        ProcessItemsFastTest.run();
-        RegexSwapTest.run();
-        NatureFindTest.run();
-        ScriptTokenHeaderTest.run();
-        MetaGridBoundsTest.run();
-        BasementsFastTest.run();
-        XmlShareTest.run();
-        TranslatorFastTest.run();
-        WorldMapFastTest.run();
-        MatchesCacheTest.run();
-        FontReuseTest.run();
-        SqliteWalTest.run();
-        LightCheckFastTest.run();
-        MissingFileFastTest.run();
-        DebugDumpSkipTest.run();
-        AttachStreamsTest.run();
-        ZombieParseFastTest.run();
-        ServerTickFastTest.run();
-        EmptyTickTest.run();
-        DeadBodyFastTest.run();
-        ChunkCrcFastTest.run();
-        BloodCullTest.run();
-        StatIdleGateTest.run();
-        VehicleParkedSyncTest.run();
-        MpStreamWakeTest.run();
-        ZeroDebugPingTest.run();
-        PlayerSaveBufTest.run();
-        DownloadDeflateTest.run();
-        MapVisitedUploadTest.run();
-        GlRestoreBatchTest.run();
-        BlendAttribCacheTest.run();
-        WhitelistIndexTest.run();
-        EnumValuesCacheTest.run();
-        RegionWorkerFastTest.run();
-        GpuPstateTest.run();
-        SideTest.run();
-        ServerTest.run();
-        HostTest.run();
-        MpClientTest.run();
-        NetStatsTest.run();
-        CellSpreadTest.run();
-        ThirdPartyTest.run();
-        TargetsTest.run();
-        SquareQueueTest.run();
-        SquareSchedulerTest.run();
-        SquareDeferTest.run();
-        TsarThrottleTest.run();
-        CallbacksTest.run();
-        DamnGateTest.run();
-        PreloadSafetyTest.run();
-        VehTrackTest.run();
-        ArchTest.run();
-        UsesScanTest.run();
-        HookShapeTest.run();
-        GlTest.run();
-        TelemetryTest.run();
-        GovernorTest.run();
-        LugliCoordTest.run();
-        ChadCoordTest.run();
-        LimbsCoordTest.run();
-        RealWaterCoordTest.run();
-        ModPortsTest.run();
-        LuajitCoordTest.run();
-        DirectBufFastTest.run();
-        FileQueueFastTest.run();
-        HostMemGovernorTest.run();
-        AsyncChunkSaveTest.run();
-        ChunkPreReadTest.run();
-        DrivingJoinFastTest.run();
-        BootSnapshotTest.run();
-        ModMegapackTest.run();
-        MipTailStreamingTest.run();
-        GhostChunkTest.run();
-        KinematicCoastTest.run();
-        ZeroAllocArenaTest.run();
-        BindlessMdiTest.run();
+        var flags = java.util.List.of(args);
+        boolean skipHeavy = flags.contains("--skip-heavy"), keepGoing = flags.contains("--keep-going");
+        int failed = 0;
+        for (String check : new String[] {"settingsDefaultsWritten", "settingsRead", "settingsGarbage", "revisionGatesOnKnownRevisions", "setFromUiValid", "setFromUiRejects", "setFromUiUnknownKey", "setValueFromUiNumber", "setValueFromUiMode", "rangesMatchSource", "settingsCache", "settingsMemoSeesPageWrite", "settingsEntry", "frameEnd", "frameInterval", "frameEnterTwice", "exitAdviceSuppresses", "openLogUnwritable", "frameLogRotates", "frameFailureDisables"}) {   // order matters: the last one switches the clock off
+            var m = SelfTest.class.getDeclaredMethod(check);
+            m.setAccessible(true);
+            failed += step(check, m, keepGoing);
+        }
+        for (Class<?> test : testClasses()) {
+            if (skipHeavy && java.util.Arrays.asList(HEAVY).contains(test.getSimpleName())) continue;
+            var m = test.getDeclaredMethod("run");
+            m.setAccessible(true);
+            failed += step(test.getSimpleName(), m, keepGoing);
+        }
         delete(DIR);
+        if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
         System.out.println("ok");
+    }
+
+    private static int step(String name, java.lang.reflect.Method m, boolean keepGoing) throws Exception {
+        try { m.invoke(null); return 0; }
+        catch (java.lang.reflect.InvocationTargetException e) {
+            Throwable t = e.getCause();
+            if (!keepGoing) {
+                if (t instanceof Error x) throw x;
+                throw (Exception) t;
+            }
+            System.out.println("FAILED " + name + ": " + t + " @ " + java.util.Arrays.stream(t.getStackTrace()).limit(3).map(String::valueOf).collect(java.util.stream.Collectors.joining(" < ")));
+            return 1;
+        }
+    }
+
+    /** Every *Test class with a static run() in this build's pzbutter and pzbutter.horde, by name: a new test needs no list. */
+    private static java.util.List<Class<?>> testClasses() throws Exception {
+        var root = java.nio.file.Path.of(SelfTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var found = new java.util.TreeMap<String, Class<?>>();
+        for (String pkg : new String[] {"pzbutter", "pzbutter.horde"}) {
+            try (var files = Files.list(root.resolve(pkg.replace('.', '/')))) {
+                for (var f : files.toList()) {
+                    String file = f.getFileName().toString();
+                    if (!file.endsWith("Test.class") || file.equals("SelfTest.class")) continue;
+                    Class<?> c = Class.forName(pkg + "." + file.substring(0, file.length() - 6), false, SelfTest.class.getClassLoader());
+                    if (java.util.Arrays.stream(c.getDeclaredMethods()).anyMatch(x -> x.getName().equals("run") && x.getParameterCount() == 0
+                            && java.lang.reflect.Modifier.isStatic(x.getModifiers()))) found.put(c.getName(), c);
+                }
+            }
+        }
+        return java.util.List.copyOf(found.values());
     }
 
     static void sleep(long ms) {

@@ -57,7 +57,7 @@ public final class ZombieParseFastTest {
                 for (var e : mm.code().get().elementList()) if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/ZombieParseFast")) mine++;
             assert mine == 1 : mine;
             assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);
-            assert ZombieParseFast.rewrite(out, ClassLoader.getSystemClassLoader(), cls) == null : "already rewritten";
+            RewritesSwapTest.assertMismatch(() -> ZombieParseFast.rewrite(out, ClassLoader.getSystemClassLoader(), cls), "found 0");   // already rewritten
         }
         System.out.println("ZombieParseFastTest ok");
     }

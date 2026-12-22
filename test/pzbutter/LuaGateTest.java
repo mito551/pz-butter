@@ -1598,6 +1598,7 @@ final class LuaGateTest {
         sun.misc.Unsafe u = (sun.misc.Unsafe) uf.get(null);
         java.lang.reflect.Field instF = zombie.ZomboidFileSystem.class.getDeclaredField("instance");
         Object instBase = u.staticFieldBase(instF);
+        Object real = zombie.ZomboidFileSystem.instance;   // put back at the end: later tests need the whole one
         u.putObject(instBase, u.staticFieldOffset(instF),
             u.allocateInstance(zombie.ZomboidFileSystem.class));
         java.nio.file.Path root = java.nio.file.Files.createTempDirectory("pzlistwalk");
@@ -1635,6 +1636,7 @@ final class LuaGateTest {
         assert KahluaRuntime.walkGuard.on : "the key enables the walk";
         Settings.load(SelfTest.write("enabled=true\n"));
         KahluaRuntime.initWalk();
+        u.putObject(instBase, u.staticFieldOffset(instF), real);
     }
 
     // ---- luaBreakpointSkip: the breakpoint machinery answers at once while the maps are empty ----

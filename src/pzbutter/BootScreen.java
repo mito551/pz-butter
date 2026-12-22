@@ -158,9 +158,9 @@ public final class BootScreen {
      * step's own calls ("item.future is null", seen in 1 of 3 boots of build 02712047). So only a pause made here is undone here.
      */
     static void whilePumpIdle(Runnable body) {
-        boolean was = BootFast.pumpPaused();
-        if (!was) BootFast.pumpPause(true);
-        try { body.run(); } finally { if (!was) BootFast.pumpPause(false); }
+        boolean was = BootPump.pumpPaused();
+        if (!was) BootPump.pumpPause(true);
+        try { body.run(); } finally { if (!was) BootPump.pumpPause(false); }
     }
 
     private static void body(Core c, TextManager tm, long now) {

@@ -111,6 +111,7 @@ final class BootDirPatchesTest {
     static void luaListParity() throws Exception {
         java.lang.reflect.Field instF = zombie.ZomboidFileSystem.class.getDeclaredField("instance");
         sun.misc.Unsafe u = ModScanTest.unsafe();
+        Object real = zombie.ZomboidFileSystem.instance;   // put back: later tests (TileDefsTest) need the whole one
         u.putObject(u.staticFieldBase(instF), u.staticFieldOffset(instF), bareFs());
         File base = tree();
         File dir = new File(base, "mods/a/media/lua");
@@ -127,7 +128,7 @@ final class BootDirPatchesTest {
             List<String> only = new ArrayList<>();
             assert KahluaRuntime.tableWalkFolders(dir.toURI(), dir, only) && only.equals(stock) : "table-only walk: " + only;
             assert !KahluaRuntime.tableWalkFolders(dir.toURI(), base, new ArrayList<>()) : "above every root is stock";
-        } finally { finish(); }
+        } finally { finish(); u.putObject(u.staticFieldBase(instF), u.staticFieldOffset(instF), real); }
     }
 
     static void canonicalFileParity() throws Exception {

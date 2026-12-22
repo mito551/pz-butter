@@ -103,54 +103,54 @@ final class BootFastTest {
         for (int round = 0; round < 50; round++) {
             var clips = new java.util.HashMap<String, zombie.core.skinnedmodel.animation.AnimationClip>();
             for (int i = 0; i < 1 + r.nextInt(4); i++) clips.put("clip" + i, randomClip(r, "clip" + i));
-            var back = BootFast.decodeClips(BootFast.encodeClips(clips));
+            var back = ClipCache.decodeClips(ClipCache.encodeClips(clips));
             assert back != null && back.keySet().equals(clips.keySet());
             for (var k : clips.keySet()) assert clipDump(clips.get(k)).equals(clipDump(back.get(k))) : k;
         }
-        assert BootFast.skeletonKey(java.util.Map.of("Root", 0, "Hips", 1), java.util.List.of(-1, 0)).equals("Root:-1;Hips:0;");
+        assert ClipCache.skeletonKey(java.util.Map.of("Root", 0, "Hips", 1), java.util.List.of(-1, 0)).equals("Root:-1;Hips:0;");
     }
 
     static void clipStaleKeyMisses() throws Exception {
         var dir = tmp();
         var src = dir.resolve("a.X");
         java.nio.file.Files.write(src, new byte[100]);
-        var f1 = BootFast.clipFile(dir, src.toString(), "Root:-1;", 'X');
-        assert f1 != null && f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;", 'X'));
-        assert !f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;Hips:0;", 'X')) : "another skeleton";
-        assert !f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;", 'F')) : "another importer";
+        var f1 = ClipCache.clipFile(dir, src.toString(), "Root:-1;", 'X');
+        assert f1 != null && f1.equals(ClipCache.clipFile(dir, src.toString(), "Root:-1;", 'X'));
+        assert !f1.equals(ClipCache.clipFile(dir, src.toString(), "Root:-1;Hips:0;", 'X')) : "another skeleton";
+        assert !f1.equals(ClipCache.clipFile(dir, src.toString(), "Root:-1;", 'F')) : "another importer";
         java.nio.file.Files.write(src, new byte[101]);
-        assert !f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;", 'X')) : "another size";
-        assert BootFast.clipFile(dir, dir.resolve("missing.X").toString(), "s", 'X') == null;
+        assert !f1.equals(ClipCache.clipFile(dir, src.toString(), "Root:-1;", 'X')) : "another size";
+        assert ClipCache.clipFile(dir, dir.resolve("missing.X").toString(), "s", 'X') == null;
     }
 
     static void clipCorruptFileMisses() throws Exception {
         var clips = new java.util.HashMap<String, zombie.core.skinnedmodel.animation.AnimationClip>();
         clips.put("c", randomClip(new java.util.Random(1), "c"));
-        byte[] good = BootFast.encodeClips(clips);
-        assert BootFast.decodeClips(good) != null;
-        assert BootFast.decodeClips(java.util.Arrays.copyOf(good, good.length - 7)) == null : "truncated";
+        byte[] good = ClipCache.encodeClips(clips);
+        assert ClipCache.decodeClips(good) != null;
+        assert ClipCache.decodeClips(java.util.Arrays.copyOf(good, good.length - 7)) == null : "truncated";
         byte[] bad = good.clone(); bad[0] ^= 1;
-        assert BootFast.decodeClips(bad) == null : "bad magic";
-        assert BootFast.decodeClips(new byte[0]) == null && BootFast.decodeClips(new byte[] {1, 2, 3}) == null;
+        assert ClipCache.decodeClips(bad) == null : "bad magic";
+        assert ClipCache.decodeClips(new byte[0]) == null && ClipCache.decodeClips(new byte[] {1, 2, 3}) == null;
         byte[] extra = java.util.Arrays.copyOf(good, good.length + 1);
-        assert BootFast.decodeClips(extra) == null : "trailing bytes";
+        assert ClipCache.decodeClips(extra) == null : "trailing bytes";
     }
 
     static void clipWriterOffThread() throws Exception {
         var dir = tmp();
         var target = dir.resolve("x.clips");
         String main = Thread.currentThread().getName();
-        long before = BootFast.clipWrites.get();
-        BootFast.queueClipWrite(target, new byte[] {1, 2, 3});
+        long before = ClipCache.clipWrites.get();
+        ClipCache.queueClipWrite(target, new byte[] {1, 2, 3});
         for (int i = 0; i < 100 && !java.nio.file.Files.exists(target); i++) Thread.sleep(10);
         assert java.nio.file.Files.exists(target) && java.nio.file.Files.size(target) == 3 && !java.nio.file.Files.exists(dir.resolve("x.clips.tmp"));
-        assert BootFast.clipWrites.get() > before;
+        assert ClipCache.clipWrites.get() > before;
         assert Thread.getAllStackTraces().keySet().stream().anyMatch(t -> t.getName().equals("PZButter-cache-writer") && t.isDaemon());
     }
 
     static void clipRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.clipCache(FastTest.bytes(BootRewrites.LOADANIM + ".class"), cl);
+        byte[] t = ClipCache.clipCache(FastTest.bytes(ClipCache.LOADANIM + ".class"), cl);
         assert t != null : "loadX and loadFBX found with their returns";
         assert ZombieMemoTest.verified(t);
     }
@@ -171,71 +171,71 @@ final class BootFastTest {
 
     /** The pre-compiled prototype and the game's own compile of the same characters dump identically (names, lines, constants, locals). */
     static void precompileSameAsStock() throws Exception {
-        BootFast.resetPrecompile();
+        LuaPrecompile.resetPrecompile();
         var files = new java.util.ArrayList<java.io.File>();
         var dir = tmp();
         for (int i = 0; i < LUA.length; i++) { var f = dir.resolve("chunk" + i + ".lua"); java.nio.file.Files.writeString(f, LUA[i]); files.add(f.toFile()); }
-        BootFast.precompileFiles(files);
-        for (int i = 0; i < 100 && BootFast.precompileStats().endsWith(" 0 unused"); i++) Thread.sleep(20);
+        LuaPrecompile.precompileFiles(files);
+        for (int i = 0; i < 100 && LuaPrecompile.precompileStats().endsWith(" 0 unused"); i++) Thread.sleep(20);
         Thread.sleep(300);
         for (int i = 0; i < LUA.length; i++) {
             String name = "chunk" + i + ".lua";
             var stock = org.luaj.kahluafork.compiler.LexState.compile(new java.io.StringReader(LUA[i]).read(), new java.io.StringReader(LUA[i].isEmpty() ? "" : LUA[i].substring(1)), name, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
-            var fast = BootFast.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
+            var fast = LuaPrecompile.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
             assert dump(stock).equals(dump(fast)) : "chunk " + i;
         }
-        assert BootFast.precompileStats().startsWith(LUA.length + " hits") : BootFast.precompileStats();
+        assert LuaPrecompile.precompileStats().startsWith(LUA.length + " hits") : LuaPrecompile.precompileStats();
     }
 
     static void precompileChangedFileMisses() throws Exception {
-        BootFast.resetPrecompile();
+        LuaPrecompile.resetPrecompile();
         var dir = tmp();
         var f = dir.resolve("a.lua");
         java.nio.file.Files.writeString(f, "return 1");
-        BootFast.precompileFiles(java.util.List.of(f.toFile()));
+        LuaPrecompile.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
-        var p = BootFast.precompiledLoad(new java.io.StringReader("return 2"), "a.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
+        var p = LuaPrecompile.precompiledLoad(new java.io.StringReader("return 2"), "a.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
         assert java.util.Arrays.deepToString(p.constants).contains("2") : "the changed text is compiled as it is: " + java.util.Arrays.deepToString(p.constants);
-        assert BootFast.precompileStats().startsWith("0 hits") : BootFast.precompileStats();
+        assert LuaPrecompile.precompileStats().startsWith("0 hits") : LuaPrecompile.precompileStats();
     }
 
     static void precompileCompileErrorFallsBack() throws Exception {
-        BootFast.resetPrecompile();
+        LuaPrecompile.resetPrecompile();
         var dir = tmp();
         var f = dir.resolve("bad.lua");
         java.nio.file.Files.writeString(f, "local = = 1");
-        BootFast.precompileFiles(java.util.List.of(f.toFile()));
+        LuaPrecompile.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
         String stock, fast;
         try { org.luaj.kahluafork.compiler.LexState.compile('l', new java.io.StringReader("ocal = = 1"), "bad.lua", null, se.krka.kahlua.vm.ChunkOrigin.NONE); stock = "no error"; } catch (Exception e) { stock = e.getClass().getName() + ": " + e.getMessage(); }
-        try { BootFast.precompiledLoad(new java.io.StringReader("local = = 1"), "bad.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE); fast = "no error"; } catch (Exception e) { fast = e.getClass().getName() + ": " + e.getMessage(); }
+        try { LuaPrecompile.precompiledLoad(new java.io.StringReader("local = = 1"), "bad.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE); fast = "no error"; } catch (Exception e) { fast = e.getClass().getName() + ": " + e.getMessage(); }
         assert stock.equals(fast) && !stock.equals("no error") : stock + " / " + fast;
     }
 
     static void precompileStaleKeyMisses() throws Exception {
-        BootFast.resetPrecompile();
+        LuaPrecompile.resetPrecompile();
         var dir = tmp();
         var f = dir.resolve("k.lua");
         java.nio.file.Files.writeString(f, "return 'same'");
-        BootFast.precompileFiles(java.util.List.of(f.toFile()));
+        LuaPrecompile.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
-        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "other.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);   // another chunk name: a miss
-        assert BootFast.precompileStats().startsWith("0 hits") : BootFast.precompileStats();
-        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
-        assert BootFast.precompileStats().startsWith("1 hits") : BootFast.precompileStats();
-        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
-        assert BootFast.precompileStats().startsWith("1 hits") : "a prototype is used once";
+        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "other.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);   // another chunk name: a miss
+        assert LuaPrecompile.precompileStats().startsWith("0 hits") : LuaPrecompile.precompileStats();
+        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
+        assert LuaPrecompile.precompileStats().startsWith("1 hits") : LuaPrecompile.precompileStats();
+        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
+        assert LuaPrecompile.precompileStats().startsWith("1 hits") : "a prototype is used once";
     }
 
     static void precompileRewrites() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.precompileLoad(FastTest.bytes(BootRewrites.LUACOMP + ".class"), cl);
+        byte[] a = LuaPrecompile.precompileLoad(FastTest.bytes(LuaPrecompile.LUACOMP + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
-        byte[] b = BootRewrites.precompileStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] b = LuaPrecompile.precompileStart(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
-        byte[] c = BootRewrites.precompileStartServer(FastTest.bytes(BootRewrites.GS + ".class"), cl);
+        byte[] c = LuaPrecompile.precompileStartServer(FastTest.bytes(LuaPrecompile.GS + ".class"), cl);
         assert c != null && ZombieMemoTest.verified(c) : "GameServer.doMinimumInit calls the server start after loadMods";
-        assert BootRewrites.precompileStartServer(FastTest.bytes(BootRewrites.GW + ".class"), cl) == null;
+        assert LuaPrecompile.precompileStartServer(FastTest.bytes(Rewrites.GW + ".class"), cl) == null;
     }
 
     static void serverFileListSharedServer() throws Exception {
@@ -245,8 +245,8 @@ final class BootFastTest {
             java.nio.file.Files.createDirectories(p.getParent());
             java.nio.file.Files.writeString(p, "x");
         }
-        var cl = BootFast.luaFiles(java.util.List.of(d.toFile()), false).stream().map(f -> f.getName()).sorted().toList();
-        var sv = BootFast.luaFiles(java.util.List.of(d.toFile()), true).stream().map(f -> f.getName()).sorted().toList();
+        var cl = LuaPrecompile.luaFiles(java.util.List.of(d.toFile()), false).stream().map(f -> f.getName()).sorted().toList();
+        var sv = LuaPrecompile.luaFiles(java.util.List.of(d.toFile()), true).stream().map(f -> f.getName()).sorted().toList();
         assert cl.equals(java.util.List.of("a.lua", "b.lua", "c.lua", "objects.lua")) : cl;
         assert sv.equals(java.util.List.of("a.lua", "c.lua", "objects.lua")) : "no client tree on a server: " + sv;
         try (var w = java.nio.file.Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
@@ -270,8 +270,8 @@ final class BootFastTest {
         var max = cls.getDeclaredMethod("scaleMipLevelMaxAlpha", zombie.core.textures.MipMapLevel.class, zombie.core.textures.MipMapLevel.class, int.class);
         max.setAccessible(true);
         var r = new java.util.Random(12);
-        var saved = BootFast.mipDebug;
-        BootFast.mipDebug = () -> false;
+        var saved = MipArrays.mipDebug;
+        MipArrays.mipDebug = () -> false;
         try {
             int n = 0;
             for (int w : new int[] {1, 2, 3, 5, 8, 17, 32, 33}) for (int h : new int[] {1, 2, 4, 7, 16, 31}) {
@@ -282,15 +282,15 @@ final class BootFastTest {
                     var want = new zombie.core.textures.MipMapLevel(dw, dh);
                     max.invoke(img, src, want, 1);
                     var got = new zombie.core.textures.MipMapLevel(dw, dh);
-                    assert BootFast.mipMax(preserve, src, got);
+                    assert MipArrays.mipMax(preserve, src, got);
                     assert java.util.Arrays.equals(bytes(want), bytes(got)) : "max alpha " + w + "x" + h + " holes " + holes + " preserve " + preserve;
                     n++;
                 }
             }
             assert n > 150 : n;
-            BootFast.mipDebug = () -> true;
-            assert !BootFast.mipMax(false, level(2, 2, r, false), new zombie.core.textures.MipMapLevel(1, 1)) : "the debug colours option keeps the stock loop";
-        } finally { BootFast.mipDebug = saved; }
+            MipArrays.mipDebug = () -> true;
+            assert !MipArrays.mipMax(false, level(2, 2, r, false), new zombie.core.textures.MipMapLevel(1, 1)) : "the debug colours option keeps the stock loop";
+        } finally { MipArrays.mipDebug = saved; }
     }
 
     static void premultiplyByteIdentical() throws Exception {
@@ -303,28 +303,28 @@ final class BootFastTest {
             var b = new zombie.core.textures.MipMapLevel(w, h);
             b.getBuffer().put(0, bytes(a));
             pre.invoke(img, a);
-            var saved = BootFast.mipDebug;
-            BootFast.mipDebug = () -> false;
-            try { assert BootFast.mipPremultiply(b); }
-            finally { BootFast.mipDebug = saved; }
+            var saved = MipArrays.mipDebug;
+            MipArrays.mipDebug = () -> false;
+            try { assert MipArrays.mipPremultiply(b); }
+            finally { MipArrays.mipDebug = saved; }
             assert java.util.Arrays.equals(bytes(a), bytes(b)) : w + "x" + h;
         }
     }
 
     static void mipRewrite() throws Exception {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.mipmaps(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"), cl);
+        byte[] t = MipArrays.mipmaps(FastTest.bytes(MipArrays.IMAGEDATA + ".class"), cl);
         assert t != null && ZombieMemoTest.verified(t);
-        String refused = DefineCheck.error(BootRewrites.IMAGEDATA, t);
+        String refused = DefineCheck.error(MipArrays.IMAGEDATA, t);
         assert refused == null : refused;
-        mipChain(DefineCheck.define(BootRewrites.IMAGEDATA, t));
+        mipChain(DefineCheck.define(MipArrays.IMAGEDATA, t));
     }
 
     /** The shape that crashed the game: a return in front of a copied body leaves a local-variable table naming slots the method no longer has. */
     /** C-330: a class that verified OK is remembered by its SHA-256 between launches (the disk file), so the next launch skips the verifier. */
     static void verifyOkRemembered() throws Exception {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] good = FastTest.bytes(BootRewrites.IMAGEDATA + ".class");
+        byte[] good = FastTest.bytes(MipArrays.IMAGEDATA + ".class");
         java.nio.file.Path f = java.nio.file.Files.createTempFile("verify-ok", ".txt");
         java.nio.file.Files.delete(f);
         var saved = FastTransform.okFile;
@@ -367,16 +367,16 @@ final class BootFastTest {
     static void gateRefusesStaleLocals() {
         var cl = ClassLoader.getSystemClassLoader();
         var cf = FastTransform.classFile(cl);
-        var model = cf.parse(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"));
+        var model = cf.parse(FastTest.bytes(MipArrays.IMAGEDATA + ".class"));
         byte[] bad = cf.transformClass(model, java.lang.classfile.ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("performPreMultipliedAlpha") && mm.methodType().equalsString("(Lzombie/core/textures/MipMapLevel;)V"),
             new java.lang.classfile.CodeTransform() {
                 @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.return_(); }
                 @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
             }));
-        assert DefineCheck.error(BootRewrites.IMAGEDATA, bad) != null : "the JVM refuses these bytes";
+        assert DefineCheck.error(MipArrays.IMAGEDATA, bad) != null : "the JVM refuses these bytes";
         assert FastTransform.verifyError(bad, cl) != null : "the safety check refuses them too";
-        assert FastTransform.verifyError(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"), cl) == null : "and passes the game's own class";
+        assert FastTransform.verifyError(FastTest.bytes(MipArrays.IMAGEDATA + ".class"), cl) == null : "and passes the game's own class";
     }
 
     /** The rewritten ImageData, loaded for real, against the game's own: both scalers and the premultiply, helper path and stock fallback. */
@@ -386,12 +386,12 @@ final class BootFastTest {
         var ctor = ours.getDeclaredConstructor(int.class, int.class);
         ctor.setAccessible(true);
         Object a = ctor.newInstance(4, 4), b = new zombie.core.textures.ImageData(4, 4);
-        var saved = BootFast.mipDebug;
+        var saved = MipArrays.mipDebug;
         var r = new java.util.Random(14);
         try {
             for (boolean debug : new boolean[] {false, true}) {
                 boolean d = debug;
-                BootFast.mipDebug = () -> d;
+                MipArrays.mipDebug = () -> d;
                 for (int w : new int[] {1, 2, 3, 5, 17, 33, 256}) for (int h : new int[] {1, 2, 7, 31, 64}) {
                     // destination sizes: the usual half, and larger ones (hardware sizes), where the first sample is clamped
                     for (int extra : new int[] {0, 1, 3}) {
@@ -435,26 +435,26 @@ final class BootFastTest {
                 p2.invoke(b, same);
                 assert java.util.Arrays.equals(bytes(all), bytes(same)) : "premultiply all values, debug " + d;
             }
-        } finally { BootFast.mipDebug = saved; }
+        } finally { MipArrays.mipDebug = saved; }
     }
 
     /** Working memory stays at row size: nothing is kept per whole image. */
     static void mipScratchIsRows() {
-        var saved = BootFast.mipDebug;
-        BootFast.mipDebug = () -> false;
+        var saved = MipArrays.mipDebug;
+        MipArrays.mipDebug = () -> false;
         try {
             var src = new zombie.core.textures.MipMapLevel(512, 512);
-            BootFast.mipMax(false, src, new zombie.core.textures.MipMapLevel(256, 256));
-            BootFast.mipPremultiply(src);
-            assert BootFast.mipScratchBytes() <= 3 * 512 * 4 : BootFast.mipScratchBytes();
-        } finally { BootFast.mipDebug = saved; }
+            MipArrays.mipMax(false, src, new zombie.core.textures.MipMapLevel(256, 256));
+            MipArrays.mipPremultiply(src);
+            assert MipArrays.mipScratchBytes() <= 3 * 512 * 4 : MipArrays.mipScratchBytes();
+        } finally { MipArrays.mipDebug = saved; }
     }
 
     /** The rewritten DoParam against the stock one on a fresh Item each: every instance field equal, or the same exception class. */
     static void doParamSameFields() throws Exception {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.itemParam(FastTest.bytes(BootRewrites.ITEM + ".class"), cl);
-        String name = BootRewrites.ITEM.replace('/', '.');
+        byte[] t = ItemParams.itemParam(FastTest.bytes(ItemParams.ITEM + ".class"), cl);
+        String name = ItemParams.ITEM.replace('/', '.');
         var loader = new ClassLoader(cl) {
             @Override protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
                 if (n.equals(name)) {
@@ -477,7 +477,7 @@ final class BootFastTest {
             System.out.println("[test] doParamSameFields skipped: " + e);
             return;
         }
-        java.util.List<String> keys = new java.util.ArrayList<>(java.util.Arrays.asList(BootRewrites.lastSimpleKeys()));
+        java.util.List<String> keys = new java.util.ArrayList<>(java.util.Arrays.asList(ItemParams.lastSimpleKeys()));
         keys.addAll(java.util.List.of("NoSuchKeyEver", "displayname", "WEIGHT", "Weight ", "", "bodylocation"));
         int same = 0;
         for (String key : keys) for (String v : new String[] {"1", "true", "abc", "1.5", "a/b;c"}) {
@@ -508,7 +508,7 @@ final class BootFastTest {
     }
 
     static void doParamTable() {
-        var t = new BootFast.ParamTable(java.util.List.of("DisplayName", "Weight", "weight", "Type", "ÉClair"), java.util.List.of("Cond", "TYPE"));
+        var t = new ItemParams.ParamTable(java.util.List.of("DisplayName", "Weight", "weight", "Type", "ÉClair"), java.util.List.of("Cond", "TYPE"));
         assert t.index("displayname") == 0 && t.index("DISPLAYNAME") == 0 && t.index("Weight") == 1 : "case-insensitive, first test wins";
         assert t.index("Type") == -1 : "a complex test names it: the stock chain decides";
         assert t.index("Unknown") == -1 && t.index(null) == -1 && t.index("éclair") == -1 && t.index("ÉCLAIR") == -1 : "unknown or non-ASCII: stock";
@@ -516,31 +516,31 @@ final class BootFastTest {
 
     static void doParamRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.itemParam(FastTest.bytes(BootRewrites.ITEM + ".class"), cl);
+        byte[] t = ItemParams.itemParam(FastTest.bytes(ItemParams.ITEM + ".class"), cl);
         assert t != null : "DoParam's chain found";
         assert ZombieMemoTest.verified(t);
         // the table the rewrite read: a few well-known keys map to their own branch
-        assert BootFast.paramIndex("DisplayName") >= 0 && BootFast.paramIndex("bodylocation") >= 0 && BootFast.paramIndex("NoSuchKeyEver") == -1;
-        assert BootFast.paramIndex("displayNAME") == BootFast.paramIndex("DisplayName");
-        assert BootRewrites.itemParam(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert ItemParams.paramIndex("DisplayName") >= 0 && ItemParams.paramIndex("bodylocation") >= 0 && ItemParams.paramIndex("NoSuchKeyEver") == -1;
+        assert ItemParams.paramIndex("displayNAME") == ItemParams.paramIndex("DisplayName");
+        assert ItemParams.itemParam(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void noLoadingBlackOnlyInLoad() {
-        assert BootFast.blackFrame(true, false, false) : "loading in single player: black";
-        assert !BootFast.blackFrame(false, false, false) : "off: stock screen";
+        assert LoadScreen.blackFrame(true, false, false) : "loading in single player: black";
+        assert !LoadScreen.blackFrame(false, false, false) : "off: stock screen";
     }
 
     static void noLoadingDialogsStock() {
-        assert !BootFast.blackFrame(true, false, true) : "a version dialog, error, wrong IP or conversion keeps the stock screen";
+        assert !LoadScreen.blackFrame(true, false, true) : "a version dialog, error, wrong IP or conversion keeps the stock screen";
     }
 
     static void noLoadingMpInert() {
-        assert !BootFast.blackFrame(true, true, false);
+        assert !LoadScreen.blackFrame(true, true, false);
     }
 
     static void noLoadingRewrites() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.blackFrame(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        byte[] a = LoadScreen.blackFrame(FastTest.bytes(IntroSkip.GLS + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
         // The black branch advances the fader before it returns: stock render calls ScreenFader.update once, the rewrite adds one;
         // without it exit()'s "while fading" loop plays the whole fade from enter() after the load.
@@ -549,64 +549,64 @@ final class BootFastTest {
             .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("zombie/ui/ScreenFader")
                 && i.name().equalsString("update")).count();
         assert updates == 2 : "fader updates in render: " + updates;
-        byte[] menu = BootRewrites.noMenuFade(FastTest.bytes(BootRewrites.MENU + ".class"), cl);
+        byte[] menu = LoadScreen.noMenuFade(FastTest.bytes(LoadScreen.MENU + ".class"), cl);
         assert menu != null && FastTransform.verifyError(menu, cl) == null : "noLoadFade verifies";
         var exit = java.lang.classfile.ClassFile.of().parse(menu).methods().stream().filter(x -> x.methodName().equalsString("exit")).findFirst().orElseThrow().code().orElseThrow().elementList();
         var called = exit.stream().filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction).map(e -> ((java.lang.classfile.instruction.InvokeInstruction) e).name().stringValue()).toList();
         assert java.util.Collections.frequency(called, "render") == 3 && !called.contains("min") : "three black frames, no timed fade: " + called;
-        assert BootRewrites.noMenuFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl) == null : "another class";
-        byte[] b = BootRewrites.noFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl);
+        assert LoadScreen.noMenuFade(FastTest.bytes(LoadScreen.INGAME + ".class"), cl) == null : "another class";
+        byte[] b = LoadScreen.noFade(FastTest.bytes(LoadScreen.INGAME + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
-        byte[] c = BootRewrites.noLoadTick(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] c = LoadScreen.noLoadTick(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert c != null && ZombieMemoTest.verified(c);
     }
 
     /** The lighting boost ends: the saved rate comes back (the game's PerformanceSettings class does initialise headless). */
     static void lightingBoostEndsAt3s() {
         int before = zombie.core.PerformanceSettings.lightingFps;
-        BootFast.noLoad = true;
-        var saved = BootFast.mp;
-        BootFast.mp = () -> false;
+        LoadScreen.noLoad = true;
+        var saved = IntroSkip.mp;
+        IntroSkip.mp = () -> false;
         try {
-            BootFast.worldFadeIn(0.35);
+            LoadScreen.worldFadeIn(0.35);
             assert zombie.core.PerformanceSettings.lightingFps == 240;
-            BootFast.endBoost();
+            LoadScreen.endBoost();
             assert zombie.core.PerformanceSettings.lightingFps == before;
-        } finally { BootFast.mp = saved; BootFast.noLoad = false; }
+        } finally { IntroSkip.mp = saved; LoadScreen.noLoad = false; }
     }
 
     /** The boost ends on the lighting pass that finds the world lit: nothing unlit and at least three quarters of the grid lit. */
     static void lightingBoostEndsWhenTheWorldIsLit() {
-        assert BootFast.worldLit(169, 0, 13) && BootFast.worldLit(127, 0, 13) : "three quarters of 169";
-        assert !BootFast.worldLit(126, 0, 13) && !BootFast.worldLit(168, 1, 13) && !BootFast.worldLit(0, 0, 13) && !BootFast.worldLit(0, 0, 0);
+        assert LoadScreen.worldLit(169, 0, 13) && LoadScreen.worldLit(127, 0, 13) : "three quarters of 169";
+        assert !LoadScreen.worldLit(126, 0, 13) && !LoadScreen.worldLit(168, 1, 13) && !LoadScreen.worldLit(0, 0, 13) && !LoadScreen.worldLit(0, 0, 0);
         int before = zombie.core.PerformanceSettings.lightingFps;
-        BootFast.noLoad = true;
-        var saved = BootFast.mp;
-        BootFast.mp = () -> false;
+        LoadScreen.noLoad = true;
+        var saved = IntroSkip.mp;
+        IntroSkip.mp = () -> false;
         boolean[] never = new boolean[4];
         try {
-            BootFast.worldFadeIn(0.35);
-            BootFast.litBegin();
-            BootFast.litStore(never, 1, true);
+            LoadScreen.worldFadeIn(0.35);
+            LoadScreen.litBegin();
+            LoadScreen.litStore(never, 1, true);
             assert never[1] : "the game's flag is stored as before";
-            for (int i = 0; i < 2000; i++) BootFast.litStore(never, 0, false);
-            BootFast.litPass();
+            for (int i = 0; i < 2000; i++) LoadScreen.litStore(never, 0, false);
+            LoadScreen.litPass();
             assert zombie.core.PerformanceSettings.lightingFps == 240 : "one chunk still unlit";
-            BootFast.litBegin();
-            for (int i = 0; i < 2000; i++) BootFast.litStore(never, 1, false);
-            BootFast.litPass();
+            LoadScreen.litBegin();
+            for (int i = 0; i < 2000; i++) LoadScreen.litStore(never, 1, false);
+            LoadScreen.litPass();
             assert !never[1] && zombie.core.PerformanceSettings.lightingFps == before : "lit: the boost ends in that pass";
-        } finally { BootFast.endBoost(); BootFast.mp = saved; BootFast.noLoad = false; }
+        } finally { LoadScreen.endBoost(); IntroSkip.mp = saved; LoadScreen.noLoad = false; }
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] out = BootRewrites.litCount(FastTest.bytes("zombie/iso/LightingJNI.class"), cl);
+        byte[] out = LoadScreen.litCount(FastTest.bytes("zombie/iso/LightingJNI.class"), cl);
         assert out != null && FastTransform.verifyError(out, cl) == null : "verifies";
-        assert BootRewrites.litCount(FastTest.bytes("zombie/GameWindow.class"), cl) == null;
+        assert LoadScreen.litCount(FastTest.bytes("zombie/GameWindow.class"), cl) == null;
     }
 
     static void warmupDistinctPairs() {
         var scripts = java.util.List.of(new String[] {"basicEffect", "false"}, new String[] {null, "false"}, new String[] {"", "false"}, new String[] {"vehicle", "true"},
             new String[] {"vehicle", "true"}, new String[] {"vehicle", "false"}, new String[] {"basicEffect", "true"});
-        var pairs = BootFast.shaderPairs(scripts, n -> n.equals("vehicle") ? "vehicle_reflect" : n);
+        var pairs = ShaderWarmup.shaderPairs(scripts, n -> n.equals("vehicle") ? "vehicle_reflect" : n);
         assert pairs.size() == 4 : "basicEffect/false, vehicle_reflect/true, vehicle_reflect/false, basicEffect/true";
         assert pairs.get(0)[0].equals("basicEffect") && pairs.get(1)[0].equals("vehicle_reflect") && pairs.get(1)[1].equals(true);
     }
@@ -614,54 +614,54 @@ final class BootFastTest {
     static void warmupBuildFailureContinues() {
         var pairs = java.util.List.of(new Object[] {"a", false}, new Object[] {"b", false}, new Object[] {"c", true});
         var built = new java.util.ArrayList<String>();
-        BootFast.queueShaderPairs(pairs, Runnable::run, (n, st) -> { built.add(n); if (n.equals("b")) throw new IllegalStateException("no such shader"); });
+        ShaderWarmup.queueShaderPairs(pairs, Runnable::run, (n, st) -> { built.add(n); if (n.equals("b")) throw new IllegalStateException("no such shader"); });
         assert built.equals(java.util.List.of("a", "b", "c")) : built;
     }
 
     static void warmupRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.shaderWarmup(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        byte[] t = ShaderWarmup.shaderWarmup(FastTest.bytes(IntroSkip.GLS + ".class"), cl);
         assert t != null && ZombieMemoTest.verified(t);
-        BootFast.resetWarmup();
+        ShaderWarmup.resetWarmup();
     }
 
     static void fmodRewrites() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.fmodStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] a = FmodAsync.fmodStart(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert a != null : "one FMOD init, three constructions and four volume setters found";
         assert ZombieMemoTest.verified(a);
-        byte[] b = BootRewrites.fmodJoin(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] b = FmodAsync.fmodJoin(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
     }
 
     /** The queue (singletons + volumes) cannot run headless (the game's sound classes need FMOD): the join without a start must still reach it exactly once. */
     static void fmodQueueRunsAfterJoin() {
-        BootFast.resetAudio();
+        FmodAsync.resetAudio();
         boolean firstRan = false;
-        try { BootFast.fmodJoin(); firstRan = true; } catch (Throwable t) { firstRan = true; }   // headless: building the real sound manager fails, after the (absent) thread was skipped
+        try { FmodAsync.fmodJoin(); firstRan = true; } catch (Throwable t) { firstRan = true; }   // headless: building the real sound manager fails, after the (absent) thread was skipped
         assert firstRan : "first join must reach audioQueue";
         boolean secondThrew = false;
-        try { BootFast.fmodJoin(); } catch (Throwable t) { secondThrew = true; }
+        try { FmodAsync.fmodJoin(); } catch (Throwable t) { secondThrew = true; }
         assert !secondThrew : "second join must be a no-op once audioQueued is latched";
-        BootFast.resetAudio();
+        FmodAsync.resetAudio();
     }
 
     static void prewarmOrder128() {
-        int[] o = BootFast.prewarmOrder();
+        int[] o = AtlasPrewarm.prewarmOrder();
         assert o.length == 128 && java.util.Arrays.stream(o).distinct().count() == 128 : "128 distinct";
         assert o[0] == 0 && o[3] == 3 && o[4] == 4 && o[32] == 32 && o[64] == 64 : "frame fastest, then direction, state, sex";
-        assert BootFast.prewarmTrackTime(false, 2) == 0.5f && BootFast.prewarmTrackTime(true, 4) == 0.67f;
+        assert AtlasPrewarm.prewarmTrackTime(false, 2) == 0.5f && AtlasPrewarm.prewarmTrackTime(true, 4) == 0.67f;
     }
 
     static void prewarmRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.prewarm(FastTest.bytes(BootRewrites.ISOWORLD + ".class"), cl);
+        byte[] t = AtlasPrewarm.prewarm(FastTest.bytes(Rewrites.ISOWORLD + ".class"), cl);
         assert t != null && ZombieMemoTest.verified(t);
     }
 
     /** The eight LoadTexturePack names and flags of GameWindow.enter, read from its bytecode, equal the list the early path registers. */
     static void tilePacksSameOrder() {
-        var m = java.lang.classfile.ClassFile.of().parse(FastTest.bytes(BootRewrites.GW + ".class")).methods().stream()
+        var m = java.lang.classfile.ClassFile.of().parse(FastTest.bytes(Rewrites.GW + ".class")).methods().stream()
             .filter(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V")).findFirst().orElseThrow();
         var names = new java.util.ArrayList<String>();
         String last = null;
@@ -669,34 +669,34 @@ final class BootFastTest {
             if (e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof String s && !names.contains(s) && s.contains("2x")) last = s;
             if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("LoadTexturePack") && last != null) { names.add(last); last = null; }
         }
-        assert names.equals(java.util.Arrays.asList(BootFast.TILE_PACKS)) : names;
-        assert BootFast.packFlags("Tiles2x", true) == 68 && BootFast.packFlags("Tiles2x", false) == 64 && BootFast.packFlags("Tiles2x.floor", true) == 64 && BootFast.packFlags("Clock2x", true) == 68;
+        assert names.equals(java.util.Arrays.asList(TilePacks.TILE_PACKS)) : names;
+        assert TilePacks.packFlags("Tiles2x", true) == 68 && TilePacks.packFlags("Tiles2x", false) == 64 && TilePacks.packFlags("Tiles2x.floor", true) == 64 && TilePacks.packFlags("Clock2x", true) == 68;
     }
 
     static void enterSkipsWhenEarly() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.earlyPacks(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] a = TilePacks.earlyPacks(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
-        byte[] b = BootRewrites.packsOnce(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] b = TilePacks.packsOnce(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert b != null : "eight pack calls, three depth inits and the pump in logic found";
         assert ZombieMemoTest.verified(b);
-        BootFast.resetEarlyPacks();
-        BootFast.resetWindow();
+        TilePacks.resetEarlyPacks();
+        TilePacks.resetWindow();
     }
 
     static void spriteWindowLockOrder() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] f = BootRewrites.finishDefer(FastTest.bytes(BootRewrites.TDM + ".class"), cl);
+        byte[] f = TilePacks.finishDefer(FastTest.bytes(TilePacks.TDM + ".class"), cl);
         assert f != null && ZombieMemoTest.verified(f);
-        byte[] w = BootRewrites.spriteWindow(FastTest.bytes(BootRewrites.ISOWORLD + ".class"), cl);
+        byte[] w = TilePacks.spriteWindow(FastTest.bytes(Rewrites.ISOWORLD + ".class"), cl);
         assert w != null : "IsoWorld.init: one Dispose and one registerFakeJumboTree";
         assert ZombieMemoTest.verified(w);
-        BootFast.resetWindow();
-        assert !BootFast.deferFinish(new Object()) : "no window: the finish runs now";
-        BootFast.spriteWindowOpen();
-        assert BootFast.deferFinish(new Object()) && BootFast.deferFinish(new Object()) : "window open: finishes wait";
-        BootFast.spriteWindowClose();
-        BootFast.resetWindow();
+        TilePacks.resetWindow();
+        assert !TilePacks.deferFinish(new Object()) : "no window: the finish runs now";
+        TilePacks.spriteWindowOpen();
+        assert TilePacks.deferFinish(new Object()) && TilePacks.deferFinish(new Object()) : "window open: finishes wait";
+        TilePacks.spriteWindowClose();
+        TilePacks.resetWindow();
     }
 
     static void depthMapsNoDoubleDecode() throws Exception {
@@ -704,34 +704,34 @@ final class BootFastTest {
         var wins = new java.util.concurrent.atomic.AtomicInteger();
         var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
         var fs = new java.util.ArrayList<java.util.concurrent.Future<?>>();
-        for (int i = 0; i < 64; i++) fs.add(pool.submit(() -> { if (BootFast.claim(textures, "tiles_a")) wins.incrementAndGet(); }));
+        for (int i = 0; i < 64; i++) fs.add(pool.submit(() -> { if (TilePacks.claim(textures, "tiles_a")) wins.incrementAndGet(); }));
         for (var f : fs) f.get();
         pool.shutdown();
         assert wins.get() == 1 : "one decode for one name: " + wins.get();
-        assert BootFast.claim(textures, "tiles_b") && BootFast.claim(new Object(), "tiles_a") : "other names and other textures objects are independent";
+        assert TilePacks.claim(textures, "tiles_b") && TilePacks.claim(new Object(), "tiles_a") : "other names and other textures objects are independent";
     }
 
     static void depthMapsRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.depthTask(FastTest.bytes(BootRewrites.LOADTASK + ".class"), cl);
+        byte[] t = TilePacks.depthTask(FastTest.bytes(TilePacks.LOADTASK + ".class"), cl);
         assert t != null && ZombieMemoTest.verified(t);
-        assert BootRewrites.depthTask(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert TilePacks.depthTask(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void earlyModelsCreateOnce() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.earlyModels(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] a = AnimSetPreload.earlyModels(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
-        byte[] b = BootRewrites.animSetStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] b = AnimSetPreload.animSetStart(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
-        byte[] c = BootRewrites.animSetJoin(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        byte[] c = AnimSetPreload.animSetJoin(FastTest.bytes(IntroSkip.GLS + ".class"), cl);
         assert c != null && ZombieMemoTest.verified(c);
         for (String[] join : new String[][] {{"enter", "joinAnimSets"}, {"exit", "joinAnimalSets"}}) {
             var first = java.lang.classfile.ClassFile.of().parse(c).methods().stream().filter(x -> x.methodName().equalsString(join[0]) && x.methodType().equalsString("()V"))
                 .findFirst().orElseThrow().code().orElseThrow().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).findFirst().orElseThrow();
             assert first instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString(join[1]) : join[0] + " starts with " + first;
         }
-        byte[] d = BootRewrites.animSetLock(FastTest.bytes(BootRewrites.ANIMSET + ".class"), cl);
+        byte[] d = AnimSetPreload.animSetLock(FastTest.bytes(AnimSetPreload.ANIMSET + ".class"), cl);
         assert d != null && ZombieMemoTest.verified(d);
         var m = java.lang.classfile.ClassFile.of().parse(d).methods().stream().filter(x -> x.methodName().equalsString("GetAnimationSet")).findFirst().orElseThrow();
         assert (m.flags().flagsMask() & java.lang.classfile.ClassFile.ACC_SYNCHRONIZED) != 0;
@@ -742,19 +742,19 @@ final class BootFastTest {
     }
 
     static void preloadFourNames() throws Exception {
-        BootFast.resetAnimSets();
+        AnimSetPreload.resetAnimSets();
         var seen = new java.util.concurrent.CopyOnWriteArrayList<String>();
-        BootFast.startAnimSets(seen::add);
-        BootFast.startAnimSets(n -> seen.add("second start must not run"));
-        BootFast.joinAnimSets();
+        AnimSetPreload.startAnimSets(seen::add);
+        AnimSetPreload.startAnimSets(n -> seen.add("second start must not run"));
+        AnimSetPreload.joinAnimSets();
         assert seen.equals(java.util.List.of("player", "zombie", "player-vehicle", "zombie-crawler")) : seen;
     }
 
     static void preloadFailureLoggedContinues() {
-        BootFast.resetAnimSets();
+        AnimSetPreload.resetAnimSets();
         var seen = new java.util.concurrent.CopyOnWriteArrayList<String>();
-        BootFast.startAnimSets(n -> { seen.add(n); if (n.equals("zombie")) throw new IllegalStateException("bad xml"); });
-        BootFast.joinAnimSets();
+        AnimSetPreload.startAnimSets(n -> { seen.add(n); if (n.equals("zombie")) throw new IllegalStateException("bad xml"); });
+        AnimSetPreload.joinAnimSets();
         assert seen.size() == 4 : "a failing set does not stop the others: " + seen;
     }
 
@@ -766,46 +766,46 @@ final class BootFastTest {
 
     static void animalSetsSkipsCore() {
         var defs = java.util.Arrays.asList(animal("cow"), animal("player"), animal("cow"), animal(""), animal(null), null, animal("chicken"));
-        var names = BootFast.animalSets(defs);
+        var names = AnimSetPreload.animalSets(defs);
         assert names.equals(java.util.List.of("cow", "chicken")) : names;
     }
 
     static void animalSetsNullDefs() {
-        assert BootFast.animalSets(null).isEmpty();
+        assert AnimSetPreload.animalSets(null).isEmpty();
     }
 
     static void animalStartOnce() {
-        BootFast.resetAnimSets();
+        AnimSetPreload.resetAnimSets();
         var seen = new java.util.concurrent.CopyOnWriteArrayList<String>();
-        BootFast.startAnimalSets(java.util.List.of(), n -> seen.add("an empty list must not use up the one start"));
-        BootFast.startAnimalSets(java.util.List.of("cow", "chicken"), n -> { seen.add(n); if (n.equals("cow")) throw new IllegalStateException("bad xml"); });
-        BootFast.startAnimalSets(java.util.List.of("pig"), n -> seen.add("second start must not run"));
-        BootFast.joinAnimalSets();
+        AnimSetPreload.startAnimalSets(java.util.List.of(), n -> seen.add("an empty list must not use up the one start"));
+        AnimSetPreload.startAnimalSets(java.util.List.of("cow", "chicken"), n -> { seen.add(n); if (n.equals("cow")) throw new IllegalStateException("bad xml"); });
+        AnimSetPreload.startAnimalSets(java.util.List.of("pig"), n -> seen.add("second start must not run"));
+        AnimSetPreload.joinAnimalSets();
         assert seen.equals(java.util.List.of("cow", "chicken")) : seen;
     }
 
     static void animalJoinWaits() {
-        BootFast.resetAnimSets();
-        BootFast.joinAnimalSets();
+        AnimSetPreload.resetAnimSets();
+        AnimSetPreload.joinAnimalSets();
         var done = new java.util.concurrent.atomic.AtomicInteger();
-        BootFast.startAnimalSets(java.util.List.of("cow"), n -> {
+        AnimSetPreload.startAnimalSets(java.util.List.of("cow"), n -> {
             try { Thread.sleep(200); } catch (InterruptedException e) { throw new AssertionError(e); }
             done.incrementAndGet();
         });
-        BootFast.joinAnimalSets();
+        AnimSetPreload.joinAnimalSets();
         assert done.get() == 1 : "join returned before the load finished";
     }
 
     static void joinWithoutStartReturns() {
-        BootFast.resetAnimSets();
-        BootFast.joinAnimSets();
+        AnimSetPreload.resetAnimSets();
+        AnimSetPreload.joinAnimSets();
     }
 
     static void pumpCallsEvery3ms() throws Exception {
         var n = new java.util.concurrent.atomic.AtomicInteger();
-        BootFast.pumpStart(n::incrementAndGet, () -> false);
+        BootPump.pumpStart(n::incrementAndGet, () -> false);
         Thread.sleep(120);
-        BootFast.pumpStop();
+        BootPump.pumpStop();
         int calls = n.get();
         assert calls >= 5 && calls <= 60 : "about every 3 ms for 120 ms, got " + calls;
         Thread.sleep(30);
@@ -816,97 +816,97 @@ final class BootFastTest {
         var inCall = new java.util.concurrent.atomic.AtomicBoolean();
         var overlap = new java.util.concurrent.atomic.AtomicInteger();
         var n = new java.util.concurrent.atomic.AtomicInteger();
-        BootFast.pumpStart(() -> { if (!inCall.compareAndSet(false, true)) overlap.incrementAndGet(); n.incrementAndGet(); try { Thread.sleep(2); } catch (InterruptedException e) { } inCall.set(false); }, () -> false);
+        BootPump.pumpStart(() -> { if (!inCall.compareAndSet(false, true)) overlap.incrementAndGet(); n.incrementAndGet(); try { Thread.sleep(2); } catch (InterruptedException e) { } inCall.set(false); }, () -> false);
         Thread.sleep(30);
-        BootFast.pumpPause(true);
+        BootPump.pumpPause(true);
         assert !inCall.get() : "no call in flight once paused";
         int at = n.get();
         Thread.sleep(40);
         assert n.get() == at : "no calls while paused";
-        BootFast.pumpPause(false);
+        BootPump.pumpPause(false);
         Thread.sleep(40);
-        BootFast.pumpStop();
+        BootPump.pumpStop();
         assert n.get() > at && overlap.get() == 0;
     }
 
     static void pumpStopIdempotent() {
-        BootFast.pumpStop();
-        BootFast.pumpStop();
-        BootFast.pumpStart(() -> { }, () -> true);
-        BootFast.pumpStart(() -> { throw new IllegalStateException("second start ignored"); }, () -> true);
-        BootFast.pumpStop();
-        BootFast.pumpStop();
+        BootPump.pumpStop();
+        BootPump.pumpStop();
+        BootPump.pumpStart(() -> { }, () -> true);
+        BootPump.pumpStart(() -> { throw new IllegalStateException("second start ignored"); }, () -> true);
+        BootPump.pumpStop();
+        BootPump.pumpStop();
     }
 
     static void pumpThrowCounted() throws Exception {
         var n = new java.util.concurrent.atomic.AtomicInteger();
-        BootFast.pumpStart(() -> { n.incrementAndGet(); throw new IllegalStateException("boom"); }, () -> false);
+        BootPump.pumpStart(() -> { n.incrementAndGet(); throw new IllegalStateException("boom"); }, () -> false);
         Thread.sleep(60);
-        BootFast.pumpStop();
+        BootPump.pumpStop();
         assert n.get() > 3 : "the pump keeps running after a throw: " + n.get();
     }
 
     static void pumpRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] t = BootRewrites.bootPump(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        byte[] t = BootPump.bootPump(FastTest.bytes(Rewrites.GW + ".class"), cl);
         assert t != null : "GameWindow init, initFonts and mainThreadStart each found";
         assert ZombieMemoTest.verified(t);
-        assert BootRewrites.bootPump(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert BootPump.bootPump(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void introGateLoadedShows() {
-        var saved = BootFast.mp;
-        BootFast.mp = () -> false;
-        BootFast.noIntro = true;
-        assert !BootFast.introGate(true) : "a loaded new game counts as continued: the prompt shows";
-        BootFast.noIntro = false;
-        assert BootFast.introGate(true) && !BootFast.introGate(false) : "off: the stock value";
-        BootFast.mp = saved;
+        var saved = IntroSkip.mp;
+        IntroSkip.mp = () -> false;
+        IntroSkip.noIntro = true;
+        assert !IntroSkip.introGate(true) : "a loaded new game counts as continued: the prompt shows";
+        IntroSkip.noIntro = false;
+        assert IntroSkip.introGate(true) && !IntroSkip.introGate(false) : "off: the stock value";
+        IntroSkip.mp = saved;
     }
 
     static void introGateMpInert() {
-        var saved = BootFast.mp;
-        BootFast.mp = () -> true;
-        BootFast.noIntro = true;
-        assert BootFast.introGate(true) : "multiplayer keeps the stock intro wait";
-        BootFast.noIntro = false;
-        BootFast.mp = saved;
+        var saved = IntroSkip.mp;
+        IntroSkip.mp = () -> true;
+        IntroSkip.noIntro = true;
+        assert IntroSkip.introGate(true) : "multiplayer keeps the stock intro wait";
+        IntroSkip.noIntro = false;
+        IntroSkip.mp = saved;
     }
 
     static void autoContinueTable() {
-        var savedMp = BootFast.mp; var savedEsc = BootFast.escHeld;
-        BootFast.fastRejoin = true; BootFast.mp = () -> true; BootFast.escHeld = () -> false;
-        assert BootFast.autoContinueNow(true, false, 0, false) : "C-353: fastRejoin continues on an MP client";
-        BootFast.escHeld = () -> true;
-        assert !BootFast.autoContinueNow(true, false, 0, false) : "C-353: Esc held keeps the prompt";
-        BootFast.fastRejoin = false;
-        assert !BootFast.autoContinueNow(true, false, 0, false) : "C-353: off, an MP client waits for the click";
-        BootFast.mp = savedMp; BootFast.escHeld = savedEsc;
+        var savedMp = IntroSkip.mp; var savedEsc = IntroSkip.escHeld;
+        IntroSkip.fastRejoin = true; IntroSkip.mp = () -> true; IntroSkip.escHeld = () -> false;
+        assert IntroSkip.autoContinueNow(true, false, 0, false) : "C-353: fastRejoin continues on an MP client";
+        IntroSkip.escHeld = () -> true;
+        assert !IntroSkip.autoContinueNow(true, false, 0, false) : "C-353: Esc held keeps the prompt";
+        IntroSkip.fastRejoin = false;
+        assert !IntroSkip.autoContinueNow(true, false, 0, false) : "C-353: off, an MP client waits for the click";
+        IntroSkip.mp = savedMp; IntroSkip.escHeld = savedEsc;
         // enabled, playerCreated, newGame, introTime, tutorial, noIntroWait, mp
-        assert BootFast.autoContinue(true, true, false, 0, false, false, false) : "a continued game goes straight in";
-        assert !BootFast.autoContinue(true, true, true, 5, false, false, false) : "a new game waits for the intro";
-        assert BootFast.autoContinue(true, true, true, 33, false, false, false) && BootFast.autoContinue(true, true, true, 0, true, false, false) && BootFast.autoContinue(true, true, true, 0, false, true, false);
-        assert !BootFast.autoContinue(false, true, false, 0, false, false, false) && !BootFast.autoContinue(true, false, false, 0, false, false, false) : "off, or no player yet";
+        assert IntroSkip.autoContinue(true, true, false, 0, false, false, false) : "a continued game goes straight in";
+        assert !IntroSkip.autoContinue(true, true, true, 5, false, false, false) : "a new game waits for the intro";
+        assert IntroSkip.autoContinue(true, true, true, 33, false, false, false) && IntroSkip.autoContinue(true, true, true, 0, true, false, false) && IntroSkip.autoContinue(true, true, true, 0, false, true, false);
+        assert !IntroSkip.autoContinue(false, true, false, 0, false, false, false) && !IntroSkip.autoContinue(true, false, false, 0, false, false, false) : "off, or no player yet";
     }
 
     static void noClickMpInert() {
-        assert !BootFast.autoContinue(true, true, false, 99, true, true, true);
+        assert !IntroSkip.autoContinue(true, true, false, 99, true, true, true);
     }
 
     static void promptGate() {
-        BootFast.noIntro = false;
-        assert BootFast.promptReady(true, true, false, 0, false) && !BootFast.promptReady(true, true, true, 5, false) && BootFast.promptReady(true, true, true, 33, false) && BootFast.promptReady(true, true, true, 0, true);
-        assert !BootFast.promptReady(false, true, false, 99, true) && !BootFast.promptReady(true, false, false, 99, true) : "the stock gate: loading done and a player";
+        IntroSkip.noIntro = false;
+        assert LoadScreen.promptReady(true, true, false, 0, false) && !LoadScreen.promptReady(true, true, true, 5, false) && LoadScreen.promptReady(true, true, true, 33, false) && LoadScreen.promptReady(true, true, true, 0, true);
+        assert !LoadScreen.promptReady(false, true, false, 99, true) && !LoadScreen.promptReady(true, false, false, 99, true) : "the stock gate: loading done and a player";
     }
 
     static void gateRewrites() {
         promptGate();
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.introWait(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        byte[] a = IntroSkip.introWait(FastTest.bytes(IntroSkip.GLS + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
-        byte[] b = BootRewrites.noClick(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        byte[] b = IntroSkip.noClick(FastTest.bytes(IntroSkip.GLS + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
-        assert BootRewrites.noClick(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert IntroSkip.noClick(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     private static java.nio.file.Path tmp() throws Exception { return java.nio.file.Files.createTempDirectory("pzbpack"); }
@@ -914,54 +914,54 @@ final class BootFastTest {
     static void packIndexRoundTrip() throws Exception {
         var d = tmp();
         var f = d.resolve("a.pack.idx");
-        var p = BootFast.PackIndex.open(f, 1000, 77);
+        var p = PackIndex.Index.open(f, 1000, 77);
         assert p.endOf(10) == -1;
         p.record(10, 300); p.record(300, 900);
         p.saveIfDirty();
-        var q = BootFast.PackIndex.open(f, 1000, 77);
+        var q = PackIndex.Index.open(f, 1000, 77);
         assert q.endOf(10) == 300 && q.endOf(300) == 900 && q.endOf(5) == -1 && !q.dirty;
     }
 
     static void packIndexStaleKeyMisses() throws Exception {
         var f = tmp().resolve("a.pack.idx");
-        var p = BootFast.PackIndex.open(f, 1000, 77);
+        var p = PackIndex.Index.open(f, 1000, 77);
         p.record(10, 300); p.saveIfDirty();
-        assert BootFast.PackIndex.open(f, 1001, 77).endOf(10) == -1 : "size changed";
-        assert BootFast.PackIndex.open(f, 1000, 78).endOf(10) == -1 : "mtime changed";
+        assert PackIndex.Index.open(f, 1001, 77).endOf(10) == -1 : "size changed";
+        assert PackIndex.Index.open(f, 1000, 78).endOf(10) == -1 : "mtime changed";
     }
 
     static void packIndexCorruptFileMisses() throws Exception {
         var f = tmp().resolve("a.pack.idx");
-        var p = BootFast.PackIndex.open(f, 1000, 77);
+        var p = PackIndex.Index.open(f, 1000, 77);
         p.record(10, 300); p.saveIfDirty();
         byte[] good = java.nio.file.Files.readAllBytes(f);
         java.nio.file.Files.write(f, java.util.Arrays.copyOf(good, good.length - 5));   // truncated
-        var t = BootFast.PackIndex.open(f, 1000, 77);
+        var t = PackIndex.Index.open(f, 1000, 77);
         assert t.endOf(10) == -1 && t.dirty : "truncated: empty and rewritten on save";
         byte[] bad = good.clone(); bad[0] ^= 1;
         java.nio.file.Files.write(f, bad);
-        assert BootFast.PackIndex.open(f, 1000, 77).endOf(10) == -1 : "bad magic";
+        assert PackIndex.Index.open(f, 1000, 77).endOf(10) == -1 : "bad magic";
         java.nio.file.Files.write(f, new byte[0]);
-        assert BootFast.PackIndex.open(f, 1000, 77).endOf(10) == -1 : "empty file";
+        assert PackIndex.Index.open(f, 1000, 77).endOf(10) == -1 : "empty file";
         t.saveIfDirty();
-        assert BootFast.PackIndex.open(f, 1000, 77).ends.isEmpty();
+        assert PackIndex.Index.open(f, 1000, 77).ends.isEmpty();
     }
 
     static void packV1Untouched() throws Exception {
         var d = tmp();
-        var saved = BootFast.packDir;
-        BootFast.packDir = () -> d;
+        var saved = PackIndex.packDir;
+        PackIndex.packDir = () -> d;
         try {
             String name = d.resolve("x.pack").toString();
             java.nio.file.Files.write(java.nio.file.Path.of(name), new byte[100]);
-            BootFast.packRecord(name, 1, 5, 50);
-            BootFast.packSave(name);
+            PackIndex.packRecord(name, 1, 5, 50);
+            PackIndex.packSave(name);
             try (var s = java.nio.file.Files.list(d)) { assert s.noneMatch(p -> p.getFileName().toString().endsWith(".idx")) : "version 1 packs get no index"; }
-            BootFast.packRecord(name, 0, 5, 50);
-            BootFast.packSave(name);
-            assert BootFast.packEnd(name, 5) == 50;
+            PackIndex.packRecord(name, 0, 5, 50);
+            PackIndex.packSave(name);
+            assert PackIndex.packEnd(name, 5) == 50;
             try (var s = java.nio.file.Files.list(d)) { assert s.anyMatch(p -> p.getFileName().toString().endsWith("-x.pack.idx")) : "the index name carries a hash of the pack's path"; }
-        } finally { BootFast.packDir = saved; }
+        } finally { PackIndex.packDir = saved; }
     }
 
     static boolean stockDepth(ByteBuffer buf, int stride, int left, int top, int w, int h, float[] out) {
@@ -985,7 +985,7 @@ final class BootFastTest {
             int w = 1 + r.nextInt(pw), h = 1 + r.nextInt(ph), left = r.nextInt(pw - w + 1), top = r.nextInt(ph - h + 1);
             ByteBuffer buf = ByteBuffer.wrap(page);
             float[] want = new float[w * h], got = new float[w * h];
-            boolean we = stockDepth(buf, stride, left, top, w, h, want), ge = BootFast.depthTile(buf, stride, left, top, w, h, got);
+            boolean we = stockDepth(buf, stride, left, top, w, h, want), ge = DepthDecode.depthTile(buf, stride, left, top, w, h, got);
             assert we == ge && java.util.Arrays.equals(want, got) : "round " + round;
         }
     }
@@ -993,10 +993,10 @@ final class BootFastTest {
     static void depthTileAllEmpty() {
         byte[] page = new byte[16 * 16 * 4];
         float[] out = new float[64];
-        assert BootFast.depthTile(ByteBuffer.wrap(page), 64, 4, 4, 8, 8, out);
+        assert DepthDecode.depthTile(ByteBuffer.wrap(page), 64, 4, 4, 8, 8, out);
         for (float f : out) assert f == -1.0f;
         page[(5 * 16 + 5) * 4 + 3] = 7;
-        assert !BootFast.depthTile(ByteBuffer.wrap(page), 64, 4, 4, 8, 8, out);
+        assert !DepthDecode.depthTile(ByteBuffer.wrap(page), 64, 4, 4, 8, 8, out);
     }
 
     /** PNGDecoder.unfilterPaeth for bytesPerPixel 4, from its bytecode. */
@@ -1020,11 +1020,11 @@ final class BootFastTest {
             r.nextBytes(a); r.nextBytes(p);
             byte[] b = a.clone();
             stockPaeth(a, p);
-            BootFast.paeth4(b, p, len);
+            PngDecode.paeth4(b, p, len);
             assert java.util.Arrays.equals(a, b) : "len " + len;
         }
         boolean threw = false;
-        try { BootFast.paeth4(new byte[3], new byte[3], 3); } catch (ArrayIndexOutOfBoundsException e) { threw = true; }
+        try { PngDecode.paeth4(new byte[3], new byte[3], 3); } catch (ArrayIndexOutOfBoundsException e) { threw = true; }
         assert threw : "a row shorter than 5 fails like stock";
     }
 
@@ -1044,56 +1044,56 @@ final class BootFastTest {
                 int idx = cur[i] & 255;
                 want.put(pal[idx * 3]).put(pal[idx * 3 + 1]).put(pal[idx * 3 + 2]).put(alpha == null ? (byte) -1 : alpha[idx]);
             }
-            assert BootFast.palToRgba(got, cur, pal, alpha) && java.util.Arrays.equals(want.array(), got.array()) : "round " + round;
+            assert PngDecode.palToRgba(got, cur, pal, alpha) && java.util.Arrays.equals(want.array(), got.array()) : "round " + round;
         }
         // an index past the alpha table: stock throws, so the fast path writes nothing and declines
         ByteBuffer out = ByteBuffer.allocate(16);
-        assert !BootFast.palToRgba(out, new byte[] {0, 5}, new byte[30], new byte[2]) && out.position() == 0;
+        assert !PngDecode.palToRgba(out, new byte[] {0, 5}, new byte[30], new byte[2]) && out.position() == 0;
     }
 
     static void bootRewrites() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] a = BootRewrites.depthLoad(FastTest.bytes(BootRewrites.TDT + ".class"), cl);
+        byte[] a = DepthDecode.depthLoad(FastTest.bytes(DepthDecode.TDT + ".class"), cl);
         assert a != null : "depthLoad found no loop end"; assert ZombieMemoTest.verified(a) : "depthLoad fails the verifier";
-        byte[] b = BootRewrites.paeth(FastTest.bytes(BootRewrites.PNG + ".class"), cl);
+        byte[] b = PngDecode.paeth(FastTest.bytes(PngDecode.PNG + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
-        byte[] c = BootRewrites.palette(FastTest.bytes(BootRewrites.PNG + ".class"), cl);
+        byte[] c = PngDecode.palette(FastTest.bytes(PngDecode.PNG + ".class"), cl);
         assert c != null && ZombieMemoTest.verified(c);
-        byte[] d = BootRewrites.packIndex(FastTest.bytes(BootRewrites.TPD + ".class"), cl);
+        byte[] d = PackIndex.packIndex(FastTest.bytes(PackIndex.TPD + ".class"), cl);
         assert d != null : "packIndex found its two sites"; assert ZombieMemoTest.verified(d);
-        assert BootRewrites.depthLoad(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert DepthDecode.depthLoad(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void logoSkipDefaultsOn() throws Exception {
         Settings.load(SelfTest.write("enabled=true\n"));
-        BootFast.logoGuard.arm();
-        assert BootFast.logoGuard.on : "logoSkip is on by default";
+        IntroSkip.logoGuard.arm();
+        assert IntroSkip.logoGuard.on : "logoSkip is on by default";
         assert Keys.BY_NAME.get("logoSkip").dflt().equals("true");
     }
 
     static void logoSkipSetsEndStage() {
-        assert BootFast.logoStage(true, 0) == 3 && BootFast.logoStage(true, 1) == 3 : "on: the stage a click ends the state at";
+        assert IntroSkip.logoStage(true, 0) == 3 && IntroSkip.logoStage(true, 1) == 3 : "on: the stage a click ends the state at";
     }
 
     static void logoSkipOffLeavesStage() throws Exception {
-        assert BootFast.logoStage(false, 0) == 0 && BootFast.logoStage(false, 2) == 2 : "off: the game's stage";
+        assert IntroSkip.logoStage(false, 0) == 0 && IntroSkip.logoStage(false, 2) == 2 : "off: the game's stage";
         Settings.load(SelfTest.write("enabled=true\nlogoSkip=false\n"));
-        BootFast.logoGuard.arm();
-        assert !BootFast.logoGuard.on;
+        IntroSkip.logoGuard.arm();
+        assert !IntroSkip.logoGuard.on;
         Settings.load(SelfTest.write("enabled=true\n"));
-        BootFast.logoGuard.arm();
+        IntroSkip.logoGuard.arm();
     }
 
 
     /** A frame drawn inside a boot step that paused the pump leaves the pump paused; one drawn outside pauses it only for the frame. */
     static void bootScreenKeepsAnOuterPause() {
-        BootFast.pumpPause(true);
+        BootPump.pumpPause(true);
         boolean[] inside = new boolean[1];
-        BootScreen.whilePumpIdle(() -> inside[0] = BootFast.pumpPaused());
-        assert inside[0] && BootFast.pumpPaused() : "an outer pause stays after the frame";
-        BootFast.pumpPause(false);
-        BootScreen.whilePumpIdle(() -> inside[0] = BootFast.pumpPaused());
-        assert inside[0] && !BootFast.pumpPaused() : "paused for the frame only";
+        BootScreen.whilePumpIdle(() -> inside[0] = BootPump.pumpPaused());
+        assert inside[0] && BootPump.pumpPaused() : "an outer pause stays after the frame";
+        BootPump.pumpPause(false);
+        BootScreen.whilePumpIdle(() -> inside[0] = BootPump.pumpPaused());
+        assert inside[0] && !BootPump.pumpPaused() : "paused for the frame only";
     }
 
     static void textureCapDefaultsOff() throws Exception {

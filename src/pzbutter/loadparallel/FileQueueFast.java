@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * fileQueueFast: replaces FileSystemImpl.updateAsyncTransactions's O(N^2) ArrayList priority insertion and
  * pending.remove(0) shifting with O(1) 10-band priority FIFO queues and O(1) id cancel lookup.
  * Releases the FileSystemImpl spinlock immediately after swapping out `added`, integrates with FileKnobs.inflight()
- * and BootFast.submit(), and preserves exact descending-priority FIFO ordering.
+ * and BootPump.submit(), and preserves exact descending-priority FIFO ordering.
  */
 public final class FileQueueFast {
     private FileQueueFast() {}
@@ -212,7 +212,7 @@ public final class FileQueueFast {
                     continue;
                 }
                 inProgress.add(item);
-                BootFast.submit(executor, fut);
+                BootPump.submit(executor, fut);
                 slots--;
             }
             return true;

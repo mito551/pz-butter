@@ -16,11 +16,7 @@ final class Features {
 
     static final List<Feature> ALL = List.of(
         row("ModCompat", ModCompat::init),
-        row("HordeCore", pzbutter.horde.HordeCore::init, "ModCompat"),
-        row("HordeSched", pzbutter.horde.Sched::init, "HordeCore"),
-        row("HordeAnim", pzbutter.horde.Bones::init, "HordeCore"),
-        row("HordeRender", pzbutter.horde.Crowd::init, "HordeCore"),
-        row("HordePerf", pzbutter.horde.HordePerfPatches::init, "HordeCore"),
+        row("Horde", Features::horde, "ModCompat"),
         row("ModCallSites", ModCallSites::init),   // Plan 38c M4: before mod jars load (ZombieBuddy loads the non-preload ones at game start)
         row("ModCompat.reportPatchTable", ModCompat::reportPatchTable),
         row("FrameClock", FrameClock::init),
@@ -28,12 +24,12 @@ final class Features {
         row("Spans", Spans::init),
         row("StallCapture", StallCapture::init),
         row("PresentLog", PresentLog::init),
-        row("FramePacer", FramePacer::init),
+        row("FramePacer", FramePacer::init, "PresentLog"),
 row("SlackWork", SlackWork::init),
 row("LuaTick", LuaTick::init),
 row("JvmJson", JvmJson::init),
         row("CpuPatches", CpuPatches::init),
-        row("DisplayPolicy", DisplayPolicy::init),
+        row("DisplayPolicy", DisplayPolicy::init, "PresentLog"),
         row("GpuQueue", GpuQueue::init),
         row("ReflexBoost", ReflexBoost::init),
         row("CursorLatch", CursorLatch::init),
@@ -48,9 +44,12 @@ row("JvmJson", JvmJson::init),
         row("CenterFirst", CenterFirst::init),
         row("JoinSteps", JoinSteps::init),
         row("ChunkDump", ChunkDump::init),   // @dev
-        row("BootFast", BootFast::init),
+        row("TextureCap", TextureCap::init),
+        row("IntroSkip", IntroSkip::init),
+        row("LoadScreen", LoadScreen::init),
+        row("AtlasPrewarm", AtlasPrewarm::init),
         row("TileDefs", TileDefs::init),
-        row("LuaTiming", LuaTiming::init),
+        row("LuaTiming", LuaTiming::init, "FrameClock"),
         row("HitchSampler", HitchSampler::init),   // @dev
         row("ServerTick", ServerTick::init),
         row("CellSpread", CellSpread::init),
@@ -71,7 +70,7 @@ row("JvmJson", JvmJson::init),
         row("ScriptPatches.initOnce", ScriptPatches::initOnce),
         row("ScriptPatches.initKept", ScriptPatches::initKept),
         row("ScriptPatches.initMiss", ScriptPatches::initMiss),
-        row("FrameBatch", FrameBatch::init),
+        row("FrameBatch", FrameBatch::init, "LuaGate"),
         row("AnimBatch", AnimBatch::init),
         row("UpdateBatch", UpdateBatch::init),
         row("PipeBatch", PipeBatch::init),
@@ -99,12 +98,11 @@ row("JvmJson", JvmJson::init),
         row("CompositeCensus", CompositeCensus::init),   // @dev
         row("CompositeReuse", CompositeReuse::init),
         row("BodyModel", BodyModel::init),
-        row("SkinPalette", SkinPalette::init, "SkinPre"),
         row("GpuPatches", GpuPatches::init),
         row("GlShadow.initUc", GlShadow::initUc),
         row("GlShadow.initTc2", GlShadow::initTc2),
         row("GlCounts", GlCounts::init),
-        row("Telemetry", Telemetry::init),
+        row("Telemetry", Telemetry::init, "GlCounts"),
         row("LuaBoundary", LuaBoundary::init, "Telemetry"),
         row("LoadFixes", LoadFixes::init),
         row("BootScreen", BootScreen::init),
@@ -143,7 +141,7 @@ row("JvmJson", JvmJson::init),
         row("CharacterTexPatches", CharacterTexPatches::init),
         row("EnumPatches", EnumPatches::init),
         row("UiTiming", UiTiming::init),
-        row("UiCensus", UiCensus::init),
+        row("UiCensus", UiCensus::init, "UiTiming"),
         row("UiRetain", UiRetain::init),
         row("UiTick", UiTick::init),
         row("TextWidths", TextWidths::init),
@@ -178,7 +176,7 @@ row("JvmJson", JvmJson::init),
         row("ZoomEase", ZoomEase::init),
         row("AudioLimiter", AudioLimiter::init),
         row("RemoteVehicles", RemoteVehicles::init),
-        row("SoundPatches.onFmodInit", SoundPatches::onFmodInit),
+        row("SoundPatches.onFmodInit", SoundPatches::onFmodInit, "AudioLimiter"),
         row("LuaPatches.flags", () -> { LuaPatches.uiLuaFast = Settings.flag("uiLuaFast"); LuaPatches.modOptionsFast = Settings.flag("modOptionsFast"); }),
         row("LuaGlobals", LuaGlobals::init),
         row("DistributionInsert", DistributionInsert::init),
@@ -233,6 +231,15 @@ row("JvmJson", JvmJson::init),
         row("BlendAttribCache", BlendAttribCache::init),
         row("WhitelistIndex", WhitelistIndex::init),
         row("EnumValuesCache", EnumValuesCache::init));
+
+    /** The horde parts start as one row; {@link #run} keeps their failures apart. */
+    private static void horde() {
+        run("HordeCore", pzbutter.horde.HordeCore::init);
+        run("HordeSched", pzbutter.horde.Sched::init);
+        run("HordeAnim", pzbutter.horde.Bones::init);
+        run("HordeRender", pzbutter.horde.Crowd::init);
+        run("HordePerf", pzbutter.horde.HordePerfPatches::init);
+    }
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {
