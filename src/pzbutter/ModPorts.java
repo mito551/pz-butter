@@ -16,7 +16,9 @@ import java.lang.constant.MethodTypeDesc;
  * <ul>
  *   <li>C-378 {@code getfield Prototype.filename} -> {@code GameCompat.fullName(Prototype)} (TrippingZombiesRealLimbs' Skully's bridge);</li>
  *   <li>C-380 {@code invokestatic IsoPlayer.getPlayers()ArrayList} -> {@code GameCompat.players()} (42.23 returns List: NoSuchMethodError in
- *       Viewpoint Physics Props' chair-facing seats).</li>
+ *       Viewpoint Physics Props' chair-facing seats);</li>
+ *   <li>C-449 {@code IsoGridSquare.getObjects()PZArrayList} and the calls on that list -> the same calls through {@code java.util.List}
+ *       (the class is gone in 42.23: IncompatibleClassChangeError in Viewpoint Living Props' Mannequins).</li>
  * </ul>
  * A rule is active only when the running game jar lacks its member.
  */
@@ -26,6 +28,10 @@ public final class ModPorts {
     static final String PROTO = "se/krka/kahlua/vm/Prototype";
     static final String PLAYER = "zombie/characters/IsoPlayer";
     private static final byte[] FILENAME = ModPremain.ascii("filename"), PROTO_ASCII = ModPremain.ascii(PROTO), GET_PLAYERS = ModPremain.ascii("getPlayers");
+    static final String SQUARE = "zombie/iso/IsoGridSquare";
+    static final String PZ_LIST = "zombie/util/list/PZArrayList";
+    private static final byte[] PZ_LIST_ASCII = ModPremain.ascii(PZ_LIST);
+    private static final ClassDesc LIST = ClassDesc.of("java.util.List");
     private static final ClassDesc COMPAT = ClassDesc.ofInternalName("pzbutter/GameCompat");
     private static final MethodTypeDesc FULL_NAME = MethodTypeDesc.ofDescriptor("(L" + PROTO + ";)Ljava/lang/String;");
     private static final MethodTypeDesc PLAYERS = MethodTypeDesc.ofDescriptor("()Ljava/util/ArrayList;");
@@ -33,6 +39,8 @@ public final class ModPorts {
     // read from the class files, not by reflection: premain must not load game classes before ZombieBuddy patches them
     static boolean fileRule = !has(PROTO, "filename", "Ljava/lang/String;", false);
     static boolean playersRule = !has(PLAYER, "getPlayers", "()Ljava/util/ArrayList;", true);   // 42.23 kept the name, returns List
+
+    static boolean listRule = !has(SQUARE, "getObjects", "()L" + PZ_LIST + ";", true);   // 42.23 returns List
 
         /** True when the game's class file declares the member with this descriptor, or cannot be read (then the rule stays off). */
     static boolean has(String internal, String name, String desc, boolean method) {
@@ -49,13 +57,14 @@ public final class ModPorts {
         @Override public byte[] apply(String name, byte[] bytes, ClassLoader loader) {
             if (!ModPremain.isModClass(name) || !mentions(bytes)) return null;
             byte[] out = rewrite(bytes);
-            if (out != null) Log.say("modPorts: " + name + " used a member 42.23 removed: now answered by GameCompat");
+            if (out != null) Log.say("modPorts: " + name + " used a member 42.23 removed: rewritten");
             return out;
         }
     };
 
     private static boolean mentions(byte[] b) {
-        return fileRule && ModPremain.containsAscii(b, FILENAME) && ModPremain.containsAscii(b, PROTO_ASCII) || playersRule && ModPremain.containsAscii(b, GET_PLAYERS);
+        return fileRule && ModPremain.containsAscii(b, FILENAME) && ModPremain.containsAscii(b, PROTO_ASCII) || playersRule && ModPremain.containsAscii(b, GET_PLAYERS)
+            || listRule && ModPremain.containsAscii(b, PZ_LIST_ASCII);
     }
 
     static boolean isFileRead(CodeElement e) {
@@ -68,6 +77,13 @@ public final class ModPorts {
             && i.owner().asInternalName().equals(PLAYER) && i.name().equalsString("getPlayers") && i.type().equalsString("()Ljava/util/ArrayList;");
     }
 
+    /** A getObjects() that asks for the removed list type, or a call on that type. */
+    static boolean isPzList(CodeElement e) {
+        return e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
+            && (i.owner().asInternalName().equals(PZ_LIST)
+                || i.owner().asInternalName().equals(SQUARE) && i.name().equalsString("getObjects") && i.type().equalsString("()L" + PZ_LIST + ";"));
+    }
+
     /** The class with each active rule's uses replaced, or null when it has none. */
     static byte[] rewrite(byte[] bytes) {
         ClassFile cf = ClassFile.of();
@@ -76,7 +92,12 @@ public final class ModPorts {
         CodeTransform ct = (CodeBuilder cb, CodeElement e) -> {
             if (fileRule && isFileRead(e)) { sites[0]++; cb.invokestatic(COMPAT, "fullName", FULL_NAME); }
             else if (playersRule && isPlayersCall(e)) { sites[0]++; cb.invokestatic(COMPAT, "players", PLAYERS); }
-            else cb.with(e);
+            else if (listRule && isPzList(e)) {
+                sites[0]++;
+                var i = (InvokeInstruction) e;
+                if (i.owner().asInternalName().equals(SQUARE)) cb.invokevirtual(ClassDesc.ofInternalName(SQUARE), "getObjects", MethodTypeDesc.of(LIST));
+                else cb.invokeinterface(LIST, i.name().stringValue(), i.typeSymbol());
+            } else cb.with(e);
         };
         byte[] out = cf.transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
         return sites[0] > 0 ? out : null;
