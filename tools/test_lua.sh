@@ -7,6 +7,11 @@ command -v luajit >/dev/null 2>&1 || { echo "test_lua.sh: luajit is not on PATH"
 one() {
     local out rc=0
     out=$(luajit "$1" 2>&1) || rc=$?
+    # CI has no Steam library: a test that needs an installed Workshop mod is skipped there, never where one exists
+    if (( rc )) && [[ ! -d "${PZ_WORKSHOP:-$HOME/.steam/steam/steamapps/workshop/content/108600}" ]] \
+        && grep -q 'workshop/content/108600/.*No such file' <<<"$out"; then
+        out="skipped (no Steam Workshop folder): ${1##*/}" rc=0
+    fi
     echo "[lua] ${1##*/}"
     [[ -z "$out" ]] || echo "$out"
     return $rc
