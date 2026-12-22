@@ -103,6 +103,7 @@ local TEXT = {
 	treesInChunkTexture = { "Bake trees and fences into map textures", "Trees that are not fading, fences, railings, signs and wall decorations are drawn into the map textures instead of every frame." },
 	uiRetained = { "Reuse unchanged UI windows", "A window that read nothing new since its last frame is drawn from its saved draw list." },
 	invTooltipCache = { "Reuse inventory tooltip sizes", "The tooltip is measured at most every 250 ms; it is still drawn every frame." },
+	joinProgressBar = { "Say when a server stops sending the map", "While joining, a line appears when no map data has arrived for 5 seconds." },
 	vpFloorBc = { "Viewpoint: compressed floor textures", "Floor textures take a quarter of the graphics memory." },
 	arrivalCatchupBurst = { "Fill in faster after arriving", "After loading in or teleporting, the map around you is built without the usual limits until it is complete." },
 	texCompressQualityGate = { "Texture compression: quality check", "A texture that compresses badly stays uncompressed; after three, no more are compressed." },

@@ -64,14 +64,14 @@ public final class MpStreamWake {
     @Uses({"mpStreamWakeFast", "wake"})
     public static class ChunkPart {
         @Patch.OnExit(suppress = Throwable.class)
-        public static void exit() { MpStreamWake.work(); }
+        public static void exit() { JoinStall.chunk(); MpStreamWake.work(); }
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "receiveNotRequired")
     @Uses({"mpStreamWakeFast", "wake"})
     public static class NotRequired {
         @Patch.OnExit(suppress = Throwable.class)
-        public static void exit() { MpStreamWake.work(); }
+        public static void exit() { JoinStall.chunk(); MpStreamWake.work(); }
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "receiveChunkNotReady")
