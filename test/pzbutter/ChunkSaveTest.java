@@ -62,7 +62,7 @@ final class ChunkSaveTest {
 
     static void rewriteApplies() throws Exception {
         ClassLoader cl = ClassLoader.getSystemClassLoader();
-        byte[] out = BootRewrites.chunkSave(FastTest.bytes(BootRewrites.CHUNKSAVE + ".class"), cl);
+        byte[] out = ChunkSave.chunkSave(FastTest.bytes(ChunkSave.CHUNKSAVE + ".class"), cl);
         assert out != null && FastTransform.verifyError(out, cl) == null : "rewrite";
         var calls = java.lang.classfile.ClassFile.of().parse(out).methods().stream()
             .filter(m -> m.methodName().equalsString("writeBufferToDisk")).findFirst().orElseThrow().code().orElseThrow().elementList().stream()
@@ -70,6 +70,6 @@ final class ChunkSaveTest {
             .map(e -> ((java.lang.classfile.instruction.InvokeInstruction) e).owner().asInternalName() + "." + ((java.lang.classfile.instruction.InvokeInstruction) e).name().stringValue())
             .toList();
         assert calls.contains("zombie/core/Core.isNoSave") && calls.contains("pzbutter/ChunkSave.write") && calls.stream().noneMatch(c -> c.endsWith("BufferedOutputStream.write")) : calls;
-        assert BootRewrites.chunkSave(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert ChunkSave.chunkSave(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 }

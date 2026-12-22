@@ -14,7 +14,7 @@ final class RewritesEnabledTest {
      * bootPump or a resolved inflight number; every other rewrite follows its own key or any of its alsoBy keys.
      */
     static boolean expected(Rewrites.R r) {
-        if (r.cls().equals(BootRewrites.GS)) return Settings.enabled && Settings.bool(Settings.raw(r.key()), false);
+        if (r.cls().equals(LuaPrecompile.GS)) return Settings.enabled && Settings.bool(Settings.raw(r.key()), false);
         if (LuajitCoord.skips(r.cls())) return false;
         if (r.key().equals("fileInflight"))
             return Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0);
@@ -47,7 +47,7 @@ final class RewritesEnabledTest {
             Set<String> ks = new LinkedHashSet<>();
             ks.add(r.key());
             ks.addAll(r.alsoBy());
-            if (r.cls().equals(BootRewrites.GS)) ks.add("luaPrecompile");
+            if (r.cls().equals(LuaPrecompile.GS)) ks.add("luaPrecompile");
             List<String> l = new ArrayList<>(ks);
             assert l.size() <= 5 : r.key();
             for (boolean enabled : new boolean[] {true, false})

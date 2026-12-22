@@ -287,7 +287,7 @@ public final class LoadPatches {
     public static class AnimalDefinitionsLoad {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() {
-            try { BootFast.startAnimalSets(); }
+            try { AnimSetPreload.startAnimalSets(); }
             catch (Throwable t) { Log.say("preload anim sets (animals): " + t); }
         }
     }
@@ -366,7 +366,7 @@ public final class LoadPatches {
     @Uses({"bootScreens"})
     public static class LogoEnter {
         @Patch.OnExit
-        public static void exit(@Patch.This Object self) { BootFast.skipLogos(self); }
+        public static void exit(@Patch.This Object self) { IntroSkip.skipLogos(self); }
     }
 
     /** logoSkip: the state's one remaining frame draws nothing, so no logo flashes beside the boot progress bar. */
@@ -374,7 +374,7 @@ public final class LoadPatches {
     @Uses({"bootScreens"})
     public static class LogoRender {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { return BootFast.logoDrawSkipped(self); }
+        public static boolean enter(@Patch.This Object self) { return IntroSkip.logoDrawSkipped(self); }
     }
 
     /** textureCap: the largest texture the game allows is at most the cap (textures the game already limits; tile packs are not flagged). */

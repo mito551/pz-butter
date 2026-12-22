@@ -35,7 +35,7 @@ public final class CenterFirst {
     private static final List<Object> deferred = new ArrayList<>();
 
     /** Test seams: the game's network classes and the world do not initialise headless. */
-    static java.util.function.BooleanSupplier mp = () -> BootFast.mp.getAsBoolean();
+    static java.util.function.BooleanSupplier mp = () -> IntroSkip.mp.getAsBoolean();
     static BiPredicate<Integer, Integer> valid = (x, y) -> zombie.iso.IsoWorld.instance.getMetaGrid().isValidChunk(x, y);
     static Supplier<Object> poll = () -> zombie.iso.IsoChunk.loadGridSquare.poll();
     static Consumer<Object> add = c -> zombie.iso.IsoChunk.loadGridSquare.add((zombie.iso.IsoChunk) c);

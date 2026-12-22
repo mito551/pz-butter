@@ -135,7 +135,7 @@ public final class JoinSteps {
     }
 
     /** Test seams: the game's network classes and chunks do not exist headless. */
-    static java.util.function.BooleanSupplier mp = () -> BootFast.mp.getAsBoolean();
+    static java.util.function.BooleanSupplier mp = () -> IntroSkip.mp.getAsBoolean();
     static java.util.function.BooleanSupplier slackOwns = () -> ChunkSlack.on;
     static java.util.function.BooleanSupplier loading = () -> zombie.gameStates.GameLoadingState.loader != null;
     static java.util.function.IntSupplier queued = () -> zombie.iso.IsoChunk.loadGridSquare.size();
