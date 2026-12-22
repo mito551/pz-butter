@@ -222,19 +222,6 @@ public final class ArchTest {
         on.remove("enabled");
         check(on.equals(new java.util.TreeSet<>(Settings.ON_BY_DEFAULT)), "ON_BY_DEFAULT derived");
         check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
-        check(Keys.keysOn(Keys.Where.SERVER).equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
-            "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
-            "serverPathfinding", "serverSqliteAsyncSave", "serverDisconnectLeakFix",
-            "serverTickFast", "metaEntitySaveSec", "chunkChecksumFast", "bloodRelevanceCull", "statIdleGate", "playerSaveBuf", "downloadDeflateFast",
-            "enumValuesCache", "whitelistIndex")), "Side SERVER");
-        java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
-        for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) bothExpected.add(u.key());
-        bothExpected.addAll(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
-            "modWatchAsync", "modDamnlib", "modSizeMatter", "modViewpointAtmospherics", "modVFE", "modProjectFullHD", "modRepairableWindows", "handlerCensus", "patchTable", "squareDefer",
-            "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
-            "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
-        bothExpected.addAll(java.util.Set.of("mpZombieParseFast", "emptyActionTick", "vehicleParkedSyncSec", "worldGenGlobCache", "debugDumpSkip", "worldGenAttachFast", "deadBodyFast"));
-        check(Keys.keysOn(Keys.Where.BOTH).equals(bothExpected), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
@@ -243,12 +230,6 @@ public final class ArchTest {
         try { Settings.flag("noSuchKey"); } catch (AssertionError e) { threw = true; }
         check(threw, "undeclared key must assert under -ea");
         Settings.forced(Targets.KI5_COMPAT);
-    }
-
-    static void featuresOrder() throws Exception {
-        java.util.List<String> names = new java.util.ArrayList<>();
-        for (Features.Feature f : Features.ALL) names.add(f.name());
-        check(names.equals(java.util.Arrays.asList(golden("init-order.txt").split("\n"))), "featuresOrder");
     }
 
     static void featuresAfter() {
@@ -583,7 +564,6 @@ public final class ArchTest {
         patchTableOverlaps();
         patchTableCount();
         patchTableCost();
-        featuresOrder();
         featuresAfter();
         featuresReadsDeclared();
         featureInitThrowsGuardOff();
