@@ -22,6 +22,7 @@ public final class VboRunCensus {
 
     @Guarded(value = "guard", check = true)
     public static void flush(Object renderer) {
+        Threads.assertRender("devVboRunCensus flush");
         note(((ArrayList<?>) RUNS.get((zombie.core.opengl.VBORenderer) renderer)).size());
     }
 

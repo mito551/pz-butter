@@ -45,7 +45,7 @@ public final class GlAttribProbe {
             for (String line : changed(NAMES, before, snapshot(), seen)) Log.say("devGlAttribProbe: changed inside a character: " + line);
             before = null;
         } catch (Throwable t) { before = null; guard.fail(t); }
-        GL11.glPopAttrib();
+        GlPops.popAttrib();   // the real pop, plus what GlPops would have added at this call site
     }
 
     static List<String> changed(String[] names, int[] a, int[] b, HashSet<String> seen) {

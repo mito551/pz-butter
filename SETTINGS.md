@@ -952,6 +952,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devSceneSec` | dev | `60` | overrides | seconds from scene.start to scene.end (needs devScene). |
 | `devZoom` | dev | `` | overrides | with devScene, hold local player 0's camera zoom at max (the farthest the game allows) or at a zoom level, clamped to the game's range, once the settle starts (C-371). Empty: the player's own zoom. For measuring far-zoom parts (cutawayRadius, bakeMipLevels). |
 | `devSceneQuit` | dev | `false` | overrides | quit to desktop 3 s after scene.end (needs devScene). |
+| `devReenter` | dev | `false` | overrides | where devSceneQuit would quit the first time, leave to the main menu, press Continue and run the scene again, then quit (needs devAutoContinue). The marks file holds both scenes. |
 | `devNewSave` | dev | `` | overrides | with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of   pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh. |
 | `devNewSaveAt` | dev | `13652,3136,0` | overrides | where the new world's player starts, x,y,z in squares. |
 | `devJoin` | dev | `` | overrides | with devAutoContinue, join a server (host:port:user:password) from the main menu instead of pressing Continue,   and create a character if the account has none. Used by tools/mp.sh. |
@@ -995,6 +996,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devWounds` | dev | `off` | overrides | the player gets a scratch or a cut on the first n body parts (1 to 15) once at settle start, so injury windows have wounds to draw (off = nothing) (needs devScene). |
 | `devTexCompressGpuCheck` | dev | `false` | overrides | with texCompressGpu, the first 32 levels are read back and compared with the worker encoder's blocks; the first difference switches the GPU encoder off and logs where. Diagnostic. |
 | `devCompositeCensus` | dev | `false` | overrides | diagnostic, changes nothing: counts how often a zombie clothing texture blend repeats an earlier one exactly, and how many hold a random value, in the log. |
+| `devVboRunCensus` | dev | `false` | overrides | diagnostic, changes nothing: counts the runs each VBORenderer flush draws, in the log. |
+| `devGlAttribProbe` | dev | `false` | overrides | diagnostic, changes nothing on screen: logs which graphics states change while a character is drawn. It reads them back from the driver, so never use it in a timing run. |
 | `devLugliSide` | dev | `` | overrides | test arms only; comma list cluster=pzb\|lugli (P, W, windgate, paeth, parse) overriding the verdict table. |
 | `devChadSide` | dev | `` | overrides | test arms only; comma list all=pzb\|chad or part=pzb\|chad\|keep overriding the verdict table. |
 | `devLuajitSide` | dev | `` | overrides | test arms only; pzb keeps PZ Butter's Lua engine keys on while pz-luajit runs (the shadowed classes' hooks stay off). |
