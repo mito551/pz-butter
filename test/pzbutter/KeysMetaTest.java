@@ -12,7 +12,7 @@ final class KeysMetaTest {
         assert Keys.KNOWN_UNSAFE.equals(java.util.Set.of("zbScanCache", "hordeBatch", "occlusionGrantedOnly")) : Keys.KNOWN_UNSAFE;
         assert Keys.REVISION_GATED.equals(java.util.Set.of("loaderCpuFixes", "scriptParserFast", "modWatchAsync", "texCompress", "luaSkipEmpty", "uiLuaFast",
             "worldSoundCleanupFast", "hearingHoist", "worldSoundFast", "cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius", "cutawayFast", "edgeTestFast")) : Keys.REVISION_GATED;
-        var want = new java.util.HashMap<>(java.util.Map.of(
+        var want = java.util.Map.of(
             1, List.of("reflexSleep"),
             2, List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),
             3, List.of("cutawayFast"),
@@ -23,8 +23,7 @@ final class KeysMetaTest {
             7, List.of("zbPatchBatch"),
             8, List.of("bakeScheduler"),
             9, List.of("bootDirCache"),
-            10, List.of("inputLatch")));
-        want.put(11, List.of("modCompat"));   // Map.of stops at ten pairs
+            10, List.of("inputLatch"));
         assert Keys.DEFAULT_RESETS.keySet().equals(want.keySet()) : Keys.DEFAULT_RESETS;
         for (var e : want.entrySet()) assert java.util.Set.copyOf(Keys.DEFAULT_RESETS.get(e.getKey())).equals(java.util.Set.copyOf(e.getValue())) && Keys.DEFAULT_RESETS.get(e.getKey()).size() == e.getValue().size() : e.getKey();   // order within a revision is META order
         assert Keys.choices("presentPacing").equals(List.of("off", "on", "auto", "clock"));
@@ -33,7 +32,7 @@ final class KeysMetaTest {
         assert Keys.choices("gcMode").equals(List.of("stock", "g1", "auto"));
         assert Keys.choices("jitMode").equals(List.of("tiered", "c1play", "c2idle", "auto"));
         assert Keys.choices("vrr").equals(List.of("off", "on", "auto"));
-        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("11");
+        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("10");
         assert Keys.BY_NAME.get("defaultsRev").dflt().equals(Integer.toString(java.util.Collections.max(Keys.DEFAULT_RESETS.keySet()))) : "defaultsRev is the highest reset revision";
         for (Keys.Key k : Keys.BY_NAME.values())
             if (k.type() == Keys.Type.MODE) assert Keys.choices(k.name()).contains(k.dflt()) : k.name();
@@ -47,12 +46,12 @@ final class KeysMetaTest {
         p.setProperty("defaultsRev", "6"); p.setProperty("zbPatchBatch", "false"); p.setProperty("bakeScheduler", "true"); p.setProperty("frameStartGate", "false");
         Settings.applyDefaultResets(p);
         assert p.getProperty("zbPatchBatch") == null && p.getProperty("bakeScheduler") == null : p;
-        assert "false".equals(p.getProperty("frameStartGate")) && "11".equals(p.getProperty("defaultsRev")) : p;
+        assert "false".equals(p.getProperty("frameStartGate")) && "10".equals(p.getProperty("defaultsRev")) : p;
     }
 
     /** Arch Task 2 (Review Focus 4, 5): mode() follows Keys.choices and a gated key answers its stock value; active() never throws on a false FLAG. */
     static void modeAndActive() {
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=11\npresentPacing=bogus\ngcMode=bogus\nmodCompat=report\nbootScreen=off\n"));
+        Settings.load(SelfTest.write("enabled=true\npresentPacing=bogus\ngcMode=bogus\nmodCompat=report\nbootScreen=off\n"));
         assert Settings.mode("presentPacing").equals("auto") : Settings.mode("presentPacing");
         assert Settings.mode("gcMode").equals("auto") ? Keys.BY_NAME.get("gcMode").dflt().equals("auto") : Settings.mode("gcMode").equals(Keys.BY_NAME.get("gcMode").dflt()) : Settings.mode("gcMode");
         assert Settings.mode("modCompat").equals("report");

@@ -133,7 +133,7 @@ final class Keys {
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "TOP TOP", "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "11", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "10", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "TOP TOP", "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -262,7 +262,7 @@ final class Keys {
         r.key("gpuPstateCtx", FLAG, "false", CLIENT, false, "SYSTEM TRADEOFF unit=power role=part", "gpuPstateCtx: AMD on Linux, no root: a stable GPU clock level for this process's own context (the amdgpu context ioctl on the render node), chosen from the p90 of the last second's GPU frame times: up at once above 85 % of the frame interval, down after three calm seconds when the slowdown measured there still fits, a failed step down waits 6, 12 ... 64 seconds. Auto while uncapped, loading or with VRR. The card returns to the driver when the game exits. Off by default.");
         r.key("workerQosMac", TEXT, "off", CLIENT, false, "SYSTEM SPEEDUP unit=power role=param", "workerQosMac: macOS QoS class for the frame workers. Off by default.");
         r.key("modProfile", TEXT, "custom", CLIENT, false, "MODS TRADEOFF", "modProfile: custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false.");
-        r.key("modCompat", MODE, "auto", BOTH, false, "MODS TRADEOFF stock=off choices=off|report|auto reset=11", "modCompat: other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (the default: also switch those PZ Butter features off; a feature that rewrites game code at start stands down from the next launch).");
+        r.key("modCompat", MODE, "report", BOTH, false, "MODS TRADEOFF stock=off choices=off|report|auto", "modCompat: other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off).");
         r.key("uiTickStagger", FLAG, "true", CLIENT, false, "UI SPEEDUP unit=ui role=part", "uiTickStagger: each window runs its 10-per-second Lua update in its own slot instead of all in one frame.");
         r.key("luaFastGlobals", FLAG, "false", BOTH, false, "LUA SPEEDUP unit=luaengine role=part", "luaFastGlobals: getGameTime(), getPlayer(), getCore() and the other singleton getters (and GameTime.getInstance()) called from Lua skip the reflective invoker. Same objects as stock.");
         r.key("uiLuaFast", FLAG, "true", CLIENT, false, "UI SPEEDUP unit=ui role=part gated", "uiLuaFast: the inventory item list skips its second drawing pass when nothing is dragged.");
