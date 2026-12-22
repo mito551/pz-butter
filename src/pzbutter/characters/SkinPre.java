@@ -32,6 +32,7 @@ public final class SkinPre {
 
     static void init() {
         guard.on = Settings.enabled && Settings.flag("skinTransformsPrecompute") && Settings.flag("animBonesParallel");
+        Features.run("SkinPalette", SkinPalette::init);   // reads guard.on
     }
 
     static String status() { return "skinTransformsPrecompute: " + players.sum() + " players, " + sets.sum() + " sets"; }

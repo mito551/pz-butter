@@ -48,7 +48,6 @@ def main(src, out, man, tsv=None):
         os.remove(p)
     keyset = set(keys)
     alt = '|'.join(re.escape(k) for k in sorted(keys, key=len, reverse=True))
-    row = re.compile(r'^(%s)[ \t]' % alt)                      # Keys.java header-table row
     reg = re.compile(r'^\s*r\.key\("(%s)"' % alt)              # Keys.java registration
     flag = re.compile(r'Settings\.(?:flag|enabled|forced)\("(?:%s)"\)' % alt)   # a removed switch reads as off
     raw = re.compile(r'Settings\.raw\("(?:%s)"\)' % alt)
@@ -69,7 +68,7 @@ def main(src, out, man, tsv=None):
                     if '// @dev-end' in line: skip = False
                     continue
                 if line.rstrip().endswith('// @dev'): continue
-                if f == 'Keys.java' and (row.match(line) or reg.match(line)): continue
+                if f == 'Keys.java' and reg.match(line): continue
                 line = re.sub(r'/\*@dev\*/.*?/\*@end\*/ ?', '', line)
                 line = only.sub('{}', line)
                 line = lone.sub('List.of()', line)
@@ -95,12 +94,8 @@ def main(src, out, man, tsv=None):
         for f in files:
             if not f.endswith('.java'): continue
             p = os.path.join(root, f)
-            in_meta = False
             for i, line in enumerate(open(p).read().split('\n'), 1):
-                if f == 'Keys.java':
-                    if 'String META = """' in line: in_meta = True
-                    elif in_meta and '""";' in line: in_meta = False
-                code = re.sub(r'#.*$' if in_meta else r'//.*$', '', line)   # a META row's `# comment` may quote a removed key
+                code = re.sub(r'//.*$', '', line)
                 if code.strip().startswith(('*', '/*')): continue
                 line = re.sub(r'new Guard\("[A-Za-z]+"', 'new Guard(', code)   # a guard named for a removed key just reads off
                 for pat, n in pats:

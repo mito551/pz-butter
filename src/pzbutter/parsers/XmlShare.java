@@ -41,18 +41,9 @@ public final class XmlShare {
         return c;
     }
 
-    private static boolean isNew(CodeElement e) {
-        return e instanceof InvokeInstruction i && i.owner().asInternalName().equals("javax/xml/bind/JAXBContext") && i.name().equalsString("newInstance")
-            && i.type().equalsString("([Ljava/lang/Class;)Ljavax/xml/bind/JAXBContext;");
-    }
-
     /** Null unless the class has exactly one JAXBContext.newInstance(Class...) call. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
-        ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || Rewrites.count(m, XmlShare::isNew) != 1) return null;
-        ClassDesc me = ClassDesc.of("pzbutter.XmlShare"), ctx = ClassDesc.of("javax.xml.bind.JAXBContext");
-        MethodTypeDesc t = MethodTypeDesc.of(ctx, ConstantDescs.CD_Class.arrayType());
-        return Rewrites.apply(m, loader, null, (cb, e) -> { if (isNew(e)) cb.invokestatic(me, "context", t); else cb.with(e); });
+        return Rewrites.swap(cls, null, "javax/xml/bind/JAXBContext.newInstance([Ljava/lang/Class;)Ljavax/xml/bind/JAXBContext;", 1, "pzbutter.XmlShare", "context").apply(bytes, loader);
     }
 
     // ---- the per-thread reader ----

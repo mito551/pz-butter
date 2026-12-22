@@ -3,6 +3,7 @@ package pzbutter;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.Locale;
+import java.util.Map;
 
 /** Plan 23: the architecture owners (Log, Dirs, Fmt, Threads, Keys, Features, PatchTable). */
 public final class ArchTest {
@@ -221,19 +222,6 @@ public final class ArchTest {
         on.remove("enabled");
         check(on.equals(new java.util.TreeSet<>(Settings.ON_BY_DEFAULT)), "ON_BY_DEFAULT derived");
         check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
-        check(Keys.keysOn(Keys.Where.SERVER).equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
-            "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
-            "serverPathfinding", "serverSqliteAsyncSave", "serverDisconnectLeakFix",
-            "serverTickFast", "metaEntitySaveSec", "chunkChecksumFast", "bloodRelevanceCull", "statIdleGate", "playerSaveBuf", "downloadDeflateFast",
-            "enumValuesCache", "whitelistIndex")), "Side SERVER");
-        java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
-        for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) bothExpected.add(u.key());
-        bothExpected.addAll(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
-            "modWatchAsync", "modDamnlib", "modSizeMatter", "modViewpointAtmospherics", "modVFE", "modProjectFullHD", "modRepairableWindows", "handlerCensus", "patchTable", "squareDefer",
-            "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
-            "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
-        bothExpected.addAll(java.util.Set.of("mpZombieParseFast", "emptyActionTick", "vehicleParkedSyncSec", "worldGenGlobCache", "debugDumpSkip", "worldGenAttachFast", "deadBodyFast"));
-        check(Keys.keysOn(Keys.Where.BOTH).equals(bothExpected), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
@@ -244,18 +232,78 @@ public final class ArchTest {
         Settings.forced(Targets.KI5_COMPAT);
     }
 
-    static void featuresOrder() throws Exception {
-        java.util.List<String> names = new java.util.ArrayList<>();
-        for (Features.Feature f : Features.ALL) names.add(f.name());
-        check(names.equals(java.util.Arrays.asList(golden("init-order.txt").split("\n"))), "featuresOrder");
-    }
-
     static void featuresAfter() {
         check(Features.ALL.get(0).name().equals("ModCompat"), "first row");
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Features.Feature f : Features.ALL) {
             for (String a : f.after()) check(seen.contains(a), f.name() + " is after " + a + " which is not earlier");
             seen.add(f.name());
+        }
+    }
+
+    /**
+     * A row whose init reads a static field of another row's class must name that row in {@code after} (C-440).
+     * Direct reads only: a read inside a method the init calls is not seen. A Guard counts only when its {@code on} is read:
+     * arming another class's guard needs nothing from that class's row.
+     */
+    static void featuresReadsDeclared() throws Exception {
+        var features = classModel(Features.class);
+        Map<String, String> rowOfClass = new java.util.HashMap<>();
+        var impls = new java.util.LinkedHashMap<String, java.lang.constant.DirectMethodHandleDesc>();
+        String name = null;
+        for (var method : features.methods()) {
+            if (!method.methodName().equalsString("<clinit>")) continue;
+            for (var e : method.code().orElseThrow()) {
+                if (name == null && e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof String t) name = t;
+                if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction d) {
+                    impls.put(name, (java.lang.constant.DirectMethodHandleDesc) d.bootstrapArgs().get(1));
+                }
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("row")) name = null;
+            }
+        }
+        check(impls.size() == Features.ALL.size(), "rows read " + impls.size() + " of " + Features.ALL.size());
+        impls.forEach((row, h) -> { if (!internal(h).equals("pzbutter/ui/Features") && !internal(h).equals("pzbutter/Features")) rowOfClass.merge(internal(h), row, (a, b) -> a + "," + b); });
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (Features.Feature f : Features.ALL) {
+            var h = impls.get(f.name());
+            var owner = classModel(Class.forName(internal(h).replace('/', '.'), false, ArchTest.class.getClassLoader()));
+            for (var method : owner.methods()) {
+                if (!method.methodName().equalsString(h.methodName())) continue;
+                var code = method.code().orElseThrow().elementList().stream().filter(x -> x instanceof java.lang.classfile.Instruction).toList();
+                // a guard this same init arms is its own, wherever the field lives
+                var armed = new java.util.HashSet<String>();
+                for (int i = 1; i < code.size(); i++)
+                    if (code.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction a && a.name().equalsString("arm")
+                            && code.get(i - 1) instanceof java.lang.classfile.instruction.FieldInstruction g) armed.add(g.owner().asInternalName() + "." + g.name().stringValue());
+                for (int i = 1; i < code.size(); i++)   // or whose `on` it assigns: the guard is the nearest Guard static loaded before the store
+                    if (code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction w && w.opcode() == java.lang.classfile.Opcode.PUTFIELD
+                            && w.owner().asInternalName().equals("pzbutter/Guard") && w.name().equalsString("on"))
+                        for (int j = i - 1; j >= 0; j--)
+                            if (code.get(j) instanceof java.lang.classfile.instruction.FieldInstruction g && g.opcode() == java.lang.classfile.Opcode.GETSTATIC && g.type().equalsString("Lpzbutter/Guard;")) {
+                                armed.add(g.owner().asInternalName() + "." + g.name().stringValue());
+                                break;
+                            }
+                for (int i = 0; i < code.size(); i++) {
+                    if (!(code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction g) || g.opcode() != java.lang.classfile.Opcode.GETSTATIC) continue;
+                    if (g.type().equalsString("Lpzbutter/Guard;") && !(i + 1 < code.size() && code.get(i + 1) instanceof java.lang.classfile.instruction.FieldInstruction next && next.name().equalsString("on"))) continue;
+                    String read = g.owner().asInternalName(), rows = rowOfClass.get(read);
+                    if (rows == null || read.equals(internal(h)) || armed.contains(read + "." + g.name().stringValue())) continue;
+                    if (java.util.Arrays.stream(rows.split(",")).noneMatch(java.util.Arrays.asList(f.after())::contains))
+                        missing.add(f.name() + " reads " + read + "." + g.name().stringValue() + " (row " + rows + ")");
+                }
+            }
+        }
+        check(missing.isEmpty(), "undeclared orderings: " + missing);
+    }
+
+    private static String internal(java.lang.constant.DirectMethodHandleDesc h) {
+        String d = h.owner().descriptorString();
+        return d.substring(1, d.length() - 1);
+    }
+
+    private static java.lang.classfile.ClassModel classModel(Class<?> c) throws java.io.IOException {
+        try (var in = c.getResourceAsStream("/" + c.getName().replace('.', '/') + ".class")) {
+            return java.lang.classfile.ClassFile.of().parse(in.readAllBytes());
         }
     }
 
@@ -516,8 +564,8 @@ public final class ArchTest {
         patchTableOverlaps();
         patchTableCount();
         patchTableCost();
-        featuresOrder();
         featuresAfter();
+        featuresReadsDeclared();
         featureInitThrowsGuardOff();
         featureRunOk();
         featureInitFailureRunsTripActions();

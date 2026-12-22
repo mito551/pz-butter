@@ -45,18 +45,9 @@ public final class ServerTickFast {
         try { int s = Settings.num("metaEntitySaveSec"); if (s > 0) META.increment(); return s > 0 ? s * 1000L : 1000L; } catch (Throwable t) { return 1000L; }
     }
 
-    private static boolean isContains(CodeElement e) {
-        return e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("contains")
-            && i.type().equalsString("(Ljava/lang/Object;)Z");
-    }
-
-    /** Null unless ServerMap has exactly two ArrayList.contains calls (both on releventNow), or when already rewritten. */
+    /** ServerMap has exactly two ArrayList.contains calls (both on releventNow). */
     static byte[] rewriteContains(byte[] bytes, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(bytes, MAP);
-        if (m == null || Rewrites.count(m, ServerTickFast::isContains) != 2) return null;
-        ClassDesc me = ClassDesc.of("pzbutter.ServerTickFast");
-        MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("java.util.ArrayList"), ConstantDescs.CD_Object);
-        return Rewrites.apply(m, loader, null, (cb, e) -> { if (isContains(e)) cb.invokestatic(me, "hasCell", t); else cb.with(e); });
+        return Rewrites.swap(MAP, null, "java/util/ArrayList.contains(Ljava/lang/Object;)Z", 2, "pzbutter.ServerTickFast", "hasCell").apply(bytes, loader);
     }
 
     private static boolean isLimit(CodeElement e) { return e instanceof ConstantInstruction.LoadConstantInstruction c && c.constantValue() instanceof Long l && l == 1000L; }

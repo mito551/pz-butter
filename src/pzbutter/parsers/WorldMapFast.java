@@ -138,10 +138,6 @@ public final class WorldMapFast {
         return e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/io/BufferedInputStream") && i.name().equalsString("<init>")
             && i.type().equalsString("(Ljava/io/InputStream;)V");
     }
-    private static boolean isOpen(CodeElement e) {
-        return e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/nio/file/Files") && i.name().equalsString("newInputStream");
-    }
-
     /** WorldMapBinary: its one new BufferedInputStream(in) becomes new Buf(in). Null unless exactly one. */
     static byte[] rewriteBinary(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, BINARY);
@@ -156,10 +152,7 @@ public final class WorldMapFast {
 
     /** The pyramid task: its one Files.newInputStream becomes {@link #open}. Null unless exactly one. */
     static byte[] rewritePyramid(byte[] bytes, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(bytes, PYRAMID);
-        if (m == null || Rewrites.count(m, WorldMapFast::isOpen) != 1) return null;
-        ClassDesc me = ClassDesc.of("pzbutter.WorldMapFast");
-        MethodTypeDesc t = MethodTypeDesc.of(ClassDesc.of("java.io.InputStream"), ClassDesc.of("java.nio.file.Path"), ClassDesc.of("java.nio.file.OpenOption").arrayType());
-        return Rewrites.apply(m, loader, null, (CodeBuilder cb, CodeElement e) -> { if (isOpen(e)) cb.invokestatic(me, "open", t); else cb.with(e); });
+        return Rewrites.swap(PYRAMID, null, "java/nio/file/Files.newInputStream(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/io/InputStream;", 1,
+            "pzbutter.WorldMapFast", "open").apply(bytes, loader);
     }
 }
