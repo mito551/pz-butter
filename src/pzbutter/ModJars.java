@@ -122,12 +122,21 @@ final class ModJars {
         }
     }
 
+    /** ZombieBuddy runs a preload mod whether or not the game's mod list has it, so an accepted one counts as active. */
+    static Set<String> withPreload(Set<String> active, List<State> states) {
+        if (active == null) return null;
+        Set<String> out = new java.util.HashSet<>(active);
+        for (State s : states) if (s.preload() && Boolean.TRUE.equals(s.decision()) && s.id() != null) out.add(s.id());
+        return out;
+    }
+
     /** Every start, before the launcher edit: the recorded jars that pass the recheck, in order. */
     static List<Path> forLauncher(Path wovenDir) {
         try {
             List<String> dropped = new ArrayList<>();
             Set<String> act = activeAtRecord != null ? activeAtRecord : ZbAccess.modSet();
             Log.say("wovenJarMods: active mods read from " + (activeAtRecord != null ? "the first frame" : "ZombieBuddy") + ": " + (act == null ? "unreadable" : act.size() + " ids"));
+            try { act = withPreload(act, zbStates()); } catch (Throwable t) { Log.say("wovenJarMods: preload mods unreadable: " + t); }
             // R-310 full list (2026-12-17): ZombieBuddy lets a jar in through trusted_authors or a preload signature without writing a
             // True to its store, and the store keeps stale False entries for the same hash, so "the store says no" dropped 26 jars that were
             // running (ViewpointAudioSync included) and the woven jar never served. An entry is recorded only for a jar ZombieBuddy accepted,

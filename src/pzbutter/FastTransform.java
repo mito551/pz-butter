@@ -122,6 +122,24 @@ public final class FastTransform implements ClassFileTransformer {
     /** One line with every rewrite's state; silent when all keys are off. A rewrite shows "waiting" until its class loads, so a scene logs it again at its end. */
     static void report(String prefix) {
         if (!status.values().stream().allMatch("off"::equals)) Log.say(prefix + status);
+        try {
+            var missed = neverOffered(registrar);
+            if (!missed.isEmpty()) Log.say(prefix + "loaded but never offered: " + missed);
+        } catch (Throwable ignored) { }
+    }
+
+    private static volatile Registrar registrar;
+
+    /** Still "waiting" although the class is loaded: it was defined where this transformer is not asked (inside another transformer's call). */
+    static java.util.List<String> neverOffered(Registrar reg) {
+        var out = new java.util.ArrayList<String>();
+        if (reg == null) return out;
+        var live = new java.util.HashSet<String>();
+        for (Class<?> c : reg.allLoadedClasses()) live.add(c.getName());
+        for (Rewrites.R r : Rewrites.ALL)
+            if ("waiting".equals(status.get(r.key())) && live.contains(r.cls().replace('/', '.')) && !applied.contains(r.key() + "|" + r.cls()))
+                out.add(r.key() + " " + r.cls());
+        return out;
     }
 
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
@@ -253,6 +271,7 @@ public final class FastTransform implements ClassFileTransformer {
             any |= on;
         }
         if (!any || reg == null) return () -> {};
+        registrar = reg;
         var woven = WovenJar.wrap(new FastTransform(), FastTransform::armsOn);
         try { reg.addTransformer(woven, true); }
         catch (Throwable t) {
@@ -289,11 +308,13 @@ public final class FastTransform implements ClassFileTransformer {
      * (a field, a synchronized flag) is lost: ZombieBuddy's retransform of IsoGridSquare at Main loads PropertyContainer, and its transform
      * during our own retransforms loads IsoGameCharacter (C-157). So define those targets here, outside any transformer, before the first
      * retransform, and only after the worker transformer has defined its classes (defining them earlier would skip its marker field).
+     * Body-only targets too: one first defined there is never offered and nothing retransforms it later (AttachmentsHandler, RoomDef,
+     * ZombieVoronoi and Coroutine stayed stock for whole sessions, R378).
      */
     static void predefine(Set<String> loaded) {
         for (Rewrites.R r : Rewrites.ALL) {
             String dotted = r.cls().replace('/', '.');
-            if (!r.enabled() || !r.addsFields() || loaded.contains(dotted)) continue;
+            if (!r.enabled() || loaded.contains(dotted)) continue;
             try { Class.forName(dotted, false, ClassLoader.getSystemClassLoader()); }
             catch (Throwable t) { Log.say("fastTransform " + r.key() + " " + r.cls() + " predefine: " + t); }
         }
