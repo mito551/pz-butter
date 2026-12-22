@@ -116,6 +116,14 @@ public final class ArchTest {
         check(n[0] == 0, "onTripNotWhenOff");
     }
 
+    /** A batch task's early stop is control flow: a hook's catch may hand it to the guard, and it must not count. */
+    static void batchBailIsNoFailure() {
+        Guard g = new Guard("t-bail");
+        g.on = true;
+        capture(() -> { for (int i = 0; i < 7; i++) g.fail(PostBatch.BAIL); });
+        check(g.on && g.failures() == 0, "batchBailIsNoFailure " + g.failures());
+    }
+
     static void onTripThrowsIsSwallowed() {
         Guard g = new Guard("t3", () -> { throw new Error("bad"); });
         g.on = true;
@@ -522,6 +530,7 @@ public final class ArchTest {
         onTripOnce();
         onTripNotWhenOff();
         onTripThrowsIsSwallowed();
+        batchBailIsNoFailure();
         rearmCountsAgain();
         guardRegistered();
         threadsMain();

@@ -39,7 +39,9 @@ public final class Guard {
         if (onTrip != null) onTrip.run();
     }
 
+    /** A batch task's stop ({@link PostBatch#BAIL}) is not a failure: a hook that catches it on a worker leaves the count alone. */
     public void fail(Throwable t) {
+        if (t instanceof PostBatch.Bail) return;
         try {
             if (failures.incrementAndGet() >= TRIP_FAILS) {
                 synchronized (this) {
