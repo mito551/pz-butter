@@ -47,7 +47,7 @@ public final class VhPatches {
         }
     }
 
-    /** C2 (held): the sleep scan window opens at advance entry ... */
+    /** C2: the sleep scan window opens at advance entry ... */
     @Patch(className = "wt.immersive.StructuralVehicles", methodName = "advance")
     @Uses({"modViewpointVehicleHandling", "devImmersiveProbe"})
     public static class SleepScanOpen {
@@ -75,7 +75,7 @@ public final class VhPatches {
         }
     }
 
-    /** C2: inside the window, the scan's getDriver read answers null for an engine-off car with no driver input. */
+    /** C2: inside the window, the scan's getDriver read answers null for a parked car (engine off or running) with no driver input. */
     @Patch(className = "wt.immersive.Access", methodName = "call")
     public static class SleepDriver {
         @Patch.OnExit

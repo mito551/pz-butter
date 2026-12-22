@@ -108,6 +108,7 @@ public final class Sched {
         schedOn = pzbutter.Settings.hordeArmed("hordeSched");
         renderOn = pzbutter.Settings.hordeArmed("hordeRender");
         animOn = pzbutter.Settings.hordeArmed("hordeAnim");
+        if (animOn) Bones.live = true;
         perfOn = pzbutter.Settings.hordeArmed("hordePerf");
         int o = 0;
         if (pzbutter.Settings.flag("hordePose")) o |= POSE;

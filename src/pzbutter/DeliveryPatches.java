@@ -225,6 +225,11 @@ public final class DeliveryPatches {
         DisplayPolicy.onAcquireEnter(DeliveryPatches::serveInputRequest);
     }
 
+    /** viewpoint.FrameBetween.play entry (render thread): it draws, so inputLatch must not wait for it. */
+    public static void onBetweenDraw() {
+        try { FramePacer.renderIdle(false); } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
+    }
+
     public static void onAcquire(Object state) {
         if (state != null) FramePacer.renderIdle(false);   // null: still waiting for a frame, so still idle
         if (state == null) { parkIdle(); return; }

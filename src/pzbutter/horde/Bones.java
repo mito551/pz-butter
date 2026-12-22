@@ -24,6 +24,12 @@ public final class Bones {
 
     public static final pzbutter.Guard guard = new pzbutter.Guard("hordeAnim");
     static final int MT = 32;
+    /**
+     * The animation module has been on in this session (Sched.gates; never cleared: bones deferred before a switch-off still have to be computed).
+     * While false no bone state of ours exists and the hooks must not touch the player: with enabled=false hordeOpen has not opened
+     * AnimationPlayer.character, and every read threw an IllegalAccessError (930 a frame in the CMP-mod stock arm, 2026-12-22).
+     */
+    static volatile boolean live;
 
     static final class St {
         AnimationPlayer p; volatile boolean pend; boolean flat, first, queued; float dt;
@@ -46,7 +52,7 @@ public final class Bones {
     public static long computed, batches, lazy, dropped, fallback, batchNs, fastN;
 
     static St get(AnimationPlayer p) {
-        if (!(p.character instanceof IsoZombie z)) return null;
+        if (!live || !(p.character instanceof IsoZombie z)) return null;
         ZState d = ZState.of(z);
         return d != null && d.a instanceof St s && s.p == p ? s : null;
     }
@@ -71,6 +77,7 @@ public final class Bones {
 
     /** instead of updateAnimation_StandardAnimation; false lets the game's own body run (after our ensure). */
     public static boolean standard(Object o, float dt) {
+        if (!live) return false;
         AnimationPlayer p = (AnimationPlayer) o;
         if (Sched.animOn && p.character instanceof IsoZombie z && p.parentPlayer == null) {
             St s = null; boolean done = false;
@@ -169,6 +176,7 @@ public final class Bones {
     /** Before any read of the bones. */
     @pzbutter.Guarded("guard")
     public static void ensure(Object o) {
+        if (!live) return;
         AnimationPlayer p = (AnimationPlayer) o;
         if (!(p.character instanceof IsoZombie z)) return;
         ZState d = ZState.of(z); if (d == null) return;
@@ -213,6 +221,7 @@ public final class Bones {
     /** The bones were reset or returned to the pool: nothing deferred is needed. */
     @pzbutter.Guarded("guard")
     public static void drop(Object o) {
+        if (!live) return;
         AnimationPlayer p = (AnimationPlayer) o;
         St s = get(p);
         if (s != null) synchronized (s) { if (s.pend) dropped++; s.pend = false; s.flat = false; s.first = false; s.dt = 0; }
@@ -220,9 +229,9 @@ public final class Bones {
 
     /** The game rewrites the matrices now. */
     @pzbutter.Guarded("guard")
-    public static void game(Object o) { ensure(o); St s = get((AnimationPlayer) o); if (s != null) s.flat = false; }
+    public static void game(Object o) { if (!live) return; ensure(o); St s = get((AnimationPlayer) o); if (s != null) s.flat = false; }
     @pzbutter.Guarded("guard")
-    public static void parent(Object o) { AnimationPlayer p = (AnimationPlayer) o; if (p.parentPlayer != null) ensure(p.parentPlayer); }
+    public static void parent(Object o) { if (!live) return; AnimationPlayer p = (AnimationPlayer) o; if (p.parentPlayer != null) ensure(p.parentPlayer); }
 
     /** Out of frame the game needs only the tracks' weights and the offset; nobody reads the offset's bone. */
     public static boolean deferredOnly(Object o) {
@@ -236,6 +245,7 @@ public final class Bones {
     public static boolean skipPose(Object o) { return Sched.animOn && !((AnimationTrack) o).isRagdoll(); }
 
     public static void trackGet(Object o, int bone, Object a, Object b, Object c) {
+        if (!live) return;   // updatePose ran in full: the pose is there
         AnimationTrack t = (AnimationTrack) o;
         if (!t.isRagdoll()) t.getKeyframeSpan(bone, t.getCurrentAnimationTime(), t.pose[bone]);
     }
