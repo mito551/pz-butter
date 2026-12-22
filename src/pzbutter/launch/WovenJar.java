@@ -502,6 +502,7 @@ public final class WovenJar {
 
     /** Main thread, once every mod's patches are in: saves the classes, or reports the served ones. */
     static void atFirstFrame(Runnable onSaved) {
+        WovenResources.observe();
         if (mode == Mode.FALLBACK) { handBackMissed(ZbAccess.instrumentation()); return; }
         if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {

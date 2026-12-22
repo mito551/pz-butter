@@ -40,23 +40,79 @@ final class WovenResources {
     }
     private static final String TARGET = "jdk/internal/loader/BuiltinClassLoader";
 
+    /** Set by install, read by observe. */
+    private static volatile Path wovenJar;
+    private static volatile List<Path> originalJars = List.of();
+
+    /** First frame, report only (C-349 step 5): a mod asking about ten woven game classes should get what the original jar would say. */
+    static void observe() {
+        Path woven = wovenJar;
+        if (woven == null) return;
+        try {
+            var out = differences(woven, originalJars, ClassLoader.getSystemClassLoader(), 10);
+            Log.say("wovenJar: observables " + (out.isEmpty() ? "match the original jars" : "differ: " + String.join("; ", out)));
+        } catch (Throwable t) {
+            Log.say("wovenJar: observables check: " + t);
+        }
+    }
+
+    /** For up to {@code limit} classes held by both the woven jar and an original: resource bytes, code source and package version. */
+    static List<String> differences(Path woven, List<Path> originals, ClassLoader loader, int limit) throws java.io.IOException {
+        var out = new ArrayList<String>();
+        try (var w = new JarFile(woven.toFile(), false)) {
+            int seen = 0;
+            for (var e : java.util.Collections.list(w.entries())) {
+                if (seen == limit) break;
+                String name = e.getName();
+                if (!name.endsWith(".class")) continue;
+                for (Path jar : originals) {
+                    try (var o = new JarFile(jar.toFile(), false)) {
+                        var oe = o.getEntry(name);
+                        if (oe == null) continue;
+                        seen++;
+                        compare(name, jar, o, oe, loader, out);
+                        break;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void compare(String name, Path jar, JarFile o, java.util.zip.ZipEntry oe, ClassLoader loader, List<String> out) {
+        String cls = name.substring(0, name.length() - ".class".length()).replace('/', '.');
+        try (var got = loader.getResourceAsStream(name); var want = o.getInputStream(oe)) {
+            if (got == null || !java.util.Arrays.equals(got.readAllBytes(), want.readAllBytes())) out.add(cls + " resource bytes");
+            Class<?> c = Class.forName(cls, false, loader);
+            var source = c.getProtectionDomain().getCodeSource();
+            if (source == null || !Path.of(source.getLocation().toURI()).equals(jar)) out.add(cls + " code source " + (source == null ? null : source.getLocation()));
+            var manifest = o.getManifest();
+            String version = manifest == null ? null : manifest.getMainAttributes().getValue(java.util.jar.Attributes.Name.IMPLEMENTATION_VERSION);
+            if (!java.util.Objects.equals(version, c.getPackage().getImplementationVersion())) out.add(cls + " package version " + c.getPackage().getImplementationVersion());
+        } catch (Throwable t) {
+            out.add(cls + " " + t);
+        }
+    }
+
     /** Premain: only when a woven jar is on the class path. Never throws; a failure leaves the class loader as it was. */
     static void install(Instrumentation inst, String classPath, String separator) {
         try {
             var originals = new ArrayList<Path>();
-            boolean woven = false;
+            Path woven = null;
             for (String entry : WovenManifest.parseClasspath(classPath, separator)) {
                 if (!entry.endsWith(".jar")) continue;
-                if (WovenManifest.isWovenName(Path.of(entry).getFileName().toString())) woven = true;
+                if (WovenManifest.isWovenName(Path.of(entry).getFileName().toString())) woven = Path.of(entry).toAbsolutePath();
                 else originals.add(Path.of(entry).toAbsolutePath());
             }
-            if (!woven || inst == null) return;
+            if (woven == null || inst == null) return;
             // a JDK class that was redefined cannot be archived: the recording launch would lose BuiltinClassLoader and write no AOT file at all
             if (JvmFlags.isAotRecording(java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())) return;
             var files = new ConcurrentHashMap<Path, JarFile>();
             Hook.fn = (name, v) -> v instanceof URL u ? redirect(name, u, originals, files) : v instanceof java.util.Enumeration<?> en ? redirectAll(name, en, originals, files) : v;
             inst.addTransformer(new Patch(), true);
             inst.retransformClasses(Class.forName(TARGET.replace('/', '.')));
+            originalJars = List.copyOf(originals);
+            wovenJar = woven;
             Log.say("wovenJar: class files read as resources come from " + originals.size() + " original jar(s), not the woven one");
         } catch (Throwable t) {
             Hook.fn = null;
