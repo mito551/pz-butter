@@ -84,6 +84,26 @@ final class ChadCoord {
         "LightingPatches.VisionMemo", new String[] {"lightmemo"},
         "LightingPatches.VisionOnce", new String[] {"lightmemo"});
 
+    /** Why each KEEP part runs beside ours (docs/findings/2026-12-10-chad-verdicts.md). UNCHECKED = no evidence yet that the two do not do the same work. */
+    static final Map<String, String> WHY = Map.ofEntries(
+        Map.entry("animfast", "shares only isLocal with isLocalFast; theirs speeds the animation step"),
+        Map.entry("animstep", "shares only isLocal with isLocalFast; theirs speeds the animation step"),
+        Map.entry("ao", "a visual feature, off by default; ours are bake budgets"),
+        Map.entry("chunkbake", "UNCHECKED: a bundle; one shared decision method, different mechanisms"),
+        Map.entry("fsr", "an upscaler, off by default; ours are bake mip levels and budgets"),
+        Map.entry("lightbudget", "UNCHECKED: theirs budgets chunk light updates, ours memoises inside one; budget rule not read"),
+        Map.entry("luaevfast", "theirs speeds event dispatch, ours choose which handlers run"),
+        Map.entry("luajava", "different methods; only the LuaCaller frame is shared"),
+        Map.entry("luaprof", "a profiler; we have no equivalent"),
+        Map.entry("microtrims", "UNCHECKED: a bundle with several ties; sub-features not matched"),
+        Map.entry("simsteps", "an empty stub in their jar"),
+        Map.entry("smallfixes", "bug fixes; no speed work to double"),
+        Map.entry("snowfast", "UNCHECKED: theirs cuts snow mod handlers, ours govern all handlers; their hook not read"),
+        Map.entry("srvbook", "a server part"),
+        Map.entry("vbo", "UNCHECKED: may map the same ring buffers as persistentVbo and vboBatchKb"),
+        Map.entry("vehiclegate", "defers vehicle work; ours budget the chunk hand-off on the same method"),
+        Map.entry("worldfast", "UNCHECKED: a bundle; sub-features not matched"));
+
     static boolean coordOn() {
         return Settings.enabled && Settings.flag("chadCoord");
     }
@@ -132,8 +152,7 @@ final class ChadCoord {
     static final Set<String> NEVER_FORCED = Set.of("scriptParserFast");
 
     static Set<String> mainForces(Predicate<Row> chadOn, Map<String, Side> override) {
-        Set<String> out = new TreeSet<>();
-        for (Row r : TABLE) if (side(r, override) != Side.KEEP && chadOn.test(r)) out.addAll(r.ourKeys());
+        Set<String> out = ModCoords.standDown(rows(override), c -> chadOn.test(row(c.part())));
         out.removeAll(NEVER_FORCED);
         return out;
     }
@@ -142,9 +161,23 @@ final class ChadCoord {
     static List<String> jsonFlags(boolean present, Predicate<String> ourKeyOn, Map<String, Side> override) {
         List<String> out = new ArrayList<>();
         if (!present) return out;
+        for (ModCoords.Row c : ModCoords.switchOff(rows(override), ourKeyOn)) {
+            String prop = row(c.part()).prop();
+            if (!prop.isEmpty()) out.add("-Dchad." + prop + "=off");
+        }
+        return out;
+    }
+
+    /** The table as ModCoords rows, the sides overridden. */
+    private static List<ModCoords.Row> rows(Map<String, Side> override) {
+        List<ModCoords.Row> out = new ArrayList<>();
         for (Row r : TABLE) {
-            if (side(r, override) != Side.PZB || r.prop().isEmpty()) continue;
-            for (String k : r.ourKeys()) if (ourKeyOn.test(k)) { out.add("-Dchad." + r.prop() + "=off"); break; }
+            ModCoords.Winner w = switch (side(r, override)) {
+                case PZB -> ModCoords.Winner.OURS;
+                case CHAD -> ModCoords.Winner.THEIRS;
+                case KEEP -> ModCoords.Winner.BOTH;
+            };
+            out.add(new ModCoords.Row(r.part(), r.ourKeys(), w, WHY.getOrDefault(r.part(), "")));
         }
         return out;
     }

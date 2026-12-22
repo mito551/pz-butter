@@ -134,9 +134,13 @@ final class LuajitCoord {
         return active() && coordOn() && !"pzb".equalsIgnoreCase(String.valueOf(Settings.raw("devLuajitSide")).trim());
     }
 
+    private static void forceYield() {
+        Settings.force(ModCoords.standDown(List.of(new ModCoords.Row("yield", YIELD, ModCoords.Winner.THEIRS, "pz-luajit runs the Lua")), r -> yields()));
+    }
+
     static void premain() {
         try {
-            if (yields()) Settings.force(YIELD);
+            forceYield();
         } catch (Throwable t) {
             Log.say("luajitCoord premain failed: " + t);
         }
@@ -158,7 +162,7 @@ final class LuajitCoord {
         try {
             if (!present()) return;   // silent: most players have no pz-luajit
             if (!coordOn()) { Log.say("luajitCoord: off"); return; }
-            if (yields()) Settings.force(YIELD);
+            forceYield();
             boolean off = "off".equals(Settings.mode("luajitMode"));
             Path props = Dirs.zomboid().toPath().resolve("pz-luajit.properties");
             String was = Files.isRegularFile(props) ? Files.readString(props, StandardCharsets.UTF_8) : "";

@@ -6,6 +6,7 @@ import java.util.function.*;
 /** LugliCoord: verdict table + wiring math, injected predicates (no real Lugli jars here). */
 final class LugliCoordTest {
     static void run() throws Exception {
+        playerSwitchedTheirsOff();
         tableCoversEveryVerdictRow();
         pzbRowWritesLugliOff();
         bootProgressOffReachesTheLauncher();
@@ -193,6 +194,17 @@ final class LugliCoordTest {
     /** R-294: the coordination checked "42.22" against GitVersion.REVISION, a git hash: it never ran. The installed game is 42.22 or 42.23. */
     static void gameVersionIsMajorMinor() {
         assert Preload.gameVersion().matches("42\\.\\d\\d") && Preload.coordVersion(Preload.gameVersion()) : Preload.gameVersion();   // 42.22 or 42.23, from Core.gameVersion, never the git hash
+    }
+
+    /** C-443: the player switched Lugli's winning part off, so ours runs; unset means theirs runs. */
+    static void playerSwitchedTheirsOff() {
+        assert LugliCoord.mainForces(Set.of("opt"), k -> true, f -> false, Map.of()).contains("windGate");
+        System.setProperty("lugli.opt.windgate", "off");
+        try {
+            assert !LugliCoord.mainForces(Set.of("opt"), k -> true, f -> false, Map.of()).contains("windGate") : "ours runs";
+        } finally {
+            System.clearProperty("lugli.opt.windgate");
+        }
     }
 
     /** R-294: modCompat=off (the default) returned before LugliCoord.main and ChadCoord.main, so neither ever ran for anyone. */

@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Lifecycle of the three yield coordinators (pz-luajit, Lugli, Chad): which keys they may switch off, their launcher-json edits, and
@@ -16,6 +18,32 @@ import java.util.function.Function;
  */
 public final class ModCoords {
     private ModCoords() {}
+
+    /** Who keeps a part both mods have: ours, theirs, both, or neither of theirs (their part is switched off whatever we do). */
+    enum Winner { OURS, THEIRS, BOTH, THEIRS_OFF }
+
+    /** One part of another mod and our keys that do the same work. */
+    record Row(String part, List<String> ourKeys, Winner winner, String why) {}
+
+    /**
+     * The one stand-down rule: our keys of every OURS or THEIRS row whose other part runs. theirsOn answers null when it cannot tell, which
+     * counts as running. OURS stands down too: two of the same part never run at once, also in the launch before theirs is switched off.
+     */
+    static Set<String> standDown(List<Row> rows, Function<Row, Boolean> theirsOn) {
+        var out = new TreeSet<String>();
+        for (Row r : rows) {
+            if (r.winner() != Winner.OURS && r.winner() != Winner.THEIRS) continue;
+            Boolean on = theirsOn.apply(r);
+            if (on == null || on) out.addAll(r.ourKeys());
+        }
+        return out;
+    }
+
+    /** The rows whose other part we switch off: ours wins with one of our keys on, and every THEIRS_OFF row. */
+    static List<Row> switchOff(List<Row> rows, Predicate<String> ourKeyOn) {
+        return rows.stream().filter(r -> r.winner() == Winner.THEIRS_OFF
+            || r.winner() == Winner.OURS && r.ourKeys().stream().anyMatch(ourKeyOn)).toList();
+    }
 
     /** Premain, once: Chad, then pz-luajit (forces the yield keys before any rewrite arms), then Lugli (writes its off values before any package application). */
     static void premainAll() {

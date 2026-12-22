@@ -139,38 +139,45 @@ final class LugliCoord {
         return out;
     }
 
-    /** PZB side: write Lugli's off value when at least one of our keys runs; OFF rows always write. */
-    static Map<String, String> premainWrites(Set<String> installed, Predicate<String> ourKeyOn, Map<String, Side> override) {
-        Map<String, String> out = new TreeMap<>();
+    /** The installed parts as ModCoords rows, keyed by Lugli's property, the sides overridden. */
+    private static List<ModCoords.Row> rows(Set<String> installed, Map<String, Side> override) {
+        List<ModCoords.Row> out = new ArrayList<>();
         for (Row r : TABLE) {
             if (!installed.contains(r.mod())) continue;
-            Side side = side(r, override);
-            if (side == Side.LUGLI || side == Side.KEEP) continue;
-            if (side == Side.PZB) {
-                boolean on = false;
-                for (String k : r.ourKeys()) if (ourKeyOn.test(k)) { on = true; break; }
-                if (!on) continue;
-            }
-            out.put(r.lugliProp(), r.offValue());
+            ModCoords.Winner w = switch (side(r, override)) {
+                case PZB -> ModCoords.Winner.OURS;
+                case LUGLI -> ModCoords.Winner.THEIRS;
+                case KEEP -> ModCoords.Winner.BOTH;
+                case OFF -> ModCoords.Winner.THEIRS_OFF;
+            };
+            out.add(new ModCoords.Row(r.lugliProp(), r.ourKeys(), w, ""));
         }
         return out;
     }
 
-    /** LUGLI rows force their keys; PZB rows whose Lugli part is still on (late switch or unreadable) yield. */
+    private static Row byProp(String prop) {
+        for (Row r : TABLE) if (r.lugliProp().equals(prop)) return r;
+        throw new IllegalArgumentException(prop);
+    }
+
+    /** PZB side: write Lugli's off value when at least one of our keys runs; OFF rows always write. */
+    static Map<String, String> premainWrites(Set<String> installed, Predicate<String> ourKeyOn, Map<String, Side> override) {
+        Map<String, String> out = new TreeMap<>();
+        for (ModCoords.Row r : ModCoords.switchOff(rows(installed, override), ourKeyOn)) out.put(r.part(), byProp(r.part()).offValue());
+        return out;
+    }
+
+    /**
+     * LUGLI rows force their keys unless the player set that part's switch property to off (read the same at premain and main; we never write it
+     * for those rows); PZB rows whose Lugli part is still on (late switch or unreadable) yield.
+     */
     static Set<String> mainForces(Set<String> installed, Predicate<String> ourKeyOn,
             Function<String, Boolean> lugliPartOn, Map<String, Side> override) {
-        Set<String> out = new TreeSet<>();
-        for (Row r : TABLE) {
-            if (!installed.contains(r.mod())) continue;
-            Side side = side(r, override);
-            if (side == Side.LUGLI) {
-                out.addAll(r.ourKeys());
-            } else if (side == Side.PZB) {
-                Boolean on = lugliPartOn.apply(r.lugliField());
-                if (on == null || on.booleanValue()) out.addAll(r.ourKeys());
-            }
-        }
-        return out;
+        return ModCoords.standDown(rows(installed, override), c -> {
+            Row r = byProp(c.part());
+            if (c.winner() == ModCoords.Winner.THEIRS) return !r.offValue().equalsIgnoreCase(System.getProperty(r.lugliProp()));
+            return lugliPartOn.apply(r.lugliField());
+        });
     }
 
     /** override by cluster id (P, W, windgate, paeth, parse) or part name (progress), else the table's winner */

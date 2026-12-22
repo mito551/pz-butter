@@ -535,6 +535,8 @@ public final class ArchTest {
         }
         for (var e : sides.entrySet())
             assert !(e.getValue().contains(ChadCoord.Side.CHAD) && e.getValue().contains(ChadCoord.Side.PZB)) : "key " + e.getKey() + " is forced off by a CHAD row and needed by a PZB row";
+        for (ChadCoord.Row r : ChadCoord.TABLE)
+            assert r.winner() != ChadCoord.Side.KEEP || !ChadCoord.WHY.getOrDefault(r.part(), "").isBlank() : "both run without a reason: " + r.part();
         for (var e : ChadCoord.HOLDER_PARTS.entrySet())
             for (String p : e.getValue()) assert parts.contains(p) : "HOLDER_PARTS " + e.getKey() + ": unknown part " + p;
         assert LugliCoord.TABLE.size() == 27 : "LugliCoord rows " + LugliCoord.TABLE.size();
