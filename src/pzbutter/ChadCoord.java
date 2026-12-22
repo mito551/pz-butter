@@ -41,7 +41,7 @@ final class ChadCoord {
         new Row("gridspread", "gridspread", "chad-gridspread.off", List.of("chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"), Side.CHAD, "S3", false),
         new Row("hordebatch", "hordebatch", "chad-hordebatch.off", List.of(), Side.CHAD, "", true),
         new Row("hottrim", "hottrim", "chad-hottrim.off", List.of("soundTickHz"), Side.CHAD, "S6", false),
-        new Row("impostor", "impostor", "chad-impostor.off", List.of("numberZombiesBlended", "playerLosFast", "playerLosParallel", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),
+        new Row("impostor", "impostor", "chad-impostor.off", List.of(), Side.KEEP, "S6", false),
         new Row("itemlookup", "itemlookup", "chad-itemlookup.off", List.of("findItemKept", "findItemOnce"), Side.CHAD, "B", false),
         new Row("joinfast2", "joinfast2", "chad-joinfast2.off", List.of("scriptParserFast"), Side.PZB, "", false),
         new Row("joinfast3", "joinfast3", "chad-joinfast3.off", List.of(), Side.CHAD, "", false),
@@ -57,6 +57,7 @@ final class ChadCoord {
         new Row("microtrims", "microtrims", "chad-microtrims.off", List.of("emitterIdleSkip", "entityUpdateParallel", "indexedHotLoops", "isLocalFast", "propIdCache", "soundTickHz", "statsNoBox"), Side.KEEP, "S6", false),
         new Row("pacing", "pacing", "chad-pacing.off", List.of("frameStartGate", "limiterSleep", "lowerCpuMode", "presentPacing", "reflexSleep", "slackWork"), Side.CHAD, "S3", false),
         new Row("perfreport", "perfreport", "chad-perfreport.off", List.of(), Side.PZB, "", false),   // C-284: Chad's freeze-report ThreadDump safepoints add 261-4842 ms to freezes
+        new Row("playerlos", "playerlos", "chad-playerlos.off", List.of("playerLosFast", "playerLosParallel"), Side.CHAD, "S6", false),
         new Row("rainfast", "rainfast", "chad-rainfast.off", List.of("rainSplashesFast"), Side.PZB, "", false),
         new Row("resetparse", "resetparse", "chad-resetparse.off", List.of(), Side.CHAD, "B", false),
         new Row("schedpar", "schedpar", "chad-schedpar.off", List.of("indexedHotLoops", "schedulerClassifyParallel", "zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),
@@ -74,8 +75,8 @@ final class ChadCoord {
         new Row("worldfast", "worldfast", "chad-worldfast.off", List.of("bakeScheduler", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "chunkZExtentsFast", "cutawayInvalidateChanged", "cutawayRadius", "cutawayVisitPrefilter", "gridStackInterval", "handoffBorderBits", "occlusionGrantedOnly", "occlusionSkipLightingOnly", "roofHideDebounceFrames", "roofHideSpatial", "streamTiming", "wake"), Side.KEEP, "S3", false),
         new Row("worldsound", "worldsound", "chad-worldsound.off", List.of("hearingHoist", "soundTickHz", "soundZoneCache", "worldSoundCleanupFast", "worldSoundFast"), Side.CHAD, "S6", false),
         new Row("zanim", "zanim", "chad-zanim.off", List.of("animBonesParallel", "entityUpdatePipeline", "zombieStatsFold"), Side.CHAD, "S6", false),
-        new Row("zcullsort", "zcullsort", "chad-zcullsort.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
-        new Row("zmodelbudget", "zmodelbudget", "chad-zmodelbudget.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
+        new Row("zcullsort", "zcullsort", "chad-zcullsort.off", List.of("zombieCullSortFast"), Side.CHAD, "S6", false),
+        new Row("zmodelbudget", "zmodelbudget", "chad-zmodelbudget.off", List.of(), Side.KEEP, "S6", false),
         new Row("zombiegate", "zgate", "chad-zgate.off", List.of("luaZombieLod"), Side.CHAD, "S6", false));
 
     /** Our holders (Outer.Inner) that serve only the Chad parts named: dropped when every one of those parts is Chad's and on (E5: they would make Chad stand aside). */
@@ -84,25 +85,27 @@ final class ChadCoord {
         "LightingPatches.VisionMemo", new String[] {"lightmemo"},
         "LightingPatches.VisionOnce", new String[] {"lightmemo"});
 
-    /** Why each KEEP part runs beside ours (docs/findings/2026-12-10-chad-verdicts.md). UNCHECKED = no evidence yet that the two do not do the same work. */
+    /** Why each KEEP part runs beside ours (docs/findings/2026-12-10-chad-verdicts.md). */
     static final Map<String, String> WHY = Map.ofEntries(
         Map.entry("animfast", "shares only isLocal with isLocalFast; theirs speeds the animation step"),
         Map.entry("animstep", "shares only isLocal with isLocalFast; theirs speeds the animation step"),
         Map.entry("ao", "a visual feature, off by default; ours are bake budgets"),
-        Map.entry("chunkbake", "UNCHECKED: a bundle; one shared decision method, different mechanisms"),
+        Map.entry("chunkbake", "a bundle; sched overlaps bakeScheduler and translucent overlaps translucentTilesInChunkTexture; no measured pick"),
         Map.entry("fsr", "an upscaler, off by default; ours are bake mip levels and budgets"),
-        Map.entry("lightbudget", "UNCHECKED: theirs budgets chunk light updates, ours memoises inside one; budget rule not read"),
+        Map.entry("lightbudget", "theirs postpones a chunk's light update, ours makes one update cheaper"),
         Map.entry("luaevfast", "theirs speeds event dispatch, ours choose which handlers run"),
         Map.entry("luajava", "different methods; only the LuaCaller frame is shared"),
+        Map.entry("impostor", "compiled off in their build, so it does no work"),
+        Map.entry("zmodelbudget", "compiled off in their build, so it does no work"),
         Map.entry("luaprof", "a profiler; we have no equivalent"),
-        Map.entry("microtrims", "UNCHECKED: a bundle with several ties; sub-features not matched"),
-        Map.entry("simsteps", "an empty stub in their jar"),
+        Map.entry("microtrims", "a bundle that overlaps isLocalFast, statsNoBox, emitterIdleSkip and propIdCache, all off by default on our side"),
+        Map.entry("simsteps", "replaces farlod's step rule with a one-step rule, adds no work of its own"),
         Map.entry("smallfixes", "bug fixes; no speed work to double"),
-        Map.entry("snowfast", "UNCHECKED: theirs cuts snow mod handlers, ours govern all handlers; their hook not read"),
+        Map.entry("snowfast", "theirs replaces three Immersive Snow functions, ours decide how often handlers run"),
         Map.entry("srvbook", "a server part"),
-        Map.entry("vbo", "UNCHECKED: may map the same ring buffers as persistentVbo and vboBatchKb"),
+        Map.entry("vbo", "their batch and vboBatchKb set the same buffer size (theirs 1024 KB, ours stock); no measured pick"),
         Map.entry("vehiclegate", "defers vehicle work; ours budget the chunk hand-off on the same method"),
-        Map.entry("worldfast", "UNCHECKED: a bundle; sub-features not matched"));
+        Map.entry("worldfast", "a bundle that overlaps ours in several items (hand-off, chunk levels, wake, and off-by-default cutaway keys); not traced to call sites, no measured pick"));
 
     static boolean coordOn() {
         return Settings.enabled && Settings.flag("chadCoord");
