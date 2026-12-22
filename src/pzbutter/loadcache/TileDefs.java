@@ -228,7 +228,7 @@ public final class TileDefs {
      */
     static byte[] tileWorld(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)) return pzbutter.Miss.because("TileDefs.tileWorld: !m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)");
         ClassDesc td = ClassDesc.of("pzbutter.TileDefs"), world = ClassDesc.of("zombie.iso.IsoWorld"), mgr = ClassDesc.of("zombie.iso.sprite.IsoSpriteManager"), core = ClassDesc.of("zombie.core.Core");
         int[] seen = {0, 0, 0, 0};
         java.lang.classfile.CodeTransform init = new java.lang.classfile.CodeTransform() {
@@ -275,14 +275,14 @@ public final class TileDefs {
             byte[] out = FastTransform.classFile(loader).transformClass(m, body);
             return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 && seen[3] == 1 ? out : null;
         } catch (RuntimeException ex) {
-            return null;
+            return pzbutter.Miss.because("TileDefs.tileWorld: catch (RuntimeException ex)");
         }
     }
 
     /** E5 (2/4), IsoSpriteManager.AddSprite(String, int): the LoadSingleTexture call becomes TileDefs.loadTexture(sprite, name, this). */
     static byte[] tileSprites(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(SPRITEMGR)) return null;
+        if (!m.thisClass().asInternalName().equals(SPRITEMGR)) return pzbutter.Miss.because("TileDefs.tileSprites: !m.thisClass().asInternalName().equals(SPRITEMGR)");
         ClassDesc td = ClassDesc.of("pzbutter.TileDefs"), sprite = ClassDesc.of("zombie.iso.sprite.IsoSprite"), mgr = ClassDesc.of("zombie.iso.sprite.IsoSpriteManager"),
             tex = ClassDesc.of("zombie.core.textures.Texture");
         int[] seen = {0};
@@ -302,7 +302,7 @@ public final class TileDefs {
     /** E5 (3/4), MainScreenState.update starts with TileDefs.bindSome. */
     static byte[] tileMenu(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.MAINSCREEN)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.MAINSCREEN)) return pzbutter.Miss.because("TileDefs.tileMenu: !m.thisClass().asInternalName().equals(Rewrites.MAINSCREEN)");
         ClassDesc td = ClassDesc.of("pzbutter.TileDefs");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -317,7 +317,7 @@ public final class TileDefs {
     /** E5 (4/4), GameWindow.enter starts with TileDefs.start. */
     static byte[] tileStart(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("TileDefs.tileStart: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc td = ClassDesc.of("pzbutter.TileDefs");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

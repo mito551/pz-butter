@@ -139,7 +139,7 @@ public final class TilePacks {
     /** E4 earlyTilePacks (1/4): GameWindow.initShared registers the packs and starts the depth maps after SpriteModelManager.init (and after earlyModels, when on). */
     static byte[] earlyPacks(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("TilePacks.earlyPacks: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.TilePacks");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -158,7 +158,7 @@ public final class TilePacks {
     /** E4 (2/4): enter()'s eight LoadTexturePack calls become loadPackOnce, its three depth-manager inits become the guarded ones, and logic() runs the deferred finishes after its pump. */
     static byte[] packsOnce(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("TilePacks.packsOnce: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.TilePacks"), str = ConstantDescs.CD_String;
         int[] seen = {0, 0, 0};
         java.lang.classfile.CodeTransform enter = new java.lang.classfile.CodeTransform() {
@@ -201,7 +201,7 @@ public final class TilePacks {
     /** E4 (3/4): finishedLoadTask waits for the next pump while IsoWorld.init refills the sprite maps. */
     static byte[] finishDefer(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TDM)) return null;
+        if (!m.thisClass().asInternalName().equals(TDM)) return pzbutter.Miss.because("TilePacks.finishDefer: !m.thisClass().asInternalName().equals(TDM)");
         ClassDesc bf = ClassDesc.of("pzbutter.TilePacks");
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
@@ -216,7 +216,7 @@ public final class TilePacks {
     /** E4 (4/4): IsoWorld.init opens the window before the first sprite-manager dispose and closes it after registerFakeJumboTree. */
     static byte[] spriteWindow(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)) return pzbutter.Miss.because("TilePacks.spriteWindow: !m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)");
         ClassDesc bf = ClassDesc.of("pzbutter.TilePacks");
         int[] seen = {0, 0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -243,7 +243,7 @@ public final class TilePacks {
     /** E6 parallelDepthMaps: LoadTask.call is TilePacks.depthTask(textures, file name) and null. */
     static byte[] depthTask(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LOADTASK)) return null;
+        if (!m.thisClass().asInternalName().equals(LOADTASK)) return pzbutter.Miss.because("TilePacks.depthTask: !m.thisClass().asInternalName().equals(LOADTASK)");
         ClassDesc bf = ClassDesc.of("pzbutter.TilePacks"), self = ClassDesc.of("zombie.tileDepth.TileDepthTextures$LoadTask"), texs = ClassDesc.of("zombie.tileDepth.TileDepthTextures"),
             path = ClassDesc.of("java.nio.file.Path"), file = ClassDesc.of("java.io.File");
         return FastTransform.replaceBody(m, loader, "call", "()Ljava/lang/Object;", cb -> cb

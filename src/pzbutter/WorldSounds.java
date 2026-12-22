@@ -75,7 +75,7 @@ public final class WorldSounds {
     /** Null unless addSound adds to a chunk's sound list in exactly one place. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         var m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
+        if (!m.thisClass().asInternalName().equals(OWNER)) return pzbutter.Miss.because("WorldSounds.rewrite: !m.thisClass().asInternalName().equals(OWNER)");
         int sites = 0;
         for (var x : m.methods()) {
             if (!x.methodName().equalsString("addSound") || x.code().isEmpty()) continue;
@@ -85,7 +85,7 @@ public final class WorldSounds {
                 else if (chunkList && isListAdd(e)) { sites++; chunkList = false; }
             }
         }
-        if (sites != 1) return null;
+        if (sites != 1) return pzbutter.Miss.because("WorldSounds.rewrite: sites != 1");
         return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("addSound"),
             java.lang.classfile.CodeTransform.ofStateful(() -> new java.lang.classfile.CodeTransform() {

@@ -253,10 +253,10 @@ public final class FileQueueFast {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(FS_IMPL)) return null;
+        if (!m.thisClass().asInternalName().equals(FS_IMPL)) return pzbutter.Miss.because("FileQueueFast.rewrite: !m.thisClass().asInternalName().equals(FS_IMPL)");
         if (Rewrites.method(m, "updateAsyncTransactions", "()V") == null
                 || Rewrites.method(m, "cancelAsync", "(I)V") == null
-                || Rewrites.method(m, "hasWork", "()Z") == null) return null;
+                || Rewrites.method(m, "hasWork", "()Z") == null) return pzbutter.Miss.because("FileQueueFast.rewrite: || Rewrites.method(m, \"hasWork\", \"()Z\") == null)");
         ClassDesc fqf = ClassDesc.of("pzbutter.FileQueueFast");
         CodeTransform updT = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {

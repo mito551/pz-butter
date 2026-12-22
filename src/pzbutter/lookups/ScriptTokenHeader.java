@@ -63,7 +63,7 @@ public final class ScriptTokenHeader {
     /** Null when the class has no split("[{}]") call (changed game, or already rewritten). */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || pairs(m) == 0) return null;
+        if (m == null || pairs(m) == 0) return pzbutter.Miss.because("ScriptTokenHeader.rewrite: m == null || pairs(m) == 0");
         ClassDesc me = ClassDesc.of("pzbutter.ScriptTokenHeader");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_String.arrayType(), ConstantDescs.CD_String);
         return Rewrites.apply(m, loader, null, new CodeTransform() {

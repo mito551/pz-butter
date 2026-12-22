@@ -44,7 +44,7 @@ public final class MatchesCache {
     /** Null when the class has no String.matches call (changed game, or already rewritten). */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || Rewrites.count(m, MatchesCache::isMatches) == 0) return null;
+        if (m == null || Rewrites.count(m, MatchesCache::isMatches) == 0) return pzbutter.Miss.because("MatchesCache.rewrite: m == null || Rewrites.count(m, MatchesCache::isMatches) == 0");
         ClassDesc me = ClassDesc.of("pzbutter.MatchesCache");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_String, ConstantDescs.CD_String);
         return Rewrites.apply(m, loader, null, (cb, e) -> { if (isMatches(e)) cb.invokestatic(me, "matches", t); else cb.with(e); });

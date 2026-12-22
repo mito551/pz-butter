@@ -141,7 +141,7 @@ public final class WorldMapFast {
     /** WorldMapBinary: its one new BufferedInputStream(in) becomes new Buf(in). Null unless exactly one. */
     static byte[] rewriteBinary(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, BINARY);
-        if (m == null || Rewrites.count(m, WorldMapFast::isBufNew) != 1 || Rewrites.count(m, WorldMapFast::isBufInit) != 1) return null;
+        if (m == null || Rewrites.count(m, WorldMapFast::isBufNew) != 1 || Rewrites.count(m, WorldMapFast::isBufInit) != 1) return pzbutter.Miss.because("WorldMapFast.rewriteBinary: m == null || Rewrites.count(m, WorldMapFast::isBufNew) != 1 || Rewrites.count(m, WorldMapF");
         ClassDesc buf = ClassDesc.of("pzbutter.WorldMapFast$Buf");
         return Rewrites.apply(m, loader, null, (cb, e) -> {
             if (isBufNew(e)) cb.new_(buf);

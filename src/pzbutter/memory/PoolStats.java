@@ -34,8 +34,8 @@ public final class PoolStats {
     /** Null unless both counting methods are there. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
-        if (m.methods().stream().filter(x -> counting(x.methodName().stringValue()) && x.code().isPresent()).count() != 2) return null;
+        if (!m.thisClass().asInternalName().equals(OWNER)) return pzbutter.Miss.because("PoolStats.rewrite: !m.thisClass().asInternalName().equals(OWNER)");
+        if (m.methods().stream().filter(x -> counting(x.methodName().stringValue()) && x.code().isPresent()).count() != 2) return pzbutter.Miss.because("PoolStats.rewrite: m.methods().stream().filter(x -> counting(x.methodName().stringValue()) && x.code().isPres");
         guard.arm();   // the rewrite runs only when the key is on
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(
             x -> counting(x.methodName().stringValue()),

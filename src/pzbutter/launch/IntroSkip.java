@@ -79,7 +79,7 @@ public final class IntroSkip {
     /** E17 noIntroWait: in render, the "newGame" read of the prompt gate (after "done" and "playerCreated") goes through IntroSkip.introGate. */
     static byte[] introWait(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        if (!m.thisClass().asInternalName().equals(GLS)) return pzbutter.Miss.because("IntroSkip.introWait: !m.thisClass().asInternalName().equals(GLS)");
         ClassDesc bf = ClassDesc.of("pzbutter.IntroSkip");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -104,7 +104,7 @@ public final class IntroSkip {
     /** E18 noClickToStart: update's "showedClickToSkip" wait is preceded by the early continue (prompt flag set, force flag cleared, Continue). */
     static byte[] noClick(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        if (!m.thisClass().asInternalName().equals(GLS)) return pzbutter.Miss.because("IntroSkip.noClick: !m.thisClass().asInternalName().equals(GLS)");
         ClassDesc bf = ClassDesc.of("pzbutter.IntroSkip"), self = ClassDesc.of("zombie.gameStates.GameLoadingState"), core = ClassDesc.of("zombie.core.Core"),
             action = ClassDesc.of("zombie.gameStates.GameStateMachine$StateAction");
         int[] seen = {0};

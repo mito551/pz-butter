@@ -22,7 +22,7 @@ public final class SqliteWal {
     /** Null unless the class has exactly one pragma text to swap. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || Rewrites.count(m, SqliteWal::isStock) != 1) return null;
+        if (m == null || Rewrites.count(m, SqliteWal::isStock) != 1) return pzbutter.Miss.because("SqliteWal.rewrite: m == null || Rewrites.count(m, SqliteWal::isStock) != 1");
         return Rewrites.apply(m, loader, null, (cb, e) -> { if (isStock(e)) cb.ldc(WAL); else cb.with(e); });
     }
 }

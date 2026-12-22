@@ -155,17 +155,17 @@ public final class VehicleNear {
     /** Null unless isVehicleBetween has exactly one {@code getVehicles().iterator()}. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         var m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZombieRewrites.ZOMBIE)) return null;
+        if (!m.thisClass().asInternalName().equals(ZombieRewrites.ZOMBIE)) return pzbutter.Miss.because("VehicleNear.rewrite: !m.thisClass().asInternalName().equals(ZombieRewrites.ZOMBIE)");
         var method = Rewrites.method(m, "isVehicleBetween", "(FFF)Z");
-        if (method == null || method.code().isEmpty()) return null;
+        if (method == null || method.code().isEmpty()) return pzbutter.Miss.because("VehicleNear.rewrite: method == null || method.code().isEmpty()");
         var real = method.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
         int calls = 0;
         for (int i = 0; i + 1 < real.size(); i++)
             if (is(real.get(i), "zombie/iso/IsoCell", "getVehicles")) {
-                if (!is(real.get(i + 1), "java/util/Set", "iterator")) return null;
+                if (!is(real.get(i + 1), "java/util/Set", "iterator")) return pzbutter.Miss.because("VehicleNear.rewrite: !is(real.get(i + 1), \"java/util/Set\", \"iterator\")");
                 calls++;
             }
-        if (calls != 1) return null;
+        if (calls != 1) return pzbutter.Miss.because("VehicleNear.rewrite: calls != 1");
         ClassDesc zom = ClassDesc.of("zombie.characters.IsoZombie"), flt = ConstantDescs.CD_float;
         CodeTransform ct = CodeTransform.ofStateful(() -> new CodeTransform() {
             boolean dropIterator;

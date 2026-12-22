@@ -40,7 +40,7 @@ public final class EarlyZ {
     /** The rewrite: ShaderUnit.compile hands loadShaderFile's text to {@link #source} before using it. */
     static byte[] compileHook(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(UNIT)) return null;
+        if (!m.thisClass().asInternalName().equals(UNIT)) return pzbutter.Miss.because("EarlyZ.compileHook: !m.thisClass().asInternalName().equals(UNIT)");
         String desc = "(Ljava/lang/String;Ljava/util/ArrayList;)Ljava/lang/String;";
         int[] hits = {0};
         CodeTransform ct = (cb, e) -> {

@@ -89,7 +89,7 @@ public final class EdgeBits {
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         String name = m.thisClass().asInternalName();
-        if (!CLASSES.contains(name)) return null;
+        if (!CLASSES.contains(name)) return pzbutter.Miss.because("EdgeBits.rewrite: !CLASSES.contains(name)");
         int writes = 0;
         boolean props = false;
         for (var mm : m.methods()) {
@@ -97,10 +97,10 @@ public final class EdgeBits {
             if (mm.methodName().equalsString("RecalcProperties") && mm.methodType().equalsString("()V")) props = true;
             for (var e : mm.code().get()) {
                 if (watched(e)) writes++;
-                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/EdgeBits")) return null;
+                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/EdgeBits")) return pzbutter.Miss.because("EdgeBits.rewrite: e instanceof InvokeInstruction i && i.owner().asInternalName().equals(\"pzbutter/EdgeBits\")");
             }
         }
-        if (writes == 0 || name.equals(SQUARE) && !props) return null;
+        if (writes == 0 || name.equals(SQUARE) && !props) return pzbutter.Miss.because("EdgeBits.rewrite: writes == 0 || name.equals(SQUARE) && !props");
         ClassDesc self = ClassDesc.of("pzbutter.EdgeBits");
         MethodTypeDesc none = MethodTypeDesc.of(ConstantDescs.CD_void);
         ClassTransform all = (cb, el) -> {

@@ -96,7 +96,7 @@ public final class AnimalLos {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ANIMAL)) return null;
+        if (!m.thisClass().asInternalName().equals(ANIMAL)) return pzbutter.Miss.because("AnimalLos.rewrite: !m.thisClass().asInternalName().equals(ANIMAL)");
         ClassDesc self = ClassDesc.of("pzbutter.AnimalLos"), beh = ClassDesc.of("zombie.characters.animals.behavior.BaseAnimalBehavior"),
             moving = ClassDesc.of("zombie.iso.IsoMovingObject"), animalDesc = ClassDesc.ofInternalName(ANIMAL);
         MethodTypeDesc call = MethodTypeDesc.of(ConstantDescs.CD_void, beh, moving, ConstantDescs.CD_boolean, ConstantDescs.CD_float),
@@ -116,7 +116,7 @@ public final class AnimalLos {
         };
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V"), ct));
-        if (seen[0] != 1 || seen[1] != 2 || seen[2] != 1) return null;
+        if (seen[0] != 1 || seen[1] != 2 || seen[2] != 1) return pzbutter.Miss.because("AnimalLos.rewrite: seen[0] != 1 || seen[1] != 2 || seen[2] != 1");
         guard.arm();   // the rewrite runs only when the key is on
         return out;
     }

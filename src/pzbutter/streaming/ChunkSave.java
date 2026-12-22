@@ -66,7 +66,7 @@ public final class ChunkSave {
     /** chunkSaveBulkWrite: writeBufferToDisk is {@code if (Core.getInstance().isNoSave()) return; ChunkSave.write(path, pooled.slice());}. */
     static byte[] chunkSave(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNKSAVE)) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNKSAVE)) return pzbutter.Miss.because("ChunkSave.chunkSave: !m.thisClass().asInternalName().equals(CHUNKSAVE)");
         ClassDesc core = ClassDesc.of("zombie.core.Core"), pooled = ClassDesc.of("zombie.util.ByteBufferPooledObject"),
             buf = ClassDesc.of("java.nio.ByteBuffer"), self = ClassDesc.of("pzbutter.ChunkSave");
         return FastTransform.replaceBody(m, loader, "writeBufferToDisk", "(Ljava/lang/String;Lzombie/util/ByteBufferPooledObject;)V", cb -> {

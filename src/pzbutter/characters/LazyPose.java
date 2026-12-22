@@ -46,16 +46,16 @@ public final class LazyPose {
     /** Null unless the class has the known shape: the 60-bone loop, get, resetInternal and three clip writes. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TRACK)) return null;
+        if (!m.thisClass().asInternalName().equals(TRACK)) return pzbutter.Miss.because("LazyPose.rewrite: !m.thisClass().asInternalName().equals(TRACK)");
         int found = 0, clipWrites = 0;
         for (MethodModel x : m.methods()) {
             String n = x.methodName().stringValue(), d = x.methodType().stringValue();
             if (n.equals("updatePoseInternal") && d.equals("()V") || n.equals("resetInternal")
                 || n.equals("get") && d.startsWith("(ILorg/lwjgl/util/vector/Vector3f;")) found++;
-            if (n.startsWith("pzb$")) return null;
+            if (n.startsWith("pzb$")) return pzbutter.Miss.because("LazyPose.rewrite: n.startsWith(\"pzb$\")");
             if (x.code().isPresent()) for (CodeElement e : x.code().get()) if (isClipWrite(e)) clipWrites++;
         }
-        if (found != 3 || clipWrites != 3) return null;
+        if (found != 3 || clipWrites != 3) return pzbutter.Miss.because("LazyPose.rewrite: found != 3 || clipWrites != 3");
         ClassTransform bodies = (ClassBuilder out, ClassElement el) -> {
             if (!(el instanceof MethodModel x) || x.code().isEmpty()) { out.with(el); return; }
             String n = x.methodName().stringValue(), d = x.methodType().stringValue();

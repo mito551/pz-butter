@@ -49,9 +49,9 @@ public final class LightCheckFast {
     /** Null unless checkLights has exactly one Stack.contains call and is not rewritten yet. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null || Rewrites.count(m, LightCheckFast::contains) != 1) return null;
+        if (m == null || Rewrites.count(m, LightCheckFast::contains) != 1) return pzbutter.Miss.because("LightCheckFast.rewrite: m == null || Rewrites.count(m, LightCheckFast::contains) != 1");
         var ck = Rewrites.method(m, "checkLights", "()V");   // the one call must be in checkLights, which the transform below touches
-        if (ck == null || ck.code().isEmpty() || ck.code().get().elementList().stream().noneMatch(LightCheckFast::contains)) return null;
+        if (ck == null || ck.code().isEmpty() || ck.code().get().elementList().stream().noneMatch(LightCheckFast::contains)) return pzbutter.Miss.because("LightCheckFast.rewrite: ck == null || ck.code().isEmpty() || ck.code().get().elementList().stream().noneMatch(Ligh");
         ClassDesc me = ClassDesc.of("pzbutter.LightCheckFast");
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString("checkLights"), new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) { cb.invokestatic(me, "reset", MethodTypeDesc.of(ConstantDescs.CD_void)); }

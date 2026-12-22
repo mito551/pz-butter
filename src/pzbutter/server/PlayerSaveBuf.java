@@ -57,21 +57,21 @@ public final class PlayerSaveBuf {
     /** Null unless the constructor holds the 32768 initializer and exactly one ByteBuffer.position(), or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("PlayerSaveBuf.rewrite: m == null");
         int pos = 0, firstAt = -1, found = 0;
         String desc = null;
         for (var mm : m.methods()) {
             if (mm.code().isEmpty()) continue;
             int index = 0, p = 0, at = -1;
             for (var e : mm.code().get().elementList()) {
-                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/PlayerSaveBuf")) return null;
+                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/PlayerSaveBuf")) return pzbutter.Miss.because("PlayerSaveBuf.rewrite: e instanceof InvokeInstruction i && i.owner().asInternalName().equals(\"pzbutter/PlayerSave");
                 if (is32k(e) && at < 0) at = index;   // the first 32768 is the initializer (the += growth comes later)
                 if (isPos(e)) p++;
                 index++;
             }
             if (mm.methodName().equalsString("<init>") && at >= 0 && p == 1) { found++; firstAt = at; pos = p; desc = mm.methodType().stringValue(); }
         }
-        if (found != 1 || pos != 1) return null;
+        if (found != 1 || pos != 1) return pzbutter.Miss.because("PlayerSaveBuf.rewrite: found != 1 || pos != 1");
         final String want = desc;
         final int target = firstAt;
         ClassDesc me = ClassDesc.of("pzbutter.PlayerSaveBuf");

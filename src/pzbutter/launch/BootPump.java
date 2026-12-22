@@ -118,7 +118,7 @@ public final class BootPump {
      */
     static byte[] bootPump(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("BootPump.bootPump: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.BootPump");
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void), vz = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_boolean);
         int[] seen = {0, 0, 0};
@@ -158,7 +158,7 @@ public final class BootPump {
     /** E1 bootPump, Plan 33 I4 beat: FileSystemImpl's one ExecutorService.submit(Runnable) goes through BootPump.submit. */
     static byte[] pumpSubmit(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/fileSystem/FileSystemImpl")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/fileSystem/FileSystemImpl")) return pzbutter.Miss.because("BootPump.pumpSubmit: !m.thisClass().asInternalName().equals(\"zombie/fileSystem/FileSystemImpl\")");
         ClassDesc bf = ClassDesc.of("pzbutter.BootPump"), service = ClassDesc.of("java.util.concurrent.ExecutorService"),
             future = ClassDesc.of("java.util.concurrent.Future"), runnable = ClassDesc.of("java.lang.Runnable");
         int[] seen = {0};

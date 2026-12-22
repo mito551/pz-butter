@@ -179,7 +179,7 @@ public final class PhysicsStep {
     /** Swaps updatePhysic's step constants for dt() and passes the frame delta through advance(); null on any other shape. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/core/physics/WorldSimulation")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/core/physics/WorldSimulation")) return pzbutter.Miss.because("PhysicsStep.rewrite: !m.thisClass().asInternalName().equals(\"zombie/core/physics/WorldSimulation\")");
         int steps = 0, millis = 0, deltas = 0;
         for (MethodModel x : m.methods()) {
             CodeModel code = x.code().orElse(null);
@@ -190,7 +190,7 @@ public final class PhysicsStep {
                 if (isDelta(e)) deltas++;
             }
         }
-        if (steps != 6 || millis != 1 || deltas != 1) return null;
+        if (steps != 6 || millis != 1 || deltas != 1) return pzbutter.Miss.because("PhysicsStep.rewrite: steps != 6 || millis != 1 || deltas != 1");
         ClassDesc self = ClassDesc.of("zombie.core.physics.WorldSimulation");
         ClassDesc me = ClassDesc.of("pzbutter.PhysicsStep");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(

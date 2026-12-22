@@ -93,9 +93,9 @@ public final class LoadScreen {
      */
     static byte[] blackFrame(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(IntroSkip.GLS)) return null;
+        if (!m.thisClass().asInternalName().equals(IntroSkip.GLS)) return pzbutter.Miss.because("LoadScreen.blackFrame: !m.thisClass().asInternalName().equals(IntroSkip.GLS)");
         var rm = Rewrites.method(m, "render", "()V");
-        if (rm == null || rm.code().isEmpty()) return null;
+        if (rm == null || rm.code().isEmpty()) return pzbutter.Miss.because("LoadScreen.blackFrame: rm == null || rm.code().isEmpty()");
         int fboSlot = -1;
         {
             var ins = rm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
@@ -103,14 +103,14 @@ public final class LoadScreen {
                 if (ins.get(i) instanceof java.lang.classfile.instruction.FieldInstruction fi && fi.opcode() == java.lang.classfile.Opcode.GETSTATIC
                     && fi.owner().asInternalName().equals("zombie/ui/UIManager") && fi.name().equalsString("useUiFbo")
                     && ins.get(i + 1) instanceof java.lang.classfile.instruction.StoreInstruction st && st.typeKind() == java.lang.classfile.TypeKind.INT) {
-                    if (fboSlot >= 0) return null;   // two saves: another shape
+                    if (fboSlot >= 0) return pzbutter.Miss.because("LoadScreen.blackFrame: fboSlot >= 0");   // two saves: another shape
                     fboSlot = st.slot();
                 }
                 if (ins.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction iv && iv.name().equalsString("renderi")
                     && iv.owner().asInternalName().equals("zombie/core/SpriteRenderer")) break;
             }
         }
-        if (fboSlot < 0) return null;
+        if (fboSlot < 0) return pzbutter.Miss.because("LoadScreen.blackFrame: fboSlot < 0");
         final int fbo = fboSlot;
         ClassDesc fader = ClassDesc.of("zombie.ui.ScreenFader");
         ClassDesc bf = ClassDesc.of("pzbutter.LoadScreen"), self = ClassDesc.of("zombie.gameStates.GameLoadingState"), core = ClassDesc.of("zombie.core.Core"), ui = ClassDesc.of("zombie.ui.UIManager");
@@ -154,7 +154,7 @@ public final class LoadScreen {
      */
     static byte[] noMenuFade(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(MENU)) return null;
+        if (!m.thisClass().asInternalName().equals(MENU)) return pzbutter.Miss.because("LoadScreen.noMenuFade: !m.thisClass().asInternalName().equals(MENU)");
         int[] seen = new int[2];
         java.lang.classfile.CodeTransform ct = (cb, e) -> {
             if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/lang/Math") && i.name().equalsString("min")) {
@@ -173,7 +173,7 @@ public final class LoadScreen {
 
     static byte[] noFade(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(INGAME)) return null;
+        if (!m.thisClass().asInternalName().equals(INGAME)) return pzbutter.Miss.because("LoadScreen.noFade: !m.thisClass().asInternalName().equals(INGAME)");
         ClassDesc bf = ClassDesc.of("pzbutter.LoadScreen");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -194,7 +194,7 @@ public final class LoadScreen {
      */
     static byte[] litCount(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/iso/LightingJNI")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/iso/LightingJNI")) return pzbutter.Miss.because("LoadScreen.litCount: !m.thisClass().asInternalName().equals(\"zombie/iso/LightingJNI\")");
         ClassDesc bf = ClassDesc.of("pzbutter.LoadScreen");
         MethodTypeDesc none = MethodTypeDesc.of(ConstantDescs.CD_void);
         int[] seen = new int[3];   // starts, stores, passes
@@ -222,7 +222,7 @@ public final class LoadScreen {
     /** E19 (3/3): GameWindow.logic ends the lighting boost after its pump. */
     static byte[] noLoadTick(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("LoadScreen.noLoadTick: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.LoadScreen");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

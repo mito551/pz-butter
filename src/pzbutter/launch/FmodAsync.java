@@ -69,7 +69,7 @@ public final class FmodAsync {
      */
     static byte[] fmodStart(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("FmodAsync.fmodStart: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.FmodAsync");
         int[] seen = {0, 0, 0};   // fmod init, constructions, volume setters
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -111,7 +111,7 @@ public final class FmodAsync {
     /** E14 (2/2): initShared joins FMOD (and builds the queued singletons) before ScriptManager.Load. */
     static byte[] fmodJoin(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("FmodAsync.fmodJoin: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.FmodAsync");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

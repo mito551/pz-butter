@@ -19,7 +19,7 @@ public final class LuaRewrites {
      */
     static byte[] stringFast(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ALLOCS)) return null;
+        if (!m.thisClass().asInternalName().equals(ALLOCS)) return pzbutter.Miss.because("LuaRewrites.stringFast: !m.thisClass().asInternalName().equals(ALLOCS)");
         ClassDesc sp = ClassDesc.of("se.krka.kahlua.stdlib.StringLib$StringPointer"), al = ClassDesc.of("se.krka.kahlua.stdlib.StringLib$Allocations");
         return FastTransform.replaceBody(m, loader, "allocStringPointer", "()Lse/krka/kahlua/stdlib/StringLib$StringPointer;",
             cb -> cb.new_(sp).dup().invokespecial(sp, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void)).astore(1)
@@ -35,14 +35,14 @@ public final class LuaRewrites {
      */
     static byte[] patternFast(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(STRINGLIB)) return null;
+        if (!m.thisClass().asInternalName().equals(STRINGLIB)) return pzbutter.Miss.because("LuaRewrites.patternFast: !m.thisClass().asInternalName().equals(STRINGLIB)");
         // name + descriptor -> {slot of the call frame, slot of the find flag (-1: gsub), outer}
         java.util.Map<String, int[]> sites = java.util.Map.of(
             "findAux(" + FRAME + "Z)I", new int[] {0, 1, 1},
             "findAuxInner(" + ALLOC + FRAME + "Z)I", new int[] {1, 2, 0},
             "gsub(" + FRAME + "I)I", new int[] {0, -1, 1},
             "gsub(" + ALLOC + FRAME + "I)I", new int[] {1, -1, 0});
-        if (m.methods().stream().filter(x -> sites.containsKey(x.methodName().stringValue() + x.methodType().stringValue())).count() != sites.size()) return null;
+        if (m.methods().stream().filter(x -> sites.containsKey(x.methodName().stringValue() + x.methodType().stringValue())).count() != sites.size()) return pzbutter.Miss.because("LuaRewrites.patternFast: m.methods().stream().filter(x -> sites.containsKey(x.methodName().stringValue() + x.method");
         ClassDesc pat = ClassDesc.of("pzbutter.LuaPattern"), frame = ClassDesc.of("se.krka.kahlua.vm.LuaCallFrame");
         ClassTransform body = (cb, e) -> {
             if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
@@ -88,9 +88,9 @@ public final class LuaRewrites {
      */
     static byte[] eventFast(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(EVENT)) return null;
+        if (!m.thisClass().asInternalName().equals(EVENT)) return pzbutter.Miss.because("LuaRewrites.eventFast: !m.thisClass().asInternalName().equals(EVENT)");
         String desc = "(Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/integration/LuaCaller;[Ljava/lang/Object;)Z";
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc))) return pzbutter.Miss.because("LuaRewrites.eventFast: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"trigger\") && x.methodType");
         ClassDesc disp = ClassDesc.of("pzbutter.LuaRewrites"), gp = ClassDesc.of("zombie.GameProfiler"), area = ClassDesc.of("zombie.GameProfiler$ProfileArea"),
             al = ClassDesc.of("java.util.ArrayList");
         int[] seen = {0, 0};
@@ -146,7 +146,7 @@ public final class LuaRewrites {
     /** C4 luaJavaConvertCache (1/2): ReturnValues.push asks LuaConvert.toLua(manager, result) instead of manager.fromJavaToLua(result). */
     static byte[] convertPush(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(RETVALS)) return null;
+        if (!m.thisClass().asInternalName().equals(RETVALS)) return pzbutter.Miss.because("LuaRewrites.convertPush: !m.thisClass().asInternalName().equals(RETVALS)");
         ClassDesc mgr = ClassDesc.of("se.krka.kahlua.converter.KahluaConverterManager"), conv = ClassDesc.of("pzbutter.LuaConvert");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = (cb, e) -> {
@@ -163,9 +163,9 @@ public final class LuaRewrites {
     /** C4 luaJavaConvertCache (2/2): addJavaConverter bumps LuaConvert's epoch on entry and before every return. */
     static byte[] convertEpoch(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CONVMGR)) return null;
+        if (!m.thisClass().asInternalName().equals(CONVMGR)) return pzbutter.Miss.because("LuaRewrites.convertEpoch: !m.thisClass().asInternalName().equals(CONVMGR)");
         String desc = "(Lse/krka/kahlua/converter/JavaToLuaConverter;)V";
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("addJavaConverter") && x.methodType().equalsString(desc))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("addJavaConverter") && x.methodType().equalsString(desc))) return pzbutter.Miss.because("LuaRewrites.convertEpoch: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"addJavaConverter\") && x.m");
         ClassDesc conv = ClassDesc.of("pzbutter.LuaConvert");
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(conv, "bump", MethodTypeDesc.of(ConstantDescs.CD_void)); }
@@ -193,10 +193,10 @@ public final class LuaRewrites {
      */
     static byte[] indexMarks(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TABLE)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$meta"))) return null;
+        if (!m.thisClass().asInternalName().equals(TABLE)) return pzbutter.Miss.because("LuaRewrites.indexMarks: !m.thisClass().asInternalName().equals(TABLE)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$meta"))) return pzbutter.Miss.because("LuaRewrites.indexMarks: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$meta\"))");
         String rawset = "(Ljava/lang/Object;Ljava/lang/Object;)V";
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("rawset") && x.methodType().equalsString(rawset))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("rawset") && x.methodType().equalsString(rawset))) return pzbutter.Miss.because("LuaRewrites.indexMarks: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"rawset\") && x.methodType(");
         ClassDesc self = ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl"), li = ClassDesc.of("pzbutter.LuaIndex");
         boolean[] done = new boolean[2];
         java.util.function.BiFunction<Boolean, Integer, java.lang.classfile.CodeTransform> at = (global, idx) -> new java.lang.classfile.CodeTransform() {
@@ -227,10 +227,10 @@ public final class LuaRewrites {
 
     static byte[] writeCounter(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TABLE)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$writes"))) return null;
+        if (!m.thisClass().asInternalName().equals(TABLE)) return pzbutter.Miss.because("LuaRewrites.writeCounter: !m.thisClass().asInternalName().equals(TABLE)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$writes"))) return pzbutter.Miss.because("LuaRewrites.writeCounter: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$writes\"))");
         String rawset = "(Ljava/lang/Object;Ljava/lang/Object;)V";
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("rawset") && x.methodType().equalsString(rawset))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("rawset") && x.methodType().equalsString(rawset))) return pzbutter.Miss.because("LuaRewrites.writeCounter: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"rawset\") && x.methodType(");
         ClassDesc self = ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl"), uw = ClassDesc.of("pzbutter.UiWrites"), map = ClassDesc.of("java.util.Map");
         java.util.function.Consumer<java.lang.classfile.CodeBuilder> bump = cb -> {
             java.lang.classfile.Label quiet = cb.newLabel();
@@ -288,12 +288,12 @@ public final class LuaRewrites {
      */
     static byte[] tableWrites(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TABLE)) return null;
+        if (!m.thisClass().asInternalName().equals(TABLE)) return pzbutter.Miss.because("LuaRewrites.tableWrites: !m.thisClass().asInternalName().equals(TABLE)");
         String rawset = "(Ljava/lang/Object;Ljava/lang/Object;)V";
         for (java.lang.classfile.MethodModel mm : m.methods()) {
             if (mm.methodName().equalsString("rawset") && mm.methodType().equalsString(rawset) && mm.code().isPresent()
                     && mm.code().get().elementList().stream().anyMatch(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction ii
-                        && ii.owner().asInternalName().equals("pzbutter/LuaZombie") && ii.name().equalsString("wrote"))) return null;   // done
+                        && ii.owner().asInternalName().equals("pzbutter/LuaZombie") && ii.name().equalsString("wrote"))) return pzbutter.Miss.because("LuaRewrites.tableWrites: && ii.owner().asInternalName().equals(\"pzbutter/LuaZombie\") && ii.name().equalsString(\"wro");   // done
         }
         ClassDesc lz = ClassDesc.of("pzbutter.LuaZombie");
         int[] hits = {0};

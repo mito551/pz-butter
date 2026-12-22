@@ -96,7 +96,7 @@ public final class HookSafety {
         var cm = cf.parse(b);
         boolean any = cm.methods().stream().anyMatch(m -> m.findAttribute(java.lang.classfile.Attributes.runtimeVisibleAnnotations())
             .map(a -> a.annotations().stream().anyMatch(HookSafety::needsSuppress)).orElse(false));
-        if (!any) return null;
+        if (!any) return pzbutter.Miss.because("HookSafety.addSuppress: !any");
         return cf.transformClass(cm, ClassTransform.transformingMethods((mb, me) -> {
             if (me instanceof RuntimeVisibleAnnotationsAttribute a) {
                 List<Annotation> out = new ArrayList<>();

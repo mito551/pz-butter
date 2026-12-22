@@ -103,7 +103,7 @@ public final class PackIndex {
      */
     static byte[] packIndex(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TPD)) return null;
+        if (!m.thisClass().asInternalName().equals(TPD)) return pzbutter.Miss.because("PackIndex.packIndex: !m.thisClass().asInternalName().equals(TPD)");
         ClassDesc bf = ClassDesc.of("pzbutter.PackIndex"), self = ClassDesc.of("zombie.fileSystem.TexturePackDevice"), page = ClassDesc.of("zombie.fileSystem.TexturePackDevice$Page"),
             pis = ClassDesc.of("zombie.fileSystem.TexturePackDevice$PositionInputStream"), is = ClassDesc.of("java.io.InputStream");
         int[] seen = {0, 0};

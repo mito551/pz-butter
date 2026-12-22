@@ -54,7 +54,7 @@ public final class BloodCull {
     /** Null unless sendBloodSplatter has one startPacket call and one loop increment of local 7 and a connection store in local 8, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("BloodCull.rewrite: m == null");
         int starts = 0, incs = 0, stores = 0;
         for (var mm : m.methods()) {
             if (!isSender(mm) || mm.code().isEmpty()) continue;
@@ -62,10 +62,10 @@ public final class BloodCull {
                 if (startsPacket(e)) starts++;
                 if (e instanceof IncrementInstruction in && in.slot() == 7 && in.constant() == 1) incs++;
                 if (e instanceof StoreInstruction s && s.slot() == 8 && s.typeKind() == TypeKind.REFERENCE) stores++;
-                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/BloodCull")) return null;
+                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/BloodCull")) return pzbutter.Miss.because("BloodCull.rewrite: e instanceof InvokeInstruction i && i.owner().asInternalName().equals(\"pzbutter/BloodCull\"");
             }
         }
-        if (starts != 1 || incs != 1 || stores != 1) return null;
+        if (starts != 1 || incs != 1 || stores != 1) return pzbutter.Miss.because("BloodCull.rewrite: starts != 1 || incs != 1 || stores != 1");
         ClassDesc me = ClassDesc.of("pzbutter.BloodCull");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("zombie.core.raknet.UdpConnection"), ConstantDescs.CD_float, ConstantDescs.CD_float);
         return Rewrites.apply(m, loader, BloodCull::isSender, new CodeTransform() {

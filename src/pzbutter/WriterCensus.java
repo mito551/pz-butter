@@ -106,7 +106,7 @@ public final class WriterCensus {
         var model = ClassFile.of().parse(cf);
         String cls = model.thisClass().asInternalName();
         Set<String> names = LIST.get(cls);
-        if (names == null) return null;
+        if (names == null) return pzbutter.Miss.because("WriterCensus.rewrite: names == null");
         int[] done = new int[1];
         byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent() && names.contains(mm.methodName().stringValue())) {

@@ -201,7 +201,7 @@ public final class ZombieSpawn {
     /** updateMain: the two add calls go to this class, and the queue is drained at entry. Null unless both calls and the method are found once. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZPM)) return null;
+        if (!m.thisClass().asInternalName().equals(ZPM)) return pzbutter.Miss.because("ZombieSpawn.rewrite: !m.thisClass().asInternalName().equals(ZPM)");
         ClassDesc self = ClassDesc.ofInternalName(ZPM), zs = ClassDesc.of("pzbutter.ZombieSpawn");
         int[] seen = new int[3];
         CodeTransform t = new CodeTransform() {

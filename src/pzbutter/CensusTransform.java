@@ -57,7 +57,7 @@ final class CensusTransform implements ClassFileTransformer {
         ClassFile cf0 = ClassFile.of();
         ClassModel m = cf0.parse(classFile);
         String self = m.thisClass().asInternalName();
-        if (!sites.listed(self)) return null;
+        if (!sites.listed(self)) return pzbutter.Miss.because("CensusTransform.transform: !sites.listed(self)");
 
         List<CensusSites.Site> selfSites = sites.sitesOf(self);
 
@@ -67,7 +67,7 @@ final class CensusTransform implements ClassFileTransformer {
             for (var mm : m.methods()) {
                 if ((mm.methodName().stringValue() + mm.methodType().stringValue()).equals(md)) { found = true; break; }
             }
-            if (!found) return null;
+            if (!found) return pzbutter.Miss.because("CensusTransform.transform: !found");
         }
 
         for (var mm : m.methods()) {
@@ -76,7 +76,7 @@ final class CensusTransform implements ClassFileTransformer {
             for (CensusSites.Site st : selfSites) if (st.method().equals(md)) ss.add(st);
             if (ss.isEmpty()) continue;
             if (mm.code().isEmpty()) {
-                for (CensusSites.Site s : ss) if (s.offset() != -1) return null;
+                for (CensusSites.Site s : ss) if (s.offset() != -1) return pzbutter.Miss.because("CensusTransform.transform: mm.code().isEmpty()");
                 continue;
             }
             java.util.Map<Integer, Instruction> at = new java.util.TreeMap<>();
@@ -90,8 +90,8 @@ final class CensusTransform implements ClassFileTransformer {
             for (CensusSites.Site s : ss) {
                 if (s.offset() < 0) continue;
                 Instruction ins = at.get(s.offset());
-                if (ins == null) return null;
-                if (!matches(ins, s)) return null;
+                if (ins == null) return pzbutter.Miss.because("CensusTransform.transform: ins == null");
+                if (!matches(ins, s)) return pzbutter.Miss.because("CensusTransform.transform: !matches(ins, s)");
             }
         }
 

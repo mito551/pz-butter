@@ -168,7 +168,7 @@ public final class LuaPrecompile {
     /** E11 luaPrecompile (1/2): the private loadis(Reader, name, src, env, origin) is LuaPrecompile.precompiledLoad (42.23: the trailing ChunkOrigin). */
     static byte[] precompileLoad(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LUACOMP)) return null;
+        if (!m.thisClass().asInternalName().equals(LUACOMP)) return pzbutter.Miss.because("LuaPrecompile.precompileLoad: !m.thisClass().asInternalName().equals(LUACOMP)");
         ClassDesc bf = ClassDesc.of("pzbutter.LuaPrecompile"), rd = ClassDesc.of("java.io.Reader"), tab = ClassDesc.of("se.krka.kahlua.vm.KahluaTable"), clo = ClassDesc.of("se.krka.kahlua.vm.LuaClosure");
         return FastTransform.replaceBody(m, loader, "loadis", "(Ljava/io/Reader;Ljava/lang/String;Ljava/lang/String;Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/vm/ChunkOrigin;)Lse/krka/kahlua/vm/LuaClosure;", cb -> cb
             .aload(0).aload(1).aload(2).aload(3).aload(4).invokestatic(bf, "precompiledLoad", MethodTypeDesc.of(clo, rd, ConstantDescs.CD_String, ConstantDescs.CD_String, tab, ClassDesc.of("se.krka.kahlua.vm.ChunkOrigin"))).areturn());
@@ -177,7 +177,7 @@ public final class LuaPrecompile {
     /** E11 (2/2): GameWindow.init starts the compile jobs right after loadModPackFiles. */
     static byte[] precompileStart(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("LuaPrecompile.precompileStart: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.LuaPrecompile");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -197,7 +197,7 @@ public final class LuaPrecompile {
     /** server-lua-precompiler: GameServer.doMinimumInit starts the compile jobs right after ZomboidFileSystem.loadMods(List). */
     static byte[] precompileStartServer(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(GS)) return null;
+        if (!m.thisClass().asInternalName().equals(GS)) return pzbutter.Miss.because("LuaPrecompile.precompileStartServer: !m.thisClass().asInternalName().equals(GS)");
         ClassDesc bf = ClassDesc.of("pzbutter.LuaPrecompile");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

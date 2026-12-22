@@ -61,7 +61,7 @@ public final class AtlasPrewarm {
     /** E16 bodyAtlasPrewarm: IsoWorld.render calls AtlasPrewarm.prewarmTick right before its first DeadBodyAtlas.render. */
     static byte[] prewarm(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)) return pzbutter.Miss.because("AtlasPrewarm.prewarm: !m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)");
         ClassDesc bf = ClassDesc.of("pzbutter.AtlasPrewarm");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

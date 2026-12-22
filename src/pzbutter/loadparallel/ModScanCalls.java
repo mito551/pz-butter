@@ -47,11 +47,11 @@ public final class ModScanCalls {
     /** Every call outside searchFolders itself (its recursion stays stock). Null unless loadMod has such a call, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("ModScanCalls.rewrite: m == null");
         int found = 0;
         for (var mm : m.methods()) if (mm.methodName().equalsString("loadMod") && mm.code().isPresent())
             for (var e : mm.code().get().elementList()) if (isCall(e)) found++;
-        if (found == 0) return null;
+        if (found == 0) return pzbutter.Miss.because("ModScanCalls.rewrite: found == 0");
         var hook = ClassDesc.of("pzbutter.ModScanCalls");
         var type = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ClassDesc.of("java.io.File"));
         return Rewrites.apply(m, loader, x -> !x.methodName().equalsString("searchFolders"), (cb, e) -> {

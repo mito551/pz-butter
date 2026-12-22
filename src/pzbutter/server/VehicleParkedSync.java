@@ -87,7 +87,7 @@ public final class VehicleParkedSync {
     /** Null unless serverUpdate has the flag-or pattern once and clientUpdate one request, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("VehicleParkedSync.rewrite: m == null");
         int or = 0, req = 0;
         for (var mm : m.methods()) {
             if (mm.code().isEmpty()) continue;
@@ -96,9 +96,9 @@ public final class VehicleParkedSync {
                 for (int i = 3; i + 1 < els.size(); i++) if (isFlags(els.get(i)) && isUpdateFlags(els.get(i - 1)) && isDup(els.get(i - 2)) && els.get(i - 3) instanceof LoadInstruction l && l.slot() > 0 && els.get(i + 1) instanceof java.lang.classfile.instruction.OperatorInstruction) or++;
             if (mm.methodName().equalsString("clientUpdate"))
                 for (var e : els) if (isSend(e)) req++;
-            for (var e : els) if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/VehicleParkedSync")) return null;
+            for (var e : els) if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/VehicleParkedSync")) return pzbutter.Miss.because("VehicleParkedSync.rewrite: for (var e : els) if (e instanceof InvokeInstruction i && i.owner().asInternalName().equal");
         }
-        if (or != 1 || req != 1) return null;
+        if (or != 1 || req != 1) return pzbutter.Miss.because("VehicleParkedSync.rewrite: or != 1 || req != 1");
         ClassDesc me = ClassDesc.of("pzbutter.VehicleParkedSync");
         ClassDesc bv = ClassDesc.of("zombie.vehicles.BaseVehicle"), vm = ClassDesc.of("zombie.vehicles.VehicleManager");
         MethodTypeDesc server = MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int, bv);

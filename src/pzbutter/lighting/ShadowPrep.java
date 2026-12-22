@@ -86,7 +86,7 @@ public final class ShadowPrep {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return pzbutter.Miss.because("ShadowPrep.rewrite: !m.thisClass().asInternalName().equals(\"zombie/characters/IsoGameCharacter\")");
         ClassDesc params = ClassDesc.of("zombie.iso.objects.ShadowParams");
         MethodTypeDesc serve = MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("zombie.characters.IsoGameCharacter"), params);
         int[] seen = new int[1];
@@ -101,7 +101,7 @@ public final class ShadowPrep {
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("calculateShadowParams")
                 && x.methodType().equalsString("(Lzombie/iso/objects/ShadowParams;)Lzombie/iso/objects/ShadowParams;"), head));
-        if (seen[0] != 1) return null;
+        if (seen[0] != 1) return pzbutter.Miss.because("ShadowPrep.rewrite: seen[0] != 1");
         guard.arm();   // the rewrite runs only when the key is on
         return out;
     }

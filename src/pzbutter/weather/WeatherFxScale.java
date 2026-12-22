@@ -98,7 +98,7 @@ public final class WeatherFxScale {
     /** checkFbos: screen size reads through size(); drawFxLayered: getWidthHW/getHeightHW through hw(), rendershader2 through blit(). */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/iso/weather/fx/WeatherFxMask")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/iso/weather/fx/WeatherFxMask")) return pzbutter.Miss.because("WeatherFxScale.rewrite: !m.thisClass().asInternalName().equals(\"zombie/iso/weather/fx/WeatherFxMask\")");
         MethodTypeDesc intToInt = MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int);
         ClassDesc tex = ClassDesc.ofInternalName(TEX);
         CodeTransform fbos = (cb, e) -> {

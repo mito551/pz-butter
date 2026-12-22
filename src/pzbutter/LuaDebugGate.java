@@ -36,7 +36,7 @@ public final class LuaDebugGate {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("se/krka/kahlua/vm/KahluaThread")) return null;
+        if (!m.thisClass().asInternalName().equals("se/krka/kahlua/vm/KahluaThread")) return pzbutter.Miss.because("LuaDebugGate.rewrite: !m.thisClass().asInternalName().equals(\"se/krka/kahlua/vm/KahluaThread\")");
         int[] sites = new int[1];
         CodeTransform ct = new CodeTransform() {
             @Override public void accept(CodeBuilder cb, CodeElement e) {

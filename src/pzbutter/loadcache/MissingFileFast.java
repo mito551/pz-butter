@@ -79,15 +79,15 @@ public final class MissingFileFast {
     /** Null unless the class has the String constructor calls it expects, each created with new + dup, and no other FileInputStream constructor. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("MissingFileFast.rewrite: m == null");
         int news = Rewrites.count(m, MissingFileFast::isNew), inits = Rewrites.count(m, MissingFileFast::isInit);
         int allInits = Rewrites.count(m, e -> e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/io/FileInputStream") && i.name().equalsString("<init>"));
-        if (news == 0 || news != inits || inits != allInits) return null;
+        if (news == 0 || news != inits || inits != allInits) return pzbutter.Miss.because("MissingFileFast.rewrite: news == 0 || news != inits || inits != allInits");
         for (var mm : m.methods()) {   // every new is followed by dup: the rewrite drops that dup with the constructor
             if (mm.code().isEmpty()) continue;
             var els = mm.code().get().elementList();
             for (int i = 0; i < els.size(); i++)
-                if (isNew(els.get(i)) && !(i + 1 < els.size() && els.get(i + 1) instanceof StackInstruction s && s.opcode() == Opcode.DUP)) return null;
+                if (isNew(els.get(i)) && !(i + 1 < els.size() && els.get(i + 1) instanceof StackInstruction s && s.opcode() == Opcode.DUP)) return pzbutter.Miss.because("MissingFileFast.rewrite: isNew(els.get(i)) && !(i + 1 < els.size() && els.get(i + 1) instanceof StackInstruction s ");
         }
         ClassDesc fis = ClassDesc.of("java.io.FileInputStream");
         return Rewrites.apply(m, loader, null, new CodeTransform() {

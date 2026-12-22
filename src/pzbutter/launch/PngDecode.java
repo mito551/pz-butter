@@ -71,7 +71,7 @@ public final class PngDecode {
     /** E8 pngPaethFast (1/2): unfilterPaeth hands a four-byte-per-pixel row to PngDecode.paeth4. */
     static byte[] paeth(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PNG)) return null;
+        if (!m.thisClass().asInternalName().equals(PNG)) return pzbutter.Miss.because("PngDecode.paeth: !m.thisClass().asInternalName().equals(PNG)");
         ClassDesc bf = ClassDesc.of("pzbutter.PngDecode"), self = ClassDesc.of("zombie.core.textures.PNGDecoder");
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
@@ -89,7 +89,7 @@ public final class PngDecode {
     /** E8 pngPaethFast (2/2): copyPALtoRGBA asks PngDecode.palToRgba first (false: stock loop). */
     static byte[] palette(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PNG)) return null;
+        if (!m.thisClass().asInternalName().equals(PNG)) return pzbutter.Miss.because("PngDecode.palette: !m.thisClass().asInternalName().equals(PNG)");
         ClassDesc bf = ClassDesc.of("pzbutter.PngDecode"), self = ClassDesc.of("zombie.core.textures.PNGDecoder"), buf = ClassDesc.of("java.nio.ByteBuffer");
         ClassDesc bytes = ConstantDescs.CD_byte.arrayType();
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

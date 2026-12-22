@@ -49,16 +49,16 @@ final class LuaJitRewrite {
 
     static byte[] thread(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(THREAD)) return null;
+        if (!m.thisClass().asInternalName().equals(THREAD)) return pzbutter.Miss.because("LuaJitRewrite.thread: !m.thisClass().asInternalName().equals(THREAD)");
         MethodModel loop = null;
         for (MethodModel x : m.methods()) if (x.methodName().equalsString("luaMainloop") && x.methodType().equalsString("()V") && x.code().isPresent()) loop = x;
-        if (loop == null) { note = "not rewritten: no luaMainloop"; return null; }
+        if (loop == null) { note = "not rewritten: no luaMainloop"; return pzbutter.Miss.because("LuaJitRewrite.thread: if (loop == null) { note = \"not rewritten: no luaMainloop\";"); }
         for (CodeElement e : loop.code().get())
-            if (e instanceof java.lang.classfile.instruction.InvokeInstruction iv && iv.owner().asInternalName().equals("pzbutter/LuaJit") && iv.name().equalsString("at")) return null;   // already hooked
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction iv && iv.owner().asInternalName().equals("pzbutter/LuaJit") && iv.name().equalsString("at")) return pzbutter.Miss.because("LuaJitRewrite.thread: e instanceof java.lang.classfile.instruction.InvokeInstruction iv && iv.owner().asInternal");   // already hooked
         int sites = reloadSites(loop.code().get());
-        if (sites != RELOAD_SITES) { note = "not rewritten: " + sites + " code reload sites in luaMainloop, expected " + RELOAD_SITES; return null; }
+        if (sites != RELOAD_SITES) { note = "not rewritten: " + sites + " code reload sites in luaMainloop, expected " + RELOAD_SITES; return pzbutter.Miss.because("LuaJitRewrite.thread: if (sites != RELOAD_SITES) { note = \"not rewritten: \" + sites + \" code reload sites in lua"); }
         for (String[] b : BRIDGED)
-            if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(b[0]) && x.methodType().equalsString(b[1]))) { note = "not rewritten: helper " + b[0] + " is missing"; return null; }
+            if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(b[0]) && x.methodType().equalsString(b[1]))) { note = "not rewritten: helper " + b[0] + " is missing"; return pzbutter.Miss.because("LuaJitRewrite.thread: if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(b[0]) && x.methodType("); }
 
         MethodModel target = loop;
         CodeTransform hooks = new CodeTransform() {

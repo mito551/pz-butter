@@ -128,8 +128,8 @@ public final class DrivingJoinFast {
 
     static byte[] rewriteChunkMap(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNK_MAP)) return null;
-        if (Rewrites.method(m, "updateInternal", "()V") == null) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNK_MAP)) return pzbutter.Miss.because("DrivingJoinFast.rewriteChunkMap: !m.thisClass().asInternalName().equals(CHUNK_MAP)");
+        if (Rewrites.method(m, "updateInternal", "()V") == null) return pzbutter.Miss.because("DrivingJoinFast.rewriteChunkMap: Rewrites.method(m, \"updateInternal\", \"()V\") == null");
         ClassDesc djf = ClassDesc.of("pzbutter.DrivingJoinFast");
         ClassDesc player = ClassDesc.of("zombie.characters.IsoPlayer");
         int[] hits = {0};
@@ -148,8 +148,8 @@ public final class DrivingJoinFast {
 
     static byte[] rewritePolyMap(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(POLY_MAP)) return null;
-        if (Rewrites.method(m, "addChunkToWorld", "(Lzombie/iso/IsoChunk;)V") == null) return null;
+        if (!m.thisClass().asInternalName().equals(POLY_MAP)) return pzbutter.Miss.because("DrivingJoinFast.rewritePolyMap: !m.thisClass().asInternalName().equals(POLY_MAP)");
+        if (Rewrites.method(m, "addChunkToWorld", "(Lzombie/iso/IsoChunk;)V") == null) return pzbutter.Miss.because("DrivingJoinFast.rewritePolyMap: Rewrites.method(m, \"addChunkToWorld\", \"(Lzombie/iso/IsoChunk;)V\") == null");
         ClassDesc djf = ClassDesc.of("pzbutter.DrivingJoinFast");
         int[] hits = {0};
         CodeTransform ct = (cb, e) -> {

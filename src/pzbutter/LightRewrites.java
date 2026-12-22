@@ -28,7 +28,7 @@ final class LightRewrites {
 
     private static byte[] run(byte[] classFile, ClassLoader loader, String cls, String method, String desc, CodeTransform ct) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(cls)) return null;
+        if (!m.thisClass().asInternalName().equals(cls)) return pzbutter.Miss.because("LightRewrites.run: !m.thisClass().asInternalName().equals(cls)");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
     }
@@ -52,11 +52,11 @@ final class LightRewrites {
         };
         try {
             byte[] one = run(cf, loader, CELL, "updateChunkLighting", "(I)V", a);
-            if (one == null || counter[0] != 2) return null;
+            if (one == null || counter[0] != 2) return pzbutter.Miss.because("LightRewrites.budgetCell: one == null || counter[0] != 2");
             byte[] two = run(one, loader, CELL, "updateChunkLevelLighting", "(ILzombie/iso/IsoChunk;I)Z", b);
             return two != null && dirty[0] == 1 ? two : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("LightRewrites.budgetCell: catch (Throwable t)");
         }
     }
 
@@ -76,7 +76,7 @@ final class LightRewrites {
             byte[] out = run(cf, loader, CELL, "prepareChunkForUpdating", "(ILzombie/iso/IsoChunk;I)V", ct);
             return out != null && seen[0] == 1 ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("LightRewrites.gateCell: catch (Throwable t)");
         }
     }
 
@@ -95,7 +95,7 @@ final class LightRewrites {
             byte[] out = run(cf, loader, JNI, "update", "()V", ct);
             return out != null && seen[0] == 1 ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("LightRewrites.flushLight: catch (Throwable t)");
         }
     }
 
@@ -138,7 +138,7 @@ final class LightRewrites {
             byte[] out = run(cf, loader, JNI, "update", "()V", ct);
             return out != null && begin[0] == 1 && gate[0] >= 1 ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("LightRewrites.newChunkLight: catch (Throwable t)");
         }
     }
 }

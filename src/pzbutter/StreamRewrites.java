@@ -18,7 +18,7 @@ final class StreamRewrites {
     /** D11 kidsRoomMemo (1/2): randomizeBuilding is begin, trashHouse, end (end also when it throws). */
     static byte[] kidsPass(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(RBTRASHED)) return null;
+        if (!m.thisClass().asInternalName().equals(RBTRASHED)) return pzbutter.Miss.because("StreamRewrites.kidsPass: !m.thisClass().asInternalName().equals(RBTRASHED)");
         ClassDesc sf = ClassDesc.of("pzbutter.StreamFast"), self = ClassDesc.of("zombie.randomizedWorld.randomizedBuilding.RBTrashed"), bd = ClassDesc.of("zombie.iso.BuildingDef");
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         return FastTransform.replaceBody(m, loader, "randomizeBuilding", "(Lzombie/iso/BuildingDef;)V", cb -> {
@@ -32,7 +32,7 @@ final class StreamRewrites {
     /** D11 kidsRoomMemo (2/2): isKidsRoom answers from the pass's memo first and stores what the stock scan answered. */
     static byte[] kidsRoom(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ROOMDEF)) return null;
+        if (!m.thisClass().asInternalName().equals(ROOMDEF)) return pzbutter.Miss.because("StreamRewrites.kidsRoom: !m.thisClass().asInternalName().equals(ROOMDEF)");
         ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
@@ -56,7 +56,7 @@ final class StreamRewrites {
      */
     static byte[] zoneEdges(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZONE)) return null;
+        if (!m.thisClass().asInternalName().equals(ZONE)) return pzbutter.Miss.because("StreamRewrites.zoneEdges: !m.thisClass().asInternalName().equals(ZONE)");
         ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
         MethodTypeDesc t8 = MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float,
             ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float);
@@ -92,7 +92,7 @@ final class StreamRewrites {
     /** D4 chunkGridWidth: CalcChunkWidth's final cap (the "bipush 19; PZMath.min" step) is followed by StreamFast.gridWidthNow(width). */
     static byte[] gridWidth(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return pzbutter.Miss.because("StreamRewrites.gridWidth: !m.thisClass().asInternalName().equals(CHUNKMAP)");
         ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -122,7 +122,7 @@ final class StreamRewrites {
 
     static byte[] followView(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return pzbutter.Miss.because("StreamRewrites.followView: !m.thisClass().asInternalName().equals(CHUNKMAP)");
         ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
         MethodTypeDesc shift = MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int);
         int[] seen = {0};
@@ -147,7 +147,7 @@ final class StreamRewrites {
     /** D5 chunkHandoffSlackWork: updateInternal's chunk count (the store after "1 + queued * 3 / width") goes through ChunkSlack.handoffCount. */
     static byte[] handoffGate(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return pzbutter.Miss.because("StreamRewrites.handoffGate: !m.thisClass().asInternalName().equals(CHUNKMAP)");
         ClassDesc cs = ClassDesc.of("pzbutter.ChunkSlack");
         for (var mm : m.methods()) if (mm.methodName().equalsString("updateInternal") && mm.code().isPresent())   // another key already put the gate in
             for (var e : mm.code().get()) if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/ChunkSlack")) return classFile;
@@ -188,7 +188,7 @@ final class StreamRewrites {
      */
     static byte[] voronoi(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(VORONOI)) return null;
+        if (!m.thisClass().asInternalName().equals(VORONOI)) return pzbutter.Miss.because("StreamRewrites.voronoi: !m.thisClass().asInternalName().equals(VORONOI)");
         ClassDesc sf = ClassDesc.of("pzbutter.StreamFast"), self = ClassDesc.of("zombie.iso.worldgen.zombie.ZombieVoronoi"), sel = ClassDesc.of("zombie.iso.worldgen.zombie.ClosestSelection");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -216,7 +216,7 @@ final class StreamRewrites {
     /** D8 worldgenPatternCache: canPlace(List, String) answers from StreamFast.canPlace. */
     static byte[] canPlace(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WGU)) return null;
+        if (!m.thisClass().asInternalName().equals(WGU)) return pzbutter.Miss.because("StreamRewrites.canPlace: !m.thisClass().asInternalName().equals(WGU)");
         ClassDesc sf = ClassDesc.of("pzbutter.StreamFast"), list = ClassDesc.of("java.util.List");
         return FastTransform.replaceBody(m, loader, "canPlace", "(Ljava/util/List;Ljava/lang/String;)Z",
             cb -> cb.aload(1).aload(2).invokestatic(sf, "canPlace", MethodTypeDesc.of(ConstantDescs.CD_boolean, list, ConstantDescs.CD_String)).ireturn());
@@ -231,7 +231,7 @@ final class StreamRewrites {
      */
     static byte[] recalcChunk(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISOCHUNK)) return null;
+        if (!m.thisClass().asInternalName().equals(ISOCHUNK)) return pzbutter.Miss.because("StreamRewrites.recalcChunk: !m.thisClass().asInternalName().equals(ISOCHUNK)");
         ClassDesc rp = ClassDesc.of("pzbutter.RecalcPool"), chunk = ClassDesc.of("zombie.iso.IsoChunk"), getter = ClassDesc.of("zombie.iso.IsoChunk$ChunkGetter");
         int[] seen = {0, 0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -261,7 +261,7 @@ final class StreamRewrites {
                 x -> x.methodName().equalsString("loadInWorldStreamerThread") && x.methodType().equalsString("()V"), ct));
             return seen[0] == 1 && seen[1] == 4 ? out : null;
         } catch (RuntimeException ex) {
-            return null;
+            return pzbutter.Miss.because("StreamRewrites.recalcChunk: catch (RuntimeException ex)");
         }
     }
 
@@ -271,7 +271,7 @@ final class StreamRewrites {
      */
     static byte[] recalcStreamer(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WSTREAMER)) return null;
+        if (!m.thisClass().asInternalName().equals(WSTREAMER)) return pzbutter.Miss.because("StreamRewrites.recalcStreamer: !m.thisClass().asInternalName().equals(WSTREAMER)");
         ClassDesc rp = ClassDesc.of("pzbutter.RecalcPool"), chunk = ClassDesc.of("zombie.iso.IsoChunk");
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         int[] seen = {0, 0, 0, 0};
@@ -329,7 +329,7 @@ final class StreamRewrites {
             byte[] out = FastTransform.classFile(loader).transformClass(m, body);
             return seen[0] == 1 && seen[1] == 1 && seen[2] >= 1 && seen[3] == 1 ? out : null;
         } catch (RuntimeException ex) {
-            return null;
+            return pzbutter.Miss.because("StreamRewrites.recalcStreamer: catch (RuntimeException ex)");
         }
     }
 
@@ -341,7 +341,7 @@ final class StreamRewrites {
      */
     static byte[] centerWorld(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISOWORLD)) return null;
+        if (!m.thisClass().asInternalName().equals(ISOWORLD)) return pzbutter.Miss.because("StreamRewrites.centerWorld: !m.thisClass().asInternalName().equals(ISOWORLD)");
         ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), ws = ClassDesc.of("zombie.iso.WorldStreamer");
         int[] seen = {0, 0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -361,7 +361,7 @@ final class StreamRewrites {
     /** D3 (2/4), WorldStreamer.ChunkComparator.init: CenterFirst.comparatorFill(pos) before its return. */
     static byte[] centerComparator(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(COMPARATOR)) return null;
+        if (!m.thisClass().asInternalName().equals(COMPARATOR)) return pzbutter.Miss.because("StreamRewrites.centerComparator: !m.thisClass().asInternalName().equals(COMPARATOR)");
         ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), self = ClassDesc.of("zombie.iso.WorldStreamer$ChunkComparator"), vec = ClassDesc.of("zombie.iso.Vector2").arrayType();
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -380,7 +380,7 @@ final class StreamRewrites {
     /** D3 (3/4), IsoChunkMap.processAllLoadGridSquare: each "loadGridSquare.poll()" becomes CenterFirst.pollLoad(). */
     static byte[] centerHandoff(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return pzbutter.Miss.because("StreamRewrites.centerHandoff: !m.thisClass().asInternalName().equals(CHUNKMAP)");
         ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -406,7 +406,7 @@ final class StreamRewrites {
     /** D3 (4/4), LightingJNI.update: the grid walk's IsoChunkMap.getChunk(x, y) becomes CenterFirst.lightChunk(map, x, y). */
     static byte[] centerLighting(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LIGHTING)) return null;
+        if (!m.thisClass().asInternalName().equals(LIGHTING)) return pzbutter.Miss.because("StreamRewrites.centerLighting: !m.thisClass().asInternalName().equals(LIGHTING)");
         ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), map = ClassDesc.of("zombie.iso.IsoChunkMap"), chunk = ClassDesc.of("zombie.iso.IsoChunk");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -436,12 +436,12 @@ final class StreamRewrites {
     static byte[] joinSteps(byte[] classFile, ClassLoader loader, String owner, String method, String desc, int innerSlot, int walks) {
         try {
             ClassModel m = ClassFile.of().parse(classFile);
-            if (!m.thisClass().asInternalName().equals(owner)) return null;
+            if (!m.thisClass().asInternalName().equals(owner)) return pzbutter.Miss.because("StreamRewrites.joinSteps: !m.thisClass().asInternalName().equals(owner)");
             java.lang.classfile.MethodModel mm = Rewrites.method(m, method, desc);
-            if (mm == null || mm.code().isEmpty()) return null;
+            if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("StreamRewrites.joinSteps: mm == null || mm.code().isEmpty()");
             java.lang.classfile.CodeModel code = mm.code().get();
             var smt = code.findAttribute(java.lang.classfile.Attributes.stackMapTable()).orElse(null);
-            if (smt == null) return null;
+            if (smt == null) return pzbutter.Miss.because("StreamRewrites.joinSteps: smt == null");
             java.util.Map<java.lang.classfile.Label, java.util.List<java.lang.classfile.attribute.StackMapFrameInfo.VerificationTypeInfo>> frames = new java.util.HashMap<>();
             for (var f : smt.entries()) frames.put(f.target(), f.locals());
             java.util.List<java.lang.classfile.CodeElement> els = code.elementList();
@@ -454,7 +454,7 @@ final class StreamRewrites {
                         && next.get(1) instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Integer n && n == 8
                         && next.get(2) instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IF_ICMPGE) anchors.add(lt.label());
             }
-            if (anchors.size() != walks) return null;
+            if (anchors.size() != walks) return pzbutter.Miss.because("StreamRewrites.joinSteps: anchors.size() != walks");
             // restorable locals of each anchor: {slot, kind, class}
             java.util.List<java.util.List<Object[]>> locals = new java.util.ArrayList<>();
             for (var a : anchors) {
@@ -473,7 +473,7 @@ final class StreamRewrites {
                             default -> { return null; }
                         }
                     } else if (vt instanceof java.lang.classfile.attribute.StackMapFrameInfo.ObjectVerificationTypeInfo o) { kind = "L"; cls = o.classSymbol(); }
-                    else return null;
+                    else return pzbutter.Miss.because("StreamRewrites.joinSteps: else");
                     if (slot > 0 && kind != null) ls.add(new Object[] {slot, kind, cls});
                     slot += size;
                 }
@@ -539,7 +539,7 @@ final class StreamRewrites {
             return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
         } catch (RuntimeException ex) {
-            return null;
+            return pzbutter.Miss.because("StreamRewrites.joinSteps: catch (RuntimeException ex)");
         }
     }
 
@@ -549,7 +549,7 @@ final class StreamRewrites {
     /** D7 (2/3): the paths that take a chunk away start with JoinSteps.finishNow(this). */
     static byte[] joinFinish(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISOCHUNK)) return null;
+        if (!m.thisClass().asInternalName().equals(ISOCHUNK)) return pzbutter.Miss.because("StreamRewrites.joinFinish: !m.thisClass().asInternalName().equals(ISOCHUNK)");
         ClassDesc js = ClassDesc.of(JS);
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -566,7 +566,7 @@ final class StreamRewrites {
     /** D7 (3/3): processAllLoadGridSquare starts with JoinSteps.loadAll(). */
     static byte[] joinLoadAll(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return pzbutter.Miss.because("StreamRewrites.joinLoadAll: !m.thisClass().asInternalName().equals(CHUNKMAP)");
         ClassDesc js = ClassDesc.of(JS);
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

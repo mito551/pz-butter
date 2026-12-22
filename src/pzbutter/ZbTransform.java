@@ -88,7 +88,7 @@ final class ZbTransform implements ClassFileTransformer {
     static byte[] prefix(byte[] classFile, ClassLoader loader, Site s) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         var mm = Rewrites.method(m, s.method(), s.desc());
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZbTransform.prefix: mm == null || mm.code().isEmpty()");
         MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(s.desc());
         ClassDesc ret = mt.returnType();
         boolean isVoid = ret.equals(ConstantDescs.CD_void);

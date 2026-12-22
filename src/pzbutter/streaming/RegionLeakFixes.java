@@ -47,16 +47,16 @@ public final class RegionLeakFixes {
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
         var mm = m == null ? null : Rewrites.method(m, METHOD, "()V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("RegionLeakFixes.rewrite: mm == null || mm.code().isEmpty()");
         var els = mm.code().get().elementList();
         int n = 0;
         for (int i = 0; i < els.size(); i++) {
             if (!isSave(els.get(i))) continue;
             n++;
-            if (i + 1 >= els.size() || !(els.get(i + 1) instanceof java.lang.classfile.Instruction nx) || nx.opcode() != Opcode.POP) return null;
+            if (i + 1 >= els.size() || !(els.get(i + 1) instanceof java.lang.classfile.Instruction nx) || nx.opcode() != Opcode.POP) return pzbutter.Miss.because("RegionLeakFixes.rewrite: i + 1 >= els.size() || !(els.get(i + 1) instanceof java.lang.classfile.Instruction nx) || ");
         }
-        if (n != 1) return null;
-        for (var e : els) if (e instanceof InvokeInstruction i && i.name().equalsString("releaseIfSinglePlayer")) return null;   // already rewritten
+        if (n != 1) return pzbutter.Miss.because("RegionLeakFixes.rewrite: n != 1");
+        for (var e : els) if (e instanceof InvokeInstruction i && i.name().equalsString("releaseIfSinglePlayer")) return pzbutter.Miss.because("RegionLeakFixes.rewrite: for (var e : els) if (e instanceof InvokeInstruction i && i.name().equalsString(\"releaseIf");   // already rewritten
         ClassDesc me = ClassDesc.of("pzbutter.RegionLeakFixes");
         CodeTransform ct = new CodeTransform() {
             boolean swallow;

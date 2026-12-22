@@ -76,8 +76,8 @@ public final class BodyModel {
     /** IsoGameCharacter: the field, and getAnimationPlayer's call. */
     static byte[] character(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHR)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$bm"))) return null;
+        if (!m.thisClass().asInternalName().equals(CHR)) return pzbutter.Miss.because("BodyModel.character: !m.thisClass().asInternalName().equals(CHR)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$bm"))) return pzbutter.Miss.because("BodyModel.character: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$bm\"))");
         ClassDesc bm = ClassDesc.of("pzbutter.BodyModel"), mmd = ClassDesc.of("zombie.core.skinnedmodel.ModelManager"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter"),
             model = ClassDesc.of("zombie.core.skinnedmodel.model.Model");
         int[] swapped = new int[1];
@@ -107,11 +107,11 @@ public final class BodyModel {
     /** The writers: the epoch moves at the start of each named method (all must exist). */
     static byte[] bumpAtStart(byte[] classFile, ClassLoader loader, String internalName, Set<String> names) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(internalName)) return null;
-        for (String n : names) if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(n) && x.code().isPresent())) return null;
+        if (!m.thisClass().asInternalName().equals(internalName)) return pzbutter.Miss.because("BodyModel.bumpAtStart: !m.thisClass().asInternalName().equals(internalName)");
+        for (String n : names) if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(n) && x.code().isPresent())) return pzbutter.Miss.because("BodyModel.bumpAtStart: for (String n : names) if (m.methods().stream().noneMatch(x -> x.methodName().equalsString");
         boolean done = m.methods().stream().anyMatch(x -> names.contains(x.methodName().stringValue()) && x.code().isPresent()
             && x.code().get().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction ii && ii.owner().asInternalName().equals("pzbutter/BodyModel")));
-        if (done) return null;
+        if (done) return pzbutter.Miss.because("BodyModel.bumpAtStart: done");
         ClassDesc bm = ClassDesc.of("pzbutter.BodyModel");
         CodeTransform t = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) { cb.invokestatic(bm, "bump", MethodTypeDesc.of(ConstantDescs.CD_void)); }

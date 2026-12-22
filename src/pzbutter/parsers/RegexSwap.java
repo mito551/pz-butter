@@ -56,7 +56,7 @@ public final class RegexSwap {
     /** Null when the class has no String.matches call (changed game, or already rewritten). */
     static byte[] rewriteMatches(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || Rewrites.count(m, RegexSwap::isMatches) == 0) return null;
+        if (m == null || Rewrites.count(m, RegexSwap::isMatches) == 0) return pzbutter.Miss.because("RegexSwap.rewriteMatches: m == null || Rewrites.count(m, RegexSwap::isMatches) == 0");
         ClassDesc me = ClassDesc.of("pzbutter.RegexSwap");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_String, ConstantDescs.CD_String);
         return Rewrites.apply(m, loader, null, (cb, e) -> { if (isMatches(e)) cb.invokestatic(me, "matches", t); else cb.with(e); });
@@ -73,7 +73,7 @@ public final class RegexSwap {
     /** The same swap for any class that calls String.replaceAll (pathSlashNoRegex: backslash to slash in file names). */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || Rewrites.count(m, RegexSwap::isReplaceAll) == 0) return null;
+        if (m == null || Rewrites.count(m, RegexSwap::isReplaceAll) == 0) return pzbutter.Miss.because("RegexSwap.rewrite: m == null || Rewrites.count(m, RegexSwap::isReplaceAll) == 0");
         ClassDesc me = ClassDesc.of("pzbutter.RegexSwap");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_String, ConstantDescs.CD_String, ConstantDescs.CD_String, ConstantDescs.CD_String);
         return Rewrites.apply(m, loader, null, (cb, e) -> { if (isReplaceAll(e)) cb.invokestatic(me, "replaceAll", t); else cb.with(e); });

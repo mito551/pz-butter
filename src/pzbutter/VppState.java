@@ -340,9 +340,9 @@ public final class VppState {
 
         public static byte[] remap(byte[] bytes, ClassLoader loader) {
             ClassModel m = ClassFile.of().parse(bytes);
-            if (!names(m)) return null;
-            for (var f : m.fields()) if (f.fieldType().stringValue().contains(OLD)) return null;
-            for (var x : m.methods()) if (x.methodType().stringValue().contains(OLD)) return null;
+            if (!names(m)) return pzbutter.Miss.because("VppState.remap: !names(m)");
+            for (var f : m.fields()) if (f.fieldType().stringValue().contains(OLD)) return pzbutter.Miss.because("VppState.remap: for (var f : m.fields()) if (f.fieldType().stringValue().contains(OLD))");
+            for (var x : m.methods()) if (x.methodType().stringValue().contains(OLD)) return pzbutter.Miss.because("VppState.remap: for (var x : m.methods()) if (x.methodType().stringValue().contains(OLD))");
             CodeTransform body = (cb, e) -> {
                 if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals(OLD)) {
                     cb.invoke(Opcode.INVOKEINTERFACE, LIST, i.name().stringValue(), swap(i.typeSymbol()), true);

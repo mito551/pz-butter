@@ -159,8 +159,8 @@ public final class KinematicCoast {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISO_ZOMBIE)) return null;
-        if (Rewrites.method(m, "update", "()V") == null) return null;
+        if (!m.thisClass().asInternalName().equals(ISO_ZOMBIE)) return pzbutter.Miss.because("KinematicCoast.rewrite: !m.thisClass().asInternalName().equals(ISO_ZOMBIE)");
+        if (Rewrites.method(m, "update", "()V") == null) return pzbutter.Miss.because("KinematicCoast.rewrite: Rewrites.method(m, \"update\", \"()V\") == null");
         ClassDesc kc = ClassDesc.of("pzbutter.KinematicCoast");
         ClassDesc iz = ClassDesc.of("zombie.characters.IsoZombie");
         CodeTransform ct = new CodeTransform() {

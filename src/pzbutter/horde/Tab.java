@@ -22,7 +22,7 @@ public final class Tab {
     public static byte[] patch(byte[] cf, ClassLoader loader) {
         try {
             var m = java.lang.classfile.ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals("se/krka/kahlua/j2se/KahluaTableImpl")) return null;
+            if (!m.thisClass().asInternalName().equals("se/krka/kahlua/j2se/KahluaTableImpl")) return pzbutter.Miss.because("Tab.patch: !m.thisClass().asInternalName().equals(\"se/krka/kahlua/j2se/KahluaTableImpl\")");
             var me = java.lang.constant.ClassDesc.of("pzbutter.horde.Tab");
             var O = java.lang.constant.ConstantDescs.CD_Object;
             var T = java.lang.constant.ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl");
@@ -43,7 +43,7 @@ public final class Tab {
                 })));
         } catch (Throwable t) {
             if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
-            return null;
+            return pzbutter.Miss.because("Tab.patch: catch (Throwable t)");
         }
     }
 }

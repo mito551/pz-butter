@@ -58,7 +58,7 @@ public final class ShaderWarmup {
     /** E15 shaderWarmup: GameLoadingState.enter queues the model shaders first. */
     static byte[] shaderWarmup(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(IntroSkip.GLS)) return null;
+        if (!m.thisClass().asInternalName().equals(IntroSkip.GLS)) return pzbutter.Miss.because("ShaderWarmup.shaderWarmup: !m.thisClass().asInternalName().equals(IntroSkip.GLS)");
         ClassDesc bf = ClassDesc.of("pzbutter.ShaderWarmup");
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(bf, "shaderWarmup", MethodTypeDesc.of(ConstantDescs.CD_void)); }

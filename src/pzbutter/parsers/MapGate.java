@@ -104,7 +104,7 @@ public final class MapGate {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(OBJECTS)) return null;
+        if (!m.thisClass().asInternalName().equals(OBJECTS)) return pzbutter.Miss.because("MapGate.rewrite: !m.thisClass().asInternalName().equals(OBJECTS)");
         ClassDesc self = ClassDesc.of("pzbutter.MapGate"), square = ClassDesc.of("zombie.iso.IsoGridSquare");
         int[] sites = new int[3];
         byte[] out = FastTransform.classFile(loader).transformClass(m, (cb, ce) -> {
@@ -131,7 +131,7 @@ public final class MapGate {
                 });
             });
         });
-        if (sites[0] != 1 || sites[NEW] != 1 || sites[LOAD] != 1) return null;
+        if (sites[0] != 1 || sites[NEW] != 1 || sites[LOAD] != 1) return pzbutter.Miss.because("MapGate.rewrite: sites[0] != 1 || sites[NEW] != 1 || sites[LOAD] != 1");
         guard.arm();   // the rewrite runs only when the key is on
         return out;
     }
@@ -139,8 +139,8 @@ public final class MapGate {
     /** IsoSprite implements {@link MapStamp}. Needs a signed preload start; without it the names are looked up each time. */
     static byte[] stamps(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(SPRITE)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$mapStamp"))) return null;
+        if (!m.thisClass().asInternalName().equals(SPRITE)) return pzbutter.Miss.because("MapGate.stamps: !m.thisClass().asInternalName().equals(SPRITE)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$mapStamp"))) return pzbutter.Miss.because("MapGate.stamps: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$mapStamp\"))");
         ClassDesc self = ClassDesc.ofInternalName(SPRITE);
         var names = new ArrayList<ClassDesc>();
         m.interfaces().stream().map(ClassEntry::asSymbol).forEach(names::add);

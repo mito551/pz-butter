@@ -193,7 +193,7 @@ public final class LuaErrorThrottle {
     private static byte[] change(byte[] classFile, ClassLoader loader, String owner, Predicate<MethodModel> which,
                                  java.util.function.Function<MethodModel, CodeTransform> how) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(owner)) return null;
+        if (!m.thisClass().asInternalName().equals(owner)) return pzbutter.Miss.because("LuaErrorThrottle.change: !m.thisClass().asInternalName().equals(owner)");
         guard.arm();   // the rewrite runs only when the key is on
         return FastTransform.classFile(loader).transformClass(m, (cb, ce) -> {
             if (ce instanceof MethodModel me && which.test(me)) cb.transformMethod(me, (mb, e) -> {

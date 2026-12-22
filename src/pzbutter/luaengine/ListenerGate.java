@@ -51,8 +51,8 @@ public final class ListenerGate {
     /** Goes in front of every plain triggerEvent overload, and of what other rewrites put there (register it after them). */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PipeRewrites.EVENTS)) return null;
-        if (m.methods().stream().noneMatch(PipeRewrites::plainTrigger)) return null;
+        if (!m.thisClass().asInternalName().equals(PipeRewrites.EVENTS)) return pzbutter.Miss.because("ListenerGate.rewrite: !m.thisClass().asInternalName().equals(PipeRewrites.EVENTS)");
+        if (m.methods().stream().noneMatch(PipeRewrites::plainTrigger)) return pzbutter.Miss.because("ListenerGate.rewrite: m.methods().stream().noneMatch(PipeRewrites::plainTrigger)");
         guard.arm();   // the rewrite runs only when the key is on
         return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethods(
             PipeRewrites::plainTrigger, (mb, me) -> {

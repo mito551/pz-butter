@@ -107,7 +107,7 @@ public final class HotSaveStages {
     /** Swaps the one invokeOnMainThread call; null when the task or the call site has another shape. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
+        if (!m.thisClass().asInternalName().equals(OWNER)) return pzbutter.Miss.because("HotSaveStages.rewrite: !m.thisClass().asInternalName().equals(OWNER)");
         List<String> saves = new ArrayList<>();
         int sites = 0;
         for (MethodModel x : m.methods()) {
@@ -121,7 +121,7 @@ public final class HotSaveStages {
                 if (caller && isStockInvoke(i)) sites++;
             }
         }
-        if (sites != 1 || !saves.equals(STOCK_SAVES)) return null;
+        if (sites != 1 || !saves.equals(STOCK_SAVES)) return pzbutter.Miss.because("HotSaveStages.rewrite: sites != 1 || !saves.equals(STOCK_SAVES)");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("HotsaveAncilliarySystems"),
             (CodeBuilder cb, CodeElement e) -> {

@@ -16,13 +16,13 @@ public final class HordeRewrites {
     public static byte[] hordeField(byte[] cf, ClassLoader loader) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
-            for (var f : m.fields()) if (f.fieldName().stringValue().equals("horde$")) return null;   // already added
+            if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("HordeRewrites.hordeField: !m.thisClass().asInternalName().equals(ZOMBIE)");
+            for (var f : m.fields()) if (f.fieldName().stringValue().equals("horde$")) return pzbutter.Miss.because("HordeRewrites.hordeField: for (var f : m.fields()) if (f.fieldName().stringValue().equals(\"horde$\"))");   // already added
             return ClassFile.of().transformClass(m, ClassTransform.endHandler(cb ->
                 cb.withField("horde$", ConstantDescs.CD_Object, ClassFile.ACC_PUBLIC)));
         } catch (Throwable t) {
             if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
-            return null;
+            return pzbutter.Miss.because("HordeRewrites.hordeField: catch (Throwable t)");
         }
     }
 }

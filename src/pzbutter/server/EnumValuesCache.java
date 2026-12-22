@@ -45,11 +45,11 @@ public final class EnumValuesCache {
     /** Null unless the class's one method holds a values() call, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader, String cls) {
         ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("EnumValuesCache.rewrite: m == null");
         int found = 0;
         for (var mm : m.methods()) if (mm.methodName().equalsString(method(cls)) && mm.code().isPresent())
             for (var e : mm.code().get().elementList()) if (isValues(e)) found++;
-        if (found == 0) return null;
+        if (found == 0) return pzbutter.Miss.because("EnumValuesCache.rewrite: found == 0");
         ClassDesc me = ClassDesc.of("pzbutter.EnumValuesCache");
         MethodTypeDesc of = MethodTypeDesc.of(ConstantDescs.CD_Object.arrayType(), ConstantDescs.CD_Class);
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString(method(cls)), new CodeTransform() {

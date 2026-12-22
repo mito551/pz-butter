@@ -54,7 +54,7 @@ public final class RegionWorkerFast {
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
         if (m == null || Rewrites.count(m, RegionWorkerFast::isIn) != 1 || Rewrites.count(m, RegionWorkerFast::isOut) != 1
-            || Rewrites.count(m, RegionWorkerFast::isAlive) != 1) return null;
+            || Rewrites.count(m, RegionWorkerFast::isAlive) != 1) return pzbutter.Miss.because("RegionWorkerFast.rewrite: || Rewrites.count(m, RegionWorkerFast::isAlive) != 1)");
         ClassDesc me = ClassDesc.of("pzbutter.RegionWorkerFast");
         ClassDesc ins = ClassDesc.of("java.io.InputStream"), outs = ClassDesc.of("java.io.OutputStream");
         return Rewrites.apply(m, loader, null, (cb, e) -> {

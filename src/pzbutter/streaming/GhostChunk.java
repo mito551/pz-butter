@@ -194,9 +194,9 @@ public final class GhostChunk {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISO_CHUNK)) return null;
+        if (!m.thisClass().asInternalName().equals(ISO_CHUNK)) return pzbutter.Miss.because("GhostChunk.rewrite: !m.thisClass().asInternalName().equals(ISO_CHUNK)");
         if (Rewrites.method(m, "doLoadGridsquare", "()V") == null
-                || Rewrites.method(m, "resetForStore", "()V") == null) return null;
+                || Rewrites.method(m, "resetForStore", "()V") == null) return pzbutter.Miss.because("GhostChunk.rewrite: || Rewrites.method(m, \"resetForStore\", \"()V\") == null)");
         ClassDesc gc = ClassDesc.of("pzbutter.GhostChunk");
         ClassDesc ic = ClassDesc.of("zombie.iso.IsoChunk");
         int[] hits = new int[4];

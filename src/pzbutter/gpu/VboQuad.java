@@ -99,8 +99,8 @@ public final class VboQuad {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CLASS)) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("addQuad") && x.methodType().equalsString(DESC))) return null;
+        if (!m.thisClass().asInternalName().equals(CLASS)) return pzbutter.Miss.because("VboQuad.rewrite: !m.thisClass().asInternalName().equals(CLASS)");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("addQuad") && x.methodType().equalsString(DESC))) return pzbutter.Miss.because("VboQuad.rewrite: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"addQuad\") && x.methodType");
         guard.arm();   // the rewrite runs only when the key is on
         var floats = Collections.nCopies(24, ConstantDescs.CD_float);
         var params = new java.util.ArrayList<ClassDesc>(floats);

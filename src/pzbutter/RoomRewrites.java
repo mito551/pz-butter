@@ -71,11 +71,11 @@ final class RoomRewrites {
         };
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(ROOM)) return null;
+            if (!m.thisClass().asInternalName().equals(ROOM)) return pzbutter.Miss.because("RoomRewrites.squares: !m.thisClass().asInternalName().equals(ROOM)");
             byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("<init>"), ct));
             return hits[0] == 1 ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("RoomRewrites.squares: catch (Throwable t)");
         }
     }
 }

@@ -233,7 +233,7 @@ public final class PairMemo {
      */
     static byte[] rewrite(byte[] cf, ClassLoader loader) {
         var model = ClassFile.of().parse(cf);
-        if (!model.thisClass().asInternalName().equals(SQUARE)) return null;
+        if (!model.thisClass().asInternalName().equals(SQUARE)) return pzbutter.Miss.because("PairMemo.rewrite: !model.thisClass().asInternalName().equals(SQUARE)");
         int[] done = new int[2];   // overloads rewritten whole; RecalcProperties hooked
         byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent()) {

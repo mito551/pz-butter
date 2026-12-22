@@ -217,9 +217,9 @@ public final class ChunkPreRead {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISO_CHUNK)) return null;
+        if (!m.thisClass().asInternalName().equals(ISO_CHUNK)) return pzbutter.Miss.because("ChunkPreRead.rewrite: !m.thisClass().asInternalName().equals(ISO_CHUNK)");
         if (Rewrites.method(m, "SafeRead", "(IILjava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;") == null
-                || Rewrites.method(m, "SafeWrite", "(IILjava/nio/ByteBuffer;)V") == null) return null;
+                || Rewrites.method(m, "SafeWrite", "(IILjava/nio/ByteBuffer;)V") == null) return pzbutter.Miss.because("ChunkPreRead.rewrite: || Rewrites.method(m, \"SafeWrite\", \"(IILjava/nio/ByteBuffer;)V\") == null)");
         ClassDesc cpr = ClassDesc.of("pzbutter.ChunkPreRead");
         ClassDesc bb = ClassDesc.of("java.nio.ByteBuffer");
         CodeTransform readT = new CodeTransform() {

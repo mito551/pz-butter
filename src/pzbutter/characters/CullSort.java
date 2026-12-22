@@ -204,7 +204,7 @@ public final class CullSort {
     /** Null unless sceneCullZombies has exactly one {@code List.sort} and the 510 cut-off (42.21's own TimSort call is another shape). */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         var m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
+        if (!m.thisClass().asInternalName().equals(OWNER)) return pzbutter.Miss.because("CullSort.rewrite: !m.thisClass().asInternalName().equals(OWNER)");
         int sortCalls = 0;
         boolean cut = false;
         for (var x : m.methods()) {
@@ -214,7 +214,7 @@ public final class CullSort {
                 if (e instanceof java.lang.classfile.instruction.ConstantInstruction k && Integer.valueOf(HEAD).equals(k.constantValue())) cut = true;
             }
         }
-        if (sortCalls != 1 || !cut) return null;
+        if (sortCalls != 1 || !cut) return pzbutter.Miss.because("CullSort.rewrite: sortCalls != 1 || !cut");
         var list = java.lang.constant.ClassDesc.of("java.util.List");
         return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("sceneCullZombies"),

@@ -107,7 +107,7 @@ public final class AnimSetPreload {
     /** E2 earlyModels: GameWindow.initShared calls AnimSetPreload.earlyModels right after SpriteModelManager.init. */
     static byte[] earlyModels(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("AnimSetPreload.earlyModels: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.AnimSetPreload");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -126,7 +126,7 @@ public final class AnimSetPreload {
     /** E3 preloadAnimSets (1/3): after the ModelManager.create in GameWindow.enter, AnimSetPreload.startAnimSets (a no-op when the early path started it). */
     static byte[] animSetStart(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return null;
+        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("AnimSetPreload.animSetStart: !m.thisClass().asInternalName().equals(Rewrites.GW)");
         ClassDesc bf = ClassDesc.of("pzbutter.AnimSetPreload");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -145,7 +145,7 @@ public final class AnimSetPreload {
     /** E3 (2/3): GameLoadingState.enter joins the boot preload first, exit the animal preload (Plan 35 Task 2). */
     static byte[] animSetJoin(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(IntroSkip.GLS)) return null;
+        if (!m.thisClass().asInternalName().equals(IntroSkip.GLS)) return pzbutter.Miss.because("AnimSetPreload.animSetJoin: !m.thisClass().asInternalName().equals(IntroSkip.GLS)");
         byte[] out = joinFirst(m, loader, "enter", "joinAnimSets");
         return out == null ? null : joinFirst(ClassFile.of().parse(out), loader, "exit", "joinAnimalSets");
     }
@@ -166,7 +166,7 @@ public final class AnimSetPreload {
     /** E3 (3/3): AnimationSet.GetAnimationSet becomes synchronized (the preload thread and the game share its map). */
     static byte[] animSetLock(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ANIMSET)) return null;
+        if (!m.thisClass().asInternalName().equals(ANIMSET)) return pzbutter.Miss.because("AnimSetPreload.animSetLock: !m.thisClass().asInternalName().equals(ANIMSET)");
         int[] seen = {0};
         ClassTransform t = (cb, e) -> {
             if (e instanceof java.lang.classfile.MethodModel mm && mm.methodName().equalsString("GetAnimationSet") && mm.methodType().equalsString("(Ljava/lang/String;Z)L" + ANIMSET + ";")) {

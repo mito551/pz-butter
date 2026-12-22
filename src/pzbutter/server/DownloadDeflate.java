@@ -33,11 +33,11 @@ public final class DownloadDeflate {
     /** Null unless the constructor builds exactly one {@code new Deflater()}, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("DownloadDeflate.rewrite: m == null");
         int found = 0;
         for (var mm : m.methods()) if (mm.methodName().equalsString("<init>") && mm.code().isPresent())
             for (var e : mm.code().get().elementList()) if (isNewDeflater(e)) found++;
-        if (found != 1) return null;
+        if (found != 1) return pzbutter.Miss.because("DownloadDeflate.rewrite: found != 1");
         ClassDesc me = ClassDesc.of("pzbutter.DownloadDeflate"), deflater = ClassDesc.of("java.util.zip.Deflater");
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString("<init>"), new CodeTransform() {
             @Override public void accept(CodeBuilder cb, CodeElement e) {

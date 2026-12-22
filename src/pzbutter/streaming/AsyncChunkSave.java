@@ -153,8 +153,8 @@ public final class AsyncChunkSave {
 
     static byte[] rewriteStreamer(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WORLD_STREAMER)) return null;
-        if (Rewrites.method(m, "threadLoop", "()V") == null) return null;
+        if (!m.thisClass().asInternalName().equals(WORLD_STREAMER)) return pzbutter.Miss.because("AsyncChunkSave.rewriteStreamer: !m.thisClass().asInternalName().equals(WORLD_STREAMER)");
+        if (Rewrites.method(m, "threadLoop", "()V") == null) return pzbutter.Miss.because("AsyncChunkSave.rewriteStreamer: Rewrites.method(m, \"threadLoop\", \"()V\") == null");
         ClassDesc acs = ClassDesc.of("pzbutter.AsyncChunkSave");
         ClassDesc csw = ClassDesc.of("zombie.iso.ChunkSaveWorker");
         ClassDesc ic = ClassDesc.of("zombie.iso.IsoChunk");
@@ -174,8 +174,8 @@ public final class AsyncChunkSave {
 
     static byte[] rewriteSaveWorker(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNK_SAVE)) return null;
-        if (Rewrites.method(m, "SaveNow", "()V") == null) return null;
+        if (!m.thisClass().asInternalName().equals(CHUNK_SAVE)) return pzbutter.Miss.because("AsyncChunkSave.rewriteSaveWorker: !m.thisClass().asInternalName().equals(CHUNK_SAVE)");
+        if (Rewrites.method(m, "SaveNow", "()V") == null) return pzbutter.Miss.because("AsyncChunkSave.rewriteSaveWorker: Rewrites.method(m, \"SaveNow\", \"()V\") == null");
         ClassDesc acs = ClassDesc.of("pzbutter.AsyncChunkSave");
         int[] hits = {0};
         CodeTransform ct = new CodeTransform() {

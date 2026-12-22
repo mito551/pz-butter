@@ -21,12 +21,12 @@ final class StateLevels {
     /** Null unless the class has the method and the two fields it reads. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
-        if (m.fields().stream().filter(x -> x.fieldName().equalsString("currentState") || x.fieldName().equalsString("subStates")).count() != 2) return null;
+        if (!m.thisClass().asInternalName().equals(OWNER)) return pzbutter.Miss.because("StateLevels.rewrite: !m.thisClass().asInternalName().equals(OWNER)");
+        if (m.fields().stream().filter(x -> x.fieldName().equalsString("currentState") || x.fieldName().equalsString("subStates")).count() != 2) return pzbutter.Miss.because("StateLevels.rewrite: m.fields().stream().filter(x -> x.fieldName().equalsString(\"currentState\") || x.fieldName(");
         var method = Rewrites.method(m, "getMinimumSimulationLevel", GET);
         // already rewritten (or another shape): stock walks the substates through an iterator
         if (method == null || method.code().isEmpty() || method.code().get().elementList().stream().noneMatch(e ->
-                e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("iterator"))) return null;
+                e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("iterator"))) return pzbutter.Miss.because("StateLevels.rewrite: e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString(");
         ClassDesc self = ClassDesc.ofInternalName(OWNER), slot = ClassDesc.ofInternalName(SLOT), state = ClassDesc.of("zombie.ai.State"),
             level = ClassDesc.of("zombie.UpdateSchedulerSimulationLevel"), list = ClassDesc.of("java.util.List");
         return FastTransform.replaceBody(m, loader, "getMinimumSimulationLevel", GET, cb -> walk(cb, self, slot, state, level, list, MethodTypeDesc.of(level)));

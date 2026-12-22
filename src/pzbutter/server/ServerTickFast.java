@@ -58,10 +58,10 @@ public final class ServerTickFast {
     /** Null unless a constructor holds {@code ldc2_w 1000; invokespecial UpdateLimit.<init>; putfield metaEntitySaveFrequency}, once. */
     static byte[] rewriteSave(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, MAP);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("ServerTickFast.rewriteSave: m == null");
         int at = -1, ctors = 0;   // at: index of the constant in the constructor's element list
         for (var mm : m.methods()) if (mm.methodName().equalsString("<init>")) ctors++;
-        if (ctors != 1) return null;   // the counted index is only valid for one constructor
+        if (ctors != 1) return pzbutter.Miss.because("ServerTickFast.rewriteSave: ctors != 1");   // the counted index is only valid for one constructor
         for (var mm : m.methods()) {
             if (!mm.methodName().equalsString("<init>") || mm.code().isEmpty()) continue;
             List<CodeElement> els = mm.code().get().elementList();
@@ -69,7 +69,7 @@ public final class ServerTickFast {
                 if (isLimit(els.get(i)) && els.get(i + 1) instanceof InvokeInstruction n && n.name().equalsString("<init>") && n.owner().asInternalName().equals("zombie/core/utils/UpdateLimit")
                     && isSaveField(els.get(i + 2))) { if (at >= 0) return null; at = i; }
         }
-        if (at < 0) return null;
+        if (at < 0) return pzbutter.Miss.because("ServerTickFast.rewriteSave: at < 0");
         final int target = at;
         ClassDesc me = ClassDesc.of("pzbutter.ServerTickFast");
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString("<init>"), new CodeTransform() {

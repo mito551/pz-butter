@@ -50,7 +50,7 @@ public final class DepthDecode {
     /** E7 depthMapFast: load's pixel loop (up to the empty-flag test after it) becomes one DepthDecode.depthTile call that sets the empty flag. */
     static byte[] depthLoad(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TDT)) return null;
+        if (!m.thisClass().asInternalName().equals(TDT)) return pzbutter.Miss.because("DepthDecode.depthLoad: !m.thisClass().asInternalName().equals(TDT)");
         ClassDesc bf = ClassDesc.of("pzbutter.DepthDecode"), self = ClassDesc.of("zombie.tileDepth.TileDepthTexture"), buf = ClassDesc.of("java.nio.ByteBuffer");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {

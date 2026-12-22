@@ -284,9 +284,9 @@ public final class ModMegapack {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(INDIE_LOADER)) return null;
+        if (!m.thisClass().asInternalName().equals(INDIE_LOADER)) return pzbutter.Miss.because("ModMegapack.rewrite: !m.thisClass().asInternalName().equals(INDIE_LOADER)");
         String desc = "(Ljava/lang/String;Z)Ljava/io/InputStreamReader;";
-        if (Rewrites.method(m, "getStreamReader", desc) == null) return null;
+        if (Rewrites.method(m, "getStreamReader", desc) == null) return pzbutter.Miss.because("ModMegapack.rewrite: Rewrites.method(m, \"getStreamReader\", desc) == null");
         ClassDesc mm = ClassDesc.of("pzbutter.ModMegapack");
         ClassDesc str = ClassDesc.of("java.lang.String");
         ClassDesc isr = ClassDesc.of("java.io.InputStreamReader");

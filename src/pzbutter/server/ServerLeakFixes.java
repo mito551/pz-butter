@@ -100,11 +100,11 @@ public final class ServerLeakFixes {
     static byte[] stripFreeBuffersClear(byte[] bytes, ClassLoader loader) {
         var m = Rewrites.parseAs(bytes, WORKER);
         var mm = m == null ? null : Rewrites.method(m, "sendLargeArea", "(Lzombie/network/ClientChunkRequest;)V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ServerLeakFixes.stripFreeBuffersClear: mm == null || mm.code().isEmpty()");
         var els = mm.code().get().elementList();
         int n = 0;
         for (int i = 0; i + 1 < els.size(); i++) if (isPoolGet(els.get(i)) && isClear(els.get(i + 1))) n++;
-        if (n != 1) return null;
+        if (n != 1) return pzbutter.Miss.because("ServerLeakFixes.stripFreeBuffersClear: n != 1");
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             java.lang.classfile.CodeElement held;
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {

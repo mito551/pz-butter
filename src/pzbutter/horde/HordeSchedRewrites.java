@@ -20,7 +20,7 @@ public final class HordeSchedRewrites {
     public static byte[] ecsSwap(byte[] cf, ClassLoader loader) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(MOVING)) return null;
+            if (!m.thisClass().asInternalName().equals(MOVING)) return pzbutter.Miss.because("HordeSchedRewrites.ecsSwap: !m.thisClass().asInternalName().equals(MOVING)");
             int[] n = {0};
             MethodTypeDesc ecs = MethodTypeDesc.of(
                 ClassDesc.of("zombie.characters.ecs.ECSComponent"),
@@ -37,7 +37,7 @@ public final class HordeSchedRewrites {
             return n[0] > 0 ? out : null;
         } catch (Throwable t) {
             if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
-            return null;
+            return pzbutter.Miss.because("HordeSchedRewrites.ecsSwap: catch (Throwable t)");
         }
     }
 }

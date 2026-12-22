@@ -352,7 +352,7 @@ public final class LuaLoadGate {
     /** KahluaThread: the instruction hook before the opcode switch, and callJava's call through us. Both or neither. */
     static byte[] rewriteThread(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(THREAD)) return null;
+        if (!m.thisClass().asInternalName().equals(THREAD)) return pzbutter.Miss.because("LuaLoadGate.rewriteThread: !m.thisClass().asInternalName().equals(THREAD)");
         int[] sites = new int[2];
         ClassTransform ops = ClassTransform.transformingMethodBodies(mm -> mm.methodName().equalsString("luaMainloop"), new CodeTransform() {
             int slot = -1, frameSlot = -1;   // frameSlot: the local the instruction fetch reads pc from
@@ -383,7 +383,7 @@ public final class LuaLoadGate {
     /** Event.trigger: each handler call goes through the gate. The loop around it stays the game's. */
     static byte[] rewriteEvent(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LuaRewrites.EVENT)) return null;
+        if (!m.thisClass().asInternalName().equals(LuaRewrites.EVENT)) return pzbutter.Miss.because("LuaLoadGate.rewriteEvent: !m.thisClass().asInternalName().equals(LuaRewrites.EVENT)");
         int[] sites = new int[1];
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("trigger"), (cb, e) -> {
@@ -394,7 +394,7 @@ public final class LuaLoadGate {
                         ClassDesc.of("se.krka.kahlua.vm.KahluaThread"), ConstantDescs.CD_Object, ConstantDescs.CD_Object.arrayType()));
                 } else cb.with(e);
             }));
-        if (sites[0] == 0) return null;
+        if (sites[0] == 0) return pzbutter.Miss.because("LuaLoadGate.rewriteEvent: sites[0] == 0");
         guard.arm();   // the rewrite runs only when the key is on
         check = Settings.flag("devLuaLoadCheck");
         return out;

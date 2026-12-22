@@ -39,7 +39,7 @@ public final class NatureFind {
     /** Null unless the class holds exactly one findFirst (a changed game runs stock). */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null || Rewrites.count(m, e -> is(e, "findFirst")) != 1 || Rewrites.count(m, e -> is(e, "stream")) != 1 || Rewrites.count(m, e -> is(e, "filter")) != 1 || Rewrites.count(m, e -> is(e, "orElse")) != 1) return null;
+        if (m == null || Rewrites.count(m, e -> is(e, "findFirst")) != 1 || Rewrites.count(m, e -> is(e, "stream")) != 1 || Rewrites.count(m, e -> is(e, "filter")) != 1 || Rewrites.count(m, e -> is(e, "orElse")) != 1) return pzbutter.Miss.because("NatureFind.rewrite: m == null || Rewrites.count(m, e -> is(e, \"findFirst\")) != 1 || Rewrites.count(m, e -> is(");
         ClassDesc me = ClassDesc.of("pzbutter.NatureFind");
         ClassDesc obj = ClassDesc.of("zombie.erosion.obj.ErosionObj");
         MethodTypeDesc t = MethodTypeDesc.of(obj, ConstantDescs.CD_List, ConstantDescs.CD_String);

@@ -33,7 +33,7 @@ public final class HordePerfRewrites {
     public static byte[] swap(byte[] cf, ClassLoader loader, Swap s) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(s.cls())) return null;
+            if (!m.thisClass().asInternalName().equals(s.cls())) return pzbutter.Miss.because("HordePerfRewrites.swap: !m.thisClass().asInternalName().equals(s.cls())");
             int[] n = {0};
             byte[] out = pzbutter.FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(s.method()) && x.code().isPresent(),
@@ -53,7 +53,7 @@ public final class HordePerfRewrites {
             return n[0] > 0 ? out : null;
         } catch (Throwable t) {
             if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
-            return null;
+            return pzbutter.Miss.because("HordePerfRewrites.swap: catch (Throwable t)");
         }
     }
 

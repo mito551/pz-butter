@@ -138,8 +138,8 @@ public final class BasementsFast {
     /** Null unless the class has exactly one contains call, and the two chunk methods one placements read each at least. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null || Rewrites.count(m, BasementsFast::contains) != 1 || Rewrites.count(m, RegionWorkerFast::isIn) < 1) return null;
-        for (var mm : m.methods()) if (mm.code().isPresent() && mm.code().get().elementList().stream().anyMatch(e -> is(e, "pzbutter/BasementsFast", "changed"))) return null;
+        if (m == null || Rewrites.count(m, BasementsFast::contains) != 1 || Rewrites.count(m, RegionWorkerFast::isIn) < 1) return pzbutter.Miss.because("BasementsFast.rewrite: m == null || Rewrites.count(m, BasementsFast::contains) != 1 || Rewrites.count(m, RegionWo");
+        for (var mm : m.methods()) if (mm.code().isPresent() && mm.code().get().elementList().stream().anyMatch(e -> is(e, "pzbutter/BasementsFast", "changed"))) return pzbutter.Miss.because("BasementsFast.rewrite: for (var mm : m.methods()) if (mm.code().isPresent() && mm.code().get().elementList().stre");
         for (String n : new String[] {"chunkHasBasement", "onNewChunkLoaded"}) {   // every method of that name (the transform matches by name) must be an instance method taking the chunk and read basementPlacements, or the rewrite's aload(1) is wrong
             int named = 0;
             for (var mm : m.methods()) {
@@ -147,9 +147,9 @@ public final class BasementsFast {
                 named++;
                 if (mm.flags().has(java.lang.reflect.AccessFlag.STATIC) || mm.methodTypeSymbol().parameterCount() != 1
                     || !mm.methodTypeSymbol().parameterType(0).descriptorString().equals("Lzombie/iso/IsoChunk;") || mm.code().isEmpty()
-                    || mm.code().get().elementList().stream().noneMatch(BasementsFast::placements)) return null;
+                    || mm.code().get().elementList().stream().noneMatch(BasementsFast::placements)) return pzbutter.Miss.because("BasementsFast.rewrite: || mm.code().get().elementList().stream().noneMatch(BasementsFast::placements))");
             }
-            if (named == 0) return null;
+            if (named == 0) return pzbutter.Miss.because("BasementsFast.rewrite: named == 0");
         }
         ClassDesc me = ClassDesc.of("pzbutter.BasementsFast");
         ClassDesc ins = ClassDesc.of("java.io.InputStream"), outs = ClassDesc.of("java.io.OutputStream"), al = ClassDesc.of("java.util.ArrayList");

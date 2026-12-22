@@ -164,11 +164,14 @@ public final class FastTransform implements ClassFileTransformer {
                     continue;
                 }
                 try {
+                    Miss.take(null);   // drop a reason an earlier, successful rewrite left behind
                     byte[] o = r.fn().apply(out != null ? out : bytes, l);
                     byte[] made = o;
                     String bad = o == null ? null : WovenJar.checked(className, () -> verifyError(made, l));
                     if (bad != null) { o = null; Log.say("fastTransform " + r.key() + " " + className + " does not verify, left stock: " + bad); }
-                    mark(r.key(), className, bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
+                    String why = o == null && bad == null ? Miss.take("method not found") : null;
+                    if (why != null) Log.say("fastTransform " + r.key() + " " + className + " left stock: " + why);
+                    mark(r.key(), className, bad != null ? "failed: verify" : why != null ? "failed: " + why : "on");
                     if (r.addsFields() && redefining == null) Log.say("fastTransform " + r.key() + " " + className + " first definition: result " + (o == null ? "null" : "returned") + ", verify " + (bad == null ? "ok" : bad));
                     // A retransform that does not give an added member back is refused as a schema change (IsoMovingObject at Main).
                     if (r.addsFields() && redefining != null) Log.say("fastTransform " + r.key() + " " + className + " redefined: " + (o != null ? "members added again" : "nothing returned"));
@@ -323,7 +326,7 @@ public final class FastTransform implements ClassFileTransformer {
 
     static byte[] ecs(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ECS)) return null;
+        if (!m.thisClass().asInternalName().equals(ECS)) return pzbutter.Miss.because("FastTransform.ecs: !m.thisClass().asInternalName().equals(ECS)");
         ClassDesc fast = ClassDesc.of("pzbutter.EcsFast"), cls = ConstantDescs.CD_Class;
         return replaceBody(m, loader, "getECSClass", "(Ljava/lang/Class;)Ljava/lang/Class;",
             cb -> cb.aload(0).invokestatic(fast, "root", MethodTypeDesc.of(cls, cls)).areturn());
@@ -342,11 +345,11 @@ public final class FastTransform implements ClassFileTransformer {
 
     static byte[] profiler(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PROFILER)) return null;
+        if (!m.thisClass().asInternalName().equals(PROFILER)) return pzbutter.Miss.because("FastTransform.profiler: !m.thisClass().asInternalName().equals(PROFILER)");
         var mm = Rewrites.method(m, "getInstance", "()Lzombie/GameProfiler;");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("FastTransform.profiler: mm == null || mm.code().isEmpty()");
         long calls = mm.code().get().elementList().stream().filter(FastTransform::isThreadLocalGet).count();
-        if (calls != 1) return null;
+        if (calls != 1) return pzbutter.Miss.because("FastTransform.profiler: calls != 1");
         CodeTransform ct = (cb, e) -> {
             if (isThreadLocalGet(e)) cb.invokestatic(ClassDesc.of("pzbutter.ProfilerFast"), "get",
                 MethodTypeDesc.of(ConstantDescs.CD_Object, ClassDesc.of("java.lang.ThreadLocal")));
@@ -363,8 +366,8 @@ public final class FastTransform implements ClassFileTransformer {
 
     static byte[] sleep(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PLAYER)) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"))) return null;
+        if (!m.thisClass().asInternalName().equals(PLAYER)) return pzbutter.Miss.because("FastTransform.sleep: !m.thisClass().asInternalName().equals(PLAYER)");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"))) return pzbutter.Miss.because("FastTransform.sleep: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"allPlayersAsleep\") && x.m");
         ClassDesc memo = ClassDesc.of("pzbutter.SleepMemo");
         CodeTransform ct = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {
@@ -384,10 +387,10 @@ public final class FastTransform implements ClassFileTransformer {
     /** Plan 27: addSquare's two IsoDepthHelper call + depthStart read pairs become one call each. */
     static byte[] puddle(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PUDDLE)) return null;
+        if (!m.thisClass().asInternalName().equals(PUDDLE)) return pzbutter.Miss.because("FastTransform.puddle: !m.thisClass().asInternalName().equals(PUDDLE)");
         String desc = "(ILzombie/iso/IsoPuddlesGeometry;Lzombie/tileDepth/TileSeamManager$Tiles;)V";
         var mm = Rewrites.method(m, "addSquare", desc);
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("FastTransform.puddle: mm == null || mm.code().isEmpty()");
         java.util.List<CodeElement> els = mm.code().get().elementList();
         int square = -1, chunk = -1, squareField = -1, chunkField = -1;
         for (int i = 0; i < els.size(); i++) {
@@ -400,12 +403,12 @@ public final class FastTransform implements ClassFileTransformer {
             // rewrite deletes could be a branch target, which would take the class out of verification
             while (j < els.size() && els.get(j) instanceof java.lang.classfile.PseudoInstruction p
                     && !(p instanceof java.lang.classfile.Label)) j++;
-            if (j >= els.size() || els.get(j) instanceof java.lang.classfile.Label) return null;
-            if (!isDepthStart(els.get(j))) return null;
-            if (isSquare) { if (square != -1) return null; square = i; squareField = j; }
-            else { if (chunk != -1) return null; chunk = i; chunkField = j; }
+            if (j >= els.size() || els.get(j) instanceof java.lang.classfile.Label) return pzbutter.Miss.because("FastTransform.puddle: j >= els.size() || els.get(j) instanceof java.lang.classfile.Label");
+            if (!isDepthStart(els.get(j))) return pzbutter.Miss.because("FastTransform.puddle: !isDepthStart(els.get(j))");
+            if (isSquare) { if (square != -1) return pzbutter.Miss.because("FastTransform.puddle: isSquare) { if (square != -1"); square = i; squareField = j; }
+            else { if (chunk != -1) return pzbutter.Miss.because("FastTransform.puddle: else { if (chunk != -1)"); chunk = i; chunkField = j; }
         }
-        if (square == -1 || chunk == -1) return null;
+        if (square == -1 || chunk == -1) return pzbutter.Miss.because("FastTransform.puddle: square == -1 || chunk == -1");
         int sq = square, sqf = squareField, ch = chunk, chf = chunkField;
         ClassDesc helper = ClassDesc.of("pzbutter.PuddleDepth");
         MethodTypeDesc sqDesc = MethodTypeDesc.of(ConstantDescs.CD_float, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float);
@@ -428,7 +431,7 @@ public final class FastTransform implements ClassFileTransformer {
 
     static byte[] lightSwitch(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(SWITCH) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$elec"))) return null;
+        if (!m.thisClass().asInternalName().equals(SWITCH) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$elec"))) return pzbutter.Miss.because("FastTransform.lightSwitch: !m.thisClass().asInternalName().equals(SWITCH) || m.fields().stream().anyMatch(f -> f.fiel");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
             cb.withField("pzb$elec", ConstantDescs.CD_long, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC)));
     }
@@ -440,12 +443,12 @@ public final class FastTransform implements ClassFileTransformer {
 
     static byte[] anim(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ANIM) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$pending"))) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("updateAnimation_StandardAnimation") && x.methodType().equalsString("(F)V"))) return null;
+        if (!m.thisClass().asInternalName().equals(ANIM) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$pending"))) return pzbutter.Miss.because("FastTransform.anim: !m.thisClass().asInternalName().equals(ANIM) || m.fields().stream().anyMatch(f -> f.fieldN");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("updateAnimation_StandardAnimation") && x.methodType().equalsString("(F)V"))) return pzbutter.Miss.because("FastTransform.anim: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"updateAnimation_StandardA");
         MethodModel internal = Rewrites.method(m, "updateInternal", "(F)V");
-        if (internal == null || internal.code().isEmpty()) return null;
+        if (internal == null || internal.code().isEmpty()) return pzbutter.Miss.because("FastTransform.anim: internal == null || internal.code().isEmpty()");
         long calls = internal.code().get().elementList().stream().filter(FastTransform::isBoneCall).count();
-        if (calls != 1) return null;
+        if (calls != 1) return pzbutter.Miss.because("FastTransform.anim: calls != 1");
         ClassDesc ap = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"), batch = ClassDesc.of("pzbutter.AnimBatch");
         MethodTypeDesc standard = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_float);
         CodeTransform defer = (cb, e) -> {
@@ -489,7 +492,7 @@ public final class FastTransform implements ClassFileTransformer {
      */
     static byte[] ballisticsReaders(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/core/physics/BallisticsTarget")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/core/physics/BallisticsTarget")) return pzbutter.Miss.because("FastTransform.ballisticsReaders: !m.thisClass().asInternalName().equals(\"zombie/core/physics/BallisticsTarget\")");
         int[] sites = new int[1];
         boolean[] done = new boolean[1];
         CodeTransform t = (cb, e) -> {
@@ -507,9 +510,9 @@ public final class FastTransform implements ClassFileTransformer {
     /** wake: rewrites Thread.sleep(J)V in WorldStreamer.threadLoop to StreamWake.sleep and calls StreamWake.loopStart at entry. */
     static byte[] wake(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WORLD_STREAMER)) return null;
+        if (!m.thisClass().asInternalName().equals(WORLD_STREAMER)) return pzbutter.Miss.because("FastTransform.wake: !m.thisClass().asInternalName().equals(WORLD_STREAMER)");
         java.util.function.Predicate<MethodModel> pred = mm -> mm.methodName().equalsString("threadLoop") && mm.methodType().equalsString("()V");
-        if (m.methods().stream().noneMatch(pred)) return null;
+        if (m.methods().stream().noneMatch(pred)) return pzbutter.Miss.because("FastTransform.wake: m.methods().stream().noneMatch(pred)");
         ClassDesc sw = ClassDesc.of("pzbutter.StreamWake");
         MethodTypeDesc sleep = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_long);
         MethodTypeDesc loop = MethodTypeDesc.of(ConstantDescs.CD_void);
@@ -539,10 +542,10 @@ public final class FastTransform implements ClassFileTransformer {
     /** fileInflight: rewrites the two bipush 16 in-flight limits in FileSystemImpl.updateAsyncTransactions to FileKnobs.inflight(). */
     static byte[] fileInflight(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(FILE_SYSTEM)) return null;
+        if (!m.thisClass().asInternalName().equals(FILE_SYSTEM)) return pzbutter.Miss.because("FastTransform.fileInflight: !m.thisClass().asInternalName().equals(FILE_SYSTEM)");
         java.util.function.Predicate<MethodModel> pred = mm -> mm.methodName().equalsString("updateAsyncTransactions") && mm.methodType().equalsString("()V");
         var target = m.methods().stream().filter(pred).findFirst();
-        if (target.isEmpty() || fileInflightSites(target.get()) != 2) return null;
+        if (target.isEmpty() || fileInflightSites(target.get()) != 2) return pzbutter.Miss.because("FastTransform.fileInflight: target.isEmpty() || fileInflightSites(target.get()) != 2");
         ClassDesc fk = ClassDesc.of("pzbutter.FileKnobs");
         MethodTypeDesc inflight = MethodTypeDesc.of(ConstantDescs.CD_int);
         CodeTransform ct = (cb, e) -> {
@@ -556,17 +559,17 @@ public final class FastTransform implements ClassFileTransformer {
     /** texCompress: rewrites TextureID.generateHwId(Z)'s three GL11.glTexImage2D calls to TexCompress.texImage2D. */
     static byte[] texCompress(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TEXTURE_ID)) return null;
+        if (!m.thisClass().asInternalName().equals(TEXTURE_ID)) return pzbutter.Miss.because("FastTransform.texCompress: !m.thisClass().asInternalName().equals(TEXTURE_ID)");
         java.util.function.Predicate<MethodModel> pred = mm -> mm.methodName().equalsString("generateHwId") && mm.methodType().equalsString("(Z)V");
         var target = m.methods().stream().filter(pred).findFirst();
-        if (target.isEmpty()) return null;
+        if (target.isEmpty()) return pzbutter.Miss.because("FastTransform.texCompress: target.isEmpty()");
         int[] sites = {0};
         target.get().code().ifPresent(c -> { for (var e : c)
             if (e instanceof InvokeInstruction inv && inv.opcode() == Opcode.INVOKESTATIC
                     && inv.owner().asInternalName().equals("org/lwjgl/opengl/GL11")
                     && inv.name().stringValue().equals("glTexImage2D")
                     && inv.type().stringValue().equals("(IIIIIIIILjava/nio/ByteBuffer;)V")) sites[0]++; });
-        if (sites[0] != 3) return null;
+        if (sites[0] != 3) return pzbutter.Miss.because("FastTransform.texCompress: sites[0] != 3");
         ClassDesc tc = ClassDesc.of("pzbutter.TexCompress");
         MethodTypeDesc desc = MethodTypeDesc.ofDescriptor("(IIIIIIIILjava/nio/ByteBuffer;)V");
         CodeTransform ct = (cb, e) -> {

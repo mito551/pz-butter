@@ -231,7 +231,7 @@ public final class LightRead {
     /** JNILighting: private scratch reads, deferred effects. Null unless both effects and the scratch array are there. */
     static byte[] rewriteSquare(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(SQUARE)) return null;
+        if (!m.thisClass().asInternalName().equals(SQUARE)) return pzbutter.Miss.because("LightRead.rewriteSquare: !m.thisClass().asInternalName().equals(SQUARE)");
         int rooms = 0, meta = 0, scratch = 0;
         var count = scratchRead();
         for (var x : m.methods()) {
@@ -242,7 +242,7 @@ public final class LightRead {
                 if (count.at(e)) scratch++;
             }
         }
-        if (rooms == 0 || meta == 0 || scratch == 0) return null;
+        if (rooms == 0 || meta == 0 || scratch == 0) return pzbutter.Miss.because("LightRead.rewriteSquare: rooms == 0 || meta == 0 || scratch == 0");
         var read = scratchRead();
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> !x.methodName().equalsString("<clinit>"),
@@ -279,10 +279,10 @@ public final class LightRead {
     /** FBORenderCell.updateChunkLevelLighting's one cacheLightInfo call goes to the queue. Null unless there is exactly one. */
     static byte[] rewriteLoop(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CELL)) return null;
+        if (!m.thisClass().asInternalName().equals(CELL)) return pzbutter.Miss.because("LightRead.rewriteLoop: !m.thisClass().asInternalName().equals(CELL)");
         long sites = m.methods().stream().filter(x -> x.methodName().equalsString("updateChunkLevelLighting")).flatMap(x -> x.code().stream())
             .flatMap(c -> c.elementList().stream()).filter(e -> e instanceof InvokeInstruction i && isCache(i)).count();
-        if (sites != 1) return null;
+        if (sites != 1) return pzbutter.Miss.because("LightRead.rewriteLoop: sites != 1");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateChunkLevelLighting"),
             (CodeBuilder cb, CodeElement e) -> {

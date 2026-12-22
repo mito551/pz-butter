@@ -23,9 +23,9 @@ final class ZombieRewrites {
     /** B1: every ActionGroup.getActionGroup(String) in IsoZombie becomes ZombieMemo.actionGroup + a cast. */
     static byte[] actionGroup(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("ZombieRewrites.actionGroup: !m.thisClass().asInternalName().equals(ZOMBIE)");
         long sites = m.methods().stream().flatMap(mm -> mm.code().stream()).flatMap(c -> c.elementList().stream()).filter(ZombieRewrites::isGetActionGroup).count();
-        if (sites == 0) return null;
+        if (sites == 0) return pzbutter.Miss.because("ZombieRewrites.actionGroup: sites == 0");
         ClassDesc memo = ClassDesc.of("pzbutter.ZombieMemo"), ag = ClassDesc.of("zombie.characters.action.ActionGroup");
         CodeTransform ct = (cb, e) -> {
             if (!isGetActionGroup(e)) { cb.with(e); return; }
@@ -51,22 +51,22 @@ final class ZombieRewrites {
      */
     static byte[] soundClamp(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WSM)) return null;
+        if (!m.thisClass().asInternalName().equals(WSM)) return pzbutter.Miss.because("ZombieRewrites.soundClamp: !m.thisClass().asInternalName().equals(WSM)");
         String desc = "(Ljava/lang/Object;IIIIIFFZZZZS)Lzombie/WorldSoundManager$WorldSound;";
         var mm = Rewrites.method(m, "addSound", desc);
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.soundClamp: mm == null || mm.code().isEmpty()");
         var ins = mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
         int g = -1;
         for (int i = 2; i < ins.size(); i++)
             if (ins.get(i) instanceof InvokeInstruction iv && iv.owner().asInternalName().equals("zombie/iso/IsoCell") && iv.name().equalsString("getChunk")
-                && iv.typeSymbol().descriptorString().equals("(II)Lzombie/iso/IsoChunk;")) { if (g >= 0) return null; g = i; }
-        if (g < 0) return null;
+                && iv.typeSymbol().descriptorString().equals("(II)Lzombie/iso/IsoChunk;")) { if (g >= 0) return pzbutter.Miss.because("ZombieRewrites.soundClamp: && iv.typeSymbol().descriptorString().equals(\"(II)Lzombie/iso/IsoChunk;\")) { if (g >= 0)"); g = i; }
+        if (g < 0) return pzbutter.Miss.because("ZombieRewrites.soundClamp: g < 0");
         int vx = intLoad(ins.get(g - 2)), vy = intLoad(ins.get(g - 1));
-        if (vx < 0 || vy < 0 || vx == vy) return null;
+        if (vx < 0 || vy < 0 || vx == vy) return pzbutter.Miss.because("ZombieRewrites.soundClamp: vx < 0 || vy < 0 || vx == vy");
         int[] ix = loopBounds(ins, vx), iy = loopBounds(ins, vy);   // {init index, lower-bound slot, upper-bound slot}
-        if (ix == null || iy == null || ix[0] > iy[0]) return null;
+        if (ix == null || iy == null || ix[0] > iy[0]) return pzbutter.Miss.because("ZombieRewrites.soundClamp: ix == null || iy == null || ix[0] > iy[0]");
         int at = ix[0];   // the outer loop's "iload x0" (its initialisation); every bound is computed before it in the stock code
-        for (int b : new int[] {ix[1], ix[2], iy[1], iy[2]}) if (!storedBefore(ins, b, at)) return null;
+        for (int b : new int[] {ix[1], ix[2], iy[1], iy[2]}) if (!storedBefore(ins, b, at)) return pzbutter.Miss.because("ZombieRewrites.soundClamp: for (int b : new int[] {ix[1], ix[2], iy[1], iy[2]}) if (!storedBefore(ins, b, at))");
         ClassDesc ws = ClassDesc.of("pzbutter.WorldSounds");
         MethodTypeDesc ii = MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int);
         int[] n = {0}, hits = {0};
@@ -116,9 +116,9 @@ final class ZombieRewrites {
 
     static byte[] emitterParams(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return pzbutter.Miss.because("ZombieRewrites.emitterParams: !m.thisClass().asInternalName().equals(\"zombie/characters/IsoGameCharacter\")");
         var mm = Rewrites.method(m, "updateEmitter", "()V");
-        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(ZombieRewrites::isParamUpdate).count() != 1) return null;
+        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(ZombieRewrites::isParamUpdate).count() != 1) return pzbutter.Miss.because("ZombieRewrites.emitterParams: mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(ZombieR");
         ClassDesc list = ClassDesc.of("zombie.audio.FMODParameterList"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter");
         CodeTransform ct = (cb, e) -> {
             if (!isParamUpdate(e)) { cb.with(e); return; }
@@ -131,14 +131,14 @@ final class ZombieRewrites {
     /** B15: renderlast's inventory walk is skipped when ZombieMemo.renderLastSafe(): the null test that guards the loop also jumps on safe. */
     static byte[] renderLast(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return pzbutter.Miss.because("ZombieRewrites.renderLast: !m.thisClass().asInternalName().equals(\"zombie/characters/IsoGameCharacter\")");
         var mm = Rewrites.method(m, "renderlast", "()V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.renderLast: mm == null || mm.code().isEmpty()");
         var els = mm.code().get().elementList();
         int sites = 0;
         for (int i = 1; i < els.size(); i++)
             if (isInventoryNullTest(els.get(i - 1), els.get(i))) sites++;
-        if (sites != 1) return null;
+        if (sites != 1) return pzbutter.Miss.because("ZombieRewrites.renderLast: sites != 1");
         java.util.concurrent.atomic.AtomicReference<java.lang.classfile.CodeElement> prev = new java.util.concurrent.atomic.AtomicReference<>();
         CodeTransform ct = (cb, e) -> {
             var p = prev.getAndSet(e);
@@ -161,7 +161,7 @@ final class ZombieRewrites {
     /** B4a: State.Param.get(character, supplier) = ZombieMemo.paramGet(character.getStateMachineParams(fromClazz), this, supplier). */
     static byte[] paramGet(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/ai/State$Param")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/ai/State$Param")) return pzbutter.Miss.because("ZombieRewrites.paramGet: !m.thisClass().asInternalName().equals(\"zombie/ai/State$Param\")");
         ClassDesc param = ClassDesc.of("zombie.ai.State$Param"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter"),
             map = ClassDesc.of("java.util.Map"), sup = ClassDesc.of("java.util.function.Supplier");
         return FastTransform.replaceBody(m, loader, "get", "(Lzombie/characters/IsoGameCharacter;Ljava/util/function/Supplier;)Ljava/lang/Object;",
@@ -177,11 +177,11 @@ final class ZombieRewrites {
      * cleared, never replaced, so the pair cannot go stale. Needs ecsLookupFast (the spec's gate); another shape returns null.
      */
     static byte[] paramMemo(byte[] classFile, ClassLoader loader) {
-        if (!Settings.flag("ecsLookupFast")) return null;
+        if (!Settings.flag("ecsLookupFast")) return pzbutter.Miss.because("ZombieRewrites.paramMemo: !Settings.flag(\"ecsLookupFast\")");
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
-        if (m.methods().stream().anyMatch(x -> x.methodName().equalsString("getStateMachineParams"))) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$paramClass"))) return null;
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("ZombieRewrites.paramMemo: !m.thisClass().asInternalName().equals(ZOMBIE)");
+        if (m.methods().stream().anyMatch(x -> x.methodName().equalsString("getStateMachineParams"))) return pzbutter.Miss.because("ZombieRewrites.paramMemo: m.methods().stream().anyMatch(x -> x.methodName().equalsString(\"getStateMachineParams\"))");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$paramClass"))) return pzbutter.Miss.because("ZombieRewrites.paramMemo: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$paramClass\"))");
         ClassDesc zom = ClassDesc.of("zombie.characters.IsoZombie"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter"), map = ClassDesc.of("java.util.Map");
         MethodTypeDesc get = MethodTypeDesc.of(map, ConstantDescs.CD_Class);
         ClassTransform add = ClassTransform.endHandler(cb -> {
@@ -211,10 +211,10 @@ final class ZombieRewrites {
      */
     static byte[] stateMachineField(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHARACTER)) return null;
+        if (!m.thisClass().asInternalName().equals(CHARACTER)) return pzbutter.Miss.because("ZombieRewrites.stateMachineField: !m.thisClass().asInternalName().equals(CHARACTER)");
         String d = "()Lzombie/characters/component/StateMachineComponent;";
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$sm"))) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getStateMachineComponent") && x.methodType().equalsString(d))) return null;
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$sm"))) return pzbutter.Miss.because("ZombieRewrites.stateMachineField: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$sm\"))");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getStateMachineComponent") && x.methodType().equalsString(d))) return pzbutter.Miss.because("ZombieRewrites.stateMachineField: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"getStateMachineComponent\"");
         ClassDesc chr = ClassDesc.of("zombie.characters.IsoGameCharacter"), sm = ClassDesc.of("zombie.characters.component.StateMachineComponent"),
             comp = ClassDesc.of("zombie.characters.ecs.ECSComponent"), ent = ClassDesc.of("zombie.characters.ecs.ECSEntity");
         byte[] body = FastTransform.replaceBody(m, loader, "getStateMachineComponent", d, cb -> {
@@ -228,7 +228,7 @@ final class ZombieRewrites {
               .aload(0).aload(1).putfield(chr, "pzb$sm", sm)
               .aload(1).areturn();
         });
-        if (body == null) return null;
+        if (body == null) return pzbutter.Miss.because("ZombieRewrites.stateMachineField: body == null");
         return FastTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(body), ClassTransform.endHandler(cb ->
             cb.withField("pzb$sm", sm, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
     }
@@ -243,9 +243,9 @@ final class ZombieRewrites {
     /** B5a: each write of AnimationPlayer.ragdollController first reports (new, old) to ZombieMemo.ragdollChanged. */
     static byte[] ragdollWrites(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ANIMPLAYER)) return null;
+        if (!m.thisClass().asInternalName().equals(ANIMPLAYER)) return pzbutter.Miss.because("ZombieRewrites.ragdollWrites: !m.thisClass().asInternalName().equals(ANIMPLAYER)");
         long sites = m.methods().stream().flatMap(mm -> mm.code().stream()).flatMap(c -> c.elementList().stream()).filter(ZombieRewrites::isControllerPut).count();
-        if (sites != 2) return null;
+        if (sites != 2) return pzbutter.Miss.because("ZombieRewrites.ragdollWrites: sites != 2");
         ClassDesc ap = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"), rc = ClassDesc.of("zombie.core.physics.RagdollController");
         CodeTransform ct = (cb, e) -> {
             if (!isControllerPut(e)) { cb.with(e); return; }
@@ -261,9 +261,9 @@ final class ZombieRewrites {
     /** B5b: isRagdoll, isRagdollSimulationActive and isFullyRagdolling return false at once while no controller exists. */
     static byte[] ragdollGate(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return pzbutter.Miss.because("ZombieRewrites.ragdollGate: !m.thisClass().asInternalName().equals(\"zombie/characters/IsoGameCharacter\")");
         java.util.Set<String> names = java.util.Set.of("isRagdoll", "isRagdollSimulationActive", "isFullyRagdolling");
-        if (m.methods().stream().filter(x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z")).count() != 3) return null;
+        if (m.methods().stream().filter(x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z")).count() != 3) return pzbutter.Miss.because("ZombieRewrites.ragdollGate: m.methods().stream().filter(x -> names.contains(x.methodName().stringValue()) && x.methodT");
         boolean check = Settings.flag("devRagdollGateCheck");   // devRagdollGateCheck: no early answer; each stock answer is verified instead
         CodeTransform ct = new CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
@@ -284,9 +284,9 @@ final class ZombieRewrites {
     /** B7: AnimationPlayer.getSkinningBoneIndex(String,int) tries the per-player Bone memo first on the main thread; stock body follows. */
     static byte[] boneIndex(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ANIMPLAYER)) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getSkinningBoneIndex") && x.methodType().equalsString("(Ljava/lang/String;I)I"))) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$bone"))) return null;
+        if (!m.thisClass().asInternalName().equals(ANIMPLAYER)) return pzbutter.Miss.because("ZombieRewrites.boneIndex: !m.thisClass().asInternalName().equals(ANIMPLAYER)");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getSkinningBoneIndex") && x.methodType().equalsString("(Ljava/lang/String;I)I"))) return pzbutter.Miss.because("ZombieRewrites.boneIndex: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"getSkinningBoneIndex\") &&");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$bone"))) return pzbutter.Miss.because("ZombieRewrites.boneIndex: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$bone\"))");
         ClassDesc ap = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"), bone = ClassDesc.of("pzbutter.ZombieMemo$Bone"),
             hm = ClassDesc.of("java.util.HashMap"), memo = ClassDesc.of("pzbutter.ZombieMemo");
         CodeTransform ct = new CodeTransform() {
@@ -312,7 +312,7 @@ final class ZombieRewrites {
     /** B17: PropertyContainer.get/has(IsoPropertyType) ask ZombieMemo.propId(type) for the id instead of the alias map's name table. */
     static byte[] propId(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/core/properties/PropertyContainer")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/core/properties/PropertyContainer")) return pzbutter.Miss.because("ZombieRewrites.propId: !m.thisClass().asInternalName().equals(\"zombie/core/properties/PropertyContainer\")");
         String getD = "(Lzombie/core/properties/IsoPropertyType;)Ljava/lang/String;", hasD = "(Lzombie/core/properties/IsoPropertyType;)Z";
         ClassDesc pc = ClassDesc.of("zombie.core.properties.PropertyContainer"), map = ClassDesc.of("zombie.core.TilePropertyAliasMap"),
             memo = ClassDesc.of("pzbutter.ZombieMemo");
@@ -326,7 +326,7 @@ final class ZombieRewrites {
                 .invokevirtual(pc, "get", MethodTypeDesc.of(ConstantDescs.CD_short, ConstantDescs.CD_short))
                 .invokevirtual(map, "getPropertyValueString", MethodTypeDesc.of(ConstantDescs.CD_String, ConstantDescs.CD_int, ConstantDescs.CD_int)).areturn();
         });
-        if (a == null) return null;
+        if (a == null) return pzbutter.Miss.because("ZombieRewrites.propId: a == null");
         return FastTransform.replaceBody(java.lang.classfile.ClassFile.of().parse(a), loader, "has", hasD,
             cb -> cb.aload(0).aload(1).invokestatic(memo, "propId", idOf).i2s()
                 .invokevirtual(pc, "containsKey", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short)).ireturn());
@@ -339,20 +339,20 @@ final class ZombieRewrites {
      */
     static byte[] spotFast(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("ZombieRewrites.spotFast: !m.thisClass().asInternalName().equals(ZOMBIE)");
         var mm = Rewrites.method(m, "spottedNew", "(Lzombie/iso/IsoMovingObject;Z)V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.spotFast: mm == null || mm.code().isEmpty()");
         var el = mm.code().get().elementList();
         int n = el.size();
         int upd = -1;
         for (int i = 0; i < n && upd < 0; i++)
             if (el.get(i) instanceof InvokeInstruction v && v.name().equalsString("updateVisionRadius") && v.type().equalsString("()V")) upd = i;
-        if (upd < 0) return null;
+        if (upd < 0) return pzbutter.Miss.because("ZombieRewrites.spotFast: upd < 0");
         int st5 = -1;
         for (int i = upd; i < n && st5 < 0; i++)
             if (el.get(i) instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 5 && s.opcode() == java.lang.classfile.Opcode.FSTORE) st5 = i;
         int a = st5 < 0 ? -1 : nextLabel(el, st5, 1);
-        if (a < 0) return null;
+        if (a < 0) return pzbutter.Miss.because("ZombieRewrites.spotFast: a < 0");
         // B: the label just before `fload 5; fconst_0; fcmpl; ifle` (the targetedByZombie test, after the facing block)
         int b = -1;
         for (int i = a; i < n && b < 0; i++) {
@@ -367,7 +367,7 @@ final class ZombieRewrites {
                 }
             }
         }
-        if (b < 0) return null;
+        if (b < 0) return pzbutter.Miss.because("ZombieRewrites.spotFast: b < 0");
         // the nearer-target exit: aload_0, getfield target, aload_1, if_acmpeq ... return
         int ns = -1, ne = -1;
         for (int i = b; i < n && ns < 0; i++) {
@@ -377,10 +377,10 @@ final class ZombieRewrites {
                 && el.get(nx) instanceof java.lang.classfile.instruction.LoadInstruction l1 && l1.slot() == 1
                 && el.get(nx2) instanceof java.lang.classfile.instruction.BranchInstruction bi && bi.opcode() == java.lang.classfile.Opcode.IF_ACMPEQ) ns = p;
         }
-        if (ns < 0) return null;
+        if (ns < 0) return pzbutter.Miss.because("ZombieRewrites.spotFast: ns < 0");
         for (int i = ns; i < n && ne < 0; i++)
             if (el.get(i) instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.RETURN) ne = i;
-        if (ne < 0) return null;
+        if (ne < 0) return pzbutter.Miss.because("ZombieRewrites.spotFast: ne < 0");
         // CONT: the target of the branch after `sipush 10000` (the roll failed -> bookkeeping)
         java.lang.classfile.Label cont = null;
         for (int i = b; i < n && cont == null; i++) {
@@ -388,15 +388,15 @@ final class ZombieRewrites {
             for (int j = i; j < n && cont == null; j++)
                 if (el.get(j) instanceof java.lang.classfile.instruction.BranchInstruction br && br.opcode() == java.lang.classfile.Opcode.IFGE) cont = br.target();
         }
-        if (cont == null) return null;
+        if (cont == null) return pzbutter.Miss.because("ZombieRewrites.spotFast: cont == null");
         java.lang.classfile.Label la = ((java.lang.classfile.instruction.LabelTarget) el.get(a)).label(), lb = ((java.lang.classfile.instruction.LabelTarget) el.get(b)).label();
         java.util.List<java.lang.classfile.instruction.BranchInstruction> br = new java.util.ArrayList<>();
         for (int i = ns; i < ne; i++) {
             if (el.get(i) instanceof java.lang.classfile.instruction.BranchInstruction x) br.add(x);
         }
-        if (br.isEmpty()) return null;
+        if (br.isEmpty()) return pzbutter.Miss.because("ZombieRewrites.spotFast: br.isEmpty()");
         java.lang.classfile.Label exit = br.get(0).target();
-        for (var x : br) if (x.target() != exit) return null;
+        for (var x : br) if (x.target() != exit) return pzbutter.Miss.because("ZombieRewrites.spotFast: for (var x : br) if (x.target() != exit)");
         final java.lang.classfile.Label contF = cont, exitF = exit;
         java.util.List<java.lang.classfile.CodeElement> slice = new java.util.ArrayList<>(el.subList(ns, ne + 1));
         java.lang.classfile.Label[] zero = new java.lang.classfile.Label[1];
@@ -439,12 +439,12 @@ final class ZombieRewrites {
     /** B14: updateMovementStatistics' StatisticsManager.incrementStatistic becomes ZombiePatches.statsInc (same stack, static). */
     static byte[] statsFold(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("ZombieRewrites.statsFold: !m.thisClass().asInternalName().equals(ZOMBIE)");
         String d = "(Lzombie/statistics/StatisticType;Lzombie/statistics/StatisticCategory;Ljava/lang/String;F)V";
         java.util.function.Predicate<java.lang.classfile.CodeElement> inc = e -> e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
             && i.owner().asInternalName().equals("zombie/statistics/StatisticsManager") && i.name().equalsString("incrementStatistic") && i.type().equalsString(d);
         var mm = Rewrites.method(m, "updateMovementStatistics", "()V");
-        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().noneMatch(inc)) return null;
+        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().noneMatch(inc)) return pzbutter.Miss.because("ZombieRewrites.statsFold: mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().noneMatch(inc)");
         ClassDesc mgr = ClassDesc.of("zombie.statistics.StatisticsManager"), ty = ClassDesc.of("zombie.statistics.StatisticType"),
             ca = ClassDesc.of("zombie.statistics.StatisticCategory");
         CodeTransform ct = (cb, e) -> {
@@ -463,12 +463,12 @@ final class ZombieRewrites {
     static byte[] nearVehicle(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         String chr = "zombie/characters/IsoGameCharacter";
-        if (!m.thisClass().asInternalName().equals(chr)) return null;
+        if (!m.thisClass().asInternalName().equals(chr)) return pzbutter.Miss.because("ZombieRewrites.nearVehicle: !m.thisClass().asInternalName().equals(chr)");
         var near = Rewrites.method(m, "getNearVehicle", "()Lzombie/vehicles/BaseVehicle;");
         var siren = Rewrites.method(m, "isNearSirenVehicle", "()Z");
-        if (near == null || siren == null || near.code().isEmpty() || siren.code().isEmpty()) return null;
+        if (near == null || siren == null || near.code().isEmpty() || siren.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.nearVehicle: near == null || siren == null || near.code().isEmpty() || siren.code().isEmpty()");
         boolean done = near.code().get().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction i && i.name().equalsString("nearVehicleEmpty"));
-        if (done) return null;
+        if (done) return pzbutter.Miss.because("ZombieRewrites.nearVehicle: done");
         ClassDesc zc = ClassDesc.of("zombie.characters.IsoGameCharacter");
         MethodTypeDesc q = MethodTypeDesc.of(ConstantDescs.CD_boolean, zc, ConstantDescs.CD_int);
         ClassDesc zp = ClassDesc.of("pzbutter.ZombiePatches");
@@ -513,9 +513,9 @@ final class ZombieRewrites {
     /** B12: isVehicleBetween(x, y, z) asks ZombiePatches.vehicleMisses(vehicle, target, this) first and goes to the next vehicle on true. */
     static byte[] vehicleCull(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("ZombieRewrites.vehicleCull: !m.thisClass().asInternalName().equals(ZOMBIE)");
         var mm = Rewrites.method(m, "isVehicleBetween", "(FFF)Z");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.vehicleCull: mm == null || mm.code().isEmpty()");
         var el = mm.code().get().elementList();
         int store = -1;
         for (int i = 0; i < el.size() && store < 0; i++)
@@ -526,7 +526,7 @@ final class ZombieRewrites {
             if (el.get(i) instanceof java.lang.classfile.instruction.LabelTarget lt) seen.add(lt.label());
             else if (el.get(i) instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.GOTO && seen.contains(b.target())) head = b.target();
         }
-        if (store < 0 || head == null) return null;
+        if (store < 0 || head == null) return pzbutter.Miss.because("ZombieRewrites.vehicleCull: store < 0 || head == null");
         ClassDesc zom = ClassDesc.of("zombie.characters.IsoZombie"), bv = ClassDesc.of("zombie.vehicles.BaseVehicle");
         // Labels and elements of a second elementList() are not the transform's own, so the loop head is found again inside the stream:
         // it is the label just before the Iterator.hasNext call.
@@ -561,10 +561,10 @@ final class ZombieRewrites {
      */
     static byte[] guidMemo(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(GUIDTABLE)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$memo"))) return null;
+        if (!m.thisClass().asInternalName().equals(GUIDTABLE)) return pzbutter.Miss.because("ZombieRewrites.guidMemo: !m.thisClass().asInternalName().equals(GUIDTABLE)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$memo"))) return pzbutter.Miss.because("ZombieRewrites.guidMemo: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$memo\"))");
         String[] want = {"getFilePathFromGuid", "getGuidFromFilePath", "loaded", "clear"};
-        for (String w : want) if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(w))) return null;
+        for (String w : want) if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(w))) return pzbutter.Miss.because("ZombieRewrites.guidMemo: for (String w : want) if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(");
         ClassDesc ft = ClassDesc.of("zombie.FileGuidTable"), guid = ClassDesc.of("pzbutter.ZombieMemo$Guid"), memo = ClassDesc.of("pzbutter.ZombieMemo"),
             map = ClassDesc.of("java.util.Map");
         MethodTypeDesc look = MethodTypeDesc.of(ConstantDescs.CD_String, map, ConstantDescs.CD_String);
@@ -603,10 +603,10 @@ final class ZombieRewrites {
     /** B8b: AnimationVariableHandlePool.getOrCreate(name) answers from a name -> handle memo first and stores what the stock path returned. */
     static byte[] handleMemo(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(HANDLEPOOL)) return null;
+        if (!m.thisClass().asInternalName().equals(HANDLEPOOL)) return pzbutter.Miss.because("ZombieRewrites.handleMemo: !m.thisClass().asInternalName().equals(HANDLEPOOL)");
         var mm = Rewrites.method(m, "getOrCreate", "(Ljava/lang/String;)Lzombie/core/skinnedmodel/advancedanimation/AnimationVariableHandle;");
-        if (mm == null || mm.code().isEmpty()) return null;
-        if (mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.ARETURN).count() != 1) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.handleMemo: mm == null || mm.code().isEmpty()");
+        if (mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.ARETURN).count() != 1) return pzbutter.Miss.because("ZombieRewrites.handleMemo: mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.instru");
         ClassDesc memo = ClassDesc.of("pzbutter.ZombieMemo"), h = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle");
         CodeTransform ct = new CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
@@ -633,9 +633,9 @@ final class ZombieRewrites {
      */
     static byte[] ecsEntity(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ECSENTITY)) return null;
+        if (!m.thisClass().asInternalName().equals(ECSENTITY)) return pzbutter.Miss.because("ZombieRewrites.ecsEntity: !m.thisClass().asInternalName().equals(ECSENTITY)");
         for (var entry : m.constantPool())
-            if (entry instanceof java.lang.classfile.constantpool.MemberRefEntry r && r.name().equalsString("ecsCached")) return null;
+            if (entry instanceof java.lang.classfile.constantpool.MemberRefEntry r && r.name().equalsString("ecsCached")) return pzbutter.Miss.because("ZombieRewrites.ecsEntity: entry instanceof java.lang.classfile.constantpool.MemberRefEntry r && r.name().equalsStrin");
         String visit1 = "(Ljava/lang/Class;Ljava/util/function/Consumer;)V", visit2 = "(Ljava/lang/Class;Ljava/util/function/BiConsumer;Ljava/lang/Object;)V";
         String set = "(Lzombie/characters/ecs/ECSComponent;)V", rem = "(Ljava/lang/Class;)V";
         int found = 0;
@@ -645,7 +645,7 @@ final class ZombieRewrites {
             else if (n.equals("setECSComponent") && d.equals(set)) found++;
             else if (n.equals("removeECSComponent") && d.equals(rem)) found++;
         }
-        if (found != 4) return null;
+        if (found != 4) return pzbutter.Miss.because("ZombieRewrites.ecsEntity: found != 4");
         ClassDesc memo = ClassDesc.of("pzbutter.ZombieMemo"), cls = ConstantDescs.CD_Class,
             cons = ClassDesc.of("java.util.function.Consumer"), bic = ClassDesc.of("java.util.function.BiConsumer");
         java.util.function.Function<Boolean, CodeTransform> visit = two -> new CodeTransform() {
@@ -690,9 +690,9 @@ final class ZombieRewrites {
     /** B9b: IsoObject keeps the values array (field pzb$ecsV, built on first use) and drops it on pzb$ecsChanged(). Needs a signed preload start. */
     static byte[] ecsObject(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISOOBJECT)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$ecsV"))) return null;
-        if (m.fields().stream().noneMatch(x -> x.fieldName().equalsString("ecsComponentMap"))) return null;
+        if (!m.thisClass().asInternalName().equals(ISOOBJECT)) return pzbutter.Miss.because("ZombieRewrites.ecsObject: !m.thisClass().asInternalName().equals(ISOOBJECT)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$ecsV"))) return pzbutter.Miss.because("ZombieRewrites.ecsObject: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$ecsV\"))");
+        if (m.fields().stream().noneMatch(x -> x.fieldName().equalsString("ecsComponentMap"))) return pzbutter.Miss.because("ZombieRewrites.ecsObject: m.fields().stream().noneMatch(x -> x.fieldName().equalsString(\"ecsComponentMap\"))");
         ClassDesc iso = ClassDesc.of("zombie.iso.IsoObject"), memo = ClassDesc.of("pzbutter.ZombieMemo"), hm = ClassDesc.of("java.util.HashMap"),
             map = ClassDesc.of("java.util.Map"), arr = ConstantDescs.CD_Object.arrayType();
         ClassTransform add = ClassTransform.endHandler(cb -> {
@@ -726,13 +726,13 @@ final class ZombieRewrites {
      */
     static byte[] surfaceWalk(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/core/properties/PropertyContainer")) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("lambda$initSurface$0") && x.methodType().equalsString("(SS)Z"))) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/core/properties/PropertyContainer")) return pzbutter.Miss.because("ZombieRewrites.surfaceWalk: !m.thisClass().asInternalName().equals(\"zombie/core/properties/PropertyContainer\")");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("lambda$initSurface$0") && x.methodType().equalsString("(SS)Z"))) return pzbutter.Miss.because("ZombieRewrites.surfaceWalk: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"lambda$initSurface$0\") &&");
         var mm = Rewrites.method(m, "initSurface", "()V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.surfaceWalk: mm == null || mm.code().isEmpty()");
         var el = mm.code().get().elementList();
         if (el.stream().filter(e -> e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction).count() != 1
-            || el.stream().filter(e -> e instanceof InvokeInstruction i && i.name().equalsString("forEachEntry")).count() != 1) return null;
+            || el.stream().filter(e -> e instanceof InvokeInstruction i && i.name().equalsString("forEachEntry")).count() != 1) return pzbutter.Miss.because("ZombieRewrites.surfaceWalk: || el.stream().filter(e -> e instanceof InvokeInstruction i && i.name().equalsString(\"forE");
         ClassDesc pc = ClassDesc.of("zombie.core.properties.PropertyContainer"), sa = ConstantDescs.CD_short.arrayType(), ba = ConstantDescs.CD_byte.arrayType();
         CodeTransform ct = (cb, e) -> {
             if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction) { cb.pop().pop(); return; }
@@ -759,12 +759,12 @@ final class ZombieRewrites {
      */
     static byte[] chunkExtents(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return pzbutter.Miss.because("ZombieRewrites.chunkExtents: !m.thisClass().asInternalName().equals(\"zombie/iso/IsoChunkMap\")");
         var mm = Rewrites.method(m, "calculateZExtentsForChunkMap", "()V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.chunkExtents: mm == null || mm.code().isEmpty()");
         java.util.function.Predicate<java.lang.classfile.CodeElement> arr = e -> e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
             && f.name().equalsString("chunksSwapA");
-        if (mm.code().get().elementList().stream().filter(arr).count() != 2) return null;
+        if (mm.code().get().elementList().stream().filter(arr).count() != 2) return pzbutter.Miss.because("ZombieRewrites.chunkExtents: mm.code().get().elementList().stream().filter(arr).count() != 2");
         ClassDesc icm = ClassDesc.of("zombie.iso.IsoChunkMap");
         CodeTransform ct = new CodeTransform() {
             boolean dropLen;
@@ -786,15 +786,15 @@ final class ZombieRewrites {
      */
     static byte[] gridDirect(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return pzbutter.Miss.because("ZombieRewrites.gridDirect: !m.thisClass().asInternalName().equals(\"zombie/iso/IsoChunkMap\")");
         String desc = "(III)Lzombie/iso/IsoGridSquare;";
         var mm = Rewrites.method(m, "getGridSquareDirect", desc);
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.gridDirect: mm == null || mm.code().isEmpty()");
         var calls = mm.code().get().elementList().stream().filter(e -> e instanceof InvokeInstruction)
             .map(e -> ((InvokeInstruction) e).name().stringValue()).toList();
         if (!calls.equals(java.util.List.of("isChunkMapSquareOutOfRangeXY", "isChunkMapSquareOutOfRangeXY", "isWorldSquareOutOfRangeZ",
                 "chunkMapSquareToChunkMapChunkXY", "chunkMapSquareToChunkMapChunkXY", "getChunk", "chunkMapSquareToChunkSquareXY",
-                "chunkMapSquareToChunkSquareXY", "getGridSquare"))) return null;
+                "chunkMapSquareToChunkSquareXY", "getGridSquare"))) return pzbutter.Miss.because("ZombieRewrites.gridDirect: \"chunkMapSquareToChunkSquareXY\", \"getGridSquare\")))");
         ClassDesc map = ClassDesc.of("zombie.iso.IsoChunkMap"), chunk = ClassDesc.of("zombie.iso.IsoChunk"), sq = ClassDesc.of("zombie.iso.IsoGridSquare");
         return FastTransform.classFile(loader).transformClass(m, (cl, el) -> {
             if (!(el instanceof java.lang.classfile.MethodModel x && x.methodName().equalsString("getGridSquareDirect") && x.methodType().equalsString(desc))) { cl.with(el); return; }
@@ -830,11 +830,11 @@ final class ZombieRewrites {
      */
     static byte[] separateEdges(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoMovingObject")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoMovingObject")) return pzbutter.Miss.because("ZombieRewrites.separateEdges: !m.thisClass().asInternalName().equals(\"zombie/iso/IsoMovingObject\")");
         java.util.function.Predicate<java.lang.classfile.CodeElement> blocked = e -> e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
             && i.owner().asInternalName().equals("zombie/iso/IsoGridSquare") && i.name().equalsString("isBlockedTo") && i.type().equalsString("(Lzombie/iso/IsoGridSquare;)Z");
         var mm = Rewrites.method(m, "separate", "()V");
-        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(blocked).count() != 1) return null;
+        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(blocked).count() != 1) return pzbutter.Miss.because("ZombieRewrites.separateEdges: mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(blocked");
         ClassDesc sq = ClassDesc.of("zombie.iso.IsoGridSquare");
         CodeTransform ct = (cb, e) -> {
             if (!blocked.test(e)) { cb.with(e); return; }
@@ -851,15 +851,15 @@ final class ZombieRewrites {
      */
     static byte[] losPeek(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoPlayer")) return null;
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoPlayer")) return pzbutter.Miss.because("ZombieRewrites.losPeek: !m.thisClass().asInternalName().equals(\"zombie/characters/IsoPlayer\")");
         java.util.function.Function<String, java.util.function.Predicate<java.lang.classfile.CodeElement>> call = n -> e ->
             e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL && i.owner().asInternalName().equals("zombie/iso/IsoGridSquare")
                 && i.name().equalsString(n) && i.type().equalsString("(I)Z");
         var could = call.apply("isCouldSee"); var get = call.apply("getCanSee"); var is = call.apply("isCanSee");
         var mm = Rewrites.method(m, "updateLOS", "()V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("ZombieRewrites.losPeek: mm == null || mm.code().isEmpty()");
         var els = mm.code().get().elementList();
-        if (els.stream().filter(could).count() != 1 || els.stream().filter(get).count() != 1 || els.stream().filter(is).count() != 1) return null;
+        if (els.stream().filter(could).count() != 1 || els.stream().filter(get).count() != 1 || els.stream().filter(is).count() != 1) return pzbutter.Miss.because("ZombieRewrites.losPeek: els.stream().filter(could).count() != 1 || els.stream().filter(get).count() != 1 || els.st");
         ClassDesc sq = ClassDesc.of("zombie.iso.IsoGridSquare"), los = ClassDesc.of("pzbutter.PlayerLos");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, sq, ConstantDescs.CD_int);
         CodeTransform ct = (cb, e) -> {
@@ -880,10 +880,10 @@ final class ZombieRewrites {
      */
     static byte[] condOperand(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(COND)) return null;
+        if (!m.thisClass().asInternalName().equals(COND)) return pzbutter.Miss.because("ZombieRewrites.condOperand: !m.thisClass().asInternalName().equals(COND)");
         String d = "(Ljava/lang/Object;Lzombie/core/skinnedmodel/advancedanimation/IAnimationVariableSource;)Ljava/lang/Object;";
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("resolveValue") && x.methodType().equalsString(d))) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("parseValue") && x.methodType().equalsString("(Ljava/lang/String;Z)Ljava/lang/Object;"))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("resolveValue") && x.methodType().equalsString(d))) return pzbutter.Miss.because("ZombieRewrites.condOperand: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"resolveValue\") && x.metho");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("parseValue") && x.methodType().equalsString("(Ljava/lang/String;Z)Ljava/lang/Object;"))) return pzbutter.Miss.because("ZombieRewrites.condOperand: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"parseValue\") && x.methodT");
         String adv = "zombie.core.skinnedmodel.advancedanimation.";
         ClassDesc cond = ClassDesc.of("zombie.characters.action.conditions.CharacterVariableCondition"), lk = ClassDesc.of("zombie.characters.action.conditions.CharacterVariableCondition$CharacterVariableLookup"),
             ref = ClassDesc.of(adv + "AnimationVariableReference"), src = ClassDesc.of(adv + "IAnimationVariableSource"), slot = ClassDesc.of(adv + "IAnimationVariableSlot");

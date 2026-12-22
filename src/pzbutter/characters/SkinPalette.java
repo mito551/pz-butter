@@ -96,7 +96,7 @@ public final class SkinPalette {
     /** The set: a version field, bumped at the start of checkBoneMap. */
     static byte[] set(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(SET) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$ver"))) return null;
+        if (!m.thisClass().asInternalName().equals(SET) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$ver"))) return pzbutter.Miss.because("SkinPalette.set: !m.thisClass().asInternalName().equals(SET) || m.fields().stream().anyMatch(f -> f.fieldNa");
         ClassDesc self = ClassDesc.ofInternalName(SET);
         boolean[] found = new boolean[1];
         CodeTransform t = new CodeTransform() {
@@ -118,29 +118,29 @@ public final class SkinPalette {
     /** initMatrixPalette: everything from the first Matrix4f.store loop to its exit label becomes SkinPalette.fill(transforms (local 2), matrixPalette). */
     static byte[] data(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(DATA)) return null;
+        if (!m.thisClass().asInternalName().equals(DATA)) return pzbutter.Miss.because("SkinPalette.data: !m.thisClass().asInternalName().equals(DATA)");
         MethodModel mm = m.methods().stream().filter(x -> x.methodName().equalsString("initMatrixPalette") && x.code().isPresent()).findFirst().orElse(null);
-        if (mm == null) return null;
+        if (mm == null) return pzbutter.Miss.because("SkinPalette.data: mm == null");
         var els = mm.code().get().elementList();
         int storeAt = -1;
         for (int i = 0; i < els.size(); i++)
             if (els.get(i) instanceof InvokeInstruction ii && ii.owner().asInternalName().equals("org/lwjgl/util/vector/Matrix4f") && ii.name().equalsString("store")) { storeAt = i; break; }
-        if (storeAt < 0) return null;
+        if (storeAt < 0) return pzbutter.Miss.because("SkinPalette.data: storeAt < 0");
         // the loop's own bounds: the conditional branch before the store, and its target label after the backwards goto
         Label exit = null;
         int branchAt = -1;
         for (int i = storeAt; i >= 0; i--) if (els.get(i) instanceof BranchInstruction bi && bi.opcode() == java.lang.classfile.Opcode.IF_ICMPGE) { exit = bi.target(); branchAt = i; break; }
-        if (exit == null) return null;
+        if (exit == null) return pzbutter.Miss.because("SkinPalette.data: exit == null");
         int exitAt = -1;
         for (int i = storeAt; i < els.size(); i++) if (els.get(i) instanceof LabelTarget lt && lt.label() == exit) { exitAt = i; break; }
-        if (exitAt < 0) return null;
+        if (exitAt < 0) return pzbutter.Miss.because("SkinPalette.data: exitAt < 0");
         // the loop starts at the iconst_0 / istore that precede its head label; the head label is the first LabelTarget before the branch
         int headAt = -1;
         for (int i = branchAt; i >= 0; i--) if (els.get(i) instanceof LabelTarget) { headAt = i; break; }
-        if (headAt < 0) return null;
+        if (headAt < 0) return pzbutter.Miss.because("SkinPalette.data: headAt < 0");
         int from = headAt, seen = 0;   // back over the two instructions that start the loop (iconst_0, istore)
         while (seen < 2 && from > 0) { from--; if (els.get(from) instanceof java.lang.classfile.Instruction) seen++; }
-        if (seen < 2) return null;
+        if (seen < 2) return pzbutter.Miss.because("SkinPalette.data: seen < 2");
         final int fromF = from, exitF = exitAt;
         ClassDesc sp = ClassDesc.of("pzbutter.SkinPalette"), mat = ClassDesc.of("org.lwjgl.util.vector.Matrix4f"), fb = ClassDesc.of("java.nio.FloatBuffer"),
             self = ClassDesc.ofInternalName(DATA);

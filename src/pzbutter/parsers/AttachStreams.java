@@ -57,7 +57,7 @@ public final class AttachStreams {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
         if (m == null || Rewrites.count(m, AttachStreams::isStream) != 2 || Rewrites.count(m, AttachStreams::isOf) != 1
             || Rewrites.count(m, AttachStreams::isDistinct) != 3 || Rewrites.count(m, AttachStreams::isFilter) != 1
-            || Rewrites.count(m, AttachStreams::isPredicate) != 1 || Rewrites.count(m, AttachStreams::isToList) != 3) return null;
+            || Rewrites.count(m, AttachStreams::isPredicate) != 1 || Rewrites.count(m, AttachStreams::isToList) != 3) return pzbutter.Miss.because("AttachStreams.rewrite: || Rewrites.count(m, AttachStreams::isPredicate) != 1 || Rewrites.count(m, AttachStreams::");
         ClassDesc me = ClassDesc.of("pzbutter.AttachStreams"), list = ClassDesc.of("java.util.List");
         MethodTypeDesc one = MethodTypeDesc.of(list, ClassDesc.of("java.util.Collection"));
         MethodTypeDesc asList = MethodTypeDesc.of(list, ClassDesc.of("java.lang.Object").arrayType());

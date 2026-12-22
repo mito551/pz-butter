@@ -443,11 +443,11 @@ public final class BorderBits {
     static byte[] rewrite(byte[] cf, ClassLoader loader) {
         var model = ClassFile.of().parse(cf);
         String name = model.thisClass().asInternalName();
-        if (!name.equals(CHUNK) && !name.equals(SQUARE)) return null;
+        if (!name.equals(CHUNK) && !name.equals(SQUARE)) return pzbutter.Miss.because("BorderBits.rewrite: !name.equals(CHUNK) && !name.equals(SQUARE)");
         for (var mm : model.methods())
             if (mm.code().isPresent())
                 for (var e : mm.code().get())
-                    if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/BorderBits")) return null;
+                    if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/BorderBits")) return pzbutter.Miss.because("BorderBits.rewrite: e instanceof InvokeInstruction i && i.owner().asInternalName().equals(\"pzbutter/BorderBits");
         boolean[] done = new boolean[1];
         byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent()) {

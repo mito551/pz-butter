@@ -83,7 +83,7 @@ public final class LuaOpCensus {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("se/krka/kahlua/vm/KahluaThread")) return null;
+        if (!m.thisClass().asInternalName().equals("se/krka/kahlua/vm/KahluaThread")) return pzbutter.Miss.because("LuaOpCensus.rewrite: !m.thisClass().asInternalName().equals(\"se/krka/kahlua/vm/KahluaThread\")");
         int[] sites = new int[1];
         CodeTransform ct = new CodeTransform() {
             int slot = -1, frameSlot = -1;   // frameSlot: the local the instruction fetch reads pc from
@@ -100,7 +100,7 @@ public final class LuaOpCensus {
         };
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("luaMainloop") && mm.methodType().equalsString("()V"), ct));
-        if (sites[0] != 1) return null;
+        if (sites[0] != 1) return pzbutter.Miss.because("LuaOpCensus.rewrite: sites[0] != 1");
         writeAtExit();
         return out;
     }

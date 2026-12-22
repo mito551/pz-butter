@@ -241,7 +241,7 @@ public final class RecalcDefer {
     /** Each hook's code at the start of its method. Null unless every method was there. */
     private static byte[] hook(byte[] cf, ClassLoader loader, String cls, List<Hook> hooks) {
         var model = ClassFile.of().parse(cf);
-        if (!model.thisClass().asInternalName().equals(cls)) return null;
+        if (!model.thisClass().asInternalName().equals(cls)) return pzbutter.Miss.because("RecalcDefer.hook: !model.thisClass().asInternalName().equals(cls)");
         int[] n = {0};
         byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent()) {

@@ -83,16 +83,16 @@ public final class LosFast {
 
     static byte[] list(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PLAYER)) return null;
+        if (!m.thisClass().asInternalName().equals(PLAYER)) return pzbutter.Miss.because("LosFast.list: !m.thisClass().asInternalName().equals(PLAYER)");
         var method = Rewrites.method(m, "updateLOS", "()V");
-        if (method == null || method.code().isEmpty()) return null;
+        if (method == null || method.code().isEmpty()) return pzbutter.Miss.because("LosFast.list: method == null || method.code().isEmpty()");
         var real = method.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
         int adds = 0;
         for (int i = 0; i < real.size(); i++) {
-            if (real.get(i) instanceof InvokeInstruction x && x.name().equalsString("collect")) return null;
+            if (real.get(i) instanceof InvokeInstruction x && x.name().equalsString("collect")) return pzbutter.Miss.because("LosFast.list: real.get(i) instanceof InvokeInstruction x && x.name().equalsString(\"collect\")");
             if (isList(real.get(i)) && i + 2 < real.size() && real.get(i + 1) instanceof LoadInstruction && isAdd(real.get(i + 2))) adds++;
         }
-        if (adds == 0) return null;
+        if (adds == 0) return pzbutter.Miss.because("LosFast.list: adds == 0");
         MethodTypeDesc flush = MethodTypeDesc.of(ConstantDescs.CD_void);
         CodeTransform ct = CodeTransform.ofStateful(() -> new CodeTransform() {
             CodeElement field, load;   // a read of the list not yet written: an add collects, anything else flushes first
@@ -133,8 +133,8 @@ public final class LosFast {
 
     static byte[] sneak(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
-        if (m.methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream()).noneMatch(LosFast::isSneak)) return null;
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("LosFast.sneak: !m.thisClass().asInternalName().equals(ZOMBIE)");
+        if (m.methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream()).noneMatch(LosFast::isSneak)) return pzbutter.Miss.because("LosFast.sneak: m.methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream()");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
             if (isSneak(e)) cb.invokestatic(SELF, "sneakSpotMod", MethodTypeDesc.of(ConstantDescs.CD_float, ClassDesc.of("zombie.characters.IsoGameCharacter")));
             else cb.with(e);
@@ -144,8 +144,8 @@ public final class LosFast {
     /** IsoMovingObject implements {@link Stamped} with a field made on first use. Needs a signed preload start. */
     static byte[] stamps(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(MOVING)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$spotGen"))) return null;
+        if (!m.thisClass().asInternalName().equals(MOVING)) return pzbutter.Miss.because("LosFast.stamps: !m.thisClass().asInternalName().equals(MOVING)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$spotGen"))) return pzbutter.Miss.because("LosFast.stamps: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$spotGen\"))");
         ClassDesc self = ClassDesc.ofInternalName(MOVING), ints = ConstantDescs.CD_int.arrayType();
         var names = new ArrayList<ClassDesc>();
         m.interfaces().stream().map(ClassEntry::asSymbol).forEach(names::add);

@@ -18,11 +18,11 @@ final class BakeRewrites {
     static byte[] on(byte[] cf, ClassLoader loader, String cls, String method, String desc, CodeTransform ct) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(cls)) return null;
+            if (!m.thisClass().asInternalName().equals(cls)) return pzbutter.Miss.because("BakeRewrites.on: !m.thisClass().asInternalName().equals(cls)");
             return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
         } catch (Throwable t) { if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
-            return null;
+            return pzbutter.Miss.because("BakeRewrites.on: catch (Throwable t)");
         }
     }
 
@@ -176,7 +176,7 @@ final class BakeRewrites {
             cb.with(e);
         };
         byte[] one = on(cf, loader, CELL, "checkTreeTranslucency", "(ILzombie/iso/fboRenderChunk/FBORenderLevels;)Z", a);
-        if (one == null || before[0] != 1 || changed[0] != 2 || neighbour[0] != 1) return null;
+        if (one == null || before[0] != 1 || changed[0] != 2 || neighbour[0] != 1) return pzbutter.Miss.because("BakeRewrites.treeLazy: one == null || before[0] != 1 || changed[0] != 2 || neighbour[0] != 1");
         return on(one, loader, CELL, "checkChunksWithTrees", "(I)V", b);
     }
 
@@ -443,7 +443,7 @@ final class BakeRewrites {
         ClassDesc chunk = ClassDesc.of("zombie.iso.IsoChunk");
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals("zombie/vispoly/VisibilityPolygon2$Drawer")) return null;
+            if (!m.thisClass().asInternalName().equals("zombie/vispoly/VisibilityPolygon2$Drawer")) return pzbutter.Miss.because("BakeRewrites.visWalk: !m.thisClass().asInternalName().equals(\"zombie/vispoly/VisibilityPolygon2$Drawer\")");
             CodeTransform ct = (cb, e) -> {
                 if (call(e, "zombie/iso/IsoChunk", "getRenderLevels")) {
                     n[0]++;
@@ -455,7 +455,7 @@ final class BakeRewrites {
             byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
             return n[0] == 2 ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("BakeRewrites.visWalk: catch (Throwable t)");
         }
     }
 
@@ -616,7 +616,7 @@ final class BakeRewrites {
     static byte[] atlasFields(byte[] cf, ClassLoader loader) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(IGC)) return null;
+            if (!m.thisClass().asInternalName().equals(IGC)) return pzbutter.Miss.because("BakeRewrites.atlasFields: !m.thisClass().asInternalName().equals(IGC)");
             int[] n = {0};
             byte[] out = ClassFile.of().transformClass(m, (cb, ce) -> {
                 if (ce instanceof java.lang.classfile.FieldModel fm && IGC_PRIVATE.contains(fm.fieldName().stringValue()) && (fm.flags().flagsMask() & java.lang.reflect.AccessFlag.PRIVATE.mask()) != 0) {
@@ -629,7 +629,7 @@ final class BakeRewrites {
             });
             return n[0] == IGC_PRIVATE.size() ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("BakeRewrites.atlasFields: catch (Throwable t)");
         }
     }
 
@@ -663,14 +663,14 @@ final class BakeRewrites {
     static byte[] atlasInline(byte[] cf, ClassLoader loader) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
-            if (!loadedGate(loader)) return null;
+            if (!m.thisClass().asInternalName().equals(ZOMBIE)) return pzbutter.Miss.because("BakeRewrites.atlasInline: !m.thisClass().asInternalName().equals(ZOMBIE)");
+            if (!loadedGate(loader)) return pzbutter.Miss.because("BakeRewrites.atlasInline: !loadedGate(loader)");
             byte[] igc = siblingWithRewrites(IGC, loader, "zombieAtlasFast");
-            if (igc == null) return null;
+            if (igc == null) return pzbutter.Miss.because("BakeRewrites.atlasInline: igc == null");
             var render = Rewrites.method(ClassFile.of().parse(igc), "render", RENDER_DESC);
-            if (render == null || render.code().isEmpty()) return null;
+            if (render == null || render.code().isEmpty()) return pzbutter.Miss.because("BakeRewrites.atlasInline: render == null || render.code().isEmpty()");
             var body = render.code().get();
-            if (body.exceptionHandlers().size() != 0) return null;
+            if (body.exceptionHandlers().size() != 0) return pzbutter.Miss.because("BakeRewrites.atlasInline: body.exceptionHandlers().size() != 0");
             int[] n = {0};
             CodeTransform ct = (cb, e) -> {
                 if (call(e, IGC, "render") && ((java.lang.classfile.instruction.InvokeInstruction) e).opcode() == java.lang.classfile.Opcode.INVOKESPECIAL
@@ -693,7 +693,7 @@ final class BakeRewrites {
             byte[] out = on(cf, loader, ZOMBIE, "render", RENDER_DESC, ct);
             return out != null && n[0] == 1 ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("BakeRewrites.atlasInline: catch (Throwable t)");
         }
     }
 
@@ -738,7 +738,7 @@ final class BakeRewrites {
     /** cutawayFast: ChunkLevelData gets the field that holds its Cutaways.Fast, in place of a map lookup per level. */
     static byte[] cutawayField(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CUT_LEVEL) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$cut"))) return null;
+        if (!m.thisClass().asInternalName().equals(CUT_LEVEL) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$cut"))) return pzbutter.Miss.because("BakeRewrites.cutawayField: !m.thisClass().asInternalName().equals(CUT_LEVEL) || m.fields().stream().anyMatch(f -> f.f");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
             cb.withField("pzb$cut", ConstantDescs.CD_Object, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
     }

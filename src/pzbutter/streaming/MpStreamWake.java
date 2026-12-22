@@ -40,7 +40,7 @@ public final class MpStreamWake {
     /** Null unless a constructor holds {@code sipush 1024; newarray byte; putfield readBuf} once, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("MpStreamWake.rewrite: m == null");
         int found = 0, ctors = 0, at = -1;
         for (var mm : m.methods()) {
             if (!mm.methodName().equalsString("<init>") || mm.code().isEmpty()) continue;
@@ -49,7 +49,7 @@ public final class MpStreamWake {
             for (int i = 0; i + 2 < els.size(); i++)
                 if (isBuf(els.get(i)) && els.get(i + 1) instanceof java.lang.classfile.instruction.NewPrimitiveArrayInstruction && isReadBuf(els.get(i + 2))) { found++; at = i; }
         }
-        if (found != 1 || ctors != 1) return null;
+        if (found != 1 || ctors != 1) return pzbutter.Miss.because("MpStreamWake.rewrite: found != 1 || ctors != 1");
         final int target = at;
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString("<init>"), new CodeTransform() {
             int n;

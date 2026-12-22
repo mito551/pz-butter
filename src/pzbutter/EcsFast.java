@@ -100,7 +100,7 @@ public final class EcsFast {
                 before = e;
             }
         }
-        if (!any) return null;
+        if (!any) return pzbutter.Miss.because("EcsFast.rewrite: !any");
         CodeTransform ct = CodeTransform.ofStateful(() -> new CodeTransform() {
             CodeElement held;   // a class literal not yet written: the next element decides what becomes of it
             @Override public void accept(java.lang.classfile.CodeBuilder cb, CodeElement e) {

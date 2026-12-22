@@ -77,9 +77,9 @@ public final class ItemParams {
      */
     static byte[] itemParam(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ITEM)) return null;
+        if (!m.thisClass().asInternalName().equals(ITEM)) return pzbutter.Miss.because("ItemParams.itemParam: !m.thisClass().asInternalName().equals(ITEM)");
         var method = m.methods().stream().filter(x -> x.methodName().equalsString("DoParam") && x.methodType().equalsString("(Ljava/lang/String;Ljava/lang/String;)V") && x.code().isPresent()).findFirst().orElse(null);
-        if (method == null) return null;
+        if (method == null) return pzbutter.Miss.because("ItemParams.itemParam: method == null");
         java.util.List<java.lang.classfile.CodeElement> els = method.code().get().elementList();
         java.util.List<String> simple = new java.util.ArrayList<>();
         java.util.List<Integer> simpleAt = new java.util.ArrayList<>();
@@ -87,7 +87,7 @@ public final class ItemParams {
             String s = simpleTest(els, i);
             if (s != null) { simple.add(s); simpleAt.add(i); }
         }
-        if (simple.size() < 50) return null;   // not the chain we know
+        if (simple.size() < 50) return pzbutter.Miss.because("ItemParams.itemParam: simple.size() < 50");   // not the chain we know
         // constants of equalsIgnoreCase calls that are not part of a simple test
         java.util.Set<Integer> simpleConstIdx = new java.util.HashSet<>();
         for (int at : simpleAt) { int seen = 0; for (int j = at; j < els.size() && seen < 3; j++) { if (els.get(j) instanceof java.lang.classfile.PseudoInstruction) continue; seen++; if (seen == 3) simpleConstIdx.add(j); } }
@@ -135,7 +135,7 @@ public final class ItemParams {
             cb.with(e);
         };
         byte[] out = FastTransform.classFile(loader).transformClass(m, t);
-        if (state[1] != n) return null;
+        if (state[1] != n) return pzbutter.Miss.because("ItemParams.itemParam: state[1] != n");
         ItemParams.paramInit(simpleJoined, complexJoined);   // the table comes from this class's own bytecode, in the JVM the game runs in
         return out;
     }

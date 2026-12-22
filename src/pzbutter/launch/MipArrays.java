@@ -123,7 +123,7 @@ public final class MipArrays {
     /** E12 mipmapArrays: the two mip scalers and the per-level premultiply ask MipArrays first (stock runs while the mip-colour debug option is on). */
     static byte[] mipmaps(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(IMAGEDATA)) return null;
+        if (!m.thisClass().asInternalName().equals(IMAGEDATA)) return pzbutter.Miss.because("MipArrays.mipmaps: !m.thisClass().asInternalName().equals(IMAGEDATA)");
         ClassDesc bf = ClassDesc.of("pzbutter.MipArrays"), mip = ClassDesc.of("zombie.core.textures.MipMapLevel"), self = ClassDesc.of("zombie.core.textures.ImageData");
         int[] seen = {0};
         java.util.function.BiFunction<String, java.util.function.Consumer<java.lang.classfile.CodeBuilder>, java.lang.classfile.CodeTransform> mk = (name, emit) -> new java.lang.classfile.CodeTransform() {

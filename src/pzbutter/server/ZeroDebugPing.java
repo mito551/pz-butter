@@ -25,7 +25,7 @@ public final class ZeroDebugPing {
     /** Null unless GameClient.update has exactly one {@code ldc2_w 5; ladd}, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
+        if (m == null) return pzbutter.Miss.because("ZeroDebugPing.rewrite: m == null");
         int found = 0, at = -1;
         String desc = null;
         for (var mm : m.methods()) {
@@ -34,7 +34,7 @@ public final class ZeroDebugPing {
             for (int i = 0; i + 1 < els.size(); i++)
                 if (five(els.get(i)) && els.get(i + 1) instanceof OperatorInstruction o && o.opcode() == java.lang.classfile.Opcode.LADD) { found++; at = i; desc = mm.methodType().stringValue(); }
         }
-        if (found != 1) return null;
+        if (found != 1) return pzbutter.Miss.because("ZeroDebugPing.rewrite: found != 1");
         final int target = at;
         final String want = desc;   // the index is only valid in the method it was counted in (an update overload would get it too)
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString("update") && x.methodType().equalsString(want), new CodeTransform() {

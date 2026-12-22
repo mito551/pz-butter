@@ -107,7 +107,7 @@ public final class ScriptPrep {
     /** loadScripts hands its file list to start() as it takes the iterator, and stops the threads before it returns. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(MANAGER)) return null;
+        if (!m.thisClass().asInternalName().equals(MANAGER)) return pzbutter.Miss.because("ScriptPrep.rewrite: !m.thisClass().asInternalName().equals(MANAGER)");
         ClassDesc self = ClassDesc.of("pzbutter.ScriptPrep"), list = ClassDesc.of("java.util.ArrayList");
         int[] seen = new int[2];   // the file list, returns
         CodeTransform ct = new CodeTransform() {
@@ -121,7 +121,7 @@ public final class ScriptPrep {
             }
         };
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("loadScripts"), ct));
-        if (seen[0] != 1 || seen[1] < 1) return null;
+        if (seen[0] != 1 || seen[1] < 1) return pzbutter.Miss.because("ScriptPrep.rewrite: seen[0] != 1 || seen[1] < 1");
         guard.arm();   // the rewrite runs only when the key is on
         return out;
     }

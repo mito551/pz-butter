@@ -118,12 +118,12 @@ public final class FishNoise {
     /** The methods that change what a walk depends on tell {@link #changed}: at their start, or after each expiry in the update. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
-        if (m.methods().stream().filter(x -> CHANGES.contains(x.methodName().stringValue())).count() < CHANGES.size()) return null;
+        if (!m.thisClass().asInternalName().equals(OWNER)) return pzbutter.Miss.because("FishNoise.rewrite: !m.thisClass().asInternalName().equals(OWNER)");
+        if (m.methods().stream().filter(x -> CHANGES.contains(x.methodName().stringValue())).count() < CHANGES.size()) return pzbutter.Miss.because("FishNoise.rewrite: m.methods().stream().filter(x -> CHANGES.contains(x.methodName().stringValue())).count() <");
         if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("updateFishingData")
-                && x.code().map(c -> c.elementList().stream().anyMatch(FishNoise::isExpiry)).orElse(false))) return null;
+                && x.code().map(c -> c.elementList().stream().anyMatch(FishNoise::isExpiry)).orElse(false))) return pzbutter.Miss.because("FishNoise.rewrite: && x.code().map(c -> c.elementList().stream().anyMatch(FishNoise::isExpiry)).orElse(false)");
         if (m.methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream())
-                .anyMatch(e -> e instanceof InvokeInstruction i && i.name().equalsString("changed"))) return null;
+                .anyMatch(e -> e instanceof InvokeInstruction i && i.name().equalsString("changed"))) return pzbutter.Miss.because("FishNoise.rewrite: .anyMatch(e -> e instanceof InvokeInstruction i && i.name().equalsString(\"changed\")))");
         ClassDesc self = ClassDesc.of("pzbutter.FishNoise");
         MethodTypeDesc none = MethodTypeDesc.of(ConstantDescs.CD_void);
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(

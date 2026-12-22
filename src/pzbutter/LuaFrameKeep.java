@@ -20,19 +20,19 @@ final class LuaFrameKeep {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(COROUTINE)) return null;
+        if (!m.thisClass().asInternalName().equals(COROUTINE)) return pzbutter.Miss.because("LuaFrameKeep.rewrite: !m.thisClass().asInternalName().equals(COROUTINE)");
         var mm = Rewrites.method(m, "callFrameStackClear", "(II)V");
-        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm == null || mm.code().isEmpty()) return pzbutter.Miss.because("LuaFrameKeep.rewrite: mm == null || mm.code().isEmpty()");
         int nulls = 0;
         for (var e : mm.code().get().elementList()) {
-            if (e instanceof InvokeInstruction) return null;   // stock body calls nothing
+            if (e instanceof InvokeInstruction) return pzbutter.Miss.because("LuaFrameKeep.rewrite: e instanceof InvokeInstruction");   // stock body calls nothing
             if (e instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD) {
                 String n = f.name().stringValue();
-                if (!f.owner().asInternalName().equals(FRAME) || !(n.equals("closure") || n.equals("javaFunction"))) return null;
+                if (!f.owner().asInternalName().equals(FRAME) || !(n.equals("closure") || n.equals("javaFunction"))) return pzbutter.Miss.because("LuaFrameKeep.rewrite: !f.owner().asInternalName().equals(FRAME) || !(n.equals(\"closure\") || n.equals(\"javaFuncti");
                 nulls++;
             }
         }
-        if (nulls != 2) return null;   // stock: closure = null, javaFunction = null; anything else is another shape
+        if (nulls != 2) return pzbutter.Miss.because("LuaFrameKeep.rewrite: nulls != 2");   // stock: closure = null, javaFunction = null; anything else is another shape
         return FastTransform.replaceBody(m, loader, "callFrameStackClear", "(II)V", cb -> cb.return_());
     }
 }

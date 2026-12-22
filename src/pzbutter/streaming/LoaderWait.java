@@ -50,7 +50,7 @@ public final class LoaderWait {
     /** The sleep that directly follows the {@code isBusy} test becomes {@link #pause}. Null unless there is exactly one. */
     static byte[] world(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WORLD)) return null;
+        if (!m.thisClass().asInternalName().equals(WORLD)) return pzbutter.Miss.because("LoaderWait.world: !m.thisClass().asInternalName().equals(WORLD)");
         int sites = 0;
         for (var x : m.methods()) {
             if (x.code().isEmpty()) continue;
@@ -63,7 +63,7 @@ public final class LoaderWait {
                 }
             }
         }
-        if (sites != 1) return null;
+        if (sites != 1) return pzbutter.Miss.because("LoaderWait.world: sites != 1");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(CodeTransform.ofStateful(() -> new CodeTransform() {
             boolean afterBusy;
             @Override public void accept(java.lang.classfile.CodeBuilder cb, CodeElement e) {
@@ -98,10 +98,10 @@ public final class LoaderWait {
 
     static byte[] streamer(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(STREAMER)) return null;
+        if (!m.thisClass().asInternalName().equals(STREAMER)) return pzbutter.Miss.because("LoaderWait.streamer: !m.thisClass().asInternalName().equals(STREAMER)");
         var all = m.methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream()).toList();
-        if (all.stream().noneMatch(LoaderWait::isTake)) return null;
-        if (all.stream().anyMatch(e -> e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/LoaderWait"))) return null;
+        if (all.stream().noneMatch(LoaderWait::isTake)) return pzbutter.Miss.because("LoaderWait.streamer: all.stream().noneMatch(LoaderWait::isTake)");
+        if (all.stream().anyMatch(e -> e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/LoaderWait"))) return pzbutter.Miss.because("LoaderWait.streamer: all.stream().anyMatch(e -> e instanceof InvokeInstruction i && i.owner().asInternalName().");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
             cb.with(e);
             if (isTake(e)) cb.invokestatic(SELF, "wake", MethodTypeDesc.of(ConstantDescs.CD_void));

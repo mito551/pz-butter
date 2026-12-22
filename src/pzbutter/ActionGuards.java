@@ -129,7 +129,7 @@ final class ActionGuards {
      * at least {@code expect} methods got a guard, every entry among them. */
     private static byte[] rewrite(byte[] cf, ClassLoader loader, String cls, int expect, List<Entry> entries, Predicate<MethodModel> bodies, CodeTransform body) {
         ClassModel m = ClassFile.of().parse(cf);
-        if (!m.thisClass().asInternalName().equals(cls)) return null;
+        if (!m.thisClass().asInternalName().equals(cls)) return pzbutter.Miss.because("ActionGuards.rewrite: !m.thisClass().asInternalName().equals(cls)");
         var hit = new java.util.HashSet<Entry>();
         int[] n = {0};
         ClassTransform t = (cb, e) -> {

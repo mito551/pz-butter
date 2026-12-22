@@ -175,7 +175,7 @@ public final class ClipCache {
     /** E10 animClipCache: loadX and loadFBX of FileTask_LoadAnimation ask ClipCache.clipLookup first and hand a fresh import to clipStore on return. */
     static byte[] clipCache(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LOADANIM)) return null;
+        if (!m.thisClass().asInternalName().equals(LOADANIM)) return pzbutter.Miss.because("ClipCache.clipCache: !m.thisClass().asInternalName().equals(LOADANIM)");
         ClassDesc bf = ClassDesc.of("pzbutter.ClipCache"), self = ClassDesc.of("zombie.core.skinnedmodel.model.FileTask_LoadAnimation"), asset = ClassDesc.of("zombie.core.skinnedmodel.model.AnimationAsset"),
             pas = ClassDesc.of("zombie.core.skinnedmodel.model.jassimp.ProcessedAiScene");
         int[] seen = {0, 0};

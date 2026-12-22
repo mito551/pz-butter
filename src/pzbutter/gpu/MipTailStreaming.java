@@ -215,9 +215,9 @@ public final class MipTailStreaming {
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TEXTURE_ID)) return null;
+        if (!m.thisClass().asInternalName().equals(TEXTURE_ID)) return pzbutter.Miss.because("MipTailStreaming.rewrite: !m.thisClass().asInternalName().equals(TEXTURE_ID)");
         if (Rewrites.method(m, "createTexture", "(Z)V") == null
-                || Rewrites.method(m, "bindalways", "()Z") == null) return null;
+                || Rewrites.method(m, "bindalways", "()Z") == null) return pzbutter.Miss.because("MipTailStreaming.rewrite: || Rewrites.method(m, \"bindalways\", \"()Z\") == null)");
         ClassDesc mts = ClassDesc.of("pzbutter.MipTailStreaming");
         CodeTransform createT = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {

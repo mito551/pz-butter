@@ -193,10 +193,10 @@ public final class DirectBufFast {
 
     static byte[] rewriteAllocator(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ALLOCATOR)) return null;
+        if (!m.thisClass().asInternalName().equals(ALLOCATOR)) return pzbutter.Miss.because("DirectBufFast.rewriteAllocator: !m.thisClass().asInternalName().equals(ALLOCATOR)");
         if (Rewrites.method(m, "allocate", "(I)Lzombie/core/utils/WrappedBuffer;") == null
                 || Rewrites.method(m, "destroyDisposed", "()V") == null
-                || Rewrites.method(m, "getBytesAllocated", "()J") == null) return null;
+                || Rewrites.method(m, "getBytesAllocated", "()J") == null) return pzbutter.Miss.because("DirectBufFast.rewriteAllocator: || Rewrites.method(m, \"getBytesAllocated\", \"()J\") == null)");
         ClassDesc dbf = ClassDesc.of("pzbutter.DirectBufFast");
         ClassDesc wb = ClassDesc.of("zombie.core.utils.WrappedBuffer");
         CodeTransform allocT = new CodeTransform() {
@@ -236,8 +236,8 @@ public final class DirectBufFast {
 
     static byte[] rewriteWrapped(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WRAPPED)) return null;
-        if (Rewrites.method(m, "<init>", "(I)V") == null || Rewrites.method(m, "dispose", "()V") == null) return null;
+        if (!m.thisClass().asInternalName().equals(WRAPPED)) return pzbutter.Miss.because("DirectBufFast.rewriteWrapped: !m.thisClass().asInternalName().equals(WRAPPED)");
+        if (Rewrites.method(m, "<init>", "(I)V") == null || Rewrites.method(m, "dispose", "()V") == null) return pzbutter.Miss.because("DirectBufFast.rewriteWrapped: Rewrites.method(m, \"<init>\", \"(I)V\") == null || Rewrites.method(m, \"dispose\", \"()V\") == nu");
         ClassDesc dbf = ClassDesc.of("pzbutter.DirectBufFast");
         ClassDesc bb = ClassDesc.of("java.nio.ByteBuffer");
         int[] hitsArr = new int[3];

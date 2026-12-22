@@ -124,7 +124,7 @@ final class PipeRewrites {
             ClassModel m = ClassFile.of().parse(cf);
             String cls = m.thisClass().asInternalName();
             var fields = STATE_TEMPS.get(cls);
-            if (fields == null) return null;
+            if (fields == null) return pzbutter.Miss.because("PipeRewrites.stateTemps: fields == null");
             var seen = new java.util.HashSet<String>();
             CodeTransform t = (cb, e) -> {
                 cb.with(e);
@@ -139,7 +139,7 @@ final class PipeRewrites {
             byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(t));
             return seen.equals(fields.keySet()) ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("PipeRewrites.stateTemps: catch (Throwable t)");
         }
     }
 
@@ -181,7 +181,7 @@ final class PipeRewrites {
     private static byte[] synchronize(byte[] cf, ClassLoader loader, String cls, java.util.Map<String, String> methods) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(cls)) return null;
+            if (!m.thisClass().asInternalName().equals(cls)) return pzbutter.Miss.because("PipeRewrites.synchronize: !m.thisClass().asInternalName().equals(cls)");
             int[] n = {0};
             ClassTransform t = (cb, e) -> {
                 if (e instanceof MethodModel mm && mm.methodType().equalsString(methods.getOrDefault(mm.methodName().stringValue(), ""))) {
@@ -193,7 +193,7 @@ final class PipeRewrites {
             byte[] out = FastTransform.classFile(loader).transformClass(m, t);
             return n[0] == methods.size() ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("PipeRewrites.synchronize: catch (Throwable t)");
         }
     }
 
@@ -218,7 +218,7 @@ final class PipeRewrites {
     static byte[] eventCapture(byte[] cf, ClassLoader loader) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(EVENTS)) return null;
+            if (!m.thisClass().asInternalName().equals(EVENTS)) return pzbutter.Miss.because("PipeRewrites.eventCapture: !m.thisClass().asInternalName().equals(EVENTS)");
             int[] n = {0};
             ClassTransform t = (cb, e) -> {
                 if (e instanceof MethodModel mm && plainTrigger(mm)) {
@@ -245,7 +245,7 @@ final class PipeRewrites {
             byte[] out = FastTransform.classFile(loader).transformClass(m, t);
             return n[0] == 9 ? out : null;
         } catch (Throwable t) {
-            return null;
+            return pzbutter.Miss.because("PipeRewrites.eventCapture: catch (Throwable t)");
         }
     }
 

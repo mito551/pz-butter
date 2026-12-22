@@ -70,12 +70,12 @@ final class PostRewrites {
 
     static byte[] move(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(IMO) || m.methods().stream().anyMatch(x -> x.methodName().equalsString(MOVE))) return null;
+        if (!m.thisClass().asInternalName().equals(IMO) || m.methods().stream().anyMatch(x -> x.methodName().equalsString(MOVE))) return pzbutter.Miss.because("PostRewrites.move: !m.thisClass().asInternalName().equals(IMO) || m.methods().stream().anyMatch(x -> x.method");
         MethodModel post = Rewrites.method(m, "postupdate", "()V");
         MethodModel collide = Rewrites.method(m, "DoCollide", "(I)Z"), hit = Rewrites.method(m, "checkHitWall", "()V"), ensure = Rewrites.method(m, "ensureOnTile", "()V");
-        if (post == null || collide == null || hit == null || ensure == null || post.code().isEmpty()) return null;
+        if (post == null || collide == null || hit == null || ensure == null || post.code().isEmpty()) return pzbutter.Miss.because("PostRewrites.move: post == null || collide == null || hit == null || ensure == null || post.code().isEmpty()");
         // with frame workers on, WorkerTransform has already made tempo per-thread (Scratch.get): that read stays as it is
-        if (!new WorkerTransform.StaticRead(IMO, "tempo", "Lzombie/iso/Vector2;").in(post)) return null;
+        if (!new WorkerTransform.StaticRead(IMO, "tempo", "Lzombie/iso/Vector2;").in(post)) return pzbutter.Miss.because("PostRewrites.move: !new WorkerTransform.StaticRead(IMO, \"tempo\", \"Lzombie/iso/Vector2;\").in(post)");
         ClassFile cf = FastTransform.classFile(loader);
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         // pass 1: the copy (the original postupdate is untouched)
@@ -98,7 +98,7 @@ final class PostRewrites {
      */
     static byte[] collisionHazards(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CWO)) return null;
+        if (!m.thisClass().asInternalName().equals(CWO)) return pzbutter.Miss.because("PostRewrites.collisionHazards: !m.thisClass().asInternalName().equals(CWO)");
         int[] n = {0};
         ClassDesc pb = ClassDesc.of(PB);
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {

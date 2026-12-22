@@ -93,9 +93,9 @@ public final class CondFast {
     /** AnimationVariableReference gets the field pzb$how and a fast path before getVariable's body. Needs a signed preload start. */
     static byte[] reference(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(REFERENCE)) return null;
-        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$how"))) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getVariable") && x.methodType().equalsString(GET))) return null;
+        if (!m.thisClass().asInternalName().equals(REFERENCE)) return pzbutter.Miss.because("CondFast.reference: !m.thisClass().asInternalName().equals(REFERENCE)");
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$how"))) return pzbutter.Miss.because("CondFast.reference: m.fields().stream().anyMatch(x -> x.fieldName().equalsString(\"pzb$how\"))");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getVariable") && x.methodType().equalsString(GET))) return pzbutter.Miss.because("CondFast.reference: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"getVariable\") && x.method");
         ClassDesc self = ClassDesc.ofInternalName(REFERENCE), pkg = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle"),
             source = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSource"),
             slot = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot");
@@ -125,9 +125,9 @@ public final class CondFast {
     /** CharacterVariableCondition.passes asks {@link #compare} first and hands its result to the game's resolveCompareTo. */
     static byte[] condition(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CONDITION)) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("passes") && x.methodType().equalsString(PASSES))) return null;
-        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("resolveCompareTo") && x.methodType().equalsString("(I)Z"))) return null;
+        if (!m.thisClass().asInternalName().equals(CONDITION)) return pzbutter.Miss.because("CondFast.condition: !m.thisClass().asInternalName().equals(CONDITION)");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("passes") && x.methodType().equalsString(PASSES))) return pzbutter.Miss.because("CondFast.condition: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"passes\") && x.methodType(");
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("resolveCompareTo") && x.methodType().equalsString("(I)Z"))) return pzbutter.Miss.because("CondFast.condition: m.methods().stream().noneMatch(x -> x.methodName().equalsString(\"resolveCompareTo\") && x.m");
         ClassDesc self = ClassDesc.ofInternalName(CONDITION), context = ClassDesc.of("zombie.characters.action.ActionContext"),
             animatable = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimatable"),
             source = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSource");

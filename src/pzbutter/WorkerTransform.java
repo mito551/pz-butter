@@ -52,11 +52,11 @@ public final class WorkerTransform implements ClassFileTransformer {
         ClassFile cf0 = ClassFile.of();
         ClassModel m = cf0.parse(classFile);
         String self = m.thisClass().asInternalName();
-        if (!list.listed(self)) return null;
+        if (!list.listed(self)) return pzbutter.Miss.because("WorkerTransform.transform: !list.listed(self)");
         String binary = self.replace('/', '.');
         var added = list.fieldsOf(binary);
         for (var f : m.fields()) {
-            if (f.fieldName().equalsString(MARKER) || added.stream().anyMatch(a -> f.fieldName().equalsString(a.name()))) return null;
+            if (f.fieldName().equalsString(MARKER) || added.stream().anyMatch(a -> f.fieldName().equalsString(a.name()))) return pzbutter.Miss.because("WorkerTransform.transform: f.fieldName().equalsString(MARKER) || added.stream().anyMatch(a -> f.fieldName().equalsStr");
         }
         boolean reads = false;
         for (MethodModel mm : m.methods()) {
@@ -65,7 +65,7 @@ public final class WorkerTransform implements ClassFileTransformer {
                 for (CodeElement e : code)
                     if (e instanceof FieldInstruction f && scratchK(f, list) >= 0) reads = true;
         }
-        if (!reads && added.isEmpty()) return null;
+        if (!reads && added.isEmpty()) return pzbutter.Miss.because("WorkerTransform.transform: !reads && added.isEmpty()");
 
         ClassLoader l = loader != null ? loader : ClassLoader.getSystemClassLoader();
         for (MethodModel mm : m.methods()) {
@@ -73,7 +73,7 @@ public final class WorkerTransform implements ClassFileTransformer {
             for (CodeModel code : mm.code().stream().toList())
                 for (CodeElement e : code)
                     if (e instanceof FieldInstruction f && scratchK(f, list) >= 0 && !typeAccessible(f.type().stringValue(), l))
-                        return null;
+                        return pzbutter.Miss.because("WorkerTransform.transform: unexpected shape");
         }
 
         ClassFile cf = FastTransform.classFile(l);
