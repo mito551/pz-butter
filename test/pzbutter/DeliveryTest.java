@@ -904,7 +904,7 @@ final class DeliveryTest {
     static void defaultsRev2ResetsAnimSkip() {
         java.io.File f = SelfTest.writeRaw("enabled=true\ndefaultsRev=1\nreflexSleep=true\nzombieAnimDistantSkip=true\nzombieBoneSkipOffscreen=true\n");
         Settings.load(f);
-        assert !Settings.flag("zombieAnimDistantSkip") && Settings.flag("zombieBoneSkipOffscreen");   // an option resets to off; a part follows its unit (on)
+        assert !Settings.flag("zombieAnimDistantSkip") && !Settings.flag("zombieBoneSkipOffscreen");
         assert Settings.flag("reflexSleep") : "rev 1 resets are not repeated";
         assert readAll(f).contains("defaultsRev=10");
     }

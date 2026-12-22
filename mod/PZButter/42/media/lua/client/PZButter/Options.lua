@@ -100,6 +100,7 @@ local TEXT = {
 	translucentTilesInChunkTexture = { "Bake fences and signs into chunk textures", "Fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame." },
 	treesInChunkTexture = { "Bake trees into chunk textures", "Trees that are not fading or being cut away are drawn into the chunk textures instead of every frame." },
 	uiRetained = { "Reuse unchanged UI windows", "A window that read nothing new since its last frame is drawn from its saved draw list." },
+	invTooltipCache = { "Reuse inventory tooltip sizes", "The tooltip is measured at most every 250 ms; it is still drawn every frame." },
 	vblankLock = { "Start frames just before vblank", "With vsync, frames start a measured time before the screen refresh. Tested on X11 with NVIDIA." },
 	vsyncAdaptive = { "Adaptive vsync", "When a frame is late, it tears instead of waiting a full refresh." },
 	vrrCap = { "Cap just under the refresh rate on VRR panels", "with VRR, uncapped or above the panel's max caps at refresh - refresh^2/3600." },
