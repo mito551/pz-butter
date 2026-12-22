@@ -38,30 +38,6 @@ public final class RegexSwap {
         return s.replaceAll(regex, repl);
     }
 
-    /** worldGenGlobCache (audit B-10, glob half): world generation calls String.matches per square, compiling the same few globs each time. */
-    static final String[] GLOB_CLASSES = {"zombie/iso/worldgen/WorldGenChunk", "zombie/iso/worldgen/WorldGenUtils"};
-
-    private static final java.util.Map<String, java.util.regex.Pattern> GLOBS = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** Same result as s.matches(regex). Public: the rewritten class calls it. The regexes come from the worldgen config: a small, fixed set. */
-    public static boolean matches(String s, String regex) {
-        return GLOBS.computeIfAbsent(regex, java.util.regex.Pattern::compile).matcher(s).matches();
-    }
-
-    private static boolean isMatches(CodeElement e) {
-        return e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKEVIRTUAL && i.owner().asInternalName().equals("java/lang/String")
-            && i.name().equalsString("matches") && i.type().equalsString("(Ljava/lang/String;)Z");
-    }
-
-    /** Null when the class has no String.matches call (changed game, or already rewritten). */
-    static byte[] rewriteMatches(byte[] bytes, ClassLoader loader, String cls) {
-        ClassModel m = Rewrites.parseAs(bytes, cls);
-        if (m == null || Rewrites.count(m, RegexSwap::isMatches) == 0) return pzbutter.Miss.because("RegexSwap.rewriteMatches: m == null || Rewrites.count(m, RegexSwap::isMatches) == 0");
-        ClassDesc me = ClassDesc.of("pzbutter.RegexSwap");
-        MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_String, ConstantDescs.CD_String);
-        return Rewrites.apply(m, loader, null, (cb, e) -> { if (isMatches(e)) cb.invokestatic(me, "matches", t); else cb.with(e); });
-    }
-
     private static boolean isReplaceAll(CodeElement e) {
         return e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKEVIRTUAL && i.owner().asInternalName().equals("java/lang/String")
             && i.name().equalsString("replaceAll");
