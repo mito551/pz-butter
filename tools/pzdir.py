@@ -13,6 +13,8 @@ VDF = os.path.expanduser("~/.steam/steam/steamapps/libraryfolders.vdf")
 
 
 def library(vdf=VDF):
+    if not os.path.isfile(vdf):   # no Steam here (CI): Steam's default library, so importing a tool does not fail
+        return os.path.dirname(os.path.dirname(vdf))
     with open(vdf, encoding="utf-8") as f:
         paths = re.findall(r'"path"\s+"([^"]+)"', f.read())
     for p in paths:
