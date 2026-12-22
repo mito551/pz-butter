@@ -120,13 +120,13 @@ public final class FastTest {
 
     static void installRegistrarAndPreloadLog() throws Exception {
         // 1. Null Registrar must never throw (replaces the 3 unguarded inst.addTransformer NPEs in Preload).
-        Settings.load(SelfTest.write("enabled=true\nwake=true\ntexCompress=true\n"));
+        SelfTest.load("enabled=true\nwake=true\ntexCompress=true\n");
         Runnable noop = FastTransform.install((FastTransform.Registrar) null, java.util.Set.of());
         noop.run();
 
         // 2. Fake Registrar: registers exactly one ClassFileTransformer, rejects already-loaded addsFields targets,
         //    and retransforms already-loaded body-only targets through one seam.
-        Settings.load(SelfTest.write("enabled=true\nwake=true\nlightSwitchCheckMs=50\n"));
+        SelfTest.load("enabled=true\nwake=true\nlightSwitchCheckMs=50\n");
         java.util.List<java.lang.instrument.ClassFileTransformer> added = new java.util.ArrayList<>();
         java.util.List<Class<?>> retransformed = new java.util.ArrayList<>();
         FastTransform.Registrar reg = new FastTransform.Registrar() {
@@ -156,7 +156,7 @@ public final class FastTest {
         }
         String text = java.nio.file.Files.readString(logFile.toPath());
         assert text.contains("first premain line") && text.contains("second premain line") && text.contains("third premain line") : text;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     // Plan 27 Task 1: the same floats as the game's own helper

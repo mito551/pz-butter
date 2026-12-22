@@ -185,11 +185,11 @@ final class AnimSkipTest {
     static void statsLineWithOnlyAnimKeys() {
         boolean d = AnimSkip.distGuard.on, o = AnimSkip.offGuard.on;
         try {
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=2\nplayerLosFast=false\nzombieCullSortFast=false\nzombieAnimDistantSkip=true\nzombieBoneSkipOffscreen=false\n"));
+            SelfTest.load("enabled=true\ndefaultsRev=2\nplayerLosFast=false\nzombieCullSortFast=false\nzombieAnimDistantSkip=true\nzombieBoneSkipOffscreen=false\n");
             ZombiePatches.init();
             assert ZombieStats.guard.on : "anim keys alone switch the minute line on";
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ZombieStats.resetForTest();
             AnimSkip.distGuard.on = d; AnimSkip.offGuard.on = o;
         }

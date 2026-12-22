@@ -21,7 +21,7 @@ public final class ScriptTest {
     // ---- findItemMiss: a missed name is remembered per generation (cleared on scripts reload, the gen hooks) ----
 
     static void missMemo() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nfindItemOnce=true\nfindItemMiss=true\n"));
+        SelfTest.load("enabled=true\nfindItemOnce=true\nfindItemMiss=true\n");
         ScriptPatches.initOnce();
         ScriptPatches.initKept();
         ScriptPatches.initMiss();
@@ -39,13 +39,13 @@ public final class ScriptTest {
         check("a stale miss does not hide a new item", ScriptPatches.findMiss(m, "probe.item", true) == probe);
         check("a hit is never memoised", !ScriptPatches.missed.containsKey(new ScriptPatches.Key("probe.item", true)));
 
-        Settings.load(SelfTest.write("enabled=true\nfindItemKept=true\nfindItemMiss=true\n"));
+        SelfTest.load("enabled=true\nfindItemKept=true\nfindItemMiss=true\n");
         ScriptPatches.initKept();
         ScriptPatches.initMiss();
         check("with kept on, the miss memory is left to it", ScriptPatches.findMiss(m, "probe.item", true) == probe
                 && !ScriptPatches.missed.containsKey(new ScriptPatches.Key("probe.item", true)));
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ScriptPatches.initOnce();
         ScriptPatches.initKept();
         ScriptPatches.initMiss();
@@ -57,13 +57,13 @@ public final class ScriptTest {
     }
 
     static void defaultsGuard() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n" + "findItemOnce=true\n"));
+        SelfTest.load("enabled=true\n" + "findItemOnce=true\n");
         ScriptPatches.initOnce();
         check("findOnce respects the flag", ScriptPatches.onceGuard.on);
-        Settings.load(SelfTest.write("enabled=true\n" + "findItemOnce=false\n"));
+        SelfTest.load("enabled=true\n" + "findItemOnce=false\n");
         ScriptPatches.initOnce();
         check("findItemOnce=false leaves the guard off", !ScriptPatches.onceGuard.on);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ScriptPatches.initOnce();
         check("findItemOnce default is on", ScriptPatches.onceGuard.on);
     }
@@ -88,16 +88,16 @@ public final class ScriptTest {
     }
 
     static void keptDefaults() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n" + "findItemKept=true\n"));
+        SelfTest.load("enabled=true\n" + "findItemKept=true\n");
         ScriptPatches.initKept();
         check("findItemKept template turns the cache on", ScriptPatches.keptGuard.on);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ScriptPatches.initKept();
         check("findItemKept default is off", !ScriptPatches.keptGuard.on);
     }
 
     static void keptMatchesStockAndInvalidates() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n" + "findItemKept=true\n"));
+        SelfTest.load("enabled=true\n" + "findItemKept=true\n");
         ScriptPatches.initKept();
         ScriptPatches.kept.clear();
         ScriptManager m = new ScriptManager();
@@ -115,7 +115,7 @@ public final class ScriptTest {
         ScriptBucketCollectionBridge.dropFullType(m, "probe.item");
         m.moduleList.add(new zombie.scripting.objects.ScriptModule());
         check("an item or module count change drops kept answers", ScriptPatches.findKept(m, "probe.item", true) == null);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ScriptPatches.initKept();
     }
 }

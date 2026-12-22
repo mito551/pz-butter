@@ -113,13 +113,13 @@ final class DevTest {
     }
 
     static void devOffNothing() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         DevMarks.resetForTest();
         DevMarks.init();
         DevMarks.keyboardReads = 0;
         DevMarks.poll();
         assert DevMarks.keyboardReads == 0;
-        Settings.load(SelfTest.write("enabled=false\n"));
+        SelfTest.load("enabled=false\n");
         DevMarks.resetForTest();
     }
 
@@ -176,7 +176,7 @@ final class DevTest {
     }
 
     static void sceneMarksOnce() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         Path f = SelfTest.tmp("scene/marks.out").toPath();
@@ -191,24 +191,24 @@ final class DevTest {
         assert lines.get(1).startsWith("mark scene.start ") : lines.get(1);
         assert lines.get(2).startsWith("mark measure.end ") : lines.get(2);
         assert lines.get(3).startsWith("mark scene.end ") : lines.get(3);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void sceneUnsetIdle() {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=off\n"));
+        SelfTest.load("enabled=true\ndevScene=off\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneDriver.onWorldReady();
         SceneDriver.tick(0);
         SceneDriver.tick(100_000);
         assert SceneDriver.phase() == SceneDriver.Phase.IDLE;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void sceneEndEarly() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         Path f = SelfTest.tmp("scene/early.out").toPath();
@@ -222,14 +222,14 @@ final class DevTest {
         SceneDriver.tick(1_000 + 80_000); // DONE now writes nothing
         int after = java.nio.file.Files.readAllLines(f).size();
         assert after == before : after;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     /** Arch Task 11: zoom, unpause and protectPlayer go through SceneWorld, with no guard failures, and a reset leaves no state behind. */
     static void sceneWorldSeam() throws Exception {
         for (String devZoom : new String[] {"max", "1.5"}) {
-            Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevZoom=" + devZoom + "\n"));
+            SelfTest.load("enabled=true\ndevScene=stand\ndevZoom=" + devZoom + "\n");
             SceneDriver.resetForTest();
             SceneDriver.init();
             SceneFakes.FakeWorld fw = new SceneFakes.FakeWorld(SelfTest.tmp("scene/seam.out").toPath());
@@ -244,7 +244,7 @@ final class DevTest {
             assert SceneDriver.clock().equals(", fake clock");
         }
         // a failing camera stops the hold; a reset then runs clean again (nextZoomMs and zoomLogged are part of the reset)
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevZoom=max\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevZoom=max\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWorld bad = new SceneFakes.FakeWorld(SelfTest.tmp("scene/seam2.out").toPath());
@@ -263,12 +263,12 @@ final class DevTest {
         SceneDriver.tick(1000);
         SceneDriver.tick(2500);
         assert ok.zoomSets >= 1 : "the reset cleared the stopped zoom hold";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void sceneSecondLoadResets() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevSceneQuit=true\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevSceneQuit=true\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         Path f = SelfTest.tmp("scene/second.out").toPath();
@@ -295,13 +295,13 @@ final class DevTest {
         // no quit from the first scene fires after the reset
         SceneDriver.tick(1000 + 80_000 + 3_000);
         assert fw.quits == 0 : fw.quits;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void sceneGuardTripEnds() throws Exception {
         // I1: the guard switching off mid-scene still ends the scene, releases keys and quits
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevSceneQuit=true\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevSceneQuit=true\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         Path f = SelfTest.tmp("scene/trip.out").toPath();
@@ -325,13 +325,13 @@ final class DevTest {
         assert fw.quits == 1 : fw.quits;
         SceneDriver.tick(30_000);
         assert Files.readAllLines(f).size() == 4;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void sceneQuitTiming() throws Exception {
         // normal end: quit 3 s after scene.end, once, on the main thread's tick
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevSceneQuit=true\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevSceneQuit=true\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWorld fw = new SceneFakes.FakeWorld(SelfTest.tmp("scene/quit.out").toPath());
@@ -355,7 +355,7 @@ final class DevTest {
         SceneDriver.tick(133_000);
         assert fw.quits == 2 : fw.quits;
         // devSceneQuit=false: never
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWorld fw2 = new SceneFakes.FakeWorld(SelfTest.tmp("scene/quit2.out").toPath());
@@ -366,17 +366,17 @@ final class DevTest {
         SceneDriver.tick(81_000);
         SceneDriver.tick(200_000);
         assert fw2.quits == 0 : fw2.quits;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void autoContinueOnce() {
-        Settings.load(SelfTest.write("enabled=true\ndevAutoContinue=true\ndevJoin=127.0.0.1:16261:u:p\n"));
+        SelfTest.load("enabled=true\ndevAutoContinue=true\ndevJoin=127.0.0.1:16261:u:p\n");
         DevAutoBoot.init();
         assert DevAutoBoot.active() && DevAutoBoot.guard.on;
         DevAutoBoot.resetForTest();
         assert !DevAutoBoot.active() && !DevAutoBoot.guard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         DevAutoBoot.init();
         assert !DevAutoBoot.active() && !DevAutoBoot.guard.on;
         assert DevAutoBoot.shouldContinue(true, false);
@@ -386,7 +386,7 @@ final class DevTest {
     }
 
     static void devKeysDefaults() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.init();
         assert !SceneDriver.guard.on;
     }
@@ -425,7 +425,7 @@ final class DevTest {
 
     /** A walker refused before its first step asks again after the settle wait, and a walker that never gets an answer still ends the scene. */
     static void walkRefusedBeforeFirstStepAsksAgain() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=walk\ndevRoute=1,0\n"));
+        SelfTest.load("enabled=true\ndevScene=walk\ndevRoute=1,0\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWalk fake = new SceneFakes.FakeWalk(SceneWalk.Result.FAILED);
@@ -446,26 +446,26 @@ final class DevTest {
         for (long now = 37_100; now <= 50_000; now += 100) SceneDriver.tick(1_000 + now);
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
         assert lines.size() == 4 && lines.get(3).contains("failed: path failed") : "after the settle tries the refusals count and end the scene: " + lines;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     /** devScene=stand with devSceneShotName takes the still scene; without it the stand scene stays a bare clock. */
     static void standStillIsChosenByShotName() {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevSceneShotName=pzb-test\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevSceneShotName=pzb-test\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         assert SceneDriver.action instanceof SceneStill : SceneDriver.action;
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         assert SceneDriver.action == null;
         SceneDriver.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void walkFailedEndsScene0() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=walk\ndevRoute=1,0\n"));
+        SelfTest.load("enabled=true\ndevScene=walk\ndevRoute=1,0\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWalk fake = new SceneFakes.FakeWalk(SceneWalk.Result.FAILED);
@@ -483,7 +483,7 @@ final class DevTest {
         lines = java.nio.file.Files.readAllLines(f);
         assert lines.size() == 4 : lines;
         assert lines.get(3).contains("failed: path failed") : lines.get(3);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
@@ -500,7 +500,7 @@ final class DevTest {
         h = SceneWalk.hop(0, 0, 20, 5, 30); // near: the waypoint itself
         assert h[0] == 20 && h[1] == 5 : java.util.Arrays.toString(h);
         // a hop that succeeds short of the waypoint keeps the waypoint; reaching it moves on
-        Settings.load(SelfTest.write("enabled=true\ndevScene=walk\ndevRoute=100,0;0,0\n"));
+        SelfTest.load("enabled=true\ndevScene=walk\ndevRoute=100,0;0,0\n");
         SceneDriver.world = new SceneFakes.FakeWorld();
         SceneFakes.FakeWalk fake = new SceneFakes.FakeWalk(SceneWalk.Result.SUCCEEDED);
         SceneWalk w = new SceneWalk(fake);
@@ -527,7 +527,7 @@ final class DevTest {
         assert no.lastX == 0 && no.lastY == 0 : no.lastX + "," + no.lastY;
         SceneWalk.SETTLE_TRIES = tries;
         SceneDriver.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void walkEndsWhenStuck() throws Exception {
@@ -535,7 +535,7 @@ final class DevTest {
         assert !SceneWalk.stuck(1.0, 3_000);
         assert !SceneWalk.stuck(0.5, 2_000); // window not elapsed yet
         // a frozen position for 3000 ms ends the scene with reason stuck
-        Settings.load(SelfTest.write("enabled=true\ndevScene=walk\ndevRoute=1,0\n"));
+        SelfTest.load("enabled=true\ndevScene=walk\ndevRoute=1,0\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWalk fake = new SceneFakes.FakeWalk(SceneWalk.Result.RUNNING);
@@ -554,10 +554,10 @@ final class DevTest {
         for (long now = 31_000; now <= 34_200; now += 100) SceneDriver.tick(now);
         lines = java.nio.file.Files.readAllLines(f);
         assert lines.get(3).contains("failed: stuck") : lines.get(3);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
         // walking 1.5 tiles per second never gets stuck; the scene ends normally
-        Settings.load(SelfTest.write("enabled=true\ndevScene=walk\ndevRoute=1,0\n"));
+        SelfTest.load("enabled=true\ndevScene=walk\ndevRoute=1,0\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWalk mover = new SceneFakes.FakeWalk(SceneWalk.Result.RUNNING);
@@ -573,7 +573,7 @@ final class DevTest {
         }
         lines = java.nio.file.Files.readAllLines(g);
         assert lines.get(1).contains("failed: stuck") == false : lines.get(1);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
@@ -597,7 +597,7 @@ final class DevTest {
     }
 
     static void virtualKeysReleasedOnEnd() {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         VirtualKeys.hold(5);
@@ -614,7 +614,7 @@ final class DevTest {
         assert VirtualKeys.heldCount == 0;
         // quit path
         VirtualKeys.hold(7);
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevSceneQuit=true\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevSceneQuit=true\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneDriver.world = new SceneFakes.FakeWorld(SelfTest.tmp("scene/vk2.out").toPath());
@@ -625,7 +625,7 @@ final class DevTest {
         VirtualKeys.hold(8);
         SceneDriver.tick(84_000);
         assert VirtualKeys.heldCount == 0;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
         VirtualKeys.releaseAll();
     }
@@ -640,7 +640,7 @@ final class DevTest {
     }
 
     static void driveNoCarEndsScene() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=drive\ndevRoute=1,0\n"));
+        SelfTest.load("enabled=true\ndevScene=drive\ndevRoute=1,0\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeDrive fake = new SceneFakes.FakeDrive();
@@ -655,7 +655,7 @@ final class DevTest {
         assert lines.size() == 2 : lines;
         assert lines.get(1).endsWith(" failed: no car: spawn") : lines.get(1);
         assert SceneDriver.guard.failures() == 0 : SceneDriver.guard.failures();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
@@ -681,7 +681,7 @@ final class DevTest {
     }
 
     static void populationOnce() {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevPopulation=25\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevPopulation=25\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWorld fw = new SceneFakes.FakeWorld(SelfTest.tmp("pop/once.out").toPath());
@@ -696,12 +696,12 @@ final class DevTest {
         SceneDriver.onWorldReady(); // new world load
         SceneDriver.tick(2_000);
         assert fw.spawnCalls == 6 : fw.spawnCalls;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void populationOffNoSpawn() {
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevPopulation=0\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevPopulation=0\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWorld fw = new SceneFakes.FakeWorld();
@@ -709,7 +709,7 @@ final class DevTest {
         SceneDriver.onWorldReady();
         SceneDriver.tick(1_000);
         assert fw.spawnCalls == 0 : fw.spawnCalls;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
@@ -718,7 +718,7 @@ final class DevTest {
         String t = SceneDriver.applyWeather("off", -1, w);
         assert w.storms == 0 && w.hours == 0 : w.storms + "," + w.hours;
         assert t.equals("") : t;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
@@ -729,7 +729,7 @@ final class DevTest {
         assert w.hours == 1 : w.hours;
         assert w.lastHour == 22 : w.lastHour;
         assert t.contains("storm") && t.contains("22") : t;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
@@ -740,7 +740,7 @@ final class DevTest {
         assert w.fogs == 1 && w.lastFog == 1.0f : w.fogs + "," + w.lastFog;
         assert w.storms == 0 : w.storms;
         assert t.contains("fog") && t.contains("10") : t;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
@@ -758,13 +758,13 @@ final class DevTest {
         String t = SceneDriver.applyWeather("off", 24, w);
         assert w.storms == 0 && w.hours == 0 : w.storms + "," + w.hours;
         assert t.contains("24") && t.contains("ignored") : t;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 
     static void weatherAppliedOnce() throws Exception {
         // the scene driver applies the hour/weather once per scene, at the settle-start hook
-        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevHour=22\n"));
+        SelfTest.load("enabled=true\ndevScene=stand\ndevHour=22\n");
         SceneDriver.resetForTest();
         SceneDriver.init();
         SceneFakes.FakeWorld fw = new SceneFakes.FakeWorld(SelfTest.tmp("scene/wx.out").toPath());
@@ -780,7 +780,7 @@ final class DevTest {
         SceneDriver.onWorldReady();
         SceneDriver.tick(2_000);
         assert fw.hours == 2 : fw.hours;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }
 }

@@ -31,7 +31,7 @@ public final class TargetsTest {
 
     private static void fresh(String settings) {
         reset();
-        Settings.load(SelfTest.write("enabled=true\n" + settings));
+        SelfTest.load("enabled=true\n" + settings);
         Side.forTest(false, false);
     }
 

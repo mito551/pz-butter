@@ -123,10 +123,10 @@ final class RetransformBatchTest {
 
     /** Key off: the hook does nothing and ZombieBuddy's own loadMods body runs (default is now on). */
     static void hookOffIsStock() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         RetransformBatch.guard.arm();
         assert RetransformBatch.guard.on : "on by default";
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=6\nzbRetransformBatch=false\n"));
+        SelfTest.load("enabled=true\ndefaultsRev=6\nzbRetransformBatch=false\n");
         RetransformBatch.guard.arm();
         assert !RetransformBatch.guard.on : "off when disabled";
         assert !RetransformBatch.aroundLoadMods(List.of()) : "stock body runs";

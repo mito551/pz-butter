@@ -2,7 +2,7 @@ package pzbutter;
 
 final class UnitTest {
     static void run() {
-        Settings.legacyLines = false;
+
         try {
             partFollowsUnit();
             retiredLinesIgnored();
@@ -18,7 +18,7 @@ final class UnitTest {
             devValuesWin();
             unforcedReadLeavesForcesAlone();
         } finally {
-            Settings.legacyLines = true;
+
             Side.forTest(false, false);
             Settings.load(SelfTest.write("enabled=true\n"));
         }

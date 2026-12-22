@@ -51,22 +51,22 @@ final class KeysMetaTest {
 
     /** Arch Task 2 (Review Focus 4, 5): mode() follows Keys.choices and a gated key answers its stock value; active() never throws on a false FLAG. */
     static void modeAndActive() {
-        Settings.load(SelfTest.write("enabled=true\npresentPacing=bogus\ngcMode=bogus\nmodCompat=report\nbootScreen=off\n"));
+        SelfTest.load("enabled=true\npresentPacing=bogus\ngcMode=bogus\nmodCompat=report\nbootScreen=off\n");
         assert Settings.mode("presentPacing").equals("auto") : Settings.mode("presentPacing");
         assert Settings.mode("gcMode").equals("auto") ? Keys.BY_NAME.get("gcMode").dflt().equals("auto") : Settings.mode("gcMode").equals(Keys.BY_NAME.get("gcMode").dflt()) : Settings.mode("gcMode");
         assert Settings.mode("modCompat").equals("report");
         assert Settings.mode("bootScreen").equals("off");
-        Settings.load(SelfTest.write("enabled=true\npresentPacing=clock\n"));
+        SelfTest.load("enabled=true\npresentPacing=clock\n");
         assert Settings.mode("presentPacing").equals("clock");
-        Settings.load(SelfTest.write("enabled=false\nmodCompat=auto\n"));
+        SelfTest.load("enabled=false\nmodCompat=auto\n");
         assert Settings.mode("modCompat").equals("off") : Settings.mode("modCompat");
-        Settings.load(SelfTest.write("enabled=true\nlightingSyncPark=true\ngpuMaxFrames=2\ndriveTreeCutaway=false\n"));
+        SelfTest.load("enabled=true\nlightingSyncPark=true\ngpuMaxFrames=2\ndriveTreeCutaway=false\n");
         assert Settings.active("lightingSyncPark") && Settings.active("gpuMaxFrames") && Settings.active("driveTreeCutaway");
-        Settings.load(SelfTest.write("enabled=true\nlightingSyncPark=false\ngpuMaxFrames=0\ndriveTreeCutaway=true\n"));
+        SelfTest.load("enabled=true\nlightingSyncPark=false\ngpuMaxFrames=0\ndriveTreeCutaway=true\n");
         assert !Settings.active("lightingSyncPark") && !Settings.active("gpuMaxFrames") && !Settings.active("driveTreeCutaway");
-        Settings.load(SelfTest.write("enabled=false\ngpuMaxFrames=2\n"));
+        SelfTest.load("enabled=false\ngpuMaxFrames=2\n");
         assert !Settings.active("gpuMaxFrames");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void run() throws Exception {

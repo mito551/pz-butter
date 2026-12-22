@@ -106,12 +106,12 @@ final class BootIoTest {
         Settings.load(f);
         String m0 = Settings.mode(mode), t0 = Settings.text(text);
         String n0 = Settings.effective(num);
-        Settings.load(SelfTest.write(props + "#\n"));   // a load that parses clears the memo
+        SelfTest.load(props + "#\n");   // a load that parses clears the memo
         Settings.flag(mode); Settings.flag(text); Settings.flag(num);
         assert m0.equals(Settings.mode(mode)) : mode;
         assert t0.equals(Settings.text(text)) : text;
         assert n0.equals(Settings.effective(num)) : num;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     // ---- C-291 native listing ----

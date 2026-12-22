@@ -48,7 +48,7 @@ final class GpuPstateTest {
         p1.setWritable(false); p2.setWritable(false);
         String sclkBefore = Files.readString(dev.resolve("pp_dpm_sclk"));
         String powerBefore = Files.readString(dev.resolve("power_dpm_force_performance_level"));
-        Settings.load(SelfTest.write("enabled=true\ngpuPstate=true\n"));
+        SelfTest.load("enabled=true\ngpuPstate=true\n");
         GpuPstate.resetForTest();
         GpuPstate.init(root);
         if (!"root".equals(System.getProperty("user.name"))) {
@@ -66,7 +66,7 @@ final class GpuPstateTest {
         Files.createDirectories(dev);
         Files.writeString(dev.resolve("pp_dpm_sclk"), "0: 300Mhz\n1: 500Mhz*\n2: 800Mhz\n");
         Files.writeString(dev.resolve("power_dpm_force_performance_level"), "auto\n");
-        Settings.load(SelfTest.write("enabled=true\ngpuPstate=true\n"));
+        SelfTest.load("enabled=true\ngpuPstate=true\n");
         GpuPstate.resetForTest();
         GpuPstate.init(root);
         assert GpuPstate.guard.on;
@@ -84,7 +84,7 @@ final class GpuPstateTest {
 
     static void gpuPstateNoCard() throws Exception {
         Path root = Files.createTempDirectory("gpu3");
-        Settings.load(SelfTest.write("enabled=true\ngpuPstate=true\n"));
+        SelfTest.load("enabled=true\ngpuPstate=true\n");
         GpuPstate.resetForTest();
         GpuPstate.init(root);
         assert !GpuPstate.guard.on;
@@ -120,7 +120,7 @@ final class GpuPstateTest {
         Files.writeString(dev.resolve("pp_dpm_sclk"), "0: 300Mhz\n1: 500Mhz*\n2: 800Mhz\n");
         Path power = dev.resolve("power_dpm_force_performance_level");
         Files.writeString(power, "auto\n");
-        Settings.load(SelfTest.write("enabled=true\ngpuPstate=true\n"));
+        SelfTest.load("enabled=true\ngpuPstate=true\n");
         GpuTimer.resetForTest();
         GpuTimer.guard.on = true;
         GpuTimer.lastGpuMs = 10;
@@ -161,7 +161,7 @@ final class GpuPstateTest {
     }
 
     static void gpuPstateMeasuresButBakeIgnores() {
-        Settings.load(SelfTest.write("enabled=true\ngpuPstate=true\nbakeBudgetGpu=false\nbakeBudgetAdaptive=false\n"));
+        SelfTest.load("enabled=true\ngpuPstate=true\nbakeBudgetGpu=false\nbakeBudgetAdaptive=false\n");
         GpuTimer.resetForTest();
         GpuTimer.init();
         assert GpuTimer.guard.on;
@@ -169,20 +169,20 @@ final class GpuPstateTest {
         GpuTimer.lastGpuMs = 12.5;
         assert GpuTimer.loadMs(5.0) == 5.0;
         GpuTimer.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void defaultsAndTemplate() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GpuPstate.resetForTest();
         GpuPstate.init();
         assert !GpuPstate.guard.on;
         String t = Settings.render(new java.util.Properties());
         assert SelfTest.dflt("gpuPstate=false");
         // default key off
-        Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
+        SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
         assert !Settings.flag("gpuPstate");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void findCardTest() throws Exception {

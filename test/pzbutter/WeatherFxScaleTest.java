@@ -15,7 +15,7 @@ final class WeatherFxScaleTest {
 
     static void run() throws Exception {
         try {
-            Settings.load(SelfTest.write("enabled=true\nweatherFxAuto=true\n"));
+            SelfTest.load("enabled=true\nweatherFxAuto=true\n");
             WeatherFxScale.init();
             assert WeatherFxScale.guard.on;
             WeatherFxScale.decide(15, 16.7);                      // 90 % GPU-bound: half at once
@@ -40,7 +40,7 @@ final class WeatherFxScaleTest {
             assert calls(out, "drawFxLayered", me, "hw") == 4 : calls(out, "drawFxLayered", me, "hw");
             assert calls(out, "drawFxLayered", me, "blit") == 1 && calls(out, "drawFxLayered", "zombie/core/textures/Texture", "rendershader2") == 0;
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             WeatherFxScale.init();
         }
         System.out.println("[WeatherFxScaleTest] ok");

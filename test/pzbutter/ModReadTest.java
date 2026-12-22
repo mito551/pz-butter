@@ -11,7 +11,7 @@ final class ModReadTest {
     private ModReadTest() {}
 
     static void run() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModReadAhead.init();
         check("modReadAhead defaults off", !ModReadAhead.guard.on);
         List<Object> launched = new ArrayList<>();
@@ -27,7 +27,7 @@ final class ModReadTest {
         write(root, "media/animation/c.anims", 700);
         write(root, "topfile.txt", 10);
 
-        Settings.load(SelfTest.write("enabled=true\nmodReadAhead=true\n"));
+        SelfTest.load("enabled=true\nmodReadAhead=true\n");
         ModReadAhead.init();
         check("template enables the guard", ModReadAhead.guard.on);
         ModReadAhead.warm(root.toFile());
@@ -59,7 +59,7 @@ final class ModReadTest {
         check("missing root is safe", ModReadAhead.budget.get() >= capped);
 
         // guard off declines.
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModReadAhead.init();
         ModReadAhead.warm(root.toFile());
         check("guard off: warm declines", launched.size() == 1);

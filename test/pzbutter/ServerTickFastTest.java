@@ -24,7 +24,7 @@ public final class ServerTickFastTest {
                 assert ServerTickFast.hasCell(list, q) == list.contains(q) : "step " + step;
             }
         } finally { ServerTickFast.guard.on = was; }
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=10\n"));
+        SelfTest.load("enabled=true\ndefaultsRev=10\n");
         assert ServerTickFast.metaMs() == 1000L : "stock period";
         byte[] in;
         try (var s = ClassLoader.getSystemResourceAsStream(ServerTickFast.MAP + ".class")) { in = s.readAllBytes(); }

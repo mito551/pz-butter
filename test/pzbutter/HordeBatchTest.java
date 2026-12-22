@@ -96,13 +96,10 @@ final class HordeBatchTest {
 
     /** C-376: the game's debug instanced shader drew characters' blood black (launch 6); the swap stays off even with its unit on. */
     static void instancedSwapStaysOff() {
-        Settings.legacyLines = false;   // a player's file: parts answer like their unit
-        try {
-            Settings.load(SelfTest.write("enabled=true\ncharacters=true\n"));
-            assert Settings.flag("characters") : "the characters unit is on";
-            HordeBatch.init();
-            assert !HordeBatch.on : "hordeBatch (the instanced swap) is forced off";
-        } finally { Settings.legacyLines = true; }
+        Settings.load(SelfTest.write("enabled=true\ncharacters=true\n"));
+        assert Settings.flag("characters") : "the characters unit is on";
+        HordeBatch.init();
+        assert !HordeBatch.on : "hordeBatch (the instanced swap) is forced off";
     }
 
     static void platformGate() {

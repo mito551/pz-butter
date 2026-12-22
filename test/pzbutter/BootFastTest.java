@@ -1065,7 +1065,7 @@ final class BootFastTest {
     }
 
     static void logoSkipDefaultsOn() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         IntroSkip.logoGuard.arm();
         assert IntroSkip.logoGuard.on : "logoSkip is on by default";
         assert Keys.BY_NAME.get("logoSkip").dflt().equals("true");
@@ -1077,10 +1077,10 @@ final class BootFastTest {
 
     static void logoSkipOffLeavesStage() throws Exception {
         assert IntroSkip.logoStage(false, 0) == 0 && IntroSkip.logoStage(false, 2) == 2 : "off: the game's stage";
-        Settings.load(SelfTest.write("enabled=true\nlogoSkip=false\n"));
+        SelfTest.load("enabled=true\nlogoSkip=false\n");
         IntroSkip.logoGuard.arm();
         assert !IntroSkip.logoGuard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         IntroSkip.logoGuard.arm();
     }
 
@@ -1097,7 +1097,7 @@ final class BootFastTest {
     }
 
     static void textureCapDefaultsOff() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         TextureCap.init();
         assert !TextureCap.guard.on && TextureCap.cap == 0 : "textureCap is off by default";
         assert TextureCap.max(2048) == 2048 : "off: the game's answer";
@@ -1106,10 +1106,10 @@ final class BootFastTest {
     static void textureCapTable() throws Exception {
         assert TextureCap.limit(128, 256) == 128 && TextureCap.limit(128, 64) == 64 && TextureCap.limit(128, 128) == 128 : "the smaller of cap and the game's answer";
         assert TextureCap.limit(128, 0) == 128 && TextureCap.limit(0, 2048) == 2048 : "no answer takes the cap; no cap changes nothing";
-        Settings.load(SelfTest.write("enabled=true\ntextureCap=128\n"));
+        SelfTest.load("enabled=true\ntextureCap=128\n");
         TextureCap.init();
         assert TextureCap.guard.on && TextureCap.cap == 128 && TextureCap.max(2048) == 128 && TextureCap.max(64) == 64;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         TextureCap.init();
     }
 }

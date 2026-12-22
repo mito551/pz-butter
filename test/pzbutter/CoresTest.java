@@ -92,7 +92,7 @@ final class CoresTest {
         Files.writeString(root.resolve("devices/cpu_core/cpus"), "0-15\n");
         Files.createDirectories(root.resolve("devices/cpu_atom"));
         Files.writeString(root.resolve("devices/cpu_atom/cpus"), "16-23\n");
-        Settings.load(SelfTest.write("enabled=true\ncorePlacement=true\n"));
+        SelfTest.load("enabled=true\ncorePlacement=true\n");
         Cores.resetForTest();
         java.io.PrintStream old = System.out;
         java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
@@ -103,7 +103,7 @@ final class CoresTest {
             assert baos.toString().equals("[PZButter] corePlacement: on (performance cores 0-15)\n");
         } finally { System.setOut(old); }
         Cores.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void coresInitNotHybrid() throws Exception {
@@ -115,7 +115,7 @@ final class CoresTest {
             Files.createDirectories(d);
             Files.writeString(d.resolve("cpu_capacity"), "1024\n");
         }
-        Settings.load(SelfTest.write("enabled=true\ncorePlacement=true\n"));
+        SelfTest.load("enabled=true\ncorePlacement=true\n");
         Cores.resetForTest();
         java.io.PrintStream old = System.out;
         java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
@@ -126,7 +126,7 @@ final class CoresTest {
             assert baos.toString().equals("[PZButter] corePlacement: off (not hybrid)\n");
         } finally { System.setOut(old); }
         Cores.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void coresNotHybridPlacesNothing() throws Exception {
@@ -147,7 +147,7 @@ final class CoresTest {
     }
 
     static void coresOffStock() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         Cores.resetForTest();
         Cores.init();
         assert !Cores.guard.on;
@@ -157,12 +157,12 @@ final class CoresTest {
 
     static void coresNativeLookupsOff() {
         // with key off, no native lookup (already covered); with not-hybrid but key on, detection returns null before pinning; no native lookup
-        Settings.load(SelfTest.write("enabled=true\ncorePlacement=true\n"));
+        SelfTest.load("enabled=true\ncorePlacement=true\n");
         Cores.resetForTest();
         Cores.init();
         assert Cores.nativeLookups == 0;
         Cores.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void coresPinSelfFullSet() throws Exception {
@@ -210,7 +210,7 @@ final class CoresTest {
     }
 
     static void qosNoopOffMac() {
-        Settings.load(SelfTest.write("enabled=true\nworkerQosMac=user-initiated\n"));
+        SelfTest.load("enabled=true\nworkerQosMac=user-initiated\n");
         Cores.resetForTest();
         Cores.init();
         assert Cores.workerQos == -1;
@@ -223,20 +223,20 @@ final class CoresTest {
         assert !Cores.applyQos(-1);
         assert Cores.nativeLookups == before2;
         Cores.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void qosDefaultsAndTemplate() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         Cores.resetForTest();
         Cores.init();
         assert !Cores.qosGuard.on;
         String t = Settings.render(new java.util.Properties());
         assert SelfTest.dflt("workerQosMac=off");
-        Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
+        SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
         Cores.resetForTest();
         Cores.init();
         assert Cores.workerQos == -1;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 }

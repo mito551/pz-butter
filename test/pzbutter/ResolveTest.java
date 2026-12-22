@@ -42,18 +42,18 @@ final class ResolveTest {
         r = Overrides.resolve(props("overrides=-limiterSleep\nlimiterSleep=true\n"));
         assert r.get("limiterSleep").equals("false");           // overrides beat a key's own line
         // through Settings: a loaded file reads the resolved values
-        Settings.load(SelfTest.write("enabled=true\nrenderFeatures=false\nrenderLastFast=true\noverrides=bakeFrameBudget=7\n"));
+        SelfTest.load("enabled=true\nrenderFeatures=false\nrenderLastFast=true\noverrides=bakeFrameBudget=7\n");
         assert !Settings.flag("renderLastFast") && Settings.num("bakeFrameBudget") == 8;   // group off: stock / default
-        Settings.load(SelfTest.write("enabled=true\noverrides=+renderLastFast bakeFrameBudget=7\n"));
+        SelfTest.load("enabled=true\noverrides=+renderLastFast bakeFrameBudget=7\n");
         assert Settings.flag("renderLastFast") && Settings.num("bakeFrameBudget") == 7;
         // Review Focus 4 with a profile: a group switched off keeps its keys at stock whatever modProfile sets
-        Settings.load(SelfTest.write("enabled=true\nmodProfile=performance\nmodsFeatures=false\nuiFeatures=false\n"));
+        SelfTest.load("enabled=true\nmodProfile=performance\nmodsFeatures=false\nuiFeatures=false\n");
         assert Settings.raw("modCompat").equals(Keys.BY_NAME.get("modCompat").stockValue()) : Settings.raw("modCompat");
         assert Settings.raw("uiRetainedMods").equals(Keys.BY_NAME.get("uiRetainedMods").stockValue()) : Settings.raw("uiRetainedMods");
         // a visible key written into overrides moves to its own line; a group switch there still switches the group
-        Settings.load(SelfTest.write("enabled=true\noverrides=-renderFeatures -treesInChunkTexture\n"));
+        SelfTest.load("enabled=true\noverrides=-renderFeatures -treesInChunkTexture\n");
         assert !Settings.flag("renderFeatures") && !Settings.flag("renderLastFast") : "renderFeatures in overrides switches the group";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         // early reads (Review Focus 3): resolving loads no game class
         assert noGameClassReferences(Overrides.class, Keys.class);
         System.out.println("[ResolveTest] ok");

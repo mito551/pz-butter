@@ -20,7 +20,7 @@ final class DevToggleTest {
     }
 
     private static void flips() {
-        Settings.load(SelfTest.write("enabled=true\ninputLatch=true\n"));   // an option, so the file can switch it on
+        SelfTest.load("enabled=true\ninputLatch=true\n");   // an option, so the file can switch it on
         Guard g = new Guard("inputLatch");
         g.on = true;
         boolean before = Settings.flag("inputLatch");
@@ -40,7 +40,7 @@ final class DevToggleTest {
         t.tick(1000);
         t.tick(3000);
         check(!tripped.on, "a guard that was off before the switch stays off");
-        Settings.load(SelfTest.write("enabled=true\ninputLatch=true\ntreesInChunkTexture=true\n"));
+        SelfTest.load("enabled=true\ninputLatch=true\ntreesInChunkTexture=true\n");
         Guard u = new Guard("treesInChunkTexture");
         u.on = true;
         DevToggle grp = new DevToggle(List.of("inputLatch+treesInChunkTexture"), 1000, null);

@@ -32,7 +32,7 @@ final class RoomSquaresTest {
     }
 
     static void roomSquareIndexDefaultsOff() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         RoomSquares.init();
         assert !RoomSquares.guard.on : "roomSquareIndex is off by default";
         assert Keys.BY_NAME.get("roomSquareIndex").dflt().equals("false");

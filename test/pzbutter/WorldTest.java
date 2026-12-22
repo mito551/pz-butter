@@ -377,7 +377,7 @@ final class WorldTest {
     }
 
     static void plan5aKeysOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         for (String k : new String[] {"occlusionSkipLightingOnly", "lightInfoOncePerFrame", "cutawayInvalidateChanged", "cutawayVisitPrefilter",
                                       "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
             assert !Settings.flag(k) : k;

@@ -23,7 +23,7 @@ public final class ThirdPartyTest {
 
     private static void enableKi5(boolean on) {
         reset();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         Side.forTest(false, false);
         Targets.modIds = () -> on ? List.of("PZButter_Mods", "damnlib") : List.of("PZButter_Mods");
         Targets.recompute();

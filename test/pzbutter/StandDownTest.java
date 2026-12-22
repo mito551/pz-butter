@@ -43,8 +43,7 @@ final class StandDownTest {
     }
 
     private static void aUnitHoldingAnArmedRewriteWaits() {
-        boolean legacy = Settings.legacyLines;
-        Settings.legacyLines = false;   // parts follow their unit, as in the game
+
         Settings.load(SelfTest.write("enabled=true\n"));
         var part = new Rewrites.R("zombieCullSortFast", "p/T", true, (in, loader) -> in, List.of());
         try {
@@ -53,7 +52,7 @@ final class StandDownTest {
             assert took.equals(Set.of("logs")) : took;
             assert part.enabled() && !Settings.forced("characters");
         } finally {
-            Settings.legacyLines = legacy;
+
             Settings.load(SelfTest.write("enabled=true\n"));
         }
     }

@@ -5,12 +5,12 @@ final class WindowPumpTest {
     private WindowPumpTest() {}
 
     static void run() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         WindowPump.init();
         check("windowPump defaults off", !WindowPump.guard.on);
         check("no pump thread on defaults", WindowPump.pump == null);
 
-        Settings.load(SelfTest.write("enabled=true\nwindowPump=true\n"));
+        SelfTest.load("enabled=true\nwindowPump=true\n");
         WindowPump.init();
         check("template enables the guard", WindowPump.guard.on);
         check("pump thread still null on Linux", WindowPump.pump == null);
@@ -31,7 +31,7 @@ final class WindowPumpTest {
         WindowPump.closeReset();
         check("close request reset while holding", !zombie.GameWindow.closeRequested);
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         WindowPump.init();
         check("defaults restored", !WindowPump.guard.on);
     }

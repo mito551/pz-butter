@@ -51,13 +51,13 @@ final class LuajitCoordTest {
         String was = System.getProperty("pzluajit.active");
         try {
             System.setProperty("pzluajit.active", "1");
-            Settings.load(SelfTest.write("enabled=true\nmodsFeatures=false\n"));
+            SelfTest.load("enabled=true\nmodsFeatures=false\n");
             check(LuajitCoord.coordOn() && LuajitCoord.skips("se/krka/kahlua/j2se/KahluaTableImpl"), "modsFeatures=false keeps the guard");
-            Settings.load(SelfTest.write("enabled=true\nluajitCoord=false\n"));
+            SelfTest.load("enabled=true\nluajitCoord=false\n");
             check(LuajitCoord.skips("se/krka/kahlua/j2se/KahluaTableImpl"), "no switch opens pz-luajit's classes");
         } finally {
             if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
         }
     }
 

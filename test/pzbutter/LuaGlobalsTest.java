@@ -160,16 +160,16 @@ final class LuaGlobalsTest {
     /** UiRetain and UiCensus record each Lua-to-Java call through the invoker: with either on, the Getters stay out of the way. */
     static void wantedYieldsToUiRetain() {
         try {
-            Settings.load(SelfTest.write("enabled=true\nluaFastGlobals=true\n"));
+            SelfTest.load("enabled=true\nluaFastGlobals=true\n");
             LuaGlobals.guard.arm();
             assert LuaGlobals.wanted() : "key on, no ui recording: wanted";
-            Settings.load(SelfTest.write("enabled=true\nluaFastGlobals=true\nuiRetained=true\n"));
+            SelfTest.load("enabled=true\nluaFastGlobals=true\nuiRetained=true\n");
             LuaGlobals.guard.arm();
             assert !LuaGlobals.wanted() : "uiRetained on: not wanted";
-            Settings.load(SelfTest.write("enabled=true\nluaFastGlobals=true\nuiCensus=true\n"));
+            SelfTest.load("enabled=true\nluaFastGlobals=true\nuiCensus=true\n");
             LuaGlobals.guard.arm();
             assert !LuaGlobals.wanted() : "uiCensus on: not wanted";
-        } finally { Settings.load(SelfTest.write("enabled=true\n")); LuaGlobals.guard.arm(); }
+        } finally { SelfTest.load("enabled=true\n"); LuaGlobals.guard.arm(); }
     }
 
     /** A read that throws (a game class that cannot initialise) goes to the stock function, which logs and answers like stock. */

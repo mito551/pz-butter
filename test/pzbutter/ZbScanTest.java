@@ -95,13 +95,13 @@ final class ZbScanTest {
             ZbScan.globalFn = ZbScan::realGlobal;
             ZbScan.original = ZbScan::realOriginal;
             ZbScan.hitLoader = ZbScan::realHitLoader;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ZbScan.guard.arm();
         }
     }
 
     static Rig on(String... classes) throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nzbScanCache=true\n"));
+        SelfTest.load("enabled=true\nzbScanCache=true\n");
         ZbScan.guard.on = true;   // the key itself is forced off (see zbScanCacheCannotBeEnabled): the tests switch the guard
         return new Rig(classes);
     }
@@ -155,7 +155,7 @@ final class ZbScanTest {
     static void keyOff() throws Exception {
         Rig r = on("t.p.A", "t.p.B", "t.p.C");
         try {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ZbScan.guard.arm();
             int files = Dirs.out("zbscan").list() == null ? 0 : Dirs.out("zbscan").list().length;
             assert ZbScan.patches("t.p", null) == null : "off: the original runs";
@@ -191,13 +191,13 @@ final class ZbScanTest {
 
     /** A cache hit crashes the boot (a ZombieBuddy defect): whatever the file says, the row stays off. */
     static void zbScanCacheCannotBeEnabled() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nzbScanCache=true\n"));
+        SelfTest.load("enabled=true\nzbScanCache=true\n");
         assert !Settings.flag("zbScanCache") && !ZbScan.guard.arm() && !ZbTransform.armed("zbScanCache");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void prefixSitesVerify() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nbootSampler=true\n"));   // the zbScanCache key cannot arm a site any more: the same sites under an armed key
+        SelfTest.load("enabled=true\nbootSampler=true\n");   // the zbScanCache key cannot arm a site any more: the same sites under an armed key
         int n = 0;
         for (ZbTransform.Site s : ZbTransform.SITES) {
             if (!s.key().startsWith("zbScanCache")) continue;
@@ -208,6 +208,6 @@ final class ZbScanTest {
             n++;
         }
         assert n == 3 : n;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 }

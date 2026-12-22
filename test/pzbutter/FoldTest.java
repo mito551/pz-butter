@@ -40,7 +40,7 @@ final class FoldTest {
         assert Settings.text("devNewSave").equals("My World") && Settings.flag("renderLastFast");
         Settings.load(g);
         assert t.equals(Files.readString(g.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)) : "second load rewrites nothing";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         System.out.println("[FoldTest] ok");
     }
 }

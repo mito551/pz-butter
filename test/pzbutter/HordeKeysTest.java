@@ -25,7 +25,7 @@ public final class HordeKeysTest {
         assert ecs : "the separate() ecs swap registered";
     }
 
-    private static void load(String props) throws java.io.IOException { Settings.load(SelfTest.write(props)); }
+    private static void load(String props) throws java.io.IOException { SelfTest.load(props); }
 
     private static void defaults() throws java.io.IOException {
         load("enabled=true\ndefaultsRev=2\n");

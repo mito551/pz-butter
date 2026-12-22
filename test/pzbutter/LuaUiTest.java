@@ -187,14 +187,14 @@ final class LuaUiTest {
         java.io.File f = SelfTest.tmp("defaults3a.properties");
         f.delete();
         Settings.load(f);
-        Settings.load(SelfTest.write(DeliveryTest.readAll(f).replace("enabled=false", "enabled=true")));
+        SelfTest.load(DeliveryTest.readAll(f).replace("enabled=false", "enabled=true"));
         for (String k : new String[] {"luaInternConstants", "luaSkipEmpty", "uiTickStagger", "textWidthCache",
                                       "uiLuaFast", "mapStreetMemo", "mapStreetCache", "mapVisitedFast"})
             assert Settings.flag(k) : k;
         assert !Settings.flag("luaTiming");
         UiTick.init(); TextWidths.init(); MapFast.init();   // the hooks' guards are live, not only the flags
         assert UiPatches.tickGuard.on && UiPatches.widthGuard.on && MapPatches.guard.on;
-        Settings.load(SelfTest.write("enabled=false\n"));
+        SelfTest.load("enabled=false\n");
         assert !Settings.flag("luaInternConstants");
     }
 
@@ -404,7 +404,7 @@ final class LuaUiTest {
     }
 
     static void uiTimingOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         UiTiming.init();
         assert !UiTiming.guard.on;
     }
@@ -412,11 +412,11 @@ final class LuaUiTest {
     // ---- translatorPlainText: a %-free translation with no arguments skips the formatter ----
 
     static void translatorPlainText() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         UiPatches.initPlain();
         assert !UiPatches.plainGuard.on : "translatorPlainText defaults off";
 
-        Settings.load(SelfTest.write("enabled=true\ntranslatorPlainText=true\n"));
+        SelfTest.load("enabled=true\ntranslatorPlainText=true\n");
         UiPatches.initPlain();
         assert UiPatches.plainGuard.on : "template turns the guard on";
 
@@ -429,7 +429,7 @@ final class LuaUiTest {
         // "the same characters out": for a %-free string the formatter itself changes nothing
         assert "no percent here".formatted(new Object[0]).equals("no percent here") : "formatter is the identity here";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         UiPatches.initPlain();
         assert !UiPatches.plainGuard.on : "defaults restored";
     }
@@ -437,11 +437,11 @@ final class LuaUiTest {
     // ---- uiElementUpdateSkip: update() returns early for an invisible element with no children ----
 
     static void uiElementUpdateSkip() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         UiPatches.initSkip();
         assert !UiPatches.skipGuard.on : "uiElementUpdateSkip defaults off";
 
-        Settings.load(SelfTest.write("enabled=true\nuiElementUpdateSkip=true\n"));
+        SelfTest.load("enabled=true\nuiElementUpdateSkip=true\n");
         UiPatches.initSkip();
         assert UiPatches.skipGuard.on : "template turns the guard on";
 
@@ -455,7 +455,7 @@ final class LuaUiTest {
         e.RemoveChild(child);
         assert UiPatches.skipElementUpdate(e) : "childless again";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         UiPatches.initSkip();
         assert !UiPatches.skipGuard.on : "defaults restored";
     }

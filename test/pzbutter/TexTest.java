@@ -229,10 +229,10 @@ public final class TexTest {
         check("equal intensity left alone", sp.min == 0.9f && sp.max == 0.9f && !df.getBoolean(cs));
 
         // guard wiring: default template leaves it off, the key turns it on
-        Settings.load(SelfTest.write("enabled=true\ncharacterTexturePaths=true\n"));
+        SelfTest.load("enabled=true\ncharacterTexturePaths=true\n");
         CharacterTexPatches.init();
         check("guard on", CharacterTexPatches.guard.on);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         CharacterTexPatches.init();
         check("guard default off", !CharacterTexPatches.guard.on);
     }

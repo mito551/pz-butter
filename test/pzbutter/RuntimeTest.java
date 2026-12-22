@@ -32,7 +32,7 @@ final class RuntimeTest {
     }
 
     static void plan12KeysDefaults() {
-        Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
+        SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
         assert !Settings.flag("luaGcNoop");
         assert !Settings.flag("lightingSyncPark");
     }

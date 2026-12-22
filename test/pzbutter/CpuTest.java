@@ -12,13 +12,13 @@ final class CpuTest {
 
     static void run() throws Exception {
         // Stock (lowerCpuMode=0): no mode, no sleeps, guard off. An unreadable value answers the key's default, which ships as 1 (C-222).
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=0\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=0\n");
         CpuPatches.init();
         assert !CpuPatches.guard.on : "0 is stock";
         assert CpuPatches.mode() == 0 : "mode 0 = stock";
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0 : "stock main sleeps nothing";
         assert CpuPatches.sleepMs(CpuPatches.LIGHT, 0) == 0 : "stock light sleeps nothing";
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=garbage\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=garbage\n");
         CpuPatches.init();
         assert CpuPatches.mode() == 1 : "unreadable mode = the default, 1";
 
@@ -28,7 +28,7 @@ final class CpuTest {
         CpuPatches.FPS = () -> 0;
         CpuPatches.SLEEP = ms -> {};
 
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=1\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=1\n");
         CpuPatches.init();
         assert CpuPatches.guard.on : "mode 1 turns the guard on";
         assert CpuPatches.mode() == 1 : "mode 1 read back";
@@ -52,7 +52,7 @@ final class CpuTest {
         assert CpuPatches.sleepMs(CpuPatches.RENDER, 0) == 0 : "never sleep render while loading";
         CpuPatches.LOADING = () -> false;
 
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=2\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=2\n");
         CpuPatches.init();
         CpuPatches.PAUSED = () -> false;
         CpuPatches.ACTIVE = () -> false;
@@ -63,7 +63,7 @@ final class CpuTest {
         CpuPatches.ACTIVE = () -> true;
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 1 : "mode 2 paused active: 1 ms";
 
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=3\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=3\n");
         CpuPatches.init();
         CpuPatches.ACTIVE = () -> false;
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 32 : "mode 3 inactive main deep";
@@ -75,13 +75,13 @@ final class CpuTest {
         CpuPatches.FPS = () -> 0;
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 1 : "mode 3 without a cap: 1 ms";
 
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=4\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=4\n");
         CpuPatches.init();
         assert !CpuPatches.guard.on : "mode 4 never";
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0 : "mode 4 sleeps nothing";
 
         // Hooks: the advice sleeps through the seam when the mode asks (main), counts the deep values.
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=1\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=1\n");
         CpuPatches.init();
         long[] slept = {0};
         CpuPatches.SLEEP = ms -> slept[0] += ms;
@@ -98,7 +98,7 @@ final class CpuTest {
         CpuPatches.MainPass.exit();
         assert slept[0] == 0 : "guard off: stock";
 
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=0\n"));
+        SelfTest.load("enabled=true\nlowerCpuMode=0\n");
         CpuPatches.init();
         assert !CpuPatches.guard.on : "stock restored";
         CpuPatches.PAUSED = null;

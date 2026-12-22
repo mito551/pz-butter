@@ -75,7 +75,7 @@ final class ZombieTest {
     static final java.util.Set<String> PLAN8_ON = java.util.Set.of("playerLosFast", "zombieCullSortFast", "zombieVocalSet");
 
     static void plan8KeysDefaults() {
-        Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
+        SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
         for (String k : PLAN8_FLAGS) assert Settings.flag(k) == PLAN8_ON.contains(k) : k;
         assert Settings.num("numberZombiesBlended") == 0 && Settings.num("zombieLodFixed3d") == 0;
         assert Settings.num("zombieModelAddBudgetUs") == 0 && Settings.num("zombieSimLodTiles") == 0;
@@ -204,11 +204,11 @@ final class ZombieTest {
     }
 
     static void lodKeysParse() {
-        Settings.load(SelfTest.write("enabled=true\nzombieLodFixed3d=10\nnumberZombiesBlended=99\nzombieModelAddBudgetUs=500\n"));
+        SelfTest.load("enabled=true\nzombieLodFixed3d=10\nnumberZombiesBlended=99\nzombieModelAddBudgetUs=500\n");
         ZombieLod.init();
         assert ZombieLod.cap == 50 && ZombieLod.blended == 64 && ZombieLod.budgetNs == 500_000L;
         assert ZombieLod.capGuard.on && ZombieLod.blendGuard.on && ZombieLod.budgetGuard.on;
-        Settings.load(SelfTest.write("enabled=false\nzombieLodFixed3d=300\n"));
+        SelfTest.load("enabled=false\nzombieLodFixed3d=300\n");
         ZombieLod.init();
         assert ZombieLod.cap == 0 && !ZombieLod.capGuard.on;
         ZombieLod.resetForTest();
@@ -334,10 +334,10 @@ final class ZombieTest {
         ZombieLod.resetForTest();
         zombie.UpdateSchedulerSimulationLevel r = zombie.UpdateSchedulerSimulationLevel.HALF;
         assert ZombiePatches.onSimLevel(null, null, r) == r;          // key off: nothing read
-        Settings.load(SelfTest.write("enabled=true\nzombieSimLodTiles=20\nzombieSimLodSteps=7\n"));
+        SelfTest.load("enabled=true\nzombieSimLodTiles=20\nzombieSimLodSteps=7\n");
         ZombieLod.init();
         assert ZombieLod.simGuard.on && ZombieLod.simTiles == 20 && ZombieLod.simSteps == 3;
-        Settings.load(SelfTest.write("enabled=false\nzombieSimLodTiles=20\n"));
+        SelfTest.load("enabled=false\nzombieSimLodTiles=20\n");
         ZombieLod.init();
         assert !ZombieLod.simGuard.on && ZombieLod.simTiles == 0;
         ZombieLod.resetForTest();
@@ -602,7 +602,7 @@ final class ZombieTest {
 
     // mine: with the key on, init finds the game's comparator class and getScore without starting IsoWorld; with it off nothing is looked up
     static void cullSortInitFindsGameClass() throws Throwable {
-        Settings.load(SelfTest.write("enabled=true\nzombieCullSortFast=true\n"));
+        SelfTest.load("enabled=true\nzombieCullSortFast=true\n");
         CullSort.resetForTest();
         CullSort.init();
         try {
@@ -613,12 +613,12 @@ final class ZombieTest {
             @SuppressWarnings("rawtypes") java.util.Comparator game = (java.util.Comparator) k.newInstance();
             CullSort.bind(game);
             assert CullSort.stock == game && CullSort.score != null;
-            Settings.load(SelfTest.write("enabled=true\nzombieCullSortFast=false\n"));
+            SelfTest.load("enabled=true\nzombieCullSortFast=false\n");
             CullSort.resetForTest();
             CullSort.init();
             assert !CullSort.guard.on && CullSort.scoreClass == null;
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             CullSort.resetForTest();
         }
     }
@@ -641,7 +641,7 @@ final class ZombieTest {
     // ---- Task 8: stat reads and state flags ----
 
     static void statsGetMatchesStock() {
-        Settings.load(SelfTest.write("enabled=true\nstatsNoBox=true\n"));
+        SelfTest.load("enabled=true\nstatsNoBox=true\n");
         ZombieMisc.init();
         try {
             assert ZombieMisc.statsGuard.on;
@@ -665,7 +665,7 @@ final class ZombieTest {
 
     /** Mine: a stored null (stock throws), a null stat and a failing read leave the stock path to run. */
     static void statsGetFallsBackToStock() {
-        Settings.load(SelfTest.write("enabled=true\nstatsNoBox=true\n"));
+        SelfTest.load("enabled=true\nstatsNoBox=true\n");
         ZombieMisc.init();
         try {
             zombie.characters.Stats s = new zombie.characters.Stats();
@@ -687,16 +687,16 @@ final class ZombieTest {
             assert Float.isNaN(Float.intBitsToFloat((int) ZombieMisc.statsGet(s, c)));
             // an object that is not a Stats: the shim catches, counts one failure and answers stock
             assert ZombiePatches.onStatsGet(new Object(), c) == -1 && ZombieMisc.statsGuard.on;
-        } finally { ZombieMisc.resetForTest(); Settings.load(SelfTest.write("enabled=true\n")); }
+        } finally { ZombieMisc.resetForTest(); SelfTest.load("enabled=true\n"); }
     }
 
     static void statsShimOffTouchesNothing() {
         ZombieMisc.resetForTest();
         assert ZombiePatches.onStatsGet(null, null) == -1;
-        Settings.load(SelfTest.write("enabled=false\nstatsNoBox=true\n"));
+        SelfTest.load("enabled=false\nstatsNoBox=true\n");
         ZombieMisc.init();
         assert !ZombieMisc.statsGuard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     // popmanFlagsFlyweight was dropped: a settings file that still names it keeps the line (as an unknown key) and loads
@@ -705,9 +705,9 @@ final class ZombieTest {
         p.setProperty("popmanFlagsFlyweight", "true");
         String t = Settings.render(p);
         assert !t.contains("popmanFlagsFlyweight") : t;   // Plan 38: unknown lines are dropped
-        Settings.load(SelfTest.write("enabled=true\npopmanFlagsFlyweight=true\n"));
+        SelfTest.load("enabled=true\npopmanFlagsFlyweight=true\n");
         ZombiePatches.init();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void smallHoldersTargetStock() throws Exception {
@@ -960,7 +960,7 @@ final class ZombieTest {
     // the frame-end shim: off does nothing; a key on switches the line on through init; only the game thread ticks
     static void zombieStatsFrameEnd() {
         ZombieStats.resetForTest(); ZombieLod.resetForTest(); CullSort.resetForTest(); FacingFix.resetForTest(); EntityTiming.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\nplayerLosFast=false\nzombieCullSortFast=false\n"));
+        SelfTest.load("enabled=true\nplayerLosFast=false\nzombieCullSortFast=false\n");
         java.util.List<String> got = new java.util.ArrayList<>();
         ZombieStats.out = got::add;
         ZombiePatches.onFrameEnd();
@@ -997,13 +997,13 @@ final class ZombieTest {
         assert EntityTiming.samples() == 0 && EntityTiming.frameTotal(0) == 0;
         assert zombie.core.PerformanceSettings.numberZombiesBlended == 20;
         // enabled=false answers the same through the inits
-        Settings.load(SelfTest.write("enabled=false\nzeroFacingFix=true\nplayerLosFast=true\nzombieCullSortFast=true\nstatsNoBox=true\n"
-            + "entityTiming=true\nnumberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\n"));
+        SelfTest.load("enabled=false\nzeroFacingFix=true\nplayerLosFast=true\nzombieCullSortFast=true\nstatsNoBox=true\n"
+            + "entityTiming=true\nnumberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\n");
         ZombiePatches.init();
         assert !FacingFix.guard.on && !ZombiePatches.losGuard.on && !CullSort.guard.on && !ZombieMisc.statsGuard.on 
             && !EntityTiming.guard.on && !ZombieLod.blendGuard.on && !ZombieLod.capGuard.on && !ZombieLod.budgetGuard.on && !ZombieLod.simGuard.on
             && !ZombieStats.guard.on;
-        Settings.load(SelfTest.write("enabled=true\nplayerLosFast=false\nzombieCullSortFast=false\nzombieAnimDistantSkip=false\nzombieBoneSkipOffscreen=false\n"));
+        SelfTest.load("enabled=true\nplayerLosFast=false\nzombieCullSortFast=false\nzombieAnimDistantSkip=false\nzombieBoneSkipOffscreen=false\n");
         ZombiePatches.init();
         assert !ZombieStats.guard.on;
         assert !EntityTiming.guard.on && EntityTiming.log == null;
@@ -1017,7 +1017,7 @@ final class ZombieTest {
         zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) ChunkTest.bare(zombie.characters.IsoZombie.class);
         zombie.characters.IsoZombie t = (zombie.characters.IsoZombie) ChunkTest.bare(zombie.characters.IsoZombie.class);
         x.setFloat(t, 1f);
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         assert !Settings.flag("zombieFovAwareness");
         boolean oldGuard = ZombiePatches.fovGuard.on;
         var oldSeam = ZombiePatches.DOT_SEAM;
@@ -1025,7 +1025,7 @@ final class ZombieTest {
             // the default leaves the sight test like stock: nothing rejects
             assert !ZombiePatches.onSpotted(z, t);
             // the template key switches it on
-            Settings.load(SelfTest.write("enabled=true\nzombieFovAwareness=true\n"));
+            SelfTest.load("enabled=true\nzombieFovAwareness=true\n");
             assert Settings.flag("zombieFovAwareness");
             ZombiePatches.fovGuard.on = true;
             // standing on the zombie is seen whatever the dot says (stock premise)
@@ -1053,7 +1053,7 @@ final class ZombieTest {
         } finally {
             ZombiePatches.fovGuard.on = oldGuard;
             ZombiePatches.DOT_SEAM = oldSeam;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
         }
     }
 
@@ -1087,7 +1087,7 @@ final class ZombieTest {
         java.lang.reflect.Field objects = hh(ZombiePatches.class, "fObjects");
         java.lang.reflect.Field updateMs = hh(ZombiePatches.class, "fUpdateMs");
         java.lang.reflect.Field owCharc = hh(ZombiePatches.class, "fOwCharacter");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         assert Settings.flag("zombieVocalSet");
         boolean oldGuard = ZombiePatches.vocalsGuard.on;
         var oldSeam = ZombiePatches.VOCALS_QUALIFY;
@@ -1102,7 +1102,7 @@ final class ZombieTest {
             ((java.util.List<?>) objects.get(m)).clear();
 
             // the template key switches it on
-            Settings.load(SelfTest.write("enabled=true\nzombieVocalSet=true\n"));
+            SelfTest.load("enabled=true\nzombieVocalSet=true\n");
             assert Settings.flag("zombieVocalSet");
             ZombiePatches.vocalsGuard.on = true;
 
@@ -1141,7 +1141,7 @@ final class ZombieTest {
         } finally {
             ZombiePatches.vocalsGuard.on = oldGuard;
             ZombiePatches.VOCALS_QUALIFY = oldSeam;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
         }
     }
 }

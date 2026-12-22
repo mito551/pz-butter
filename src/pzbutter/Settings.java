@@ -24,9 +24,6 @@ public final class Settings {
     /** Keys modCompat=auto switched off (ModCompat.init, after load): they answer the stock value whatever the file says. Cleared by load. */
     private static final java.util.Set<String> forcedOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** Test seam (Plan 39): true makes a part, param or fix read its own line again, so tests written before units can isolate one feature. UnitTest runs with it false. */
-    static volatile boolean legacyLines;
-
     public static boolean forced(String key) { return forcedOff.contains(key); }
 
     /** ModCompat's write: these keys answer stock until the next load. */
@@ -142,7 +139,7 @@ public final class Settings {
         boolean changed = false;
         for (String n : p.stringPropertyNames()) {
             Keys.Key k = Keys.BY_NAME.get(n);
-            if (!legacyLines && k != null && Keys.retired(k) && !Keys.visible(k)) { p.remove(n); changed = true; continue; }   // Plan 39: retired lines are not kept
+            if (k != null && Keys.retired(k) && !Keys.visible(k)) { p.remove(n); changed = true; continue; }   // Plan 39: retired lines are not kept
             if (k == null || n.equals("overrides") || Keys.visible(k)) continue;
             String v = p.getProperty(n).trim();
             if (v.chars().anyMatch(Character::isWhitespace)) continue;   // an overrides token cannot hold a space: the line stays
@@ -154,7 +151,7 @@ public final class Settings {
         // a visible key belongs on its own line: an overrides token for it moves there (its own line, if any, is newer and wins)
         for (String n : java.util.List.copyOf(ov.keySet())) {
             Keys.Key k = Keys.BY_NAME.get(n);
-            if (!legacyLines && k != null && Keys.retired(k) && !Keys.visible(k)) { ov.remove(n); changed = true; continue; }
+            if (k != null && Keys.retired(k) && !Keys.visible(k)) { ov.remove(n); changed = true; continue; }
             if (k == null || !Keys.visible(k)) continue;
             String v = ov.remove(n);
             if (!p.containsKey(n)) p.setProperty(n, v);
@@ -347,7 +344,7 @@ public final class Settings {
         if (g == Gate.STOCK) return k != null && k.stockOn();
         String dev = devValues.get(key);
         if (dev != null) return bool(dev, ON_BY_DEFAULT.contains(key));
-        if (k != null && !legacyLines) {   // Plan 39: a part answers like its unit, a fix is always on; the file's line for either is ignored
+        if (k != null) {   // Plan 39: a part answers like its unit, a fix is always on; the file's line for either is ignored
             if (k.role() == Keys.Role.PART) return flag(k.unit().key(), forces);
             if (k.role() == Keys.Role.FIX) return true;
         }
@@ -431,7 +428,7 @@ public final class Settings {
         String dev = devValues.get(key);
         if (dev != null && parseNum(dev) instanceof Integer dv) {
             n = dv;
-        } else if (!legacyLines && k.role() == Keys.Role.PARAM) {
+        } else if (k.role() == Keys.Role.PARAM) {
             if (!flag(k.unit().key(), forces)) n = Integer.parseInt(k.stockValue());
         } else {
             Object c = memoNum.get(key);
@@ -456,7 +453,7 @@ public final class Settings {
         if (gate(key, k, forces) != Gate.LIVE) return k.stock() != null ? k.stock() : dflt;   // forced or side-blocked: the declared stock value, as num()
         String dev = devValues.get(key);
         if (dev != null) return dev.trim();
-        if (!legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key(), forces) ? dflt : k.stockValue();
+        if (k.role() == Keys.Role.PARAM) return flag(k.unit().key(), forces) ? dflt : k.stockValue();
         Object c = memoText.get(key);
         if (c == null) memoText.put(key, c = parseText(raw(key)));
         return c == ABSENT ? dflt : (String) c;
@@ -474,6 +471,8 @@ public final class Settings {
     private static String mode(String key, boolean forces) {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (gate(key, k, forces) != Gate.LIVE) return k == null ? "off" : k.stockValue();
+        String dev = devValues.get(key);
+        if (dev != null) return parseChoice(key, k, dev);
         Object c = memoMode.get(key);
         if (c == null) memoMode.put(key, c = parseChoice(key, k, raw(key)));
         return (String) c;

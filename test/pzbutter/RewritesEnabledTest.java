@@ -54,7 +54,7 @@ final class RewritesEnabledTest {
                 for (int bits = 0; bits < 1 << l.size(); bits++) {
                     StringBuilder p = new StringBuilder("enabled=" + enabled + "\n");
                     for (int i = 0; i < l.size(); i++) p.append(l.get(i)).append('=').append((bits >> i & 1) != 0 ? onValue(l.get(i)) : offValue(l.get(i))).append('\n');
-                    Settings.load(SelfTest.write(p.toString()));
+                    SelfTest.load(p.toString());
                     assert r.enabled() == expected(r) : r.key() + " " + r.cls() + " " + p;
                     compared++;
                 }
@@ -65,9 +65,9 @@ final class RewritesEnabledTest {
             var hit = ModCompat.rewriteConflicts(Rewrites.ALL, List.of(new ModCompat.Target(r.cls().replace('/', '.'), "m", true, "Other.jar", "replace", "")));
             assert hit.size() == 1 && r.alsoBy().stream().allMatch(k -> hit.get(0)[3].contains(k)) : r.key() + " " + hit.stream().map(java.util.Arrays::toString).toList();
         }
-        Settings.load(SelfTest.write("enabled=true\nrenderChunkTopUp=3\n"));
+        SelfTest.load("enabled=true\nrenderChunkTopUp=3\n");
         assert Rewrites.on("renderChunkTopUp") && !Rewrites.on("propIdCache");   // a flag that is off by default (cutawayFast is on by default since defaultsRev 3)
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         System.out.println("[RewritesEnabledTest] ok, " + compared + " combinations");
     }
 }

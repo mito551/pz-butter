@@ -26,7 +26,7 @@ public final class SelfTest {
         assert ea = true;
         if (!ea) throw new IllegalStateException("run with -ea");
         if (args.length == 1 && args[0].equals("--heavy")) { System.out.println(String.join(" ", HEAVY)); return; }
-        Settings.legacyLines = true;
+
         if (args.length == 1 && !args[0].startsWith("--")) {   // one heavy class on its own
             if (!java.util.Arrays.asList(HEAVY).contains(args[0])) throw new IllegalArgumentException("not a heavy test: " + args[0]);
             var m = Class.forName("pzbutter." + args[0]).getDeclaredMethod("run");
@@ -108,7 +108,24 @@ public final class SelfTest {
         return k != null && k.dflt().equals(kv.substring(e + 1));
     }
 
+    /** Loads text as a test means it: a part, param or fix line sets that one key (as -Dpzbutter.devOn does); the rest is a player's file. */
+    public static void load(String text) {
+        var p = new java.util.Properties();
+        try { p.load(new java.io.StringReader(text)); } catch (IOException e) { throw new RuntimeException(e); }
+        var lines = new java.util.HashMap<String, String>();
+        for (String n : p.stringPropertyNames()) lines.put(n, p.getProperty(n));
+        lines.putAll(Overrides.resolve(p));
+        lines.keySet().removeIf(n -> {
+            Keys.Key k = Keys.BY_NAME.get(n);
+            return k == null || k.role() != Keys.Role.PART && k.role() != Keys.Role.PARAM && k.role() != Keys.Role.FIX;
+        });
+        Settings.load(write(text));
+        Settings.devValuesForTest(lines);
+    }
+
+    /** Also drops the last test's dev values: each written file starts clean. */
     public static File write(String text) {
+        Settings.devValuesForTest(java.util.Map.of());
         File f = tmp("s" + System.nanoTime() + ".properties");
         try (FileWriter w = new FileWriter(f)) { w.write(text); }
         catch (IOException e) { throw new RuntimeException(e); }
@@ -120,7 +137,7 @@ public final class SelfTest {
         File f = tmp("missing.properties"); f.delete();
         Settings.load(f);
         assert f.exists() && Settings.enabled && !Settings.frameLog;
-        Settings.load(write("enabled=false\n"));
+        load("enabled=false\n");
         assert !Settings.enabled;
     }
 
@@ -132,7 +149,7 @@ public final class SelfTest {
 
     // a directory where the file should be: no throw, all off
     static void settingsGarbage() {
-        Settings.load(write("enabled=on\n"));
+        load("enabled=on\n");
         File d = tmp("dir.properties"); d.mkdirs();
         Settings.load(d);
         assert !Settings.enabled && !Settings.frameLog;
@@ -142,7 +159,7 @@ public final class SelfTest {
     // verified in this source tree (both censuses ship), anything else keeps the gate closed.
     static void revisionGatesOnKnownRevisions() {
         java.util.Set<String> saved = Settings.VERIFIED_REVISIONS;
-        Settings.load(write("enabled=true\ntexCompress=true\n"));
+        load("enabled=true\ntexCompress=true\n");
         try {
             assert Settings.flag("texCompress") : "42.21 revision (the test jar) is verified";
             Settings.VERIFIED_REVISIONS = java.util.Set.of();
@@ -174,7 +191,7 @@ public final class SelfTest {
         catch (IOException e) { throw new RuntimeException(e); }
         Settings.load(f);   // other bytes: parsed again
         assert !Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 99;
-        Settings.load(write("enabled=true\n"));
+        load("enabled=true\n");
         assert Settings.num("bakeFrameBudget") == 8 && Settings.text("zoomEase").equals("0.25,0.1,0.25,1.0");
     }
 

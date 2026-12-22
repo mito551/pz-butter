@@ -23,7 +23,7 @@ public final class NetStatsTest {
     }
 
     static void offIsOneFlagCheck() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         NetStats.resetForTest();
         NetStats.init();
         assert !NetStats.on : "netStats must stay off without the key";

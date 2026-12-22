@@ -12,13 +12,13 @@ final class LadderTest {
         PressureLadder.rung("c", 30, () -> log.append("+c"), () -> log.append("-c"));
         PressureLadder.rung("a", 10, () -> log.append("+a"), () -> log.append("-a"));
         PressureLadder.rung("b", 20, () -> log.append("+b"), () -> log.append("-b"));
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         while (PressureLadder.lower()) { }
         assert log.toString().equals("+a+b+c") : "cheapest visible loss first: " + log;
         while (PressureLadder.raise()) { }
         assert log.toString().equals("+a+b+c-c-b-a") : "undone in reverse: " + log;
         log.setLength(0);
-        Settings.load(SelfTest.write("enabled=true\nqualityMayLower=false\n"));
+        SelfTest.load("enabled=true\nqualityMayLower=false\n");
         assert !PressureLadder.lower() && log.length() == 0 : "qualityMayLower=false: no rung applies";
         PressureLadder.clearRungsForTest();
     }
@@ -36,7 +36,7 @@ final class LadderTest {
         try {
             PressureLadder.ORDER = List.of(new PressureLadder.Member("a", () -> true, () -> a[0], () -> 2),
                                            new PressureLadder.Member("b", () -> true, () -> b[0], () -> 1));
-            Settings.load(SelfTest.write("enabled=true\noverrides=+pressureLadder\n"));
+            SelfTest.load("enabled=true\noverrides=+pressureLadder\n");
             PressureLadder.guard.arm();
             assert PressureLadder.mayDown("a") && !PressureLadder.mayDown("b") : "b waits until a is at its last rung";
             a[0] = 2;

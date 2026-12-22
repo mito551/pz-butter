@@ -106,7 +106,7 @@ final class ChunkShimTest {
         ChunkTest.Cam cam = ChunkTest.Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\n"));
+            SelfTest.load("enabled=true\ndefaultsRev=8\nbakeScheduler=true\n");
             LightChecks.init();
             BakeHold.init();
             assert ChunkPatches.holdGuard.on;
@@ -142,7 +142,7 @@ final class ChunkShimTest {
             FBORenderChunkManager.instance = mgrWas;
             ChunkPatches.holdGuard.on = false;
             cam.restore();
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             BakeHold.init();
         }
     }
@@ -233,7 +233,7 @@ final class ChunkShimTest {
         ArrayList<IsoChunk> list = null;
         ArrayList<IsoChunk> saved = null;
         try {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             LightChecks.init();
             assert LightChecks.hasChunkHandles();
             @SuppressWarnings("unchecked")
@@ -307,7 +307,7 @@ final class ChunkShimTest {
         boolean glassWas = TranslucentBake.glassPerFrame, lightsWas = TranslucentBake.lightsPerFrame;
         try {
             set(null, IsoCamera.class, "isoCameraGameCharacter", pl);
-            Settings.load(SelfTest.write("enabled=true\ntranslucentTilesInChunkTexture=true\nglassTilesPerFrame=true\ntranslucentLightsPerFrame=true\n"));
+            SelfTest.load("enabled=true\ntranslucentTilesInChunkTexture=true\nglassTilesPerFrame=true\ntranslucentLightsPerFrame=true\n");
             TranslucentBake.init();
             assert ChunkPatches.translucentGuard.on;
             IsoGridSquare sq = new IsoGridSquare(null, null, 3, 3, 0);
@@ -344,7 +344,7 @@ final class ChunkShimTest {
             assert (TranslucentBake.reasons(glass, glass.sprite) & TranslucentBake.GLASS) != 0 && (TranslucentBake.reasons(lamp, lamp.sprite) & TranslucentBake.LIGHT) != 0;
             assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent;
             assert ChunkPatches.onObjectLayer(lamp, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent;
-            Settings.load(SelfTest.write("enabled=true\ntranslucentTilesInChunkTexture=true\nglassTilesPerFrame=false\ntranslucentLightsPerFrame=false\n"));
+            SelfTest.load("enabled=true\ntranslucentTilesInChunkTexture=true\nglassTilesPerFrame=false\ntranslucentLightsPerFrame=false\n");
             TranslucentBake.init();
             assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor;
             assert ChunkPatches.onObjectLayer(lamp, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor;
@@ -365,12 +365,12 @@ final class ChunkShimTest {
             plain.square = new IsoGridSquare(null, null, 3, 3, 1000);
             assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent : "z >= 1000 without alwaysDraw stays";
             // key off: whatever stock answered
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             TranslucentBake.init();
             assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent;
         } finally {
             set(null, IsoCamera.class, "isoCameraGameCharacter", camWas);
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             TranslucentBake.init();
             TranslucentBake.glassPerFrame = glassWas; TranslucentBake.lightsPerFrame = lightsWas;
         }
@@ -445,7 +445,7 @@ final class ChunkShimTest {
     static void zoomEaseHooks() {
         IsoPlayer[] playersWas = IsoPlayer.players.clone();
         try {
-            Settings.load(SelfTest.write("enabled=true\nzoomEaseMs=2000\n"));
+            SelfTest.load("enabled=true\nzoomEaseMs=2000\n");
             ZoomEase.init();
             assert ChunkPatches.zoomGuard.on : "handles must resolve headless";
             MultiTextureFBO2 fbo = new MultiTextureFBO2();
@@ -470,7 +470,7 @@ final class ChunkShimTest {
             ZoomEase.updateExit(fbo);
             assert fbo.getZoom(0) == 1.25f;
             // a 1 ms ease is over after a short sleep: the update lands exactly on the target and the ease is done
-            Settings.load(SelfTest.write("enabled=true\nzoomEaseMs=1\n"));
+            SelfTest.load("enabled=true\nzoomEaseMs=1\n");
             ZoomEase.init();
             fbo.setZoomAndTargetZoom(0, 1f);
             before = ZoomEase.scrollEnter(fbo, 0);
@@ -487,7 +487,7 @@ final class ChunkShimTest {
             ZoomEase.scrollExit(fbo, 0, "not an array");
         } finally {
             System.arraycopy(playersWas, 0, IsoPlayer.players, 0, playersWas.length);
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ZoomEase.init();
         }
     }

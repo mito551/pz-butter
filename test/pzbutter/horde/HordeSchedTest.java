@@ -64,19 +64,19 @@ public final class HordeSchedTest {
     }
 
     private static void tuneSet() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=2\n"));
+        SelfTest.load("enabled=true\ndefaultsRev=2\n");
         pzbutter.horde.Tune.set(0.5f, 150);
         assert pzbutter.horde.Tune.near == 24 + 18 : "near 24..60, q 0.5 -> " + pzbutter.horde.Tune.near;
         assert !pzbutter.horde.Tune.far : "far bit off by default";
         assert pzbutter.horde.Tune.r2 == 60 + 100 && pzbutter.horde.Tune.r4 == 140 + 210 && pzbutter.horde.Tune.r8 == 300 + 250;
         assert pzbutter.horde.Tune.max > 65f && pzbutter.horde.Tune.max < 65f + 155f + 1f;
         assert pzbutter.horde.Tune.touch == 48;
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=2\nhordeNear=true\nhordeFar=true\n"));
+        SelfTest.load("enabled=true\ndefaultsRev=2\nhordeNear=true\nhordeFar=true\n");
         pzbutter.horde.Tune.set(0f, 100);
         assert pzbutter.horde.Tune.near == 20 : "RAW near: the nearest 20";
         assert pzbutter.horde.Tune.far && pzbutter.horde.Tune.touch == 25;
         assert pzbutter.horde.Tune.r8 == 240 : "far: r8 240..740";
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=2\n"));
+        SelfTest.load("enabled=true\ndefaultsRev=2\n");
     }
 
     /** level: null lets the game answer; a zombie when on gets FULL. */

@@ -131,7 +131,7 @@ final class SoundTest {
     }
 
     static void stereoFoldOnByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         assert Settings.flag("audioLimiterStereoFold");
     }
 
@@ -187,7 +187,7 @@ final class SoundTest {
     }
 
     static void soundKeysOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         for (String k : new String[] {"emitterIdleSkip", "worldSoundCleanupFast", "hearingHoist", "worldSoundFast", "soundZoneCache",
                                       "electricityLevelRange", "fliesToggleFix", "fmodNullHandleFix", "corpseFliesCap", "audioLimiter"})
             assert !Settings.flag(k) : k;

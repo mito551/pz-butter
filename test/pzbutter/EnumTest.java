@@ -20,7 +20,7 @@ public final class EnumTest {
     private static void check(String what, boolean ok) {
         if (!ok) throw new AssertionError(what);
     }    private static void defaultsOff() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         EnumPatches.init();
         check("enumParseCache defaults off", !EnumPatches.guard.on);
         check("byName on a guarded-off map still answers (core is pure)",
@@ -111,7 +111,7 @@ public final class EnumTest {
     }
 
     private static void nullAndGuard() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nenumParseCache=true\n"));
+        SelfTest.load("enabled=true\nenumParseCache=true\n");
         EnumPatches.init();
         check("template turns the cache on", EnumPatches.guard.on);
         // one-time failures leave the hook off and answer with the stock-shape default
@@ -119,7 +119,7 @@ public final class EnumTest {
         check("non-enum class answers with default via catch",
             EnumPatches.byName(String.class, "x", "def") == "def");
         EnumPatches.guard.on = false;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         EnumPatches.init();
         check("back off again", !EnumPatches.guard.on);
     }

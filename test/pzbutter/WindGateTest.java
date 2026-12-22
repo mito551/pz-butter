@@ -42,7 +42,7 @@ final class WindGateTest {
     }
 
     static void windGateDefaultsOff() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         WindGate.init();
         assert !WindGate.guard.on : "windGate is off by default";
         assert Keys.BY_NAME.get("windGate").dflt().equals("false");

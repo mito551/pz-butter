@@ -65,10 +65,10 @@ public class ModelTest {
         if (ModelPatches.emptyList() != empty) throw new AssertionError("empty list should be the shared one");
 
         // guard wiring: default template leaves it on, forced-off template switches it off
-        Settings.load(SelfTest.write("enabled=true\nanimFolderMissing=false\n"));
+        SelfTest.load("enabled=true\nanimFolderMissing=false\n");
         ModelPatches.initAnimFolder();
         if (ModelPatches.animFolderGuard.on) throw new AssertionError("forced-off must disable the guard");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initAnimFolder();
         if (!ModelPatches.animFolderGuard.on) throw new AssertionError("default must be on");
     }
@@ -94,7 +94,7 @@ public class ModelTest {
     }
 
     static void animFolderScope() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nanimFolderScope=true\n"));
+        SelfTest.load("enabled=true\nanimFolderScope=true\n");
         ModelPatches.initAnimScope();
         assert ModelPatches.scopeGuard.on : "template on for animFolderScope";
         assert !ModelPatches.animScopeWindow : "window off at first";
@@ -130,7 +130,7 @@ public class ModelTest {
         assert !ModelPatches.animScopeWindow : "window closes";
         assert ModelPatches.animScopeVisit(gameRoot, "media/AnimSets/ZombieWalk/Nope", true, v) == v : "window cleared: stock again";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initAnimScope();
         assert !ModelPatches.scopeGuard.on : "defaults off";
         ModelPatches.animScopeLoadEnter();
@@ -141,11 +141,11 @@ public class ModelTest {
     // ---- characterMaskLookup: count/fromInt answer from a seeded table ----
 
     static void characterMaskLookup() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initMask();
         assert !ModelPatches.maskGuard.on : "characterMaskLookup defaults off";
 
-        Settings.load(SelfTest.write("enabled=true\ncharacterMaskLookup=true\n"));
+        SelfTest.load("enabled=true\ncharacterMaskLookup=true\n");
         ModelPatches.initMask();
         assert ModelPatches.maskGuard.on : "template turns the guard on";
 
@@ -156,7 +156,7 @@ public class ModelTest {
         }
         assert ModelPatches.PARTS == ModelPatches.partTable() : "the table seeds once";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initMask();
         assert !ModelPatches.maskGuard.on : "defaults restored";
     }
@@ -164,11 +164,11 @@ public class ModelTest {
     // ---- skinnedUniformSkip: an unchanged uniform upload is skipped, per shader and per slot ----
 
     static void skinnedUniformSkip() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initSkinnedUniform();
         assert !ModelPatches.suGuard.on : "skinnedUniformSkip defaults off";
 
-        Settings.load(SelfTest.write("enabled=true\nskinnedUniformSkip=true\n"));
+        SelfTest.load("enabled=true\nskinnedUniformSkip=true\n");
         ModelPatches.initSkinnedUniform();
         assert ModelPatches.suGuard.on : "template turns the guard on";
 
@@ -183,7 +183,7 @@ public class ModelTest {
         assert !ModelPatches.suSkip3(sh, 7, 1, 2, 4) : "a changed vector uploads";
         assert ModelPatches.suSkip1(sh, 0, 0.5f) : "vector slots do not disturb scalar slots";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initSkinnedUniform();
         assert !ModelPatches.suGuard.on : "defaults restored";
         assert !ModelPatches.suSkip1(sh, 0, 0.5f) : "off: stock (no skip)";
@@ -207,10 +207,10 @@ public class ModelTest {
         assert !ModelPatches.normalize(in[0]).equals(ModelPatches.normalize(in[1])) : "distinct keys distinct answers";
         assert ModelPatches.normalize(null) == null : "null stays null (advice declines to stock)";
 
-        Settings.load(SelfTest.write("enabled=true\nmodelPathCache=true\n"));
+        SelfTest.load("enabled=true\nmodelPathCache=true\n");
         ModelPatches.initPath();
         assert ModelPatches.pathGuard.on : "template turns the guard on";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initPath();
         assert !ModelPatches.pathGuard.on : "defaults restored";
     }
@@ -275,10 +275,10 @@ public class ModelTest {
         assert tr2.get(sstd) != null : "transforms sized";
         assert di2.get(sstd) == Boolean.TRUE : "dirty set";
         assert sk2.get(sstd) == sd : "skinnedTo stored";
-        Settings.load(SelfTest.write("enabled=true\nanimTransformPool=true\n"));
+        SelfTest.load("enabled=true\nanimTransformPool=true\n");
         ModelPatches.initATP();
         assert ModelPatches.atpGuard.on : "template turns the guard on";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModelPatches.initATP();
         assert !ModelPatches.atpGuard.on : "defaults restored";
     }

@@ -35,9 +35,9 @@ final class PreloadSafetyTest {
         for (Rewrites.R r : Rewrites.ALL) if (java.util.Arrays.asList(GlPops.CLASSES).contains(r.cls())) { keys.add(r.key()); keys.addAll(r.alsoBy()); }
         StringBuilder off = new StringBuilder("enabled=true\n");
         for (String k : keys) off.append(k).append('=').append(RewritesEnabledTest.offValue(k)).append('\n');
-        Settings.load(SelfTest.write(off.toString()));
+        SelfTest.load(off.toString());
         assert !GlPops.wanted() : "all five consumers off: the mod-class pass stays off";
-        Settings.load(SelfTest.write(off + "glCounters=true\n"));
+        SelfTest.load(off + "glCounters=true\n");
         assert GlPops.wanted();
 
         var added = new ArrayList<java.lang.instrument.ClassFileTransformer>();
@@ -47,10 +47,10 @@ final class PreloadSafetyTest {
             @Override public void retransform(Class<?> c) { }
         };
         ModPremain.install(null);   // no instrumentation: nothing, no throw
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModPremain.install(reg);
         assert added.size() == 1 : "one transformer for every mod-class rule: " + added.size();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void run() throws Exception {

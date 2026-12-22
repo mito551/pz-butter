@@ -12,11 +12,11 @@ final class ZbsKeysTest {
 
     /** 2026-12-14: zbsFetchParallel=true in the file no longer arms the prefetch (Steam answered it with HTTP 429). */
     private static void parallelStaysRetired() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nzbsFetchParallel=true\n"));
+        SelfTest.load("enabled=true\nzbsFetchParallel=true\n");
         ZbsKeys.allowParallel = false;
         ZbsKeys.arm();
         if (ZbsKeys.par.on) throw new AssertionError("the parallel prefetch is retired");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void run() throws Exception {
@@ -52,7 +52,7 @@ final class ZbsKeysTest {
         Rig(int hours) throws Exception {
             file = File.createTempFile("zbskeys", ".txt");
             file.delete();
-            Settings.load(SelfTest.write("enabled=true\nzbsKeyCacheHours=" + hours + "\nzbsFetchParallel=true\n"));
+            SelfTest.load("enabled=true\nzbsKeyCacheHours=" + hours + "\nzbsFetchParallel=true\n");
             ZbsKeys.allowParallel = true;
             ZbsKeys.arm();
             ZbsKeys.cacheFile = () -> file;
@@ -84,7 +84,7 @@ final class ZbsKeysTest {
         void close() {
             ZbsKeys.restoreSeams();
             file.delete();
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ZbsKeys.allowParallel = false;
             ZbsKeys.arm();
         }
@@ -99,11 +99,11 @@ final class ZbsKeysTest {
     @SuppressWarnings("unchecked") static List<String> cast(Object o) { return (List<String>) o; }
 
     static void clampSix() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nzbsKeyCacheHours=24\n"));
+        SelfTest.load("enabled=true\nzbsKeyCacheHours=24\n");
         assert ZbsKeys.hours() == 6 : "24 -> 6";
-        Settings.load(SelfTest.write("enabled=true\nzbsKeyCacheHours=-3\n"));
+        SelfTest.load("enabled=true\nzbsKeyCacheHours=-3\n");
         assert ZbsKeys.hours() == 0 : "-3 -> 0";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         assert ZbsKeys.hours() == 0 : "default off";
     }
 
@@ -319,7 +319,7 @@ final class ZbsKeysTest {
     }
 
     static void prefixSitesVerify() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\nzbsFetchParallel=true\nzbsKeyCacheHours=1\n"));
+        SelfTest.load("enabled=true\nzbsFetchParallel=true\nzbsKeyCacheHours=1\n");
         int n = 0;
         for (ZbTransform.Site s : ZbTransform.SITES) {
             if (!(s.key().contains("zbsFetchParallel") || s.key().contains("zbsKeyCacheHours"))) continue;
@@ -329,6 +329,6 @@ final class ZbsKeysTest {
             n++;
         }
         assert n == 3 : n;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 }

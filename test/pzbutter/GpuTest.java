@@ -72,7 +72,7 @@ final class GpuTest {
     static final String[] PLAN9_FLAGS = {"smartTextureRelease", "bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "bakeBudgetGpu", "gpuStats"};
 
     static void plan9KeysDefaults() {
-        Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
+        SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
         for (String k : PLAN9_FLAGS) assert !Settings.flag(k) : k;
         assert Settings.num("vboBatchKb") == 0;
         assert Settings.num("vboSizeClassMinKb") == 64 && Settings.text("vboSizeClasses").equals("orphan");
@@ -211,10 +211,10 @@ final class GpuTest {
     }
 
     static void batchSizesAndClamp() {
-        Settings.load(SelfTest.write("enabled=true\nvboBatchKb=1\n")); BatchSize.init(); assert BatchSize.kb == 8;
-        Settings.load(SelfTest.write("enabled=true\nvboBatchKb=99999\n")); BatchSize.init(); assert BatchSize.kb == 1792;
+        SelfTest.load("enabled=true\nvboBatchKb=1\n"); BatchSize.init(); assert BatchSize.kb == 8;
+        SelfTest.load("enabled=true\nvboBatchKb=99999\n"); BatchSize.init(); assert BatchSize.kb == 1792;
         assert BatchSize.elementBytes(1792) / 28 == 65536 && BatchSize.indexBytes(1792) == 2 * 65536 + 16;
-        Settings.load(SelfTest.write("enabled=false\nvboBatchKb=512\n")); BatchSize.init(); assert BatchSize.kb == 0 && !BatchSize.guard.on;
+        SelfTest.load("enabled=false\nvboBatchKb=512\n"); BatchSize.init(); assert BatchSize.kb == 0 && !BatchSize.guard.on;
         BatchSize.resetForTest();
     }
 
@@ -355,15 +355,15 @@ final class GpuTest {
     }
 
     static void sizeClassInitReadsKeys() {
-        Settings.load(SelfTest.write("enabled=true\nvboSizeClasses=Subdata\nvboSizeClassMinKb=100\n")); UploadSizer.init();
+        SelfTest.load("enabled=true\nvboSizeClasses=Subdata\nvboSizeClassMinKb=100\n"); UploadSizer.init();
         assert UploadSizer.mode == UploadSizer.SUBDATA && UploadSizer.minBytes == 64 * 1024 && UploadSizer.guard.on;
-        Settings.load(SelfTest.write("enabled=true\nvboSizeClasses=orphan\nvboSizeClassMinKb=1\n")); UploadSizer.init();
+        SelfTest.load("enabled=true\nvboSizeClasses=orphan\nvboSizeClassMinKb=1\n"); UploadSizer.init();
         assert UploadSizer.mode == UploadSizer.ORPHAN && UploadSizer.minBytes == 4 * 1024;
-        Settings.load(SelfTest.write("enabled=true\nvboSizeClasses=banana\n")); UploadSizer.init();
+        SelfTest.load("enabled=true\nvboSizeClasses=banana\n"); UploadSizer.init();
         assert UploadSizer.mode == UploadSizer.OFF && !UploadSizer.guard.on;
-        Settings.load(SelfTest.write("enabled=false\nvboSizeClasses=orphan\n")); UploadSizer.init();
+        SelfTest.load("enabled=false\nvboSizeClasses=orphan\n"); UploadSizer.init();
         assert UploadSizer.mode == UploadSizer.OFF && !UploadSizer.guard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         UploadSizer.resetForTest();
     }
 
@@ -373,9 +373,9 @@ final class GpuTest {
         p.setProperty("vboFastQuads", "true");
         String t = Settings.render(p);
         assert !t.contains("vboFastQuads") : t;
-        Settings.load(SelfTest.write("enabled=true\nvboFastQuads=true\n"));
+        SelfTest.load("enabled=true\nvboFastQuads=true\n");
         GpuPatches.init();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GpuPatches.init();
         assert !BatchSize.guard.on;   // UploadSizer is on by default since 2026-12-18 (vboSizeClasses=orphan): not this test's concern
     }
@@ -635,10 +635,10 @@ final class GpuTest {
             Thread other = new Thread(() -> NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 8));
             other.start(); try { other.join(5000); } catch (InterruptedException e) { throw new AssertionError(e); }
             assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN;
-            Settings.load(SelfTest.write("enabled=true\nbakeNoSyncState=true\n"));
+            SelfTest.load("enabled=true\nbakeNoSyncState=true\n");
             NoSync.init();
             assert !NoSync.stateGuard.on;
-            Settings.load(SelfTest.write("enabled=true\nbakeNoSync=true\nbakeNoSyncState=true\n"));
+            SelfTest.load("enabled=true\nbakeNoSync=true\nbakeNoSyncState=true\n");
             NoSync.init();
             assert NoSync.guard.on && NoSync.stateGuard.on;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
@@ -658,13 +658,13 @@ final class GpuTest {
     static void noSyncInitReadsKeys() {
         NoSync.resetForTest();
         try {
-            Settings.load(SelfTest.write("enabled=true\nbakeNoSync=true\nbakeNoSyncCheck=true\n"));
+            SelfTest.load("enabled=true\nbakeNoSync=true\nbakeNoSyncCheck=true\n");
             NoSync.init();
             assert NoSync.guard.on && NoSync.check;
-            Settings.load(SelfTest.write("enabled=true\nbakeNoSyncCheck=true\n"));
+            SelfTest.load("enabled=true\nbakeNoSyncCheck=true\n");
             NoSync.init();
             assert !NoSync.guard.on && !NoSync.check;
-        } finally { NoSync.resetForTest(); Settings.load(SelfTest.write("enabled=true\n")); }
+        } finally { NoSync.resetForTest(); SelfTest.load("enabled=true\n"); }
     }
 
     static void noSyncHoldersTargetStock() throws Exception {
@@ -919,14 +919,14 @@ final class GpuTest {
 
     static void gpuTimerInitNeedsAdaptive() {
         try {
-            Settings.load(SelfTest.write("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=false\nwindSwayAutoTreeDetail=false\n"));
+            SelfTest.load("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=false\nwindSwayAutoTreeDetail=false\n");
             GpuTimer.init();
             assert !GpuTimer.guard.on;
-            Settings.load(SelfTest.write("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\nwindSwayAutoTreeDetail=false\n"));
+            SelfTest.load("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\nwindSwayAutoTreeDetail=false\n");
             GpuTimer.init();
             assert GpuTimer.guard.on;
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             GpuTimer.init(); GpuTimer.resetForTest();
         }
     }
@@ -982,23 +982,23 @@ final class GpuTest {
 
     static void gpuStatsInitReadsKey() {
         try {
-            Settings.load(SelfTest.write("enabled=true\ngpuStats=true\n"));
+            SelfTest.load("enabled=true\ngpuStats=true\n");
             GpuStats.init();
             assert GpuStats.guard.on;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             GpuStats.init();
             assert !GpuStats.guard.on;
-        } finally { Settings.load(SelfTest.write("enabled=true\n")); GpuStats.init(); GpuStats.resetForTest(); }
+        } finally { SelfTest.load("enabled=true\n"); GpuStats.init(); GpuStats.resetForTest(); }
     }
 
     // ---- uniformCache: 1f/1i uniforms already on the program skip their upload; a program bind clears it ----
 
     static void uniformCache() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GlShadow.initUc();
         assert !GlShadow.ucGuard.on : "uniformCache defaults off";
 
-        Settings.load(SelfTest.write("enabled=true\nuniformCache=true\n"));
+        SelfTest.load("enabled=true\nuniformCache=true\n");
         GlShadow.initUc();
         assert GlShadow.ucGuard.on : "template turns the guard on";
 
@@ -1013,7 +1013,7 @@ final class GpuTest {
         GlShadow.ucUse();
         assert !GlShadow.ucSame(7, 0.25f, true) : "a program bind clears the cache";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GlShadow.initUc();
         assert !GlShadow.ucGuard.on : "defaults restored";
     }
@@ -1021,11 +1021,11 @@ final class GpuTest {
     // ---- texParamCache: texture filter params are re-sent only when they change for that texture ----
 
     static void texParamCache() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GlShadow.initTc2();
         assert !GlShadow.tcGuard.on : "texParamCache defaults off";
 
-        Settings.load(SelfTest.write("enabled=true\ntexParamCache=true\n"));
+        SelfTest.load("enabled=true\ntexParamCache=true\n");
         GlShadow.initTc2();
         assert GlShadow.tcGuard.on : "template turns the guard on";
 
@@ -1073,7 +1073,7 @@ final class GpuTest {
             assert p == null || !p.methodName().equals("glTexParameteriActual") : c.getSimpleName() + " double-hooks the parameter send";
         }
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GlShadow.initTc2();
         assert !GlShadow.tcGuard.on : "defaults restored";
         assert !GlShadow.tcParam(33, 3553, 10241, 9728) : "off never skips";

@@ -55,16 +55,16 @@ final class TelemetryTest {
     }
 
     static void gcPauseStreamAloneStarts() {
-        Settings.load(SelfTest.write("enabled=true\ngcPauseStream=true\n"));
+        SelfTest.load("enabled=true\ngcPauseStream=true\n");
         Telemetry.init();   // telemetryLevel off
         boolean on = GcPauses.running();
         GcPauses.stop();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         check(on, "gcPauseStream=true starts the stream with telemetryLevel off");
     }
 
     static void forcedOffGuardsStayOff() {
-        Settings.load(SelfTest.write("enabled=true\ntelemetryLevel=full\n"));
+        SelfTest.load("enabled=true\ntelemetryLevel=full\n");
         Settings.force(java.util.List.of("glCounters", "bakeBudgetGpu"));
         boolean gl = GlCounts.guard.on, gt = GpuTimer.guard.on;
         GlCounts.guard.on = false; GpuTimer.guard.on = false;
@@ -73,7 +73,7 @@ final class TelemetryTest {
         Telemetry.stop();
         GcPauses.stop();
         GlCounts.guard.on = gl; GpuTimer.guard.on = gt; GpuTimer.segmentsOn = false;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         check(!glAfter && !gtAfter, "telemetry must not switch on a guard modCompat forced off: " + glAfter + " " + gtAfter);
     }
 
@@ -229,11 +229,11 @@ final class TelemetryTest {
     }
 
     static void gcPauseStreamStarts() {
-        Settings.load(SelfTest.write("enabled=true\ngcPauseStream=true\n"));
+        SelfTest.load("enabled=true\ngcPauseStream=true\n");
         boolean started = GcPauses.start();
         System.gc();
         GcPauses.stop();
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         check(started, "stream starts on the test JVM");
     }
 

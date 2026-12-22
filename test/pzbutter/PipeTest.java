@@ -538,12 +538,12 @@ final class PipeTest {
     static void batchInstallsTheStatsHandOff() {
         Rewrites.R row = Rewrites.ALL.stream().filter(r -> r.key().equals("zombieStatsFold")).findFirst().orElseThrow();
         try {
-            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=false\n"));
+            SelfTest.load("enabled=true\nentityUpdateParallel=false\n");
             assert !row.enabled() : "both keys off: stock";
-            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=true\n"));
+            SelfTest.load("enabled=true\nentityUpdateParallel=true\n");
             assert row.enabled() : "the batch needs the swap with zombieStatsFold off";
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
         }
     }
 
@@ -662,14 +662,14 @@ final class PipeTest {
     static void batchNeedsEmitterDefer() {
         boolean on = UpdateBatch.guard.on, emitter = UpdateBatch.emitterOn;
         try {
-            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=true\nemitterDefer=false\n"));
+            SelfTest.load("enabled=true\nentityUpdateParallel=true\nemitterDefer=false\n");
             UpdateBatch.init();
             assert !UpdateBatch.guard.on && !UpdateBatch.emitterOn;
-            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=true\n"));
+            SelfTest.load("enabled=true\nentityUpdateParallel=true\n");
             UpdateBatch.init();
             assert UpdateBatch.guard.on && UpdateBatch.emitterOn : "emitterDefer is on by default";
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             UpdateBatch.init();
             UpdateBatch.guard.on = on; UpdateBatch.emitterOn = emitter;
         }
@@ -679,14 +679,14 @@ final class PipeTest {
     static void moverBatchesRefusePlayerLosFast() {
         boolean sep = SepBatch.guard.on, post = PostBatch.guard.on;
         try {
-            Settings.load(SelfTest.write("enabled=true\nseparateParallel=true\npostupdateParallel=true\nplayerLosFast=true\n"));
+            SelfTest.load("enabled=true\nseparateParallel=true\npostupdateParallel=true\nplayerLosFast=true\n");
             SepBatch.init(); PostBatch.init();
             assert !SepBatch.guard.on && !PostBatch.guard.on : "refused while playerLosFast is on";
-            Settings.load(SelfTest.write("enabled=true\nseparateParallel=true\npostupdateParallel=true\nplayerLosFast=false\n"));
+            SelfTest.load("enabled=true\nseparateParallel=true\npostupdateParallel=true\nplayerLosFast=false\n");
             SepBatch.init(); PostBatch.init();
             assert SepBatch.guard.on && PostBatch.guard.on : "allowed with playerLosFast off";
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             SepBatch.init(); PostBatch.init();
             SepBatch.guard.on = sep; PostBatch.guard.on = post;
         }
@@ -736,11 +736,11 @@ final class PipeTest {
     }
 
     static void forcedWithBatch() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         Defer f = new Defer(id -> new int[] {0, 1});
         UpdateBatch.run(objs(1, 1), 2, null, f);
         assert f.log.stream().noneMatch(x -> x.startsWith("inplace")) : "the queue has no physicsDefer key: " + f.log;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void emitterTests() {

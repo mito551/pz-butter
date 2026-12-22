@@ -33,13 +33,13 @@ final class ModScanTest {
     // ---- modFloorPackCompress: mod .floor packs keep the texture-compression bit ----
 
     static void modFloorPackCompress() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModScanPatches.init();
         assert !ModScanPatches.floorGuard.on : "modFloorPackCompress defaults off";
 
         boolean option = zombie.core.textures.TextureID.useCompressionOption;
         try {
-            Settings.load(SelfTest.write("enabled=true\nmodFloorPackCompress=true\n"));
+            SelfTest.load("enabled=true\nmodFloorPackCompress=true\n");
             ModScanPatches.init();
             assert ModScanPatches.floorGuard.on : "template enables modFloorPackCompress";
 
@@ -53,14 +53,14 @@ final class ModScanTest {
             assert !ModScanPatches.floorSet("media/texture/HD.floor", 64) : "option off means bit 4 is zero anyway";
         } finally {
             zombie.core.textures.TextureID.useCompressionOption = option;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ModScanPatches.init();
             assert !ModScanPatches.floorGuard.on : "default restored";
         }
     }
 
     static void defaultsOff() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModScanPatches.init();
         assert !ModScanPatches.guard.on : "modScanWalk defaults off";
         ModScanPatches.loadModEnter();
@@ -164,7 +164,7 @@ final class ModScanTest {
         List<String> loadList = new ArrayList<>();
         f.set(self, loadList);
 
-        Settings.load(SelfTest.write("enabled=true\nmodScanWalk=true\n"));
+        SelfTest.load("enabled=true\nmodScanWalk=true\n");
         ModScanPatches.init();
         assert ModScanPatches.guard.on : "template turns the guard on";
 
@@ -181,7 +181,7 @@ final class ModScanTest {
         assert ModScanPatches.relFor(base, els.get(0)) == null : "window closed";
         assert !ModScanPatches.searchFolders(self, root) : "stock after the window";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModScanPatches.init();
         assert !ModScanPatches.guard.on : "defaults restored";
     }
@@ -194,7 +194,7 @@ final class ModScanTest {
     // ---- modInfoPrefetch (Plan 32): the pool core runs without the game ----
 
     static void modInfoPrefetchTests() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ModScanPatches.init();
         assert !ModInfoPrefetch.guard.on : "modInfoPrefetch defaults off";
         assert Keys.BY_NAME.get("modInfoPrefetch").dflt().equals("false");

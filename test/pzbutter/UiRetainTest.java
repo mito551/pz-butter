@@ -197,11 +197,11 @@ final class UiRetainTest {
 
     // uiCensus needs uiTiming: without it the census stays off (one log line)
     static void censusNeedsUiTiming() {
-        Settings.load(SelfTest.write("enabled=true\nuiCensus=true\n"));
+        SelfTest.load("enabled=true\nuiCensus=true\n");
         UiTiming.guard.on = false;
         UiCensus.init();
         assert !UiCensus.guard.on;
-        Settings.load(SelfTest.write("enabled=true\nuiTiming=true\nuiCensus=true\n"));
+        SelfTest.load("enabled=true\nuiTiming=true\nuiCensus=true\n");
         UiTiming.init();
         UiCensus.init();
         assert UiCensus.guard.on;
@@ -968,18 +968,18 @@ final class UiRetainTest {
     }
 
     static void retainSettingsAndInit() {
-        Settings.load(SelfTest.write("enabled=true\nuiRetainExclude=A,B\n"));
+        SelfTest.load("enabled=true\nuiRetainExclude=A,B\n");
         assert Settings.text("uiRetainExclude").equals("A,B") && Settings.text("zoomEase").equals("0.25,0.1,0.25,1.0");
         assert Settings.flag("uiVerify") && Settings.flag("uiRetainedMods") && !Settings.flag("uiRetained") && !Settings.flag("uiRetainCheck");
         UiRetain.init();
         assert !UiRetain.guard.on && !UiRetain.check.on;
-        Settings.load(SelfTest.write("enabled=true\nuiRetained=true\n"));
+        SelfTest.load("enabled=true\nuiRetained=true\n");
         UiRetain.init();
         assert UiRetain.guard.on && UiRetain.excludedNames().equals(Set.of("ObjectTooltip", "ISToolTip", "ISToolTipInv", "ISEquippedItem")) : "the default list plus the always-live windows";
-        Settings.load(SelfTest.write("enabled=true\nuiRetained=true\nuiVerify=false\n"));
+        SelfTest.load("enabled=true\nuiRetained=true\nuiVerify=false\n");
         UiRetain.init();
         assert !UiRetain.guard.on;   // uiRetained needs uiVerify: one log line, retain stays off
-        Settings.load(SelfTest.write("enabled=false\n"));
+        SelfTest.load("enabled=false\n");
         UiRetain.init();
         assert !UiRetain.guard.on;
     }
@@ -1792,20 +1792,20 @@ final class UiRetainTest {
     }
 
     static void retainChildrenSetting() {
-        Settings.load(SelfTest.write("enabled=true\nuiRetained=true\n"));
+        SelfTest.load("enabled=true\nuiRetained=true\n");
         assert !Settings.flag("uiRetainedChildren");
         UiRetain.init();
         assert UiRetain.guard.on && !UiRetain.children;
-        Settings.load(SelfTest.write("enabled=true\nuiRetained=true\nuiRetainedChildren=true\n"));
+        SelfTest.load("enabled=true\nuiRetained=true\nuiRetainedChildren=true\n");
         UiRetain.init();
         assert UiRetain.children;
-        Settings.load(SelfTest.write("enabled=true\nuiRetainedChildren=true\n"));
+        SelfTest.load("enabled=true\nuiRetainedChildren=true\n");
         UiRetain.init();
         assert !UiRetain.children;   // nothing to refine without uiRetained
-        Settings.load(SelfTest.write("enabled=true\nuiRetainCheck=true\nuiRetainedChildren=true\n"));
+        SelfTest.load("enabled=true\nuiRetainCheck=true\nuiRetainedChildren=true\n");
         UiRetain.init();
         assert UiRetain.children;   // the shadow run exercises children too
-        Settings.load(SelfTest.write("enabled=false\n"));
+        SelfTest.load("enabled=false\n");
         UiRetain.init();
         assert !UiRetain.children;
     }

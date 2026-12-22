@@ -137,35 +137,29 @@ final class ChunkTest {
 
     /** C-376: held pairs left out of the occlusion recount kept stale zero counts; levels drew empty and flickered (launch 11 vs 14). */
     static void occlusionGrantedOnlyStaysOff() {
-        Settings.legacyLines = false;   // a player's file: parts answer like their unit
-        try {
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=" + Keys.BY_NAME.get("defaultsRev").dflt() + "\nbakes=true\nbakeScheduler=true\n"));
-            assert Settings.flag("bakes") && Settings.flag("bakeScheduler") : "bakes unit and scheduler on";
-            assert !Settings.flag("occlusionGrantedOnly") : "occlusionGrantedOnly is forced off even with its unit on";
-        } finally { Settings.legacyLines = true; }
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=" + Keys.BY_NAME.get("defaultsRev").dflt() + "\nbakes=true\nbakeScheduler=true\n"));
+        assert Settings.flag("bakes") && Settings.flag("bakeScheduler") : "bakes unit and scheduler on";
+        assert !Settings.flag("occlusionGrantedOnly") : "occlusionGrantedOnly is forced off even with its unit on";
     }
 
     /** C-376 launch 15 vs 16: with bakeScheduler on, chunks redrew visibly too rarely; its gain never held. Off by default, still a switch. */
     static void bakeSchedulerDefaultsOff() {
-        Settings.legacyLines = false;
-        try {
-            Settings.load(SelfTest.write("enabled=true\nbakes=true\n"));
-            assert !Settings.flag("bakeScheduler") : "off in a new file";
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=7\nbakes=true\nbakeScheduler=true\n"));
-            assert !Settings.flag("bakeScheduler") : "the defaults reset turns an old file's true off";
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakes=true\nbakeScheduler=true\n"));
-            assert Settings.flag("bakeScheduler") : "a choice made after the reset stays";
-        } finally { Settings.legacyLines = true; }
+        Settings.load(SelfTest.write("enabled=true\nbakes=true\n"));
+        assert !Settings.flag("bakeScheduler") : "off in a new file";
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=7\nbakes=true\nbakeScheduler=true\n"));
+        assert !Settings.flag("bakeScheduler") : "the defaults reset turns an old file's true off";
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakes=true\nbakeScheduler=true\n"));
+        assert Settings.flag("bakeScheduler") : "a choice made after the reset stays";
     }
 
     static void translucentKeysDefaults() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         TranslucentBake.init();
         assert !ChunkPatches.translucentGuard.on && TranslucentBake.glassPerFrame && TranslucentBake.lightsPerFrame;
-        Settings.load(SelfTest.write("enabled=true\ntranslucentTilesInChunkTexture=true\nglassTilesPerFrame=false\n"));
+        SelfTest.load("enabled=true\ntranslucentTilesInChunkTexture=true\nglassTilesPerFrame=false\n");
         TranslucentBake.init();
         assert ChunkPatches.translucentGuard.on && !TranslucentBake.glassPerFrame && TranslucentBake.lightsPerFrame;
-        Settings.load(SelfTest.write("enabled=false\ntranslucentTilesInChunkTexture=true\n"));
+        SelfTest.load("enabled=false\ntranslucentTilesInChunkTexture=true\n");
         TranslucentBake.init();
         assert !ChunkPatches.translucentGuard.on;
         // key off: the hook hands back whatever stock answered
@@ -235,21 +229,21 @@ final class ChunkTest {
     }
 
     static void zoomKeyDefaults() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ZoomEase.init();
         assert ChunkPatches.zoomGuard.on && ZoomEase.ms == 150;   // ships on, 150 ms (C-222)
         assert java.util.Arrays.equals(ZoomEase.curve, new float[] {0.25f, 0.1f, 0.25f, 1.0f});
-        Settings.load(SelfTest.write("enabled=true\nzoomEaseMs=0\n"));
+        SelfTest.load("enabled=true\nzoomEaseMs=0\n");
         ZoomEase.init();
         assert !ChunkPatches.zoomGuard.on && ZoomEase.ms == 0 : "0 = the game's fixed step";
-        Settings.load(SelfTest.write("enabled=true\nzoomEaseMs=300\nzoomEase=0,0,1,1\n"));
+        SelfTest.load("enabled=true\nzoomEaseMs=300\nzoomEase=0,0,1,1\n");
         ZoomEase.init();
         assert ZoomEase.ms == 300 && java.util.Arrays.equals(ZoomEase.curve, new float[] {0f, 0f, 1f, 1f});
         assert ChunkPatches.zoomGuard.on;                                             // the private zoom / targetZoom handles resolve
-        Settings.load(SelfTest.write("enabled=false\nzoomEaseMs=300\n"));
+        SelfTest.load("enabled=false\nzoomEaseMs=300\n");
         ZoomEase.init();
         assert !ChunkPatches.zoomGuard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ZoomEase.init();
     }
 
@@ -273,10 +267,10 @@ final class ChunkTest {
     }
 
     static void smallKeysOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         BakeMisc.init();
         assert !ChunkPatches.bloodFadeGuard.on && !ChunkPatches.mipGuard.on;
-        Settings.load(SelfTest.write("enabled=true\nbakeMipLevels=3\n"));
+        SelfTest.load("enabled=true\nbakeMipLevels=3\n");
         BakeMisc.init();
         assert ChunkPatches.mipGuard.on && Settings.num("bakeMipLevels") == 3;
     }
@@ -300,7 +294,7 @@ final class ChunkTest {
     }
 
     static void plan6aKeysDefaults() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         for (String k : new String[] {"treesInChunkTexture", "edgeTestFast", "translucentTilesInChunkTexture", "bloodFadeFix",
                                       "bakeBudgetAdaptive", "occlusionGrantedOnly", "bakeScheduler"})
             assert !Settings.flag(k) : k;
@@ -311,10 +305,10 @@ final class ChunkTest {
         assert Settings.num("zoomEaseMs") == 150 : "zoomEaseMs ships 150 (C-222)";
         ChunkTrees.init();
         assert ChunkPatches.treeBakeGuard.on == false && ChunkPatches.driveCutGuard.on == false;
-        Settings.load(SelfTest.write("enabled=true\ndriveTreeCutaway=false\ntreesInChunkTexture=true\n"));
+        SelfTest.load("enabled=true\ndriveTreeCutaway=false\ntreesInChunkTexture=true\n");
         ChunkTrees.init();
         assert ChunkPatches.driveCutGuard.on && ChunkPatches.treeBakeGuard.on;
-        Settings.load(SelfTest.write("enabled=false\ndriveTreeCutaway=false\ntreesInChunkTexture=true\n"));
+        SelfTest.load("enabled=false\ndriveTreeCutaway=false\ntreesInChunkTexture=true\n");
         ChunkTrees.init();
         assert !ChunkPatches.driveCutGuard.on && !ChunkPatches.treeBakeGuard.on;
     }
@@ -328,13 +322,13 @@ final class ChunkTest {
     }
 
     static void edgeKeyOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         EdgeTest.init();
         assert !ChunkPatches.edgeGuard.on;
-        Settings.load(SelfTest.write("enabled=true\nedgeTestFast=true\n"));
+        SelfTest.load("enabled=true\nedgeTestFast=true\n");
         EdgeTest.init();
         assert ChunkPatches.edgeGuard.on;
-        Settings.load(SelfTest.write("enabled=false\nedgeTestFast=true\n"));
+        SelfTest.load("enabled=false\nedgeTestFast=true\n");
         EdgeTest.init();
         assert !ChunkPatches.edgeGuard.on;
     }
@@ -744,14 +738,14 @@ final class ChunkTest {
     }
 
     static void plan6aHoldKeysNeedMaster() {
-        Settings.load(SelfTest.write("enabled=true\nbakeFrameBudget=4\n"));
+        SelfTest.load("enabled=true\nbakeFrameBudget=4\n");
         BakeHold.init();
         assert !ChunkPatches.holdGuard.on;                                          // numbers alone do nothing
         assert BakeHold.frameBudget == 4;
-        Settings.load(SelfTest.write("enabled=false\nbakeScheduler=true\n"));
+        SelfTest.load("enabled=false\nbakeScheduler=true\n");
         BakeHold.init();
         assert !ChunkPatches.holdGuard.on;
-        Settings.load(SelfTest.write("enabled=true\nbakeFrameBudget=9999\nlightingStrongDelta=999\nrebakeBudget=0\n"));
+        SelfTest.load("enabled=true\nbakeFrameBudget=9999\nlightingStrongDelta=999\nrebakeBudget=0\n");
         BakeHold.init();
         assert BakeHold.frameBudget == 256 && BakeHold.strongDelta == 255 && BakeHold.rebakeBudget == 0;
     }
@@ -804,7 +798,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nbakeFrameBudget=1\nrebakeBudget=0\nrebakeMaxFrames=3\n"));
+            SelfTest.load("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nbakeFrameBudget=1\nrebakeBudget=0\nrebakeMaxFrames=3\n");
             LightChecks.init();
             BakeHold.init();
             assert ChunkPatches.holdGuard.on : "handles must resolve headless";
@@ -869,7 +863,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=6\nlightingGlobalDeltaPct=2\nlightingRebakeMs=250\n"));
+            SelfTest.load("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=6\nlightingGlobalDeltaPct=2\nlightingRebakeMs=250\n");
             BakeHold.init();
             IsoChunk a = holdChunk(0, 0, true), b = holdChunk(1, 0, true);
             zombie.iso.fboRenderChunk.FBORenderLevels la = a.getRenderLevels(0), lb = b.getRenderLevels(0);
@@ -894,7 +888,7 @@ final class ChunkTest {
             BakeHold.planChunks(chunks, 0, 1f, 4, 10_048);
             assert BakeHold.peek(a, 0, 0).cls == BakeHold.LIGHT && BakeHold.peek(b, 0, 0).cls == BakeHold.LIGHT : "global move";
             // strong delta 0: every light-only pair is strong
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=0\n"));
+            SelfTest.load("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=0\n");
             BakeHold.init();
             BakeHold.planChunks(chunks, 0, 1f, 5, 10_064);
             assert BakeHold.peek(a, 0, 0).cls == BakeHold.STRONG;
@@ -919,7 +913,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=6\nlightingRebakeMs=250\nlightingStrongBudget=1\n"));
+            SelfTest.load("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=6\nlightingRebakeMs=250\nlightingStrongBudget=1\n");
             BakeHold.init();
             IsoChunk a = holdChunk(0, 0, true), b = holdChunk(1, 0, true);
             zombie.iso.fboRenderChunk.FBORenderLevels la = a.getRenderLevels(0), lb = b.getRenderLevels(0);
@@ -980,7 +974,7 @@ final class ChunkTest {
             FrameClock.on = clock;
             zombie.iso.fboRenderChunk.FBORenderChunkManager.instance = mgrWas;
             ChunkPatches.holdGuard.on = false;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             BakeHold.init();
             cam.restore();
         }
@@ -1052,16 +1046,16 @@ final class ChunkTest {
     }
 
     static void treeRateKeyNeedsTreeBake() {
-        Settings.load(SelfTest.write("enabled=true\ntreeBakeMaxChunksPerSec=8\n"));
+        SelfTest.load("enabled=true\ntreeBakeMaxChunksPerSec=8\n");
         ChunkTrees.init();
         assert !ChunkPatches.treeRateGuard.on && ChunkTrees.maxPerSec == 8;
-        Settings.load(SelfTest.write("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=8\n"));
+        SelfTest.load("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=8\n");
         ChunkTrees.init();
         assert ChunkPatches.treeRateGuard.on;
-        Settings.load(SelfTest.write("enabled=true\ntreesInChunkTexture=true\n"));
+        SelfTest.load("enabled=true\ntreesInChunkTexture=true\n");
         ChunkTrees.init();
         assert !ChunkPatches.treeRateGuard.on;                                       // 0 = off
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ChunkTrees.init();
     }
 
@@ -1072,7 +1066,7 @@ final class ChunkTest {
         boolean fboWas = true;   // 42.23 has no such flag: the render-chunk path is always on
         Cam cam = Cam.set(0, IsoCamera.frameState.camCharacterX, IsoCamera.frameState.camCharacterY);
         try {
-            Settings.load(SelfTest.write("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\n"));
+            SelfTest.load("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\n");
             ChunkTrees.init();
             IsoChunk[] cs = new IsoChunk[5];
             for (int i = 0; i < cs.length; i++) {
@@ -1124,7 +1118,7 @@ final class ChunkTest {
         } finally {
             zombie.iso.fboRenderChunk.FBORenderChunkManager.instance = mgrWas;
             cam.restore();
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ChunkTrees.init();
         }
     }
@@ -1220,7 +1214,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\nrebakeBudget=1\nrebakeMaxFrames=9\nbakeFrameBudget=8\n"));
+            SelfTest.load("enabled=true\ndefaultsRev=8\nbakeScheduler=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\nrebakeBudget=1\nrebakeMaxFrames=9\nbakeFrameBudget=8\n");
             BakeHold.init();
             ChunkTrees.init();
             assert ChunkPatches.holdGuard.on;
@@ -1269,7 +1263,7 @@ final class ChunkTest {
             zombie.iso.fboRenderChunk.FBORenderChunkManager.instance = mgrWas;
             ChunkPatches.holdGuard.on = false;
             cam.restore();
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             BakeHold.init();
             ChunkTrees.init();
         }
@@ -1278,7 +1272,7 @@ final class ChunkTest {
     /** Split screen: a chunk's new texture is one arrival, though every player has a texture of its own. */
     static void treeArrivalsCountOncePerChunk() {
         try {
-            Settings.load(SelfTest.write("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\n"));
+            SelfTest.load("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\n");
             ChunkTrees.init();
             IsoChunk[] cs = new IsoChunk[3];
             for (int i = 0; i < cs.length; i++) {
@@ -1302,7 +1296,7 @@ final class ChunkTest {
             ChunkTrees.atGate(cs[2], 0, 1f, 0, 2_000_000_200L);
             assert ChunkTrees.isMarked(cs[2]);
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ChunkTrees.init();
         }
     }
@@ -1311,7 +1305,7 @@ final class ChunkTest {
     static void treeReleaseSeesAnyPlayersScreen() {
         boolean fboWas = true;   // 42.23 has no such flag: the render-chunk path is always on
         try {
-            Settings.load(SelfTest.write("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=1\n"));
+            SelfTest.load("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=1\n");
             ChunkTrees.init();
             IsoChunk p1 = holdChunk(50, 0, false), nobody = holdChunk(51, 0, false), warm = holdChunk(52, 0, false);
             for (IsoChunk c : new IsoChunk[] {p1, nobody, warm}) c.getRenderLevels(0).invalidateLevel(0, 1024);
@@ -1330,7 +1324,7 @@ final class ChunkTest {
             assert p1.getRenderLevels(0).isDirty(0, 4096L, 1f) : "seen by player 1 only: re-baked";
             assert !nobody.getRenderLevels(0).isDirty(0, 4096L, 1f) : "seen by nobody: only unmarked";
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ChunkTrees.init();
         }
     }
@@ -1404,7 +1398,7 @@ final class ChunkTest {
     }
 
     static void fboChunkContains() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ChunkPatches.initFboChunkMisc();
         check("fboChunkMisc defaults off", !ChunkPatches.fboGuard.on);
         // PZArrayList is in the early 42.x builds only; later 42.22 builds use a plain List, and the patch has nothing to match there
@@ -1424,7 +1418,7 @@ final class ChunkTest {
         check("guard off: core declines", ChunkPatches.containsFast(list, "x") == null);
         check("guard off: stock still answers", (Boolean) has.invoke(list, "x"));
 
-        Settings.load(SelfTest.write("enabled=true\nfboChunkMisc=true\n"));
+        SelfTest.load("enabled=true\nfboChunkMisc=true\n");
         ChunkPatches.initFboChunkMisc();
         check("template enables the guard", ChunkPatches.fboGuard.on);
         String a1 = new StringBuilder("a").toString();
@@ -1449,7 +1443,7 @@ final class ChunkTest {
     /** Task 54 indexedHotLoops: IsoCell.isInStencil, IsoMetaChunk.doesHaveForaging/doesHaveZone and
      * StateMachine.getMinimumSimulationLevel re-implemented as indexed loops, differential vs stock. */
     static void indexedHotLoops() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ChunkPatches.initHotLoops();
         check("indexedHotLoops defaults off", !ChunkPatches.hotLoopsGuard.on);
         IsoCell cell = (IsoCell) bare(IsoCell.class);
@@ -1457,7 +1451,7 @@ final class ChunkTest {
         check("guard off: stencil core declines", ChunkPatches.isInStencilFast(cell, 25f, 25f) == null);
         check("guard off: stock answers empty list", !cell.isInStencil(25f, 25f));
 
-        Settings.load(SelfTest.write("enabled=true\nindexedHotLoops=true\n"));
+        SelfTest.load("enabled=true\nindexedHotLoops=true\n");
         ChunkPatches.initHotLoops();
         check("template enables the chunk guard", ChunkPatches.hotLoopsGuard.on);
         ZombiePatches.init();
@@ -1534,7 +1528,7 @@ final class ChunkTest {
         check("simLevel active sub-state matches stock",
             ZombiePatches.simLevel(sm) == sm.getMinimumSimulationLevel());
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         ChunkPatches.initHotLoops();
         ZombiePatches.init();
         check("guards back off by default", !ChunkPatches.hotLoopsGuard.on && !ZombiePatches.hotLoopsGuard.on);

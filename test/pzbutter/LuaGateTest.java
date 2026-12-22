@@ -118,7 +118,7 @@ final class LuaGateTest {
 
     static void plan7KeysDefaults() {
         // the written template itself, master on: every Plan 7 key at its shipped value
-        Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
+        SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
         for (String k : new String[] {"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "quietLog", "errorBoxOff", "fboChunkMisc", "lightVisionOnce", "idleBakeBoost", "zombieFovAwareness", "characterTexturePaths", "characterMaskLookup", "modelPathCache", "animTransformPool", "indexedHotLoops", "modReadAhead", "modFloorPackCompress", "windowPump", "serverNioPool"}) assert !Settings.flag(k) : k;
         assert Settings.text("modProfile").equals("custom") && Settings.text("modCompat").equals("report");
         assert Settings.flag("uiRetainedMods");
@@ -346,7 +346,7 @@ final class LuaGateTest {
     }
 
     static void gateKeyOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         LuaGate.init();
         assert !LuaGate.guard.on;
         LuaGate.resetForTest();
@@ -354,7 +354,7 @@ final class LuaGateTest {
 
     /** With the key on, init resolves GameWindow.gameThread (a handle, no class initialisation) and builds the supplier. */
     static void gateInitResolvesSlot() {
-        Settings.load(SelfTest.write("enabled=true\nluaWorkerGate=true\n"));
+        SelfTest.load("enabled=true\nluaWorkerGate=true\n");
         LuaGate.init();
         assert LuaGate.guard.on && LuaGate.gameThreadSlot != null && LuaGate.luaThreads != null;
         LuaGate.resetForTest();
@@ -897,7 +897,7 @@ final class LuaGateTest {
     }
 
     static void fileKeyOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         LuaFiles.init();
         assert !LuaFiles.guard.on;
         LuaFiles.resetForTest();
@@ -963,10 +963,10 @@ final class LuaGateTest {
 
     // ---- quietLog: known-noise lines the game already worked around are dropped; everything else passes ----
     static void errorBoxHidden() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n" + "errorBoxOff=true\n"));
+        SelfTest.load("enabled=true\n" + "errorBoxOff=true\n");
         LogPatches.initErrorBox();
         assert LogPatches.boxGuard.on : "the template turns the box off";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         LogPatches.initErrorBox();
         assert !LogPatches.boxGuard.on : "the default keeps the box";
     }
@@ -976,7 +976,7 @@ final class LuaGateTest {
         assert !LogPatches.quietGuard.on;                                              // off by default
         assert !LogPatches.quietDrop(null) && !LogPatches.quietDrop(new Object());
         assert !LogPatches.quietDrop("Error: something real");
-        Settings.load(SelfTest.write("enabled=true\nquietLog=true\n"));
+        SelfTest.load("enabled=true\nquietLog=true\n");
         LogPatches.initQuiet();
         assert LogPatches.quietGuard.on;
         assert LogPatches.quietDrop("AngelCodeFont failed to load page 12");
@@ -987,7 +987,7 @@ final class LuaGateTest {
         assert LogPatches.quietDrop("Error: Dupe item ID for [item]");
         assert !LogPatches.quietDrop("Sanitizing nothing") && !LogPatches.quietDrop("Bone not found: arm");
         assert !LogPatches.quietDrop(null) && !LogPatches.quietDrop(new Object());
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         LogPatches.initQuiet();
         assert !LogPatches.quietGuard.on;                                              // off again after the stock template
     }
@@ -1034,13 +1034,13 @@ final class LuaGateTest {
     }
 
     static void dedupeKeyOffByDefault() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         LogDedupe.init();
         assert !LogDedupe.guard.on;
-        Settings.load(SelfTest.write("enabled=true\nlogDedupe=true\n"));
+        SelfTest.load("enabled=true\nlogDedupe=true\n");
         LogDedupe.init();
         assert LogDedupe.guard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         LogDedupe.init();
         LogDedupe.resetForTest();
     }
@@ -1297,45 +1297,45 @@ final class LuaGateTest {
     }
 
     static void profileSetsTheTwoKeys() {
-        Settings.load(SelfTest.write("enabled=true\nmodProfile=compatibility\nmodCompat=report\nuiRetainedMods=true\n"));
+        SelfTest.load("enabled=true\nmodProfile=compatibility\nmodCompat=report\nuiRetainedMods=true\n");
         assert Settings.mode("modCompat").equals("auto") && !Settings.flag("uiRetainedMods");
-        Settings.load(SelfTest.write("enabled=true\nmodProfile=performance\nmodCompat=off\nuiRetainedMods=false\n"));
+        SelfTest.load("enabled=true\nmodProfile=performance\nmodCompat=off\nuiRetainedMods=false\n");
         assert Settings.mode("modCompat").equals("report") && Settings.flag("uiRetainedMods");
-        Settings.load(SelfTest.write("enabled=true\nmodProfile=custom\nmodCompat=auto\nuiRetainedMods=false\n"));
+        SelfTest.load("enabled=true\nmodProfile=custom\nmodCompat=auto\nuiRetainedMods=false\n");
         assert Settings.mode("modCompat").equals("auto") && !Settings.flag("uiRetainedMods");
-        Settings.load(SelfTest.write("enabled=true\nmodProfile=Performance\n"));                // case and spaces do not matter, a missing line is the profile's
+        SelfTest.load("enabled=true\nmodProfile=Performance\n");                // case and spaces do not matter, a missing line is the profile's
         assert Settings.mode("modCompat").equals("report") && Settings.flag("uiRetainedMods");
-        Settings.load(SelfTest.write("enabled=true\nmodProfile=nonsense\nmodCompat=report\n"));   // an unknown profile is custom
+        SelfTest.load("enabled=true\nmodProfile=nonsense\nmodCompat=report\n");   // an unknown profile is custom
         assert Settings.mode("modCompat").equals("report");
-        Settings.load(SelfTest.write("enabled=true\nmodCompat=bogus\n"));
+        SelfTest.load("enabled=true\nmodCompat=bogus\n");
         assert Settings.mode("modCompat").equals("off");
-        Settings.load(SelfTest.write("enabled=true\n"));                                          // shipped defaults: report only
+        SelfTest.load("enabled=true\n");                                          // shipped defaults: report only
         assert Settings.mode("modCompat").equals("report");
-        Settings.load(SelfTest.write("enabled=false\nmodProfile=performance\n"));
+        SelfTest.load("enabled=false\nmodProfile=performance\n");
         assert Settings.mode("modCompat").equals("off");
     }
 
     static void forcedOffAnswersStock() {
-        Settings.load(SelfTest.write("enabled=true\nlimiterSleep=true\nsoundTickHz=60\npresentPacing=on\nzoomEase=0.1,0.2,0.3,0.4\n"));
+        SelfTest.load("enabled=true\nlimiterSleep=true\nsoundTickHz=60\npresentPacing=on\nzoomEase=0.1,0.2,0.3,0.4\n");
         assert Settings.flag("limiterSleep") && Settings.num("soundTickHz") == 60 && Settings.mode("presentPacing").equals("on");
         Settings.force(java.util.Set.of("limiterSleep", "soundTickHz", "presentPacing", "zoomEase"));
         assert !Settings.flag("limiterSleep") && Settings.num("soundTickHz") == 0 && Settings.mode("presentPacing").equals("off");
         assert Settings.text("zoomEase").equals("0.25,0.1,0.25,1.0");
         assert Settings.flag("luaBudget");                                         // keys not forced answer as before
-        Settings.load(SelfTest.write("enabled=true\nlimiterSleep=true\n"));
+        SelfTest.load("enabled=true\nlimiterSleep=true\n");
         assert Settings.forcedSnapshot().isEmpty() && Settings.flag("limiterSleep");
     }
 
     /** A switch whose stock value is true answers true when forced off (false would be the deviation), and still false without the master switch. */
     static void forcedOffStockTrueKeys() {
-        Settings.load(SelfTest.write("enabled=true\ndriveTreeCutaway=false\nglassTilesPerFrame=false\ntranslucentLightsPerFrame=false\n"));
+        SelfTest.load("enabled=true\ndriveTreeCutaway=false\nglassTilesPerFrame=false\ntranslucentLightsPerFrame=false\n");
         assert !Settings.flag("driveTreeCutaway") && !Settings.flag("glassTilesPerFrame");
         Settings.force(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"));
         assert Settings.flag("driveTreeCutaway") && Settings.flag("glassTilesPerFrame") && Settings.flag("translucentLightsPerFrame");
-        Settings.load(SelfTest.write("enabled=false\n"));
+        SelfTest.load("enabled=false\n");
         Settings.force(java.util.List.of("driveTreeCutaway"));
         assert !Settings.flag("driveTreeCutaway");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void otherJarsNeverThrows() {
@@ -1407,7 +1407,7 @@ final class LuaGateTest {
         }
         assert narrowed > 100 : "holders narrowed " + narrowed + " (the old hand table covered 317)";
         assert java.util.Arrays.equals(HolderKeys.narrow("No.Such", new String[] {"x"}), new String[] {"x"}) : "an unknown holder keeps its @Uses";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         Settings.force(java.util.List.of("bootDirCache"));
         assert !Settings.flag("bootDirCache") && Settings.flag("loadCache") : "a forced part goes stock, its unit stays on";
         Settings.unforce("bootDirCache");
@@ -1425,7 +1425,7 @@ final class LuaGateTest {
      * leaves its feature at the stock value (aimHoldMs 150, the rest 0 or off) even when the file says otherwise.
      */
     static void forcedKeysAnswerStock() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         String template = Settings.render(new java.util.Properties());
         java.util.Set<String> all = new java.util.TreeSet<>(), values = new java.util.TreeSet<>();
         for (String[] ks : ModCompat.KEYS.values()) all.addAll(java.util.Arrays.asList(ks));
@@ -1443,9 +1443,9 @@ final class LuaGateTest {
             if (key.type() == Keys.Type.MODE) assert Settings.mode(k).equals(key.stockValue()) : "forced " + k + " answers " + Settings.mode(k);
         }
         // the numbers and modes, through the features' own init, with values in the file that are not stock
-        Settings.load(SelfTest.write("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
+        SelfTest.load("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
             + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckMs=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
-            + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\ntextureCap=1024\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n"));
+            + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\ntextureCap=1024\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n");
         Settings.force(VALUE_KEYS);
         Settings.force(java.util.List.of("bakeNoSync")); Settings.force(java.util.List.of("bakeNoSyncCheck"));
         Settings.force(java.util.List.of("bakeBudgetGpu", "windSwayAutoTreeDetail"));
@@ -1477,7 +1477,7 @@ final class LuaGateTest {
             assert !SpikeContext.guard.on && SpikeContext.thresholdMs == 50 && SpikeContext.windowMs == 750;   // spikeContext: forced off
             // gpuMaxFrames (stock-off means a different number) has its own test below
         } finally {
-            Settings.load(SelfTest.write("enabled=true\n"));                         // back to the shipped values for the features that follow
+            SelfTest.load("enabled=true\n");                         // back to the shipped values for the features that follow
             DeliveryPatches.initAimHold(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init();
             LightChecks.init(); FramePacer.init(); DisplayPolicy.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); NoSync.init(); GpuTimer.init(); SceneDriver.init();
             SpikeContext.init();
@@ -1535,12 +1535,12 @@ final class LuaGateTest {
 
     /** The forced set reaches the settings: a forced key answers stock to the feature's own init. */
     static void autoFeedsSettings() {
-        Settings.legacyLines = false;   // Plan 39: the forced unit is what switches the parts off
-        try { autoFeedsSettings0(); } finally { Settings.legacyLines = true; }
+
+        autoFeedsSettings0();
     }
 
     private static void autoFeedsSettings0() {
-        Settings.load(SelfTest.write("enabled=true\nluaTiming=true\nluaSkipEmpty=true\nlimiterSleep=true\n"));
+        SelfTest.load("enabled=true\nluaTiming=true\nluaSkipEmpty=true\nlimiterSleep=true\n");
         assert Settings.flag("luaTiming") && Settings.flag("luaSkipEmpty");
         Settings.force(ModCompat.apply("auto", ModCompat.ours(),
             java.util.List.of(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar")), s -> { }));
@@ -1548,7 +1548,7 @@ final class LuaGateTest {
         assert Settings.flag("limiterSleep") && Settings.enabled;                   // unrelated keys and the master switch stay
         LuaTiming.init();
         assert !LuaTiming.guard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         LuaTiming.init();
     }
 
@@ -1558,28 +1558,28 @@ final class LuaGateTest {
         java.io.ByteArrayOutputStream cap = new java.io.ByteArrayOutputStream();
         try {
             System.setOut(new java.io.PrintStream(cap, true));
-            Settings.load(SelfTest.write("enabled=true\nmodCompat=off\n"));
+            SelfTest.load("enabled=true\nmodCompat=off\n");
             ModCompat.init();
             assert !cap.toString().contains("modCompat") && cap.toString().contains("lugliCoord:") && Settings.forcedSnapshot().isEmpty() : cap;
-            Settings.load(SelfTest.write("enabled=true\nmodCompat=auto\n"));
+            SelfTest.load("enabled=true\nmodCompat=auto\n");
             ModCompat.init();                                                       // headless: ZB's list is empty, nothing to scan, nothing forced
             assert Settings.forcedSnapshot().isEmpty();
             assert cap.toString().contains("modCompat=auto: 0 other Java mods scanned") : cap;
-        } finally { System.setOut(out); Settings.load(SelfTest.write("enabled=true\n")); }
+        } finally { System.setOut(out); SelfTest.load("enabled=true\n"); }
     }
 
     /** gpuMaxFrames is a number whose default is on: forced off must still switch it off. */
     static void gpuQueueForcedOff() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GpuQueue.init();
         assert GpuQueue.guard.on;
         Settings.force(java.util.List.of("gpuMaxFrames"));
         GpuQueue.init();
         assert !GpuQueue.guard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         GpuQueue.init();
         assert GpuQueue.guard.on;
-        Settings.load(SelfTest.write("enabled=false\n"));
+        SelfTest.load("enabled=false\n");
         GpuQueue.init();
     }
 
@@ -1591,7 +1591,7 @@ final class LuaGateTest {
         assert KahluaRuntime.isPooled(m) : "a pooled object must be seen by the guard";
         assert se.krka.kahlua.integration.expose.MethodArguments.get(2) == m : "the pool must hand the object back";
         assert !KahluaRuntime.isPooled(m) : "an object taken out must not look pooled";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initPoolPut();
         assert KahluaRuntime.poolGuard.on : "the key must default on";
     }
@@ -1634,13 +1634,13 @@ final class LuaGateTest {
             "a symlinked directory is junction-tainted and takes the game's code";
 
         zombie.Lua.LuaManager.loadList = null;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initWalk();
         assert !KahluaRuntime.walkGuard.on : "luaListWalk defaults off";
-        Settings.load(SelfTest.write("enabled=true\nluaListWalk=true\n"));
+        SelfTest.load("enabled=true\nluaListWalk=true\n");
         KahluaRuntime.initWalk();
         assert KahluaRuntime.walkGuard.on : "the key enables the walk";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initWalk();
         u.putObject(instBase, u.staticFieldOffset(instF), real);
     }
@@ -1661,7 +1661,7 @@ final class LuaGateTest {
 
     static void luaBreakpointSkip() throws Exception {
         // default: off
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initBp();
         assert !KahluaRuntime.bpGuard.on : "luaBreakpointSkip defaults off";
 
@@ -1671,7 +1671,7 @@ final class LuaGateTest {
         setMap(thread, "breakpointReadDataMap", new java.util.HashMap<>());
 
         // template on: every map empty -> skip; the answer matches stock (stock would answer false too)
-        Settings.load(SelfTest.write("enabled=true\nluaBreakpointSkip=true\n"));
+        SelfTest.load("enabled=true\nluaBreakpointSkip=true\n");
         KahluaRuntime.initBp();
         assert KahluaRuntime.bpGuard.on : "template turns the guard on";
         se.krka.kahlua.vm.KahluaThread t = (se.krka.kahlua.vm.KahluaThread) thread;
@@ -1692,7 +1692,7 @@ final class LuaGateTest {
         // has* predicate is per-method: empty data map + non-empty line map -> data skip still applies
         assert KahluaRuntime.bpDataEmpty(thread) && KahluaRuntime.mapsEmpty(thread, new String[] {"breakpointDataMap"}) : "data map still empty";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initBp();
         assert !KahluaRuntime.bpGuard.on : "defaults restored";
     }
@@ -1712,7 +1712,7 @@ final class LuaGateTest {
     static void kahluaTableAlloc() throws Exception {
         se.krka.kahlua.j2se.J2SEPlatform p = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initTa();
         assert !KahluaRuntime.taGuard.on : "kahluaTableAlloc defaults off";
 
@@ -1720,7 +1720,7 @@ final class LuaGateTest {
         Object stock = p.newTable();
         assert backingSize(stock) <= 16 : "stock is untouched while off: " + backingSize(stock);
 
-        Settings.load(SelfTest.write("enabled=true\nkahluaTableAlloc=true\n"));
+        SelfTest.load("enabled=true\nkahluaTableAlloc=true\n");
         KahluaRuntime.initTa();
         assert KahluaRuntime.taGuard.on : "template turns the guard on";
 
@@ -1744,7 +1744,7 @@ final class LuaGateTest {
         assert backingSize(pre) >= 32 : "backing is pre-sized: " + backingSize(pre);
         assert backingSize(ref) <= 16 : "the stock table keeps the default backing: " + backingSize(ref);
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initTa();
         assert !KahluaRuntime.taGuard.on : "defaults restored";
     }
@@ -1752,7 +1752,7 @@ final class LuaGateTest {
     // ---- luaRequireIndex: the require list answers contains from a name hash rebuilt when its size changes ----
 
     static void luaRequireIndex() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initLi();
         assert KahluaRuntime.liGuard.on : "luaRequireIndex defaults on";
 
@@ -1778,7 +1778,7 @@ final class LuaGateTest {
         assert !l.contains("x.lua") && l.contains("y.lua") : "a size change rebuilds the hash";
 
         // the live swap: with the key on, wrapping takes over the list
-        Settings.load(SelfTest.write("enabled=true\nluaRequireIndex=true\n"));
+        SelfTest.load("enabled=true\nluaRequireIndex=true\n");
         KahluaRuntime.initLi();
         assert KahluaRuntime.liGuard.on : "template turns the guard on";
         java.util.List<String> saved = zombie.Lua.LuaManager.loaded;
@@ -1791,7 +1791,7 @@ final class LuaGateTest {
             zombie.Lua.LuaManager.loaded = saved;
         }
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initLi();
         assert KahluaRuntime.liGuard.on : "defaults restored";
     }
@@ -1841,11 +1841,11 @@ final class LuaGateTest {
     }
 
     static void luaCallInvoker() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initInv();
         assert !KahluaRuntime.invGuard.on : "luaCallInvoker defaults off";
 
-        Settings.load(SelfTest.write("enabled=true\nluaCallInvoker=true\n"));
+        SelfTest.load("enabled=true\nluaCallInvoker=true\n");
         KahluaRuntime.initInv();
         assert KahluaRuntime.invGuard.on : "template turns the guard on";
 
@@ -1915,7 +1915,7 @@ final class LuaGateTest {
         }
 
         // guard off answers stock
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         KahluaRuntime.initInv();
         assert !KahluaRuntime.invGuard.on : "defaults restored";
         staticPing = null;

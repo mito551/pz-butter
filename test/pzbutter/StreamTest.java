@@ -567,7 +567,7 @@ final class StreamTest {
 
     static void pacingOffIsStock() {
         ChunkPacer.resetForTest();
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=6\nchunkHandoffDivisor=0\nchunkHandoffFrameBudgetUs=0\n"));
+        SelfTest.load("enabled=true\ndefaultsRev=6\nchunkHandoffDivisor=0\nchunkHandoffFrameBudgetUs=0\n");
         ChunkPacer.init();
         assert !ChunkPacer.guard.on;
         assert !ChunkPacer.onPoll(new Object());
@@ -919,11 +919,11 @@ final class StreamTest {
         assert StreamPatches.hotsaveMs(0) == 1_000L;
         assert StreamPatches.hotsaveMs(30) == 30_000L;
         assert StreamPatches.hotsaveMs(9999) == 600_000L;
-        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=6\nhotsaveIntervalSec=0\n"));
+        SelfTest.load("enabled=true\ndefaultsRev=6\nhotsaveIntervalSec=0\n");
         StreamPatches.hotsaveGuard.on = false;
         StreamPatches.init();
         assert !StreamPatches.hotsaveGuard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         StreamPatches.init();
         assert StreamPatches.hotsaveGuard.on;
         StreamPatches.hotsaveGuard.on = false;

@@ -31,7 +31,7 @@ final class FrameBudgetTest {
     static void run() {
         long saved = FrameClock.frameStartNs;
         try {
-            Settings.load(SelfTest.write("enabled=true\nslackWork=true\noverrides=+frameBudgetShared\n"));
+            SelfTest.load("enabled=true\nslackWork=true\noverrides=+frameBudgetShared\n");
             SlackWork.init();
             SlackWork.reset();
             SlackWork.run(0, 16_666_667L);                         // no producers: only the cap is recorded
@@ -43,14 +43,14 @@ final class FrameBudgetTest {
             lanes();
             SlackWork.uncapped();
             assert FrameBudget.take(FrameBudget.Lane.SPAWN, 5_000_000L) : "uncapped: no limit";
-            Settings.load(SelfTest.write("enabled=true\nslackWork=true\n"));
+            SelfTest.load("enabled=true\nslackWork=true\n");
             SlackWork.init();
             SlackWork.run(0, 16_666_667L);
             assert FrameBudget.take(FrameBudget.Lane.SPAWN, 5_000_000L) && !ChunkPacer.hold(1, 0, 10, 15_000_000L, 5_000_000L, 0, 0) : "key off: as before";
         } finally {
             FrameClock.frameStartNs = saved;
             SlackWork.reset();
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             SlackWork.init();
             FrameBudget.guard.arm();
         }

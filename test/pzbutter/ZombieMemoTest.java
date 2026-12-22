@@ -177,9 +177,9 @@ final class ZombieMemoTest {
         assert tr != null && count(tr, "pzbutter/ZombieMemo.paramGet") == 1 : "get(character, supplier) routed";
         assert ZombieRewrites.paramGet(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
         byte[] zom = FastTest.bytes("zombie/characters/IsoZombie.class");
-        Settings.load(SelfTest.write("enabled=true\necsLookupFast=false\n"));
+        SelfTest.load("enabled=true\necsLookupFast=false\n");
         assert ZombieRewrites.paramMemo(zom, ClassLoader.getSystemClassLoader()) == null : "needs ecsLookupFast";
-        Settings.load(SelfTest.write("enabled=true\necsLookupFast=true\n"));
+        SelfTest.load("enabled=true\necsLookupFast=true\n");
         byte[] z2 = ZombieRewrites.paramMemo(zom, ClassLoader.getSystemClassLoader());
         assert z2 == null || verified(z2) : "z2 fails the verifier";
         assert z2 != null;
@@ -187,7 +187,7 @@ final class ZombieMemoTest {
         assert m.fields().stream().filter(f -> f.fieldName().stringValue().startsWith("pzb$param")).count() == 2 : "two fields";
         assert m.methods().stream().anyMatch(x -> x.methodName().equalsString("getStateMachineParams") && x.methodType().equalsString("(Ljava/lang/Class;)Ljava/util/Map;"));
         assert ZombieRewrites.paramMemo(z2, ClassLoader.getSystemClassLoader()) == null : "already there";
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void ragdollLiveCounts() {
@@ -736,7 +736,7 @@ final class ZombieMemoTest {
             byte[] entity = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/characters/ecs/ECSEntity", Object.class, null,
                 FastTest.bytes("zombie/characters/ecs/ECSEntity.class"));
             assert entity != null && count(entity, "pzbutter/ZombieMemo.ecsVisit") == 1 : "loaded before premain: still rewritten";
-        } finally { Settings.load(SelfTest.write("enabled=true\n")); }
+        } finally { SelfTest.load("enabled=true\n"); }
     }
 
     static void sepBlockedPerFrame() {

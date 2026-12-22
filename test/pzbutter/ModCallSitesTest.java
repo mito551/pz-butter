@@ -34,7 +34,7 @@ final class ModCallSitesTest {
             ClassLoader l = ModCallSitesTest.class.getClassLoader();
             byte[] in = modClass();
             ModCallSites.modJar = p -> p.getFileName().toString().equals("some-mod.jar");
-            Settings.load(SelfTest.write("enabled=true\noverrides=+ecsLookupFast\n"));
+            SelfTest.load("enabled=true\noverrides=+ecsLookupFast\n");
             ModCallSites.guard.arm();
             byte[] out = ModCallSites.transform(l, "t/ModUser", pd, in);
             assert out != null && hasIndy(out) && !hasIndy(in) : "the mod's lookup becomes the cached call";
@@ -42,13 +42,13 @@ final class ModCallSitesTest {
             ModCallSites.modJar = p -> false;
             assert ModCallSites.transform(l, "t/ModUser", pd, in) == null : "not a mod jar: untouched";
             ModCallSites.modJar = p -> true;
-            Settings.load(SelfTest.write("enabled=true\noverrides=-ecsLookupFast\n"));
+            SelfTest.load("enabled=true\noverrides=-ecsLookupFast\n");
             ModCallSites.guard.arm();
             assert ModCallSites.transform(l, "t/ModUser", pd, in) == null : "ecsLookupFast off: the pass does not run";
             assert ModCallSites.transform(l, "t/ModUser", null, in) == null;
         } finally {
             ModCallSites.modJar = seam;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            SelfTest.load("enabled=true\n");
             ModCallSites.guard.arm();
         }
         atmoLightOpens();

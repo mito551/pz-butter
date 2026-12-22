@@ -161,7 +161,7 @@ public final class ArchTest {
         check(!Settings.forced("frameLog"), "not forced");
         Settings.load(f);
         check(!Settings.forced("inputLatch"), "load clears");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void keySetsOnlyNameTemplateKeys() {
@@ -210,10 +210,10 @@ public final class ArchTest {
 
     static void upgradeGolden() throws Exception {
         java.io.File f = SelfTest.write(golden("upgrade-in.properties"));
-        Settings.legacyLines = false;   // the golden is what a player's file becomes
-        try { Settings.load(f); } finally { Settings.legacyLines = true; }
+
+        Settings.load(f);
         check(java.nio.file.Files.readString(f.toPath()).equals(golden("upgrade-out.properties")), "upgradeGolden");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void keysDerivedSets() {
@@ -225,7 +225,7 @@ public final class ArchTest {
     }
 
     static void everyReadKeyIsDeclared() {
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
         boolean threw = false;
         try { Settings.flag("noSuchKey"); } catch (AssertionError e) { threw = true; }
         check(threw, "undeclared key must assert under -ea");
@@ -433,12 +433,12 @@ public final class ArchTest {
     }
 
     static void armReadsItsKey() {
-        Settings.load(SelfTest.write("enabled=true\ncursorLatch=true\n"));
+        SelfTest.load("enabled=true\ncursorLatch=true\n");
         Guard g = new Guard("cursorLatch");
         check(g.arm() && g.on, "arm reads the key");
         Settings.force(java.util.List.of("cursorLatch"));
         check(!g.arm() && !g.on, "arm after force");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void armRejectsNonKey() {
@@ -460,7 +460,7 @@ public final class ArchTest {
     }
 
     static void stateRules() {
-        Settings.load(SelfTest.write("enabled=true\ninputLatch=true\nkeyboardFresh=false\n"));
+        SelfTest.load("enabled=true\ninputLatch=true\nkeyboardFresh=false\n");
         ModCompat.Target on = new ModCompat.Target("a.B", "m", true, "H.On", "skip", "inputLatch");
         ModCompat.Target off = new ModCompat.Target("a.B", "n", false, "H.Off", "enter", "reflexSleep");
         ModCompat.Target yielded = new ModCompat.Target("a.B", "o", false, "H.Yielded", "enter", "frameStartGate");
@@ -472,14 +472,14 @@ public final class ArchTest {
         check(ModCompat.patchState(off, none).equals("off"), "off");
         check(ModCompat.patchState(yielded, none).equals("yielded"), "yielded");
         check(ModCompat.patchState(foreign, java.util.List.of(theirs)).equals("foreign"), "foreign");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     static void tableLineFormat() {
-        Settings.load(SelfTest.write("enabled=true\ninputLatch=true\n"));
+        SelfTest.load("enabled=true\ninputLatch=true\n");
         ModCompat.Target t = new ModCompat.Target("zombie.Foo", "bar", true, "H.X", "skip", "inputLatch");
         check(ModCompat.patchTable(java.util.List.of(t), java.util.List.of()).equals(java.util.List.of("patch: zombie.Foo.bar | skip | inputLatch | on")), "line");
-        Settings.load(SelfTest.write("enabled=true\n"));
+        SelfTest.load("enabled=true\n");
     }
 
     /** C-247: ZbAccess is the single adapter reflecting on ZombieBuddy internal classes/fields. */
