@@ -30,12 +30,13 @@ public final class ServerTickFastTest {
         try (var s = ClassLoader.getSystemResourceAsStream(ServerTickFast.MAP + ".class")) { in = s.readAllBytes(); }
         byte[] a = ServerTickFast.rewriteContains(in, ClassLoader.getSystemClassLoader());
         assert a != null && ClassFile.of().verify(a).isEmpty() : ClassFile.of().verify(a);
-        assert ServerTickFast.rewriteContains(a, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+        RewritesSwapTest.assertMismatch(() -> ServerTickFast.rewriteContains(a, ClassLoader.getSystemClassLoader()), "found 0");   // already rewritten
         byte[] b = ServerTickFast.rewriteSave(in, ClassLoader.getSystemClassLoader());
         assert b != null && ClassFile.of().verify(b).isEmpty() : ClassFile.of().verify(b);
         assert ServerTickFast.rewriteSave(b, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         byte[] both = ServerTickFast.rewriteSave(a, ClassLoader.getSystemClassLoader());
-        assert both != null && ServerTickFast.rewriteContains(both, ClassLoader.getSystemClassLoader()) == null : "the two rewrites stack";
+        assert both != null : "the two rewrites stack";
+        RewritesSwapTest.assertMismatch(() -> ServerTickFast.rewriteContains(both, ClassLoader.getSystemClassLoader()), "found 0");
         int mine = 0;
         for (var mm : ClassFile.of().parse(both).methods()) if (mm.code().isPresent())
             for (var e : mm.code().get().elementList()) if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/ServerTickFast")) mine++;
