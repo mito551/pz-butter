@@ -12,6 +12,11 @@ public final class VpFloorBc {
 
   public static final AddonGate gate = Addons.vpGap("floorBc");
 
+  static {
+    // vpFloorBc (V6): the setting switches the held add-on on; PZViewpointOptimizer still keeps it off
+    if (!gate.on && Addons.vpGapOn(Settings.flag("vpFloorBc"), Addons.vpOptimizerPresent())) gate.on = true;
+  }
+
   /** BC3 needs the slice sides at least 64 and a multiple of 4; surface arrays only in BC7. */
   public static boolean eligible(int w, int h, boolean surfaceArray, int format) {
     if (w < 64 || h < 64) return false;
@@ -248,7 +253,8 @@ public final class VpFloorBc {
         clearMH.invoke(s);
         return true;
       }
-      int layer = index % 32;
+      int perArray = (int) perArrayVH.get(s);
+      int layer = index % (perArray > 0 ? perArray : 32);
       int prevProgram = GlShadow.readProgram();
       int prevArray = (int) glGetInteger.invoke(GL_TEXTURE_BINDING_2D_ARRAY);
       try {
