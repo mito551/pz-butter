@@ -440,7 +440,10 @@ if not st:
     sys.exit(1)
 # a period that already equals the wanted one is fine: write the file either way
 block = ev.group(0)[:st.start(2)] + ms + " ms" + ev.group(0)[st.end(2):]
-open(p, "w").write(s[:ev.start()] + block + s[ev.end():])
+s = s[:ev.start()] + block + s[ev.end():]
+# Viewpoint times every UI element while its UiTime event is enabled (0.8 ms a frame, 3.3 ms with LuaJIT, CMP 2026-12-22): keep it off
+s = s.replace("</configuration>", '  <event name="Viewpoint.UiTime"><setting name="enabled">false</setting></event>\n</configuration>')
+open(p, "w").write(s)
 PY
     if [[ $? -ne 0 ]]; then die "jfc period patch failed"; fi
 else
