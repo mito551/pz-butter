@@ -1,6 +1,7 @@
 """Flag ZombieBuddy/ByteBuddy advice that touches non-public members of its own jar (inlined into the target: IllegalAccessError)."""
 import sys,zipfile,subprocess,re
-JP='/usr/lib/jvm/java-25-openjdk/bin/javap'
+import os
+JP=os.path.join(os.environ.get('JDK','/usr/lib/jvm/java-25-openjdk'),'bin','javap')
 def scan(jar):
     names=[n[:-6] for n in zipfile.ZipFile(jar).namelist() if n.endswith('.class') and not n.startswith('META-INF')]
     if not names: return []
