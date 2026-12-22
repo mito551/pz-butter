@@ -25,9 +25,12 @@ public final class BootDirPatches {
      * entry ({@code allResolve == true}) starts one only when every id resolves (it may come before the mod folders are known).
      * Never on a server (client-only row) and never when PZ Butter is not in the list (its Main would exit early and never end the table).
      */
+    /** F-026: on native Linux the walk costs about 5 s of boot (the kernel already caches the game's own listing), so none starts. */
+    static boolean nativeFs = File.separatorChar == '/';   // Wine and Windows: '\\'. Tests clear it.
+
     @Guarded("BootDirs.guard")
     public static void startWalk(List<String> ids, boolean allResolve) {
-        if (!BootDirs.guard.on || ids == null || Side.server() || !ids.contains("PZButter")) return;
+        if (!BootDirs.guard.on || ids == null || Side.server() || !ids.contains("PZButter") || nativeFs) return;
         if (BootDirs.active()) return;   // the game calls loadMods several times in one boot; a phase ends at the main menu (onMainMenu)
         lastIds = List.copyOf(ids);
         List<File> roots = new ArrayList<>();
