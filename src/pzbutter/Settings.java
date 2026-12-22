@@ -408,7 +408,10 @@ public final class Settings {
             }
         }
         String v = resolved.get(key);
-        return v != null ? v : p.getProperty(key);   // ids outside the registry (mod:...) read the file as before
+        if (v == null) v = p.getProperty(key);
+        String fill = Presets.bundle(resolved.get("preset")).get(key);
+        if (fill != null && (v == null || v.trim().equals(Keys.BY_NAME.get(key).dflt()))) return fill;
+        return v;   // ids outside the registry (mod:...) read the file as before
     }
 
     /** A number key, clamped to its Keys range; its Keys default when missing or unreadable. Unknown key: IllegalArgumentException. */
