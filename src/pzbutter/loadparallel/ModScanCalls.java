@@ -20,9 +20,12 @@ public final class ModScanCalls {
 
     static final String CLS = "zombie/ZomboidFileSystem";
 
+    private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("modScanCalls");   // folders answered for the game
+
     /** Public: the game class calls it. */
     public static void searchFolders(Object self, File dir) {
-        if (!answer(self, dir)) ((zombie.ZomboidFileSystem) self).searchFolders(dir);
+        if (answer(self, dir)) WORK.increment();
+        else ((zombie.ZomboidFileSystem) self).searchFolders(dir);
     }
 
     static boolean answer(Object self, File dir) {
