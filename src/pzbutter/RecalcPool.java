@@ -89,7 +89,7 @@ public final class RecalcPool {
     private static volatile boolean broken;
 
     /** Test seams: the game's network classes do not initialise headless. */
-    static java.util.function.BooleanSupplier mp = () -> BootFast.mp.getAsBoolean();
+    static java.util.function.BooleanSupplier mp = () -> IntroSkip.mp.getAsBoolean();
     static java.util.function.BooleanSupplier loading = () -> zombie.gameStates.GameLoadingState.loader != null;
     static int cores = Runtime.getRuntime().availableProcessors();
     static java.util.function.Supplier<Object> newGetter = RecalcPool::reflectGetter;

@@ -44,7 +44,10 @@ row("JvmJson", JvmJson::init),
         row("CenterFirst", CenterFirst::init),
         row("JoinSteps", JoinSteps::init),
         row("ChunkDump", ChunkDump::init),   // @dev
-        row("BootFast", BootFast::init),
+        row("TextureCap", TextureCap::init),
+        row("IntroSkip", IntroSkip::init),
+        row("LoadScreen", LoadScreen::init),
+        row("AtlasPrewarm", AtlasPrewarm::init),
         row("TileDefs", TileDefs::init),
         row("LuaTiming", LuaTiming::init, "FrameClock"),
         row("HitchSampler", HitchSampler::init),   // @dev

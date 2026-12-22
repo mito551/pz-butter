@@ -1,5 +1,11 @@
 package pzbutter;
 
+import java.nio.ByteBuffer;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassTransform;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.MethodModel;
 import java.util.ArrayList;
@@ -41,7 +47,7 @@ final class Rewrites {
         }
 
         boolean enabled() {
-            if (cls.equals(BootRewrites.GS)) return Settings.enabled && Settings.bool(Settings.raw(key), false);   // the rule's own key, raw, read as Settings.flag reads a value (luaPrecompile for the Lua rewrite); GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
+            if (cls.equals(LuaPrecompile.GS)) return Settings.enabled && Settings.bool(Settings.raw(key), false);   // the rule's own key, raw, read as Settings.flag reads a value (luaPrecompile for the Lua rewrite); GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
             if (LuajitCoord.skips(cls)) return false;   // H3: pz-luajit swapped this class
             if ("fileInflight".equals(key))
                 return Settings.enabled && (Settings.flag("bootPump")
@@ -265,41 +271,41 @@ final class Rewrites {
         ALL.add(new R("visPolyAsync", "zombie/vispoly/VisibilityPolygon2$Drawer", false, BakeRewrites::visWalk));
         ALL.add(new R("stencilMaskProgram", LightRewrites.CELL, false, BakeRewrites::stencilProgram));
         ALL.add(new R("weatherNoGlGet", "zombie/iso/weather/fx/WeatherParticleDrawer", false, BakeRewrites::weatherProgram));
-        ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
-        ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
-        ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));
-        ALL.add(new R("tileDefPreload", BootRewrites.ISOWORLD, false, BootRewrites::tileWorld));
-        ALL.add(new R("tileDefPreload", BootRewrites.SPRITEMGR, false, BootRewrites::tileSprites));
-        ALL.add(new R("tileDefPreload", BootRewrites.MAINSCREEN, false, BootRewrites::tileMenu));
-        ALL.add(new R("tileDefPreload", BootRewrites.GW, false, BootRewrites::tileStart));
-        ALL.add(new R("noIntroWait", BootRewrites.GLS, false, BootRewrites::introWait));
-        ALL.add(new R("noClickToStart", BootRewrites.GLS, false, BootRewrites::noClick));
-        ALL.add(new R("bootPump", BootRewrites.GW, false, BootRewrites::bootPump));
-        ALL.add(new R("bootPump", "zombie/fileSystem/FileSystemImpl", false, BootRewrites::pumpSubmit));
-        ALL.add(new R("preloadAnimSets", BootRewrites.GW, false, BootRewrites::animSetStart));
-        ALL.add(new R("preloadAnimSets", BootRewrites.GLS, false, BootRewrites::animSetJoin));
-        ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, true, BootRewrites::animSetLock));
-        ALL.add(new R("parallelDepthMaps", BootRewrites.LOADTASK, false, BootRewrites::depthTask));
-        ALL.add(new R("chunkSaveBulkWrite", BootRewrites.CHUNKSAVE, false, BootRewrites::chunkSave));
-        ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites.both(BootRewrites::earlyPacks, BootRewrites::packsOnce)));
-        ALL.add(new R("earlyModels", BootRewrites.GW, false, BootRewrites::earlyModels));   // applied after the tile packs' pass, so its call comes first
-        ALL.add(new R("earlyTilePacks", BootRewrites.TDM, false, BootRewrites::finishDefer));
-        ALL.add(new R("earlyTilePacks", BootRewrites.ISOWORLD, false, BootRewrites::spriteWindow));
-        ALL.add(new R("bodyAtlasPrewarm", BootRewrites.ISOWORLD, false, BootRewrites::prewarm));
-        ALL.add(new R("fmodAsync", BootRewrites.GW, false, BootRewrites.both(BootRewrites::fmodStart, BootRewrites::fmodJoin)));
-        ALL.add(new R("shaderWarmup", BootRewrites.GLS, false, BootRewrites::shaderWarmup));
+        ALL.add(new R("depthMapFast", DepthDecode.TDT, false, DepthDecode::depthLoad));
+        ALL.add(new R("pngPaethFast", PngDecode.PNG, false, Rewrites.both(PngDecode::paeth, PngDecode::palette)));
+        ALL.add(new R("packIndex", PackIndex.TPD, false, PackIndex::packIndex));
+        ALL.add(new R("tileDefPreload", Rewrites.ISOWORLD, false, TileDefs::tileWorld));
+        ALL.add(new R("tileDefPreload", TileDefs.SPRITEMGR, false, TileDefs::tileSprites));
+        ALL.add(new R("tileDefPreload", Rewrites.MAINSCREEN, false, TileDefs::tileMenu));
+        ALL.add(new R("tileDefPreload", Rewrites.GW, false, TileDefs::tileStart));
+        ALL.add(new R("noIntroWait", IntroSkip.GLS, false, IntroSkip::introWait));
+        ALL.add(new R("noClickToStart", IntroSkip.GLS, false, IntroSkip::noClick));
+        ALL.add(new R("bootPump", Rewrites.GW, false, BootPump::bootPump));
+        ALL.add(new R("bootPump", "zombie/fileSystem/FileSystemImpl", false, BootPump::pumpSubmit));
+        ALL.add(new R("preloadAnimSets", Rewrites.GW, false, AnimSetPreload::animSetStart));
+        ALL.add(new R("preloadAnimSets", IntroSkip.GLS, false, AnimSetPreload::animSetJoin));
+        ALL.add(new R("preloadAnimSets", AnimSetPreload.ANIMSET, true, AnimSetPreload::animSetLock));
+        ALL.add(new R("parallelDepthMaps", TilePacks.LOADTASK, false, TilePacks::depthTask));
+        ALL.add(new R("chunkSaveBulkWrite", ChunkSave.CHUNKSAVE, false, ChunkSave::chunkSave));
+        ALL.add(new R("earlyTilePacks", Rewrites.GW, false, Rewrites.both(TilePacks::earlyPacks, TilePacks::packsOnce)));
+        ALL.add(new R("earlyModels", Rewrites.GW, false, AnimSetPreload::earlyModels));   // applied after the tile packs' pass, so its call comes first
+        ALL.add(new R("earlyTilePacks", TilePacks.TDM, false, TilePacks::finishDefer));
+        ALL.add(new R("earlyTilePacks", Rewrites.ISOWORLD, false, TilePacks::spriteWindow));
+        ALL.add(new R("bodyAtlasPrewarm", Rewrites.ISOWORLD, false, AtlasPrewarm::prewarm));
+        ALL.add(new R("fmodAsync", Rewrites.GW, false, Rewrites.both(FmodAsync::fmodStart, FmodAsync::fmodJoin)));
+        ALL.add(new R("shaderWarmup", IntroSkip.GLS, false, ShaderWarmup::shaderWarmup));
         ALL.add(new R("vboQuadFast", VboQuad.CLASS, false, VboQuad::rewrite));
-        ALL.add(new R("noLoadFade", BootRewrites.MENU, false, BootRewrites::noMenuFade));
-        ALL.add(new R("noLoadingScreen", BootRewrites.GLS, false, BootRewrites::blackFrame));
-        ALL.add(new R("noLoadingScreen", BootRewrites.INGAME, false, BootRewrites::noFade));
-        ALL.add(new R("noLoadingScreen", BootRewrites.GW, false, BootRewrites::noLoadTick));
-        ALL.add(new R("noLoadingScreen", "zombie/iso/LightingJNI", false, BootRewrites::litCount));
-        ALL.add(new R("itemParamSwitch", BootRewrites.ITEM, false, BootRewrites::itemParam));
-        ALL.add(new R("mipmapArrays", BootRewrites.IMAGEDATA, false, BootRewrites::mipmaps));
-        ALL.add(new R("luaPrecompile", BootRewrites.LUACOMP, false, BootRewrites::precompileLoad));
-        ALL.add(new R("luaPrecompile", BootRewrites.GW, false, BootRewrites::precompileStart));
-        ALL.add(new R("luaPrecompile", BootRewrites.GS, false, BootRewrites::precompileStartServer));
-        ALL.add(new R("animClipCache", BootRewrites.LOADANIM, false, BootRewrites::clipCache));
+        ALL.add(new R("noLoadFade", LoadScreen.MENU, false, LoadScreen::noMenuFade));
+        ALL.add(new R("noLoadingScreen", IntroSkip.GLS, false, LoadScreen::blackFrame));
+        ALL.add(new R("noLoadingScreen", LoadScreen.INGAME, false, LoadScreen::noFade));
+        ALL.add(new R("noLoadingScreen", Rewrites.GW, false, LoadScreen::noLoadTick));
+        ALL.add(new R("noLoadingScreen", "zombie/iso/LightingJNI", false, LoadScreen::litCount));
+        ALL.add(new R("itemParamSwitch", ItemParams.ITEM, false, ItemParams::itemParam));
+        ALL.add(new R("mipmapArrays", MipArrays.IMAGEDATA, false, MipArrays::mipmaps));
+        ALL.add(new R("luaPrecompile", LuaPrecompile.LUACOMP, false, LuaPrecompile::precompileLoad));
+        ALL.add(new R("luaPrecompile", Rewrites.GW, false, LuaPrecompile::precompileStart));
+        ALL.add(new R("luaPrecompile", LuaPrecompile.GS, false, LuaPrecompile::precompileStartServer));
+        ALL.add(new R("animClipCache", ClipCache.LOADANIM, false, ClipCache::clipCache));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
         ALL.add(new R("vehicleSmooth", "zombie/core/physics/WorldSimulation", false, PhysicsStep::rewrite));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
@@ -413,5 +419,13 @@ final class Rewrites {
     /** The class with {@code ct} applied to every method body {@code which} accepts (null: all). */
     static byte[] apply(ClassModel m, ClassLoader loader, java.util.function.Predicate<MethodModel> which, java.lang.classfile.CodeTransform ct) {
         return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(which == null ? x -> true : which, ct));
+    }
+
+    static final String GW = "zombie/GameWindow";
+    static final String ISOWORLD = "zombie/iso/IsoWorld", MAINSCREEN = "zombie/gameStates/MainScreenState";   // several classes rewrite these
+
+    /** Two passes over one class as one rewrite: both apply or neither does (a half-applied key would leave the game inconsistent). */
+    static java.util.function.BiFunction<byte[], ClassLoader, byte[]> both(java.util.function.BiFunction<byte[], ClassLoader, byte[]> a, java.util.function.BiFunction<byte[], ClassLoader, byte[]> b) {
+        return (cf, l) -> { byte[] x = a.apply(cf, l); return x == null ? null : b.apply(x, l); };
     }
 }

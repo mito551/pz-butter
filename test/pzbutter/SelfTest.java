@@ -19,7 +19,7 @@ public final class SelfTest {
      * The slowest test classes (53 of the 80 seconds of the whole run). build.sh runs everything else with --skip-heavy and each of these in its
      * own JVM at the same time (SelfTest <Class>); without arguments this runs them all in one JVM, as before. --heavy prints the names.
      */
-    static final String[] HEAVY = {"LuaJitTest", "WovenJarTest", "LuaVmTest", "PipeTest", "RewriteChainTest"};
+    static final String[] HEAVY = {"LuaJitTest", "WovenJarTest", "LuaVmTest", "PipeTest", "RewriteChainTest", "RewriteLinkTest"};
 
     public static void main(String[] args) throws Exception {
         boolean ea = false;
