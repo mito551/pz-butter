@@ -192,6 +192,7 @@ animFolderScope	perf	animFolderScope=true		boot / load / asset pipeline	S2	bare	
 workshopAutoInstall	ux	workshopAutoInstall=true		user-facing change	GAP:presses a Steam multiplayer-join confirm screen; the rig does not go through it	bare	Sandbox/pzb-test-bare	none		bootscreens
 rightDoubleTap	ux	rightDoubleTap=true		user-facing change	S9	bare	Sandbox/pzb-test-bare	none	default on; smoke + subjective gap	present
 invTooltipCache	perf	invTooltipCache=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	tooltip hover: the S9 driver may not hover; check uiTiming	ui
+radioInitCallbacks	modpatch	radioInitCallbacks=true		vehicle part init	S9	bare	Sandbox/pzb-test-bare	none	load a world with a radio car: no init errors	fixes
 contextMenuWidthCache	perf	contextMenuWidthCache=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	right-click a full inventory and the world	ui
 luaListWalk	perf	luaListWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		luaengine
 modScanWalk	perf	modScanWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		loadparallel
