@@ -1,19 +1,31 @@
 package pzbutter;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
-/** A class that asks where its own jar is stays out of the woven jar (C-349). */
+/** A class that asks where its jar is, or is asked about by a mod jar, stays out of the woven jar (C-349). */
 final class SelfLocateTest {
     static void run() throws Exception {
+        Path jar = Files.createTempFile("asker", ".jar");
+        try (var out = new JarOutputStream(Files.newOutputStream(jar))) {
+            out.putNextEntry(new JarEntry("Asker.class"));
+            out.write(bytes(SelfLocateTest.class));
+            out.closeEntry();
+        }
         Map<String, byte[]> got = new HashMap<>();
         got.put("self", bytes(SelfLocateTest.class));
-        got.put("plain", bytes(HashMap.class));
-        WovenJar.dropSelfLocating(got);
-        assert got.keySet().equals(java.util.Set.of("plain")) : got.keySet();
+        got.put("java/util/HashMap", bytes(HashMap.class));
+        got.put("java/util/ArrayList", bytes(java.util.ArrayList.class));
+        WovenJar.dropSelfLocating(got, Set.of(jar));
+        assert got.keySet().equals(Set.of("java/util/ArrayList")) : got.keySet();
     }
 
-    static Object where() { return SelfLocateTest.class.getProtectionDomain().getCodeSource(); }
+    static Object asks() { return HashMap.class.getProtectionDomain().getCodeSource(); }
 
     private static byte[] bytes(Class<?> c) throws Exception {
         try (var in = ClassLoader.getSystemResourceAsStream(c.getName().replace('.', '/') + ".class")) {

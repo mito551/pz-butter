@@ -1,5 +1,10 @@
 package pzbutter;
 
+import java.lang.classfile.Instruction;
+import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.constant.ClassDesc;
+import java.util.Collection;
+import java.util.Collections;
 import java.io.IOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.instruction.InvokeInstruction;
@@ -556,16 +561,51 @@ public final class WovenJar {
     }
 
     /**
-     * C-349: a class served from the jar reports the jar as its code source, so one that finds its files from there (Viewpoint
-     * Advanced Flashlight's Lua) looks in the wrong folder. Such a class is not saved; it loads from its own jar and is woven then.
+     * C-349: a class served from the jar reports the jar as its code source, so a mod that finds files from there (Viewpoint Advanced
+     * Flashlight's Lua) looks in the wrong folder. A class that asks, and a class a mod jar asks about, is not saved; it loads from its
+     * own jar and is woven then. Left out on the save side because classes from the AOT cache bypass the class loader.
      */
-    // ponytail: only a class that itself asks; one asking about a sibling's location needs the class loader patched
-    static void dropSelfLocating(Map<String, byte[]> got) {
+    // ponytail: sees getClass() and X.class; a class named by string (Class.forName) is missed
+    static void dropSelfLocating(Map<String, byte[]> got, Collection<Path> modJars) {
+        var asked = new java.util.HashSet<String>();
+        for (Path jar : modJars) askedAbout(jar, asked);
         got.entrySet().removeIf(e -> {
-            boolean asks = new String(e.getValue(), StandardCharsets.ISO_8859_1).contains("getCodeSource");
-            if (asks) Log.say("wovenJar: " + e.getKey() + " asks for its own jar, not saved");
-            return asks;
+            boolean drop = asked.contains(e.getKey()) || new String(e.getValue(), StandardCharsets.ISO_8859_1).contains("getCodeSource");
+            if (drop) Log.say("wovenJar: " + e.getKey() + " is asked for its jar, not saved");
+            return drop;
         });
+    }
+
+    /** The classes this jar's code takes the protection domain of, as a class literal. */
+    private static void askedAbout(Path jar, Set<String> out) {
+        try (var j = new JarFile(jar.toFile(), false)) {
+            for (var entry : Collections.list(j.entries())) {
+                if (!entry.getName().endsWith(".class")) continue;
+                byte[] bytes;
+                try (var in = j.getInputStream(entry)) { bytes = in.readAllBytes(); }
+                if (!new String(bytes, StandardCharsets.ISO_8859_1).contains("getProtectionDomain")) continue;
+                for (var method : ClassFile.of().parse(bytes).methods()) {
+                    ClassDesc literal = null;
+                    for (var element : method.code().map(c -> c.elementList()).orElse(List.of())) {
+                        if (!(element instanceof Instruction in)) continue;
+                        if (in instanceof InvokeInstruction call && literal != null && call.name().equalsString("getProtectionDomain"))
+                            out.add(literal.descriptorString().substring(1, literal.descriptorString().length() - 1));
+                        literal = in instanceof ConstantInstruction c && c.constantValue() instanceof ClassDesc d && d.isClassOrInterface() ? d : null;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.say("wovenJar: " + jar.getFileName() + " not read for code source lookups: " + t);
+        }
+    }
+
+    /** The mod jars this launch knows: ZombieBuddy's, and the ones the launcher put on the class path. */
+    private static Set<Path> modJars() {
+        var jars = new java.util.HashSet<Path>();
+        synchronized (patchJars) { jars.addAll(patchJars); }
+        jars.addAll(globalJars());
+        jars.removeIf(p -> !p.toString().replace('\\', '/').contains("/mods/") || !Files.isRegularFile(p));
+        return jars;
     }
 
     private static void dump(Instrumentation inst) throws Exception {
@@ -575,7 +615,7 @@ public final class WovenJar {
         synchronized (collected) { all = new ArrayList<>(collected); }
         Plan plan = plan(all, changed, early);
         Map<String, byte[]> got = capture(inst, plan.classes());
-        dropSelfLocating(got);
+        dropSelfLocating(got, modJars());
         if (Settings.flag("luaJit")) {
             try { got.putAll(jitRuntime(Path.of(WovenJar.class.getProtectionDomain().getCodeSource().getLocation().toURI()))); }
             catch (Throwable t) { Log.say("wovenJar: the luaJit classes are not saved: " + t); }
@@ -670,7 +710,7 @@ public final class WovenJar {
         List<Class<?>> all;
         synchronized (collected) { all = new ArrayList<>(collected); }
         Map<String, byte[]> got = capture(inst, recapture);
-        dropSelfLocating(got);
+        dropSelfLocating(got, modJars());
         var targets = new java.util.LinkedHashMap<String, String>();
         var jars = new java.util.HashSet<Path>();
         for (Class<?> c : all) {
