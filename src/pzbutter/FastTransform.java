@@ -308,11 +308,13 @@ public final class FastTransform implements ClassFileTransformer {
      * (a field, a synchronized flag) is lost: ZombieBuddy's retransform of IsoGridSquare at Main loads PropertyContainer, and its transform
      * during our own retransforms loads IsoGameCharacter (C-157). So define those targets here, outside any transformer, before the first
      * retransform, and only after the worker transformer has defined its classes (defining them earlier would skip its marker field).
+     * Body-only targets too: one first defined there is never offered and nothing retransforms it later (AttachmentsHandler, RoomDef,
+     * ZombieVoronoi and Coroutine stayed stock for whole sessions, R378).
      */
     static void predefine(Set<String> loaded) {
         for (Rewrites.R r : Rewrites.ALL) {
             String dotted = r.cls().replace('/', '.');
-            if (!r.enabled() || !r.addsFields() || loaded.contains(dotted)) continue;
+            if (!r.enabled() || loaded.contains(dotted)) continue;
             try { Class.forName(dotted, false, ClassLoader.getSystemClassLoader()); }
             catch (Throwable t) { Log.say("fastTransform " + r.key() + " " + r.cls() + " predefine: " + t); }
         }
