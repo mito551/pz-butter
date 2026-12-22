@@ -45,9 +45,9 @@ public final class Settings {
 
     /**
      * Unified gating across flag/num/text/mode: master switch (unless allowWhenDisabled), DEV_OFF,
-     * knownUnsafe, JVM side, revisionGated, and modCompat forcedOff.
+     * knownUnsafe, JVM side, revisionGated, and modCompat forcedOff (forces = false sets the last one aside).
      */
-    private static Gate gate(String key, Keys.Key k) {
+    private static Gate gate(String key, Keys.Key k, boolean forces) {
         if (track) READ.add(key);
         assert k != null || key.startsWith("mod:") : "undeclared settings key " + key;
         if (!enabled && (k == null || !k.allowWhenDisabled())) return Gate.OFF;
@@ -55,7 +55,7 @@ public final class Settings {
         if (k != null && k.knownUnsafe() && !DEV_ALLOW_UNSAFE.contains(key)) return Gate.OFF;
         if (!Side.allowed(key, k)) return Gate.OFF;
         if (k != null && k.revisionGated() && !revisionVerified()) return Gate.OFF;
-        return forcedOff.contains(key) ? Gate.STOCK : Gate.LIVE;
+        return forces && forcedOff.contains(key) ? Gate.STOCK : Gate.LIVE;
     }
 
     /** Switches whose stock value is true (they only add a PZ Butter deviation when false): forced off means true. */
@@ -288,9 +288,14 @@ public final class Settings {
     /** DevToggle: the keys that read as off from now on (empty set = none); the memo is dropped so every read sees it. */
     static void liveOff(java.util.Set<String> keys) { liveOff = keys; clearMemo(); }
 
-    /** Dev runs only: -Dpzbutter.devOn=key1,key2 switches single flags on, parts and params included (their file lines are dropped on load, so props cannot). A closed gate still wins. */
-    private static final java.util.Set<String> DEV_ON =
-        java.util.Set.copyOf(java.util.Arrays.asList(System.getProperty("pzbutter.devOn", "").split(",")));   // copyOf: a repeated name is fine
+    /**
+     * Keys whose value is set from outside the file; each answers this value, parts and params included (their file lines are dropped on load,
+     * so props cannot). A closed gate still wins. Dev runs fill it with -Dpzbutter.devOn=key1,key2 (each true).
+     */
+    private static volatile java.util.Map<String, String> devValues = java.util.Arrays.stream(System.getProperty("pzbutter.devOn", "").split(","))
+        .collect(java.util.stream.Collectors.toMap(k -> k, k -> "true", (x, y) -> x));   // a repeated name is fine
+
+    static void devValuesForTest(java.util.Map<String, String> values) { devValues = java.util.Map.copyOf(values); clearMemo(); }
 
     /** Watched diagnosis only (C-200): -Dpzbutter.devAllowUnsafe=key lifts one KNOWN_UNSAFE key for that launch; never set by a profile or the options page. */
     private static final java.util.Set<String> DEV_ALLOW_UNSAFE =
@@ -314,35 +319,36 @@ public final class Settings {
      * The answer with the coordination forces set aside: premain forces keys for add-ons that Main then clears again (Lugli's opt mod is not loaded there),
      * so the woven jar's saved answers (taken after Main) are compared against this one.
      */
-    static String effectiveUnforced(String key) {
-        var f = forcedSnapshot();
-        forcedOff.clear();
-        try { return effective(key); } finally { forcedOff.addAll(f); }
-    }
+    static String effectiveUnforced(String key) { return effective(key, false); }
 
     /** What the key answers now, as text; null for a key outside the registry. */
-    static String effective(String key) {
+    static String effective(String key) { return effective(key, true); }
+
+    private static String effective(String key, boolean forces) {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (k == null) return null;
         boolean t = track; track = false;   // reading the answer is not a read of the part under test
         try {
             return switch (k.type()) {
-                case FLAG -> String.valueOf(flag(key));
-                case NUM -> String.valueOf(num(key));
-                case TEXT -> text(key);
-                case MODE -> mode(key);
+                case FLAG -> String.valueOf(flag(key, forces));
+                case NUM -> String.valueOf(num(key, forces));
+                case TEXT -> text(key, forces);
+                case MODE -> mode(key, forces);
             };
         } finally { track = t; }
     }
 
-    public static boolean flag(String key) {
+    public static boolean flag(String key) { return flag(key, true); }
+
+    private static boolean flag(String key, boolean forces) {
         Keys.Key k = Keys.BY_NAME.get(key);
-        Gate g = gate(key, k);
+        Gate g = gate(key, k, forces);
         if (g == Gate.OFF) return false;
         if (g == Gate.STOCK) return k != null && k.stockOn();
-        if (DEV_ON.contains(key)) return true;
+        String dev = devValues.get(key);
+        if (dev != null) return bool(dev, ON_BY_DEFAULT.contains(key));
         if (k != null && !legacyLines) {   // Plan 39: a part answers like its unit, a fix is always on; the file's line for either is ignored
-            if (k.role() == Keys.Role.PART) return flag(k.unit().key());
+            if (k.role() == Keys.Role.PART) return flag(k.unit().key(), forces);
             if (k.role() == Keys.Role.FIX) return true;
         }
         Object c = memo.get(key);
@@ -409,19 +415,24 @@ public final class Settings {
     }
 
     /** A number key, clamped to its Keys range; its Keys default when missing or unreadable. Unknown key: IllegalArgumentException. */
-    public static int num(String key) {
+    public static int num(String key) { return num(key, true); }
+
+    private static int num(String key, boolean forces) {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (k == null) throw new IllegalArgumentException("unknown settings key " + key);
         int dflt = Integer.parseInt(k.dflt()), min = k.min(), max = k.max();
-        Gate g = gate(key, k);
+        Gate g = gate(key, k, forces);
         if (g != Gate.LIVE) {
             // forced or side-blocked: a key with a declared stock value answers stock (the value at which it changes nothing), so the part really is off (Lugli/Chad coordination)
             if (k.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(k.stock())));
             return Math.max(min, Math.min(max, dflt));
         }
         int n = dflt;
-        if (!legacyLines && k.role() == Keys.Role.PARAM) {
-            if (!flag(k.unit().key())) n = Integer.parseInt(k.stockValue());
+        String dev = devValues.get(key);
+        if (dev != null && parseNum(dev) instanceof Integer dv) {
+            n = dv;
+        } else if (!legacyLines && k.role() == Keys.Role.PARAM) {
+            if (!flag(k.unit().key(), forces)) n = Integer.parseInt(k.stockValue());
         } else {
             Object c = memoNum.get(key);
             if (c == null) memoNum.put(key, c = parseNum(raw(key)));
@@ -436,12 +447,16 @@ public final class Settings {
     }
 
     /** A text key; its Keys default when missing. Unknown key: IllegalArgumentException. */
-    public static String text(String key) {
+    public static String text(String key) { return text(key, true); }
+
+    private static String text(String key, boolean forces) {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (k == null) throw new IllegalArgumentException("unknown settings key " + key);
         String dflt = k.dflt();
-        if (gate(key, k) != Gate.LIVE) return k.stock() != null ? k.stock() : dflt;   // forced or side-blocked: the declared stock value, as num()
-        if (!legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key()) ? dflt : k.stockValue();
+        if (gate(key, k, forces) != Gate.LIVE) return k.stock() != null ? k.stock() : dflt;   // forced or side-blocked: the declared stock value, as num()
+        String dev = devValues.get(key);
+        if (dev != null) return dev.trim();
+        if (!legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key(), forces) ? dflt : k.stockValue();
         Object c = memoText.get(key);
         if (c == null) memoText.put(key, c = parseText(raw(key)));
         return c == ABSENT ? dflt : (String) c;
@@ -454,9 +469,11 @@ public final class Settings {
      * Gated (master switch, forced, unsafe, wrong side ...): the key's stock value. Missing or unrecognized: its default.
      * bootScreen also takes "off" (both boot screens off), which its dropdown does not list.
      */
-    public static String mode(String key) {
+    public static String mode(String key) { return mode(key, true); }
+
+    private static String mode(String key, boolean forces) {
         Keys.Key k = Keys.BY_NAME.get(key);
-        if (gate(key, k) != Gate.LIVE) return k == null ? "off" : k.stockValue();
+        if (gate(key, k, forces) != Gate.LIVE) return k == null ? "off" : k.stockValue();
         Object c = memoMode.get(key);
         if (c == null) memoMode.put(key, c = parseChoice(key, k, raw(key)));
         return (String) c;

@@ -15,11 +15,47 @@ final class UnitTest {
             crashersStayOff();
             hiddenParamIsFileProof();
             auditKeysStartOff();
+            devValuesWin();
+            unforcedReadLeavesForcesAlone();
         } finally {
             Settings.legacyLines = true;
             Side.forTest(false, false);
             Settings.load(SelfTest.write("enabled=true\n"));
         }
+    }
+
+    private static void devValuesWin() {
+        Settings.load(SelfTest.write("enabled=true\ncutaway=false\n"));
+        String num = Integer.toString(Keys.BY_NAME.get("bakeFrameBudget").max());
+        try {
+            Settings.devValuesForTest(java.util.Map.of("roofHideSpatial", "true", "bakeFrameBudget", num));
+            assert Settings.flag("roofHideSpatial") : "the named part is on although its unit is off";
+            assert !Settings.flag("cutaway") : "its unit is untouched";
+            assert Settings.num("bakeFrameBudget") == Integer.parseInt(num) : "a param number is honoured";
+            Settings.force(java.util.List.of("roofHideSpatial"));
+            assert !Settings.flag("roofHideSpatial") : "a forced key stays off";
+            Settings.load(SelfTest.write("enabled=false\n"));
+            assert !Settings.flag("roofHideSpatial") : "a closed gate wins";
+        } finally {
+            Settings.devValuesForTest(java.util.Map.of());
+        }
+        Settings.load(SelfTest.write("enabled=true\ncutaway=false\n"));
+        assert !Settings.flag("roofHideSpatial") : "an empty map restores the player's rules";
+    }
+
+    private static void unforcedReadLeavesForcesAlone() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.force(java.util.List.of("cutaway"));
+        assert Settings.effectiveUnforced("cutaway").equals("true") : "the force is set aside";
+        assert Settings.effectiveUnforced("roofHideSpatial").equals("true") : "a part asks its unit the same way";
+        var leaked = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread reader = new Thread(() -> { while (!Thread.currentThread().isInterrupted()) if (Settings.flag("cutaway")) leaked.set(true); });
+        reader.start();
+        for (int i = 0; i < 20_000; i++) Settings.effectiveUnforced("cutaway");
+        reader.interrupt();
+        try { reader.join(); } catch (InterruptedException e) { throw new AssertionError(e); }
+        assert !leaked.get() : "another thread saw the forced key as on";
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     private static void partFollowsUnit() {
