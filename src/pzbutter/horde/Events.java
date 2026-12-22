@@ -44,6 +44,9 @@ public final class Events {
         if (!on) return null;
         ArrayList<LuaClosure> cb = e.callbacks;
         if (cb.isEmpty()) return Boolean.FALSE;   // nothing to call, the stock answer
+        // pz-luajit closures have no Kahlua bytecode (Prototype.code == null), so bytecode filters cannot match;
+        // return null so pz-luajit's native EventFastPath.tryTrigger (pz_trigger_batch) dispatches in C.
+        if (pzbutter.LuajitCoord.active()) return null;
         Slot s = a == null ? null : a.length == 1 ? ("OnZombieUpdate".equals(e.name) ? ZU : "OnClothingUpdated".equals(e.name) ? CU : null)
             : a.length == 2 && "OnCharacterCollide".equals(e.name) ? CC : null;
         if (s == null) return null;
@@ -84,9 +87,10 @@ public final class Events {
 
     /** The body's fingerprint: code, constants, nested functions. No paths or line numbers. */
     public static long hash(Prototype p) {
+        if (p == null || p.code == null) return 0L;
         long h = 1125899906842597L;
         for (int x : p.code) h = h * 31 + x;
-        for (Object k : p.constants) h = h * 31 + (k == null ? 7 : k.hashCode());
+        if (p.constants != null) for (Object k : p.constants) h = h * 31 + (k == null ? 7 : k.hashCode());
         h = h * 31 + p.numUpvalues; h = h * 31 + p.numParams;
         if (p.prototypes != null) for (Prototype q : p.prototypes) h = h * 31 + hash(q);
         return h;

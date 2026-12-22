@@ -41,7 +41,7 @@ final class ZbTransform implements ClassFileTransformer {
     private static final String SID = "Lme/zed_0xff/zombie_buddy/SteamWorkshop$SteamID64;";
     static final List<Site> SITES = List.of(
         new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "bootSampler|bootDirCache|zbRetransformBatch", HOOKS, "loadModsEnter"),
-        new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache|wovenJar|zbPatchBatch", WOVEN, "patches"),
+        new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache|wovenJar|zbPatchBatch|luajitCoord", WOVEN, "patches"),
         new Site(EX, "exposeClass", "(Ljava/lang/Class;Ljava/lang/String;)V", "zbScanCache", SCAN, "onExpose"),
         new Site(EX, "addClassWithGlobalLuaMethod", "(Ljava/lang/Class;)V", "zbScanCache", SCAN, "onGlobal"),
         new Site(ZV, "fetchJavaModZBSHexesFromSteam", "(" + SID + ")Ljava/util/List;", "zbsFetchParallel|zbsKeyCacheHours", KEYS, "fetch"),
@@ -54,6 +54,7 @@ final class ZbTransform implements ClassFileTransformer {
     /** A site key may name several settings keys joined by '|'; any one that is on arms the site. */
     static boolean armed(String key) {
         for (String k : key.split("\\|")) {
+            if ("luajitCoord".equals(k) && LuajitCoord.active()) return true;   // H3: never weave shadowed holders even if luajitCoord=false
             var def = Keys.BY_NAME.get(k);
             if (def != null && def.type() == Keys.Type.NUM ? Settings.num(k) > 0 : Settings.flag(k)) return true;   // a number key arms the site when above 0
         }

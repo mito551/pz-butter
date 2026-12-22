@@ -13,7 +13,7 @@ public final class Tab {
     /** Cached from Settings.flag("hordeTab") in HordeCore.init() and Sched.gates() so rawget never queries Settings. */
     public static volatile boolean on;
 
-    public static void refresh() { on = pzbutter.Settings.flag("hordeTab"); }
+    public static void refresh() { on = pzbutter.Settings.flag("hordeTab") && !pzbutter.LuajitCoord.active(); }
 
     /** NO = let the game's code look. Iterative over KahluaTableImpl metatables to avoid recursive rawget re-entry. */
     public static Object get(KahluaTableImpl t, Object k) {

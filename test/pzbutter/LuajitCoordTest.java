@@ -14,6 +14,8 @@ final class LuajitCoordTest {
         switchesDoNotUnguard();
         wovenPlanLeavesShadowedOutOnlyWithLuajit();
         shadowIndexMatch();
+        agentArgParsing();
+        holderFiltering();
         System.out.println("[test] LuajitCoordTest ok");
     }
 
@@ -90,6 +92,40 @@ final class LuajitCoordTest {
             check(c.contains("zombie/GameTime") && c.contains("se/krka/kahlua/vm/KahluaThread") != coord, "with pz-luajit and luajitCoord the shadowed class is left out");
         } finally {
             if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
+        }
+    }
+
+    static void agentArgParsing() {
+        check(LuajitCoord.hasAgentArg(List.of("-javaagent:/opt/pz-luajit.jar")), "javaagent detected");
+        check(LuajitCoord.hasAgentArg(List.of("-agentpath:C:\\pz\\pz-luajit-agent.dll=C:\\pz\\pz-luajit.jar")), "windows agentpath detected");
+        check(!LuajitCoord.hasAgentArg(List.of("-javaagent:ZombieBuddy.jar")), "unrelated agent ignored");
+        check("/opt/pz-luajit.jar".equals(LuajitCoord.extractAgentJar(List.of("-javaagent:/opt/pz-luajit.jar=foo"))), "javaagent jar extracted");
+        check("C:\\pz\\pz-luajit.jar".equals(LuajitCoord.extractAgentJar(List.of("-agentpath:C:\\pz\\pz-luajit-agent.dll=C:\\pz\\pz-luajit.jar"))), "agentpath jar extracted");
+        check(LuajitCoord.extractAgentJar(List.of("-Xmx8g")) == null, "absent returns null");
+    }
+
+    static void holderFiltering() throws Exception {
+        String was = System.getProperty("pzluajit.active");
+        try {
+            System.setProperty("pzluajit.active", "1");
+            SelfTest.load("enabled=true\n");
+            check(LuajitCoord.skipsHolder(LuaPatches.Rawget.class), "shadowed KahluaTableImpl holder skipped");
+            check(LuajitCoord.skipsHolder(LuaPatches.TableAlloc.class), "shadowed J2SEPlatform holder skipped");
+            check(LuajitCoord.skipsHolder(LuaPatches.IndexGet.class), "shadowed KahluaThread holder skipped");
+            check(LuajitCoord.skipsHolder(LuaPatches.FastCall.class), "LuaJavaInvoker FastCall yields to pz-luajit FastInvoker");
+            check(!LuajitCoord.skipsHolder(LuaPatches.Call.class), "LuaCaller.protectedCallVoid kept for LuaBudget");
+            check(!LuajitCoord.skipsHolder(LuaPatches.Trigger.class), "Event.trigger kept");
+            // WovenJar.patches filters shadowed holders even when zbScanCache is off and WovenJar mode is OFF
+            var oldOrig = ZbScan.original;
+            try {
+                ZbScan.original = (pkg, l) -> List.of(LuaPatches.Rawget.class, LuaPatches.FastCall.class, LuaPatches.Call.class);
+                @SuppressWarnings("unchecked")
+                var filtered = (List<Class<?>>) WovenJar.patches("pzbutter", null);
+                check(filtered != null && filtered.equals(List.of(LuaPatches.Call.class)), "WovenJar.patches filtered shadowed holders: " + filtered);
+            } finally { ZbScan.original = oldOrig; }
+        } finally {
+            if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
+            SelfTest.load("enabled=true\n");
         }
     }
 

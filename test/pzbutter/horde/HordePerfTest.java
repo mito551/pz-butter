@@ -19,6 +19,7 @@ public final class HordePerfTest {
         packMod();
         tabPatchShape();
         tabRefreshFlag();
+        luajitEventsSafe();
         guardTrips();
         swapsResolve();
     }
@@ -89,6 +90,23 @@ public final class HordePerfTest {
         assert !Tab.on : "enabled=false sets Tab.on false";
         pzbutter.SelfTest.load("enabled=true\n");
         Tab.refresh();
+    }
+
+    private static void luajitEventsSafe() throws Exception {
+        // pz-luajit Prototype has null code/constants: hash() must not throw NPE
+        se.krka.kahlua.vm.Prototype empty = new se.krka.kahlua.vm.Prototype();
+        assert Events.hash(empty) == 0L : "null code prototype hashes cleanly to 0";
+        String was = System.getProperty("pzluajit.active");
+        try {
+            System.setProperty("pzluajit.active", "1");
+            pzbutter.SelfTest.load("enabled=true\nhordeTab=true\n");
+            Tab.refresh();
+            assert !Tab.on : "Tab.on stays off while pz-luajit is active";
+        } finally {
+            if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
+            pzbutter.SelfTest.load("enabled=true\n");
+            Tab.refresh();
+        }
     }
 
     private static void guardTrips() {

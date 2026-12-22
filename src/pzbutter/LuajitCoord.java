@@ -18,7 +18,7 @@ import java.util.Set;
  * Yield: while it is ACTIVE, the Lua engine keys whose work LuaJIT does (or that read Kahlua bytecode it no longer has) are forced off.
  * Active, never merely installed: with pz-luajit aborted by a gate or switched off, our engine (luaJit included) runs as the fallback.
  */
-final class LuajitCoord {
+public final class LuajitCoord {
     private LuajitCoord() {}
 
     /** pz-luajit's shadow.idx: the stock classes it swaps at load (internal names). */
@@ -33,29 +33,38 @@ final class LuajitCoord {
         "se/krka/kahlua/converter/KahluaConverterManager", "se/krka/kahlua/integration/LuaCaller",
         "zombie/Lua/Event", "zombie/ui/UIElement", "zombie/Lua/LuaBackendClass");
 
-    /** Findings 3, YIELD: pz-luajit does the job in the VM, or the key reads Kahlua closures or bytecode. KEEP keys (luaBudget, luaTick...) stay. */
+    /** Findings 3, YIELD: pz-luajit does the job in the VM / Tier-B (FastInvoker, native rawget/strings), or the key reads Kahlua bytecode. KEEP keys (luaBudget, luaWorkerGate, luaTick...) stay. */
     static final List<String> YIELD = List.of("luaJit", "luaPrecompile", "luaInternConstants", "luaSkipEmpty", "luaPatternFast",
-        "luaPatternNoPool", "luaPatternSingle", "luaJavaFastNumbers", "luaJavaFastStubs", "luaRequireIndex", "luaStringPool",
-        "luaFastGlobals", "luaLoadPrefilter", "devLuaLoadCheck", "uiLuaFast");
+        "luaPatternNoPool", "luaPatternSingle", "luaStringFast", "luaJavaFast", "luaJavaFastNumbers", "luaJavaFastStubs",
+        "luaIndexCache", "kahluaTableAlloc", "luaBreakpointSkip", "fastDebugLua", "luaFrameKeep", "hordeTab",
+        "luaRequireIndex", "luaStringPool", "luaFastGlobals", "luaLoadPrefilter", "devLuaLoadCheck", "uiLuaFast");
 
     /** modsFeatures=false reads luajitCoord as stock (it is filed under the mod patches), but staying off pz-luajit's classes is no patch. */
     static boolean coordOn() {
         return Settings.enabled && (Settings.flag("luajitCoord") || !Settings.flag("modsFeatures"));
     }
 
-    /** pz-luajit's agent is on the JVM arguments (or its PreMain left its marker). */
+    /** pz-luajit's agent is on the JVM arguments (-javaagent: on Linux/macOS, -agentpath: on Windows/Proton), or its PreMain left its marker. */
     static boolean present() {
         if (System.getProperty("pzluajit.active") != null) return true;
         try {
-            for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments())
-                if (a.startsWith("-javaagent:") && a.toLowerCase(Locale.ROOT).contains("pz-luajit")) return true;
+            return hasAgentArg(ManagementFactory.getRuntimeMXBean().getInputArguments());
         } catch (Throwable ignored) {
         }
         return false;
     }
 
+    static boolean hasAgentArg(List<String> jvmArgs) {
+        if (jvmArgs == null) return false;
+        for (String a : jvmArgs) {
+            if (a != null && (a.startsWith("-javaagent:") || a.startsWith("-agentpath:"))
+                    && a.toLowerCase(Locale.ROOT).contains("pz-luajit")) return true;
+        }
+        return false;
+    }
+
     /** pz-luajit registered its swap this launch: its PreMain runs before ZombieBuddy's, so the marker is set before ours. */
-    static boolean active() {
+    public static boolean active() {
         return "1".equals(System.getProperty("pzluajit.active"));
     }
 
@@ -90,11 +99,28 @@ final class LuajitCoord {
     }
 
     private static String agentJar() {
-        for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-            if (!a.startsWith("-javaagent:") || !a.toLowerCase(Locale.ROOT).contains("pz-luajit")) continue;
-            String p = a.substring("-javaagent:".length());
-            int eq = p.indexOf(".jar=");
-            return eq >= 0 ? p.substring(0, eq + 4) : p;
+        try { return extractAgentJar(ManagementFactory.getRuntimeMXBean().getInputArguments()); }
+        catch (Throwable t) { return null; }
+    }
+
+    /** Extracts the pz-luajit jar path from either -javaagent:<jar>[=<opts>] or Windows/Proton -agentpath:<dll>=<jar>. */
+    static String extractAgentJar(List<String> jvmArgs) {
+        if (jvmArgs == null) return null;
+        for (String a : jvmArgs) {
+            if (a == null || !a.toLowerCase(Locale.ROOT).contains("pz-luajit")) continue;
+            if (a.startsWith("-javaagent:")) {
+                String p = a.substring("-javaagent:".length());
+                int eq = p.indexOf(".jar=");
+                return eq >= 0 ? p.substring(0, eq + 4) : p;
+            }
+            if (a.startsWith("-agentpath:")) {
+                int eq = a.indexOf('=');
+                if (eq > 0 && eq + 1 < a.length()) {
+                    String p = a.substring(eq + 1);
+                    int opt = p.indexOf(".jar=");
+                    return opt >= 0 ? p.substring(0, opt + 4) : p;
+                }
+            }
         }
         return null;
     }
@@ -133,6 +159,22 @@ final class LuajitCoord {
     /** H3: a holder or rewrite on this class must not run (internal name, '$' for nested). */
     static boolean skips(String internalName) {
         return active() && SHADOWED.contains(internalName);   // no switch: our edits of its classes halt the game
+    }
+
+    /**
+     * H3 + Priority 2 Tier-B coordination for ZombieBuddy @Patch holders collected by PatchEngine.collectPatches.
+     * Scoped strictly to PZ Butter's own holders (never drops another mod's patches):
+     * - skips every holder targeting a shadowed Kahlua class (H3);
+     * - skips LuaPatches.FastCall when yielding to pz-luajit's FastInvoker so LuaJavaInvoker.call has zero extra advice.
+     */
+    static boolean skipsHolder(Class<?> holder) {
+        if (!active() || holder == null) return false;
+        String name = holder.getName();
+        if (!name.startsWith("pzbutter.")) return false;
+        var p = holder.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+        if (p == null) return false;
+        if (SHADOWED.contains(p.className().replace('.', '/'))) return true;
+        return yields() && name.equals("pzbutter.LuaPatches$FastCall");
     }
 
     /** Yield table applies: pz-luajit active, coordination on, no devLuajitSide=pzb test arm. */

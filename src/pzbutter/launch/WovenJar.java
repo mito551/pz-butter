@@ -343,13 +343,15 @@ public final class WovenJar {
         return error;
     }
 
-    /** Site PatchEngine.collectPatches: the list below, its patch classes prepared in one step with zbPatchBatch (C-294). */
+    /** Site PatchEngine.collectPatches: filters holders (ChadCoord + LuajitCoord H3) and prepares them in one step with zbPatchBatch (C-294). */
     @SuppressWarnings("unchecked")
     public static Object patches(String pkg, ClassLoader loader) {
         Object r = patchList(pkg, loader);
-        if (ZbScan.inScan() || !pzbutter.PatchBatch.on()) return r;
-        if (r == null) r = ZbScan.scan(pkg, loader);   // the scan's own exceptions are ZombieBuddy's, unchanged
-        pzbutter.PatchBatch.prepare((List<Class<?>>) r);
+        if (ZbScan.inScan()) return r;
+        boolean needFilter = LuajitCoord.active();
+        if (r == null && !pzbutter.PatchBatch.on() && !needFilter) return null;
+        if (r == null) r = ZbScan.chadFilter(ZbScan.scan(pkg, loader));   // the scan's own exceptions are ZombieBuddy's, unchanged
+        if (pzbutter.PatchBatch.on()) pzbutter.PatchBatch.prepare((List<Class<?>>) r);
         return r;
     }
 
@@ -357,7 +359,7 @@ public final class WovenJar {
     static Object patchList(String pkg, ClassLoader loader) {
         if (mode == Mode.OFF || mode == Mode.FALLBACK) return ZbScan.patches(pkg, loader);
         if (ZbScan.inScan()) return null;
-        List<Class<?>> all = ZbScan.scan(pkg, loader);   // the scan's own exceptions are ZombieBuddy's, unchanged
+        List<Class<?>> all = ZbScan.chadFilter(ZbScan.scan(pkg, loader));   // the scan's own exceptions are ZombieBuddy's, unchanged
         try {
             if (mode == Mode.DUMP) {
                 collected.addAll(all);
