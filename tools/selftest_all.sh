@@ -8,7 +8,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 PZ_GAME="${PZ_GAME:-$(python3 "$HERE/tools/pzdir.py")}"
 ZB_JAR="${ZB_JAR:-$(python3 "$HERE/tools/pzdir.py" zb)}"
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="/tmp/pzb-selftest-$$"; trap 'rm -rf "$T"' EXIT   # lowercase: BootDirPatchesTest needs a path that survives the game's lowercasing
 mkdir -p "$T/home" "$T/tmp"
 CP="$PZ_GAME/projectzomboid.jar:$ZB_JAR"
 ARG="--skip-heavy"; [[ "${1:-}" == --with-heavy ]] && ARG=""
