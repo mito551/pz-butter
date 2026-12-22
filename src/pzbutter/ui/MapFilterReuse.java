@@ -1,4 +1,4 @@
-package pzbutter.ui;
+package pzbutter;
 
 import java.lang.reflect.Field;
 import java.util.WeakHashMap;
@@ -9,8 +9,6 @@ import zombie.worldMap.WorldMapData;
 import zombie.worldMap.WorldMapRenderer;
 import zombie.worldMap.styles.WorldMapStyle;
 import zombie.worldMap.styles.WorldMapStyleLayer;
-
-import pzbutter.Settings;
 
 /**
  * worldMapFilterReuse (C-425): the map sorts every visible cell's features into style layers on every frame. A drawer keeps the result of its
