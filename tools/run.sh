@@ -232,7 +232,7 @@ if [[ -n "$PROPS" ]]; then parse_props_string "$PROPS"; fi
 # would run with the feature on and look like a result: stop here. Switch one off for a test with --jvm "-Dpzbutter.devOff=key1,key2".
 for e in "${PROPS_ENTRIES[@]}"; do
     k="${e%%=*}"
-    role=$(awk -v k="$k" '$1 == k { for (i = 2; i <= NF; i++) if ($i ~ /^role=(part|fix|param)$/) { sub("role=", "", $i); print $i; exit } }' "$REPO_ROOT/src/pzbutter/Keys.java")
+    role=$(grep -F "r.key(\"$k\"," "$REPO_ROOT/src/pzbutter/Keys.java" | grep -oE 'role=(part|fix|param)\b' | head -1); role=${role#role=}
     [[ -z "$role" ]] || die "--props $e is ignored: $k has role=$role (a part follows its unit, a fix is always on, a param line is dropped). For a test use --jvm \"-Dpzbutter.devOff=$k\" or \"-Dpzbutter.devOn=$k\""
 done
 

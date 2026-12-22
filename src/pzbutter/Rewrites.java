@@ -27,6 +27,7 @@ final class Rewrites {
      * same hooks.
      */
     static final Map<String, List<String>> ALSO_BY = Map.ofEntries(
+            Map.entry("modScanWalk", List.of("bootDirCache")),
             Map.entry("lightingBudget", List.of("lightInfoChunkGate")),
             Map.entry("noClickToStart", List.of("fastRejoin")),   // C-353: the same early continue, also on a multiplayer client
             Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
@@ -80,6 +81,7 @@ final class Rewrites {
         ALL.add(new R("worldMapFast", WorldMapFast.PYRAMID, false, WorldMapFast::rewritePyramid));
         ALL.add(new R("downloadDeflateFast", DownloadDeflate.CLS, false, DownloadDeflate::rewrite));
         for (String c : new String[] {EnumValuesCache.ANTI, EnumValuesCache.SERVER}) ALL.add(new R("enumValuesCache", c, false, (b, l) -> EnumValuesCache.rewrite(b, l, c)));
+        ALL.add(new R("modScanWalk", ModScanCalls.CLS, false, ModScanCalls::rewrite));
         ALL.add(new R("playerSaveBuf", PlayerSaveBuf.CLS, false, PlayerSaveBuf::rewrite));
         ALL.add(new R("mpZeroDebugPing", ZeroDebugPing.CLS, false, ZeroDebugPing::rewrite));
         ALL.add(new R("mpStreamWakeFast", MpStreamWake.CLS, false, MpStreamWake::rewrite));
