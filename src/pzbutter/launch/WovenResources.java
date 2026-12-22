@@ -85,7 +85,7 @@ final class WovenResources {
             if (got == null || !java.util.Arrays.equals(got.readAllBytes(), want.readAllBytes())) out.add(cls + " resource bytes");
             Class<?> c = Class.forName(cls, false, loader);
             var source = c.getProtectionDomain().getCodeSource();
-            if (source == null || !Path.of(source.getLocation().toURI()).equals(jar)) out.add(cls + " code source " + (source == null ? null : source.getLocation()));
+            if (source == null || !Files.isSameFile(Path.of(source.getLocation().toURI()), jar)) out.add(cls + " code source " + (source == null ? null : source.getLocation()));
             var manifest = o.getManifest();
             String version = manifest == null ? null : manifest.getMainAttributes().getValue(java.util.jar.Attributes.Name.IMPLEMENTATION_VERSION);
             if (!java.util.Objects.equals(version, c.getPackage().getImplementationVersion())) out.add(cls + " package version " + c.getPackage().getImplementationVersion());
