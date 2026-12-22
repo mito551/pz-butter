@@ -319,9 +319,21 @@ end
 
 -- ------------------------------------------------------------ sound
 
+-- PZ Butter C-370: WindSound stops a layer at SILENT or below, so telling it again only costs the call into Java.
+local SILENT = 0.002
+local quietLayer, quietTree = {}, {}
+
+local function setLayer(w, slot, take, volume)
+    local quiet = volume <= SILENT
+    if quiet and quietLayer[slot] then return end
+    quietLayer[slot] = quiet
+    w.setLayer(slot, take, volume)
+end
+
 local function stopAll()
     local w = sound()
     if w then w.stopAll() end
+    quietLayer, quietTree = {}, {}
     state.volume = {}
     state.beds = {}
     for _, s in ipairs(state.slots) do s.volume = 0 end
@@ -349,7 +361,7 @@ local function mixBed(bed, volume, w, dt, now)
         state.beds[bed.key] = st
     end
     if #bed.slots == 1 or #bed.takes == 1 then
-        w.setLayer(bed.slots[1], bed.takes[1], volume)
+        setLayer(w, bed.slots[1], bed.takes[1], volume)
         return
     end
     -- A take just ruled out by an option fades out at once.
@@ -364,18 +376,18 @@ local function mixBed(bed, volume, w, dt, now)
     if st.next then
         st.fade = math.min(1, st.fade + dt / CROSSFADE)
         if st.fade >= 1 then
-            w.setLayer(bed.slots[st.slot], bed.takes[st.cur], 0)
+            setLayer(w, bed.slots[st.slot], bed.takes[st.cur], 0)
             st.cur, st.next, st.fade = st.next, nil, 0
             st.slot = 3 - st.slot
             st.nextAt = now + 1000 * ZombRand(TAKE_MIN, TAKE_MAX)
         end
     end
     local other = bed.slots[3 - st.slot]
-    w.setLayer(bed.slots[st.slot], bed.takes[st.cur], volume * math.sqrt(1 - st.fade))
+    setLayer(w, bed.slots[st.slot], bed.takes[st.cur], volume * math.sqrt(1 - st.fade))
     if st.next then
-        w.setLayer(other, bed.takes[st.next], volume * math.sqrt(st.fade))
+        setLayer(w, other, bed.takes[st.next], volume * math.sqrt(st.fade))
     else
-        w.setLayer(other, bed.takes[st.cur], 0)
+        setLayer(w, other, bed.takes[st.cur], 0)
     end
 end
 
@@ -433,7 +445,9 @@ local function mix(p, b, w, dt)
             slot.x, slot.y, slot.nextX, slot.nextY = slot.nextX, slot.nextY, nil, nil
             slot.volume = 0
         end
-        if slot.x then
+        local quiet = slot.volume <= SILENT
+        if slot.x and not (quiet and quietTree[i]) then
+            quietTree[i] = quiet
             w.setTree(i - 1, TREE_SOUNDS[(i - 1) % 2 + 1], slot.x + 0.5, slot.y + 0.5, 0, slot.volume)
         end
     end
