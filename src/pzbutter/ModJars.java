@@ -85,6 +85,32 @@ final class ModJars {
         return out;
     }
 
+    /** The jar of every -javaagent argument (game folder relative paths resolve against the working folder, as the JVM does). */
+    static List<Path> agentJars(List<String> jvmArgs) {
+        var out = new ArrayList<Path>();
+        for (String a : jvmArgs) {
+            if (!a.startsWith("-javaagent:")) continue;
+            int eq = a.indexOf('=');
+            out.add(Path.of(a.substring("-javaagent:".length(), eq < 0 ? a.length() : eq)));
+        }
+        return out;
+    }
+
+    /**
+     * True when the mod jar holds a class an agent jar holds too. On the launcher's class path the mod jar would come before the agent's,
+     * so a mod copy that is older than the installed agent would answer for it (pz-luajit: NoSuchMethodError at the first Event).
+     */
+    static boolean sharesClass(Path modJar, List<Path> agents) {
+        for (Path agent : agents) {
+            try (var a = new java.util.jar.JarFile(agent.toFile(), false); var m = new java.util.jar.JarFile(modJar.toFile(), false)) {
+                if (m.stream().anyMatch(e -> e.getName().endsWith(".class") && !e.getName().endsWith("module-info.class") && a.getEntry(e.getName()) != null)) return true;
+            } catch (Exception x) {
+                // unreadable: nothing to compare, the jar stays as recorded
+            }
+        }
+        return false;
+    }
+
     static String sha256(Path f) {
         try (var in = Files.newInputStream(f)) {
             var md = java.security.MessageDigest.getInstance("SHA-256");
@@ -107,7 +133,13 @@ final class ModJars {
     static boolean record(Path wovenDir) {
         try {
             List<String> order = new ArrayList<>(zombie.ZomboidFileSystem.instance.getModIDs());
-            List<Entry> now = ordered(zbStates(), order, ModJars::sha256);
+            List<Entry> now = new ArrayList<>(ordered(zbStates(), order, ModJars::sha256));
+            var agents = agentJars(java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments());
+            now.removeIf(e -> {
+                boolean shadows = sharesClass(e.jar(), agents);
+                if (shadows) Log.say("wovenJarMods: " + e.id() + " left off the class path: a -javaagent jar holds the same classes");
+                return shadows;
+            });
             Set<String> ids = new java.util.HashSet<>();
             for (Entry e : now) ids.add(e.id());
             activeAtRecord = ids;

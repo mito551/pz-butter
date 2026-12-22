@@ -27,6 +27,12 @@ final class LuajitCoord {
         "se/krka/kahlua/vm/LuaCallFrame", "se/krka/kahlua/vm/LuaClosure", "se/krka/kahlua/vm/Prototype",
         "se/krka/kahlua/j2se/KahluaTableImpl", "se/krka/kahlua/j2se/J2SEPlatform", "se/krka/kahlua/luaj/compiler/LuaCompiler");
 
+    /** The classes pz-luajit's agent edits as they load: a saved copy would hold its edit and call methods a later agent may not have. */
+    static final Set<String> EDITED = Set.of(
+        "se/krka/kahlua/integration/expose/LuaJavaInvoker", "se/krka/kahlua/integration/expose/MultiLuaJavaInvoker",
+        "se/krka/kahlua/converter/KahluaConverterManager", "se/krka/kahlua/integration/LuaCaller",
+        "zombie/Lua/Event", "zombie/ui/UIElement", "zombie/Lua/LuaBackendClass");
+
     /** Findings 3, YIELD: pz-luajit does the job in the VM, or the key reads Kahlua closures or bytecode. KEEP keys (luaBudget, luaTick...) stay. */
     static final List<String> YIELD = List.of("luaJit", "luaPrecompile", "luaInternConstants", "luaSkipEmpty", "luaPatternFast",
         "luaPatternNoPool", "luaPatternSingle", "luaJavaFastNumbers", "luaJavaFastStubs", "luaRequireIndex", "luaStringPool",

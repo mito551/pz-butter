@@ -428,7 +428,7 @@ public final class WovenJar {
         }
         boolean luajit = LuajitCoord.guarded();   // H2: pz-luajit swaps these at load and aborts on changed stock bytes
         classes.removeIf(n -> delegated.contains(n) || loadedEarly.contains(n) || n.startsWith("me/zed_0xff/") || n.startsWith("java/") || n.startsWith("jdk/") || n.startsWith("pzbutter/")
-            || luajit && LuajitCoord.SHADOWED.contains(n));
+            || luajit && (LuajitCoord.SHADOWED.contains(n) || LuajitCoord.EDITED.contains(n)));
         var patches = new LinkedHashSet<String>();
         targetOf.forEach((patch, target) -> { if (classes.contains(target)) patches.add(patch); });
         return new Plan(classes, patches);
