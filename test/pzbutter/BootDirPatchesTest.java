@@ -17,6 +17,10 @@ final class BootDirPatchesTest {
         luaListParity();
         canonicalFileParity();
         fileAfterWalkTakesStock();
+        BootDirPatches.nativeFs = true;
+        BootDirPatches.startWalk(List.of("PZButter", "a"), false);
+        if (BootDirs.active()) throw new AssertionError("native Linux must not walk");
+        BootDirPatches.nativeFs = false;
         startWalkRules();
         serverNeverStarts();
         needsPzButterInTheList();
