@@ -11,6 +11,34 @@ public final class HordeAnimTest {
         matrixHelpers();
         paletteCache();
         guardTrips();
+        offTouchesNothing();
+    }
+
+    /** Module never on (enabled=false): no hook reads the player. A plain Object stands in for it: any touch fails its cast. */
+    private static void offTouchesNothing() {
+        boolean was = Bones.live, anim = Sched.animOn;
+        Object notAPlayer = new Object();
+        try {
+            Sched.animOn = false;
+            Bones.live = false;
+            int failed = fails();
+            Bones.ensure(notAPlayer); Bones.game(notAPlayer); Bones.parent(notAPlayer); Bones.drop(notAPlayer);
+            Bones.trackGet(notAPlayer, 0, null, null, null);
+            HordeHooks.game(notAPlayer);
+            assert !HordeHooks.standard(notAPlayer, 0.1f);
+            assert fails() == failed : "a hook of the switched-off module touched the player";
+            Bones.live = true;
+            HordeHooks.game(notAPlayer);
+            assert fails() > failed : "the probe object does fail a touch";
+        } finally { Bones.live = was; Sched.animOn = anim; Bones.guard.rearm(); }
+    }
+
+    private static int fails() {
+        try {
+            var f = pzbutter.Guard.class.getDeclaredField("failures");
+            f.setAccessible(true);
+            return ((java.util.concurrent.atomic.AtomicInteger) f.get(Bones.guard)).get();
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
     }
 
     /** pose(): before the first frame, between frames (interpolated), past the last; a one-frame bone is constant. */
