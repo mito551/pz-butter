@@ -310,16 +310,6 @@ public final class Settings {
         return out;
     }
 
-    /**
-     * The answer with the coordination forces set aside: premain forces keys for add-ons that Main then clears again (Lugli's opt mod is not loaded there),
-     * so the woven jar's saved answers (taken after Main) are compared against this one.
-     */
-    static String effectiveUnforced(String key) {
-        var f = forcedSnapshot();
-        forcedOff.clear();
-        try { return effective(key); } finally { forcedOff.addAll(f); }
-    }
-
     /** What the key answers now, as text; null for a key outside the registry. */
     static String effective(String key) {
         Keys.Key k = Keys.BY_NAME.get(key);
