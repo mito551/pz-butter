@@ -1493,13 +1493,19 @@ final class LuaGateTest {
         for (ModCompat.Target t : ours) assert ModCompat.KEYS.containsKey(t.where()) : t;
     }
 
+    /** The keys a holder reads, without the dev switches: those never stand down (R-383). */
+    private static java.util.Set<String> features(String holder) {
+        return java.util.Arrays.stream(HolderKeys.narrow(holder, ModCompat.KEYS.get(holder)))
+            .filter(k -> !Keys.BY_NAME.containsKey(k) || Keys.BY_NAME.get(k).group() != Keys.Group.DEV).collect(java.util.stream.Collectors.toSet());
+    }
+
     static void autoForcesOnlyConflictingKeys() {
         java.util.List<String> log = new java.util.ArrayList<>();
         java.util.List<ModCompat.Target> ours = ModCompat.ours();
         java.util.List<ModCompat.Target> theirs = java.util.List.of(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar"));
         java.util.Set<String> off = ModCompat.apply("auto", ours, theirs, log::add);
         // protectedCallVoid is hooked by LuaPatches.Call only; the other LuaCaller holders stay
-        assert off.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderKeys.narrow("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call"))))) : off;   // C-230: the holder's parts, not the whole unit
+        assert off.equals(features("LuaPatches.Call")) : off;   // C-230: the holder's parts, not the whole unit
         assert log.get(0).startsWith("[PZButter] modCompat: other.jar patches se.krka.kahlua.integration.LuaCaller.protectedCallVoid") && log.get(log.size() - 1).contains("switched off");
         assert log.get(0).contains("LuaPatches.Call: " + String.join(", ", HolderKeys.narrow("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call")))) && log.get(0).contains("both replace the game method");
         log.clear();
@@ -1510,7 +1516,7 @@ final class LuaGateTest {
         // a replacing mod on the frame loop switches off what the frame holder drives, nothing else
         log.clear();
         java.util.Set<String> frame = ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.GameWindow", "frameStep", true, "frame.jar")), log::add);
-        assert frame.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderKeys.narrow("Patches.Frame", ModCompat.KEYS.get("Patches.Frame"))))) && !frame.contains("limiterSleep");
+        assert frame.equals(features("Patches.Frame")) && !frame.contains("limiterSleep");
     }
 
     static void applyOffAndUnknownHolder() {
