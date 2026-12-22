@@ -114,15 +114,19 @@ final class KeysMetaTest {
         // user rule 2026-12-07: under 50 option switches that do not depend on another key (an option with needs= is a sub-line of its parent; unit and group switches are not options)
         long free = Keys.BY_NAME.values().stream().filter(k -> Keys.visible(k) && k.role() == Keys.Role.OPTION && k.needs().isEmpty()).count();
         assert free > 0;   // the 50-switch cap was removed with the row cap (user 2026-12-09); see above
-        // user rule 2026-12-21: the page shows numbers, modes, unsafe switches and trade-offs; no master, group, unit or safe-win switch
+        // user rule 2026-12-22: the page shows modes, unsafe switches and trade-offs; no number, sub-switch, merged follower, master, group, unit or safe-win switch
         // bootScreen is the one conditional row: shown only while Lugli Fast Loading is installed (hermetic pin: none)
         LugliCoord.installedMemo = java.util.Set.of();
         java.util.Set<String> page = new java.util.HashSet<>();
         for (String row : Keys.pageRows().split("\n")) { String[] f = row.split("\t"); if (!f[0].equals("title")) page.add(f[1]); }
         java.util.Set<String> safe = Keys.offPage();
+        Keys.MERGED.forEach((parent, followers) -> followers.forEach(f -> {
+            assert Keys.BY_NAME.get(f).dflt().equals(Keys.BY_NAME.get(parent).dflt()) : f + " default differs from " + parent;
+            safe.add(f);
+        }));
         for (Keys.Key k : Keys.BY_NAME.values()) {
             boolean want = (k.name().equals("horde")   // horde: the one mod-options switch of the crowd engine (Ruling T2)
-                || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT && !safe.contains(k.name()))
+                || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT && k.type() != Keys.Type.NUM && k.needs().isEmpty() && !safe.contains(k.name()))
                 && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled()) && !(k.name().equals("luajitMode") && !LuajitCoord.present())
                 && !(k.name().startsWith("horde") && !k.name().equals("horde"));   // horde sub-keys: properties only (Ruling T2)
             assert page.contains(k.name()) == want : k.name() + (want ? " missing from" : " should not be on") + " the page";

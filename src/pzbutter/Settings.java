@@ -548,6 +548,7 @@ public final class Settings {
         File f = file;
         if (f != null && BOOLEAN_KEYS.contains(key) && (v.equals("true") || v.equals("false"))) {
             props.setProperty(key, v);
+            for (String f2 : Keys.MERGED.getOrDefault(key, java.util.List.of())) props.setProperty(f2, v);
             fold(props);   // a key without a line of its own goes into overrides
             resolved = Overrides.resolve(props);
             clearMemo();   // a live key read after this must see the new value

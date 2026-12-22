@@ -928,19 +928,30 @@ final class Keys {
         return safe;
     }
 
+    /** One tick box for several switches: parent on the page, its followers written with it. All members share a default. */
+    static final Map<String, List<String>> MERGED = Map.of(
+        "bootDirCache", List.of("bootCanonCache", "bootNativeList"),
+        "noIntroWait", List.of("logoSkip"),
+        "treesInChunkTexture", List.of("translucentTilesInChunkTexture"),
+        "zombieSpawnSpread", List.of("zombieFirstSightSprite"),
+        "zombieLodDynamic", List.of("zombieAnimDistantSkip"),
+        "bloodRelevanceCull", List.of("statIdleGate", "mpZeroDebugPing", "downloadDeflateFast"));
+
     /**
      * The options page, one row per line: "title<TAB>group<TAB>text" opens a section, "<type><TAB>id<TAB>group" is a
-     * setting (flag, num or mode). User rule 2026-12-21: only numbers, modes, unsafe switches and trade-offs; the master,
-     * group and unit switches and the safe clear wins are set in PZButter.properties only.
+     * setting (flag or mode). User rule 2026-12-22: unsafe switches, modes and trade-offs, related ones merged (MERGED);
+     * numbers, sub-switches (needs=), the master, group and unit switches and the safe clear wins are set in
+     * PZButter.properties only.
      */
     static String pageRows() {
         java.util.Set<String> safe = offPage();
+        MERGED.values().forEach(safe::addAll);
         StringBuilder b = new StringBuilder("flag\thorde\tTOP\n");   // the crowd engine's one options-page switch; its sub-keys stay in the properties file
         for (Group g : Group.values()) {
             if (Overrides.groupSwitch(g) == null) continue;
             boolean titled = false;
             for (Key k : visibleIn(g)) {
-                if (k.kind() != Kind.TRADEOFF || k.type() == Type.TEXT || safe.contains(k.name()) || k.name().startsWith("horde")
+                if (k.kind() != Kind.TRADEOFF || k.type() == Type.TEXT || k.type() == Type.NUM || !k.needs().isEmpty() || safe.contains(k.name()) || k.name().startsWith("horde")
                         || k.name().equals("bootScreen") && !LugliCoord.flInstalled() || k.name().equals("luajitMode") && !LuajitCoord.present()) continue;
                 if (!titled) b.append("title\t").append(g).append('\t').append(groupTitle(g)).append('\n');
                 titled = true;
