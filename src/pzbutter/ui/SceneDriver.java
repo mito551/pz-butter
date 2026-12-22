@@ -31,7 +31,7 @@ public final class SceneDriver {
     /** Every per-run mutable value; resetForTest() replaces the whole object, so a field cannot be left behind. */
     private static final class RunState {
         volatile Phase phase = Phase.IDLE;
-        volatile boolean worldReady, sceneSet, populationSpawned, weatherApplied, prepared, devSceneQuit;
+        volatile boolean worldReady, sceneSet, populationSpawned, weatherApplied, prepared, devSceneQuit, devReenter;
         volatile long readyMs, quitAtMs;
         volatile int populationSpawnCount;
         /** The scene player's cheat set, when god mode did not take. */
@@ -49,6 +49,7 @@ public final class SceneDriver {
         guard.on = !"off".equalsIgnoreCase(Settings.text("devScene"));   // C-383: a stock arm runs the scene too (devScene is a DEV key, allowed when disabled)
         state.sceneSet = guard.on;
         state.devSceneQuit = Settings.flag("devSceneQuit");
+        state.devReenter = Settings.flag("devReenter");
         state.settleSec = Settings.num("devSceneSettleSec");
         state.sceneSec = Math.max(1, Settings.num("devSceneSec"));
         state.settleAuto = "auto".equalsIgnoreCase(Settings.text("devSceneSettle"));
@@ -121,6 +122,7 @@ public final class SceneDriver {
     public static void onWorldExit() {
         if (state.sceneSet && state.worldReady && state.phase != Phase.IDLE && state.phase != Phase.DONE) end("left world");
         state.worldReady = false;
+        DevAutoBoot.leftWorld();
     }
 
     private static void prepareAction(long nowMs) {
@@ -450,10 +452,24 @@ public final class SceneDriver {
         state.quitAtMs = eventNowMs + 3000L;
     }
 
+    /** devReenter: instead of the first quit, leave to the menu and Continue; the scene then runs again from a fresh state and quits. */
+    private static void reenter() {
+        Log.say("devReenter: leaving to the menu, then Continue and the scene again");
+        try {
+            state = new RunState();
+            action = null;
+            init();
+            state.devReenter = false;
+            DevAutoBoot.again();
+            world.exitToMenu();
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
     private static void fireQuitIfNeeded(long nowMs) {
         if (state.quitAtMs == 0 || nowMs < state.quitAtMs) return;
         state.quitAtMs = 0;
         try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
+        if (state.devReenter) { reenter(); return; }
         try { world.quit(); } catch (Throwable t) { guard.fail(t); }
     }
 }

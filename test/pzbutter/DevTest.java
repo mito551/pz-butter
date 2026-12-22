@@ -23,7 +23,7 @@ final class DevTest {
         sceneEndEarly();
         sceneSecondLoadResets();
         sceneQuitTiming();
-        sceneGuardTripEnds();
+        sceneReenter(); sceneGuardTripEnds();
         autoContinueOnce();
         devKeysDefaults();
         routeParse();
@@ -295,6 +295,25 @@ final class DevTest {
         // no quit from the first scene fires after the reset
         SceneDriver.tick(1000 + 80_000 + 3_000);
         assert fw.quits == 0 : fw.quits;
+        SelfTest.load("enabled=true\n");
+        SceneDriver.resetForTest();
+    }
+
+    static void sceneReenter() throws Exception {
+        // devReenter: the first quit leaves to the menu instead; the second scene quits
+        SelfTest.load("enabled=true\ndevScene=stand\ndevSceneQuit=true\ndevReenter=true\n");
+        SceneDriver.resetForTest();
+        SceneDriver.init();
+        SceneFakes.FakeWorld fw = new SceneFakes.FakeWorld(Files.createTempFile("pzb-reenter", ".marks"));
+        SceneDriver.world = fw;
+        for (int scene = 0; scene < 2; scene++) {
+            SceneDriver.onWorldReady();
+            SceneDriver.tick(1_000);
+            SceneDriver.end("player dead");
+            SceneDriver.tick(System.currentTimeMillis() + 4_000);   // the quit is due 3 s after the end
+            SceneDriver.onWorldExit();
+        }
+        assert fw.exits == 1 && fw.quits == 1 : fw.exits + " " + fw.quits;
         SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
     }

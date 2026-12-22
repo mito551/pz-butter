@@ -12,6 +12,7 @@ public interface SceneWorld {
 
     /** Quits the game at scene end when devSceneQuit is on. */
     default void quit() {}
+    default void exitToMenu() {}
 
     /** Player's current tile {x, y, z}, or null when no player exists. */
     default int[] playerOrigin() { return new int[] {0, 0, 0}; }
@@ -49,6 +50,7 @@ public interface SceneWorld {
     /** Production adapter backed by the live PZ game world. */
     SceneWorld LIVE = new SceneWorld() {
         @Override public void quit() { zombie.core.Core.getInstance().quitToDesktop(); }
+        @Override public void exitToMenu() { zombie.core.Core.getInstance().exitToMenu(); }
 
         @Override public int[] playerOrigin() {
             zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();

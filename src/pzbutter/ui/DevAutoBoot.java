@@ -19,7 +19,7 @@ public final class DevAutoBoot {
     private static volatile String newSave = "";
     private static volatile String newSaveAt = "13652,3136,0";
     private static volatile String join = "";
-    private static boolean joinStarted, joinDone, modsModalAnswered;
+    private static boolean joinStarted, joinDone, modsModalAnswered, inWorld;
     private static Object lastModal;
     private static int modalsAnswered;
 
@@ -77,7 +77,7 @@ public final class DevAutoBoot {
      * never installs: that class is the game's entry point and loads before ZombieBuddy patches.
      */
     public static void tick() {
-        if (!autoContinue) return;
+        if (!autoContinue || inWorld) return;
         if (joinStarted && !joinDone) { joinTick(); return; }
         if (autoContinued) { answerModsModal(); return; }
         if (!guard.on) return;
@@ -146,10 +146,20 @@ public final class DevAutoBoot {
         } catch (Throwable t) { guard.fail(t); joinDone = true; }
     }
 
+    /** devReenter: press Continue once more (the save just left, so never devNewSave again). */
+    static void again() {
+        inWorld = true;   // the pause menu is MainScreen too: nothing is pressed until the world is gone
+        autoContinued = false;
+        newSave = "";
+    }
+
+    static void leftWorld() { inWorld = false; }
+
     public static void resetForTest() {
         guard.on = false;
         autoContinue = false;
         autoContinued = false;
+        inWorld = false;
         modsModalAnswered = false;
         lastModal = null;
         modalsAnswered = 0;

@@ -8,7 +8,7 @@ final class SceneFakes {
 
     static class FakeWorld implements SceneWorld {
         Path marks;
-        int quits, spawnCalls, storms, hours, fogs, puddles;
+        int quits, exits, spawnCalls, storms, hours, fogs, puddles;
         float lastFog = -1f, lastPuddles = -1f, lastWind = -9f;
         int lastHour = -99;
         int[] origin = {0, 0, 0};
@@ -19,6 +19,7 @@ final class SceneFakes {
 
         @Override public Path marksFile() { return marks != null ? marks : DevMarks.defaultMarksFile(); }
         @Override public void quit() { quits++; }
+        @Override public void exitToMenu() { exits++; }
         @Override public int[] playerOrigin() { return origin; }
         @Override public boolean spawnZombies(int x, int y, int z, int count) { spawnCalls++; return true; }
         @Override public int keyBinding(String name) { return "Forward".equals(name) ? 17 : "Left".equals(name) ? 30 : 32; }
