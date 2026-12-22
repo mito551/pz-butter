@@ -251,6 +251,20 @@ public final class VpPatches {
         }
     }
 
+    /**
+     * Viewpoint draws its in-between frames inside acquireStateForRendering's exit, where the render thread still counts as idle: inputLatch
+     * then waited its full bound for a thread that was drawing (5,583 of 8,162 waits, CMP 2026-12-22). The next acquire marks it idle again.
+     */
+    @Patch(className = "viewpoint.FrameBetween", methodName = "play")
+    @Uses({"modViewpoint", "inputLatch"})
+    @On(Threads.Kind.RENDER)
+    public static class BetweenDraw {
+        @Patch.OnEnter
+        public static void enter() {
+            try { FramePacer.renderIdle(false); } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
+        }
+    }
+
     @Patch(className = "viewpoint.game.LuaTimes", methodName = "frame")
     public static class LuaFrame {
         @Patch.OnEnter
