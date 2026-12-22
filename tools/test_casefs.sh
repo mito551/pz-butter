@@ -41,10 +41,12 @@ import java.nio.file.*;
 public class J {
     public static void main(String[] a) throws Exception {
         Path p = Path.of(a[0], "Models/Smoltv/Smoltvnew.png");
-        boolean ok = Files.exists(p) && new File(p.toString()).exists() && Files.readString(p).trim().equals("png")
-            && new FileInputStream(p.toString()).read() == 'p' && new File(a[0], "MODELS").isDirectory() && new File(a[0], "MODELS").list() != null
-            && new File(a[0], "MODELS/smoltv").getCanonicalPath().endsWith("Models/Smoltv") && !Files.exists(Path.of(a[1], "models/X.PNG"));
-        System.out.println(ok ? "java ok" : "java FAIL");
+        boolean[] r = { Files.exists(p), new File(p.toString()).exists(), Files.readString(p).trim().equals("png"),
+            new FileInputStream(p.toString()).read() == 'p', new File(a[0], "MODELS").isDirectory(), new File(a[0], "MODELS").list() != null,
+            new File(a[0], "MODELS/smoltv").getCanonicalPath().endsWith("Models/Smoltv"), !Files.exists(Path.of(a[1], "models/X.PNG")) };
+        String bad = "";
+        for (int i = 0; i < r.length; i++) if (!r[i]) bad += " " + i;
+        System.out.println(bad.isEmpty() ? "java ok" : "java FAIL" + bad + ", canonical " + new File(a[0], "MODELS/smoltv").getCanonicalPath() + ", jdk " + System.getProperty("java.version"));
     }
 }
 J
