@@ -28,7 +28,7 @@ ROOT = os.path.dirname(HERE)
 KEYS_TSV = os.path.join(ROOT, "build", "keys.tsv")   # Dump keys, written by build.sh: name type dflt side stockOn group kind role unit stock needs min max skip
 RUN_SH = os.path.join(HERE, "run.sh")
 # every run: settle, clear noon (S8 overrides both), a patch table in the console to tell a missing patch from no gain
-COMMON = "devSceneSettleSec=20 devWeather=off devHour=12 patchTable=true defaultsRev=99"  # 99: no one-time default resets (they dropped zombieAnimDistantSkip/zombieBoneSkipOffscreen from the run props)
+COMMON = "devSceneSettleSec=20 devWeather=off devHour=12 patchTable=true defaultsRev=99 modCompat=report"  # 99: no one-time default resets (they dropped zombieAnimDistantSkip/zombieBoneSkipOffscreen from the run props)
 SCENE_OVERRIDES = {"S8": "devWeather=storm devHour=22"}
 HIGHER = {"fps", "low1_fps"}
 METRICS = ["fps", "p99", "p99_9", "low1_fps", "cpu_ms", "step_ms", "boot_s", "load_s"]

@@ -110,7 +110,8 @@ public final class WovenManifest {
     }
 
     /** H2: a jar made with pz-luajit (shadowed classes left out) is not reused without it, nor the other way round. */
-    static String runtime() { return Runtime.version() + " cpus=" + Runtime.getRuntime().availableProcessors() + (LuajitCoord.guarded() ? " pz-luajit" : ""); }
+    static String runtime() { return Runtime.version() + " cpus=" + Runtime.getRuntime().availableProcessors() + (LuajitCoord.guarded() ? " pz-luajit" : "")
+        + (ModCompat.stoodDown.isEmpty() ? "" : " standDown=" + String.join(",", ModCompat.stoodDown)); }
 
     /** zbConfig: ZombieBuddy's config.json, of which only the preload jars count; null when there is none. */
     static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,

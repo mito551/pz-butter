@@ -31,8 +31,8 @@ import java.util.zip.ZipFile;
  * modCompat (SPEC 3.10): other Java mods that patch a game method PZ Butter's holders patch, where at least one side
  * replaces stock. ZombieBuddy already knows every approved jar when our main runs (Loader.g_jarLoadStatus); their @Patch
  * annotations are read straight from the class files, nothing is loaded. report lists the overlaps; auto also answers
- * stock for the PZ Butter keys of the holders involved (Settings.forcedOff). Runs once, from Main, before any feature
- * init reads its key. Every failure ends in one log line and no change.
+ * stock for the PZ Butter keys of the holders involved (Settings.forcedOff) and saves them, with the keys of the rewrites
+ * that edit a method the other mod replaces, for the next premain. Scans once, from Main, before any feature init reads its key. Every failure ends in one log line and no change.
  */
 final class ModCompat {
     private ModCompat() {}
@@ -366,6 +366,97 @@ final class ModCompat {
         return false;
     }
 
+    // ---- stand down by default (C-444): rewrites are in before Main can scan, so Main saves what stands down and the next premain forces it ----
+
+    /** The keys this launch's premain forced; WovenManifest.runtime records them, so a change rebuilds the woven jar. */
+    static volatile Set<String> stoodDown = Set.of();
+
+    private static Path saved() { return Dirs.state("stand-down.properties").toPath(); }
+
+    /** Premain, before any rewrite arms. A missing or damaged file forces nothing. */
+    static void premain() {
+        try {
+            if (!Settings.mode("modCompat").equals("auto")) return;
+            stoodDown = readSaved(saved());
+            Settings.force(stoodDown);
+            if (!stoodDown.isEmpty()) Log.say("modCompat: standing down as saved last launch: " + String.join(", ", stoodDown));
+        } catch (Throwable t) {
+            Log.say("modCompat premain failed: " + t);
+        }
+    }
+
+    /** One known key per line; anything else is ignored. */
+    static Set<String> readSaved(Path f) {
+        try {
+            Set<String> out = new TreeSet<>();
+            for (String l : java.nio.file.Files.readAllLines(f)) if (Keys.BY_NAME.containsKey(l.trim())) out.add(l.trim());
+            return out;
+        } catch (IOException | RuntimeException e) { return Set.of(); }
+    }
+
+    static void writeSaved(Path f, Set<String> keys) {
+        try {
+            if (keys.isEmpty()) java.nio.file.Files.deleteIfExists(f);
+            else {
+                java.nio.file.Files.createDirectories(f.toAbsolutePath().getParent());
+                java.nio.file.Files.write(f, new TreeSet<>(keys));
+            }
+        } catch (IOException | RuntimeException e) { Log.say("modCompat: cannot save " + f + ": " + e); }
+    }
+
+    /** The keys that switch a rewrite on. */
+    private static Set<String> rewriteKeys(Rewrites.R r) {
+        Set<String> out = new TreeSet<>(r.alsoBy());
+        out.add(r.key());
+        return out;
+    }
+
+    /**
+     * Keys of the rewrites that edit a method another mod replaces (an observing patch composes). The edited methods are read off the rewrite
+     * itself, run on the stock bytes; a rewrite that cannot be run here counts as overlapping.
+     */
+    static Set<String> replacedRewrites(List<Rewrites.R> rewrites, List<Target> theirs, java.util.function.Function<String, byte[]> stock,
+            Consumer<String> log) {
+        Set<String> out = new TreeSet<>();
+        for (Target t : theirs) {
+            if (!t.replaces()) continue;
+            for (Rewrites.R r : rewrites) {
+                if (r.key().equals("hordeOpen") || !r.cls().replace('/', '.').equals(t.className())) continue;
+                boolean hit = true;
+                try {
+                    byte[] in = stock.apply(r.cls());
+                    byte[] after = r.fn().apply(in, ModCompat.class.getClassLoader());
+                    if (after != null) hit = editedMethods(in, after).stream().anyMatch(name -> nameMatches(t.methodName(), name));
+                } catch (Throwable cannotTell) { /* hit stays true */ }
+                if (!hit) continue;
+                log.accept(Log.PREFIX + "modCompat: " + t.where() + " replaces " + t.className() + "." + t.methodName()
+                    + ", which our rewrite edits: " + String.join(", ", rewriteKeys(r)));
+                out.addAll(rewriteKeys(r));
+            }
+        }
+        return out;
+    }
+
+    /** Names of the methods of the stock class whose bytecode the rewrite changed or removed. */
+    private static Set<String> editedMethods(byte[] stock, byte[] after) {
+        Map<String, byte[]> now = new java.util.HashMap<>();
+        for (MethodModel m : ClassFile.of().parse(after).methods()) now.put(m.methodName().stringValue() + m.methodType().stringValue(), code(m));
+        Set<String> out = new TreeSet<>();
+        for (MethodModel m : ClassFile.of().parse(stock).methods())
+            if (!java.util.Arrays.equals(code(m), now.get(m.methodName().stringValue() + m.methodType().stringValue())))
+                out.add(m.methodName().stringValue());
+        return out;
+    }
+
+    private static byte[] code(MethodModel m) {
+        return m.code().map(c -> ((java.lang.classfile.attribute.CodeAttribute) c).codeArray()).orElse(new byte[0]);
+    }
+
+    private static byte[] stockBytes(String internalName) {
+        try (InputStream in = ClassLoader.getSystemResourceAsStream(internalName + ".class")) { return in == null ? null : in.readAllBytes(); }
+        catch (IOException e) { return null; }
+    }
+
     /** Main, before any feature init: scan, report, and for auto answer stock for the keys of the holders involved. */
     private static volatile List<Target> theirsMemo = List.of();
 
@@ -376,6 +467,8 @@ final class ModCompat {
         Log.replayEarly();    // C-296: in case ZombieBuddy's loadMods hook did not run
         ModCoords.mainAll();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load (R-294: with off these never ran)
         String m = Settings.mode("modCompat");
+        if (m.equals("auto")) Settings.force(stoodDown);   // Main's Settings.load cleared the forced set
+        else writeSaved(saved(), Set.of());
         if (m.equals("off")) return;
         try {
             List<Path> jars = jarList();
@@ -395,6 +488,19 @@ final class ModCompat {
             Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
             reportRewrites(m, Rewrites.ALL, theirs, System.out::println);
             reportGlPops(m, glPops, System.out::println);
+            if (m.equals("auto")) {
+                Set<String> save = new TreeSet<>(off);
+                save.addAll(replacedRewrites(Rewrites.ALL, theirs, ModCompat::stockBytes, System.out::println));
+                writeSaved(saved(), save);
+                // a rewrite armed at premain cannot be taken back now (R-295): those keys wait for the next launch
+                Set<String> armed = new java.util.HashSet<>();
+                for (Rewrites.R r : Rewrites.ALL) armed.addAll(rewriteKeys(r));
+                off.removeIf(k -> armed.contains(k) && !stoodDown.contains(k));
+                Set<String> later = new TreeSet<>(save);
+                later.removeAll(off);
+                later.removeAll(stoodDown);
+                if (!later.isEmpty()) Log.say("modCompat: stand down from the next launch: " + String.join(", ", later));
+            }
             Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));
