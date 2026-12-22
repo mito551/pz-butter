@@ -98,6 +98,7 @@ public final class ChunkPacer {
             joinStartNs = 0;
             long dur = System.nanoTime() - s;
             if (Spans.guard.on) Spans.add(Spans.CHUNK, s, s + dur);
+            PerfProfile.note(PerfProfile.Cause.CHUNK, s + dur);
             if (meanJoinNs == 0) meanJoinNs = dur;
             else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
             FrameBudget.spent(FrameBudget.Lane.CHUNK_HANDOFF, dur);

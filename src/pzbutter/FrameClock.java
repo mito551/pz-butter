@@ -39,6 +39,7 @@ public final class FrameClock {
         on = Settings.enabled || Settings.frameLog || Settings.flag("devAutoContinue");
         guard.on = on;
         if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
+        if (on) PerfProfile.init();
     }
 
     /** C-285: only pay getCurrentThreadCpuTime (a Wine server IPC call under Proton) when a consumer actually reads cpuMs. */
@@ -91,6 +92,7 @@ public final class FrameClock {
                 long now = System.currentTimeMillis();
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
+            if (PerfProfile.active) PerfProfile.frameEnd(intervalNs, frameStartNs + stepNs);
             GpuTimer.tickOverTarget();
             HostMemGovernor.tick(frameStartNs);
             ChunkPreRead.tick(frameStartNs);
