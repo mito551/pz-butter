@@ -257,11 +257,10 @@ public final class VpPatches {
      */
     @Patch(className = "viewpoint.FrameBetween", methodName = "play")
     @Uses({"modViewpoint", "inputLatch"})
-    @On(Threads.Kind.RENDER)
     public static class BetweenDraw {
         @Patch.OnEnter
         public static void enter() {
-            try { FramePacer.renderIdle(false); } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
+            DeliveryPatches.onBetweenDraw();
         }
     }
 
