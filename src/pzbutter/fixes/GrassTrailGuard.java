@@ -9,7 +9,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class GrassTrailGuard {
     private GrassTrailGuard() {}
 
-    static final Guard guard = new Guard("grassTrailGuard");
+    public static final Guard guard = new Guard("grassTrailGuard");
     /** No map reaches this, and every int bound made from it is far from wrapping. */
     static final float LIMIT = 1e7f;
     private static final java.util.concurrent.atomic.AtomicLong dropped = new java.util.concurrent.atomic.AtomicLong();
@@ -31,20 +31,24 @@ public final class GrassTrailGuard {
     }
 
     @Patch(className = "grassiergrass.GrassTrails", methodName = "stamp", strictMatch = true)
+    @Uses({"grassTrailGuard"})
+    @On(Threads.Kind.ANY)
     public static class Stamp {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) float a, @Patch.Argument(1) float b, @Patch.Argument(2) float c,
                 @Patch.Argument(3) float d, @Patch.Argument(4) float e) {
-            return GrassTrailGuard.stamp(a, b, c, d, e);
+            try { return GrassTrailGuard.stamp(a, b, c, d, e); } catch (Throwable t) { GrassTrailGuard.guard.fail(t); return false; }
         }
     }
 
     @Patch(className = "grassiergrass.GrassTrails", methodName = "track", strictMatch = true)
+    @Uses({"grassTrailGuard"})
+    @On(Threads.Kind.ANY)
     public static class Track {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) float a, @Patch.Argument(1) float b, @Patch.Argument(2) float c,
                 @Patch.Argument(3) float d, @Patch.Argument(4) float e, @Patch.Argument(5) float f, @Patch.Argument(6) float g) {
-            return GrassTrailGuard.track(a, b, c, d, e, f, g);
+            try { return GrassTrailGuard.track(a, b, c, d, e, f, g); } catch (Throwable t) { GrassTrailGuard.guard.fail(t); return false; }
         }
     }
 }

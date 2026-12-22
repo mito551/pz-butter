@@ -9,7 +9,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class LuaChecksumSkip {
     private LuaChecksumSkip() {}
 
-    static final Guard guard = new Guard("luaChecksumSkip");
+    public static final Guard guard = new Guard("luaChecksumSkip");
     private static final java.util.concurrent.atomic.AtomicBoolean said = new java.util.concurrent.atomic.AtomicBoolean();
 
     static boolean decide(boolean on, boolean client, boolean serverChecks) { return on && client && !serverChecks; }
@@ -27,8 +27,12 @@ public final class LuaChecksumSkip {
     }
 
     @Patch(className = "zombie.network.NetChecksum$Checksummer", methodName = "addFile", strictMatch = true)
+    @Uses({"luaChecksumSkip"})
+    @On(Threads.Kind.ANY)
     public static class AddFile {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) String relPath, @Patch.Argument(1) String absPath) { return LuaChecksumSkip.skip(); }
+        public static boolean enter(@Patch.Argument(0) String relPath, @Patch.Argument(1) String absPath) {
+            try { return LuaChecksumSkip.skip(); } catch (Throwable t) { LuaChecksumSkip.guard.fail(t); return false; }
+        }
     }
 }

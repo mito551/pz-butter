@@ -7,6 +7,7 @@ bakeMipLevels 0 12
 bloodRebakeCoalesceMs 0 10000
 bootFileThreads -1 64
 chunkHandoffDivisor 0 100
+chunkHandoffBacklogLimit 0 128
 chunkHandoffFrameBudgetUs 0 100000
 chunkHandoffSlackMaxWait 1 600
 coreIsolateCores 1 8

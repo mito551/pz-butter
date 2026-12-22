@@ -142,7 +142,7 @@ sleepCheckMemo	perf	sleepCheckMemo=true		zombie simulation, zombie render, anima
 gloveBoxFix	fix	gloveBoxFix=true		fix / guard (no perf intent)	GAP:trigger is a vehicle whose GloveBox part has no container; the driven car has one	bare	Sandbox/pzb-test-bare	none	Plan 10b check	fixes
 vehicleAnimIdleSkip	perf	vehicleAnimIdleSkip=true		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	none	default on	entity
 chunkHandoffDivisor	perf	chunkHandoffDivisor=8 chunkHandoffFrameBudgetUs=1500		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffDivisor	sub-keys: chunkHandoffFrameBudgetUs; Plan 10a check: no pop-in beyond stock	streaming
-chunkHandoffBacklogLimit	perf	chunkHandoffBacklogLimit=8 chunkHandoffFrameBudgetUs=1500		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffBacklogLimit	sub-keys: chunkHandoffFrameBudgetUs; Plan 10a check: no pop-in beyond stock	streaming
+chunkHandoffBacklogLimit	perf	chunkHandoffBacklogLimit=8		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffBacklogLimit	Plan 10a check: no pop-in beyond stock	streaming
 handoffRecalcFast	perf	handoffRecalcFast=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	handoffRecalcFast	default on	streaming
 driveLookSmooth	ux	driveLookSmooth=true		user-facing change	S5	bare	Sandbox/pzb-test-bare	driveLookSmooth	smoothness; user visual verdict, subjective gap	present
 cameraScreenPixels	ux	cameraScreenPixels=true		user-facing change	S5	bare	Sandbox/pzb-test-bare	cameraScreenPixels	smoothness; user visual verdict, subjective gap	present
@@ -198,8 +198,8 @@ arrivalCatchupBurst	perf	arrivalCatchupBurst=true		world entry, teleport	S4	bare
 texCompressQualityGate	perf	texCompressQualityGate=true		texture upload	S6	bare	Sandbox/pzb-test-bare	none	with texCompress on: rejected count in the log	parsers
 preset	perf	preset=fps		several settings at once	S6	bare	Sandbox/pzb-test-bare	none	settings bundle; measure per part	ui
 luaChecksumSkip	perf	luaChecksumSkip=true		multiplayer join	S9	bare	Sandbox/pzb-test-bare	none	needs a server with DoLuaChecksum=false	loadcache
-grassTrailGuard	modpatch	grassTrailGuard=true		Grassier Grass trails	S9	bare	Sandbox/pzb-test-bare	none	walk in tall grass with Grassier Grass: trails as before	fixes
-radioInitCallbacks	modpatch	radioInitCallbacks=true		vehicle part init	S9	bare	Sandbox/pzb-test-bare	none	load a world with a radio car: no init errors	fixes
+grassTrailGuard	fix	grassTrailGuard=true		Grassier Grass trails	S9	bare	Sandbox/pzb-test-bare	none	walk in tall grass with Grassier Grass: trails as before	fixes
+radioInitCallbacks	fix	radioInitCallbacks=true		vehicle part init	S9	bare	Sandbox/pzb-test-bare	none	load a world with a radio car: no init errors	fixes
 contextMenuWidthCache	perf	contextMenuWidthCache=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	right-click a full inventory and the world	ui
 luaListWalk	perf	luaListWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		luaengine
 modScanWalk	perf	modScanWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		loadparallel

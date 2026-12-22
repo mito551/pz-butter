@@ -32,6 +32,7 @@ public final class HordePerfPatches {
     }
 
     @Patch(className = "zombie.core.Core", methodName = "EndFrameUI")
+    @pzbutter.Uses({"joinProgressBar", "hordePerf"})
     public static class EndFrameUI {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
