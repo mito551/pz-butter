@@ -262,7 +262,8 @@ public final class ArchTest {
 
     /**
      * A row whose init reads a static field of another row's class must name that row in {@code after} (C-440).
-     * Direct reads only: a read inside a method the init calls is not seen.
+     * Direct reads only: a read inside a method the init calls is not seen. A Guard counts only when its {@code on} is read:
+     * arming another class's guard needs nothing from that class's row.
      */
     static void featuresReadsDeclared() throws Exception {
         var features = classModel(Features.class);
@@ -287,10 +288,17 @@ public final class ArchTest {
             var owner = classModel(Class.forName(internal(h).replace('/', '.'), false, ArchTest.class.getClassLoader()));
             for (var method : owner.methods()) {
                 if (!method.methodName().equalsString(h.methodName())) continue;
-                for (var e : method.code().orElseThrow()) {
-                    if (!(e instanceof java.lang.classfile.instruction.FieldInstruction g) || g.opcode() != java.lang.classfile.Opcode.GETSTATIC) continue;
+                var code = method.code().orElseThrow().elementList().stream().filter(x -> x instanceof java.lang.classfile.Instruction).toList();
+                // a guard this same init arms is its own, wherever the field lives
+                var armed = new java.util.HashSet<String>();
+                for (int i = 1; i < code.size(); i++)
+                    if (code.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction a && a.name().equalsString("arm")
+                            && code.get(i - 1) instanceof java.lang.classfile.instruction.FieldInstruction g) armed.add(g.owner().asInternalName() + "." + g.name().stringValue());
+                for (int i = 0; i < code.size(); i++) {
+                    if (!(code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction g) || g.opcode() != java.lang.classfile.Opcode.GETSTATIC) continue;
+                    if (g.type().equalsString("Lpzbutter/Guard;") && !(i + 1 < code.size() && code.get(i + 1) instanceof java.lang.classfile.instruction.FieldInstruction next && next.name().equalsString("on"))) continue;
                     String read = g.owner().asInternalName(), rows = rowOfClass.get(read);
-                    if (rows == null || read.equals(internal(h))) continue;
+                    if (rows == null || read.equals(internal(h)) || armed.contains(read + "." + g.name().stringValue())) continue;
                     if (java.util.Arrays.stream(rows.split(",")).noneMatch(java.util.Arrays.asList(f.after())::contains))
                         missing.add(f.name() + " reads " + read + "." + g.name().stringValue() + " (row " + rows + ")");
                 }
