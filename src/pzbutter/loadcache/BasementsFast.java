@@ -167,7 +167,7 @@ public final class BasementsFast {
         return new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) { if (addDefs) cb.invokestatic(me, "resetContains", none); }
             @Override public void accept(CodeBuilder cb, CodeElement e) {
-                if (chunkLoop && placements(e)) { cb.aload(1).invokestatic(me, "candidates", MethodTypeDesc.of(al, ClassDesc.of("zombie.basements.Basements"), ClassDesc.of("zombie.iso.IsoChunk"))); return; }
+                if (chunkLoop && placements(e)) { cb.aload(1).invokestatic(me, "candidates", MethodTypeDesc.of(al, ConstantDescs.CD_Object, ConstantDescs.CD_Object)); return; }
                 if (addDefs && contains(e)) { cb.invokestatic(me, "contains", MethodTypeDesc.of(ConstantDescs.CD_boolean, al, ConstantDescs.CD_Object)); return; }
                 if (RegionWorkerFast.isIn(e)) { cb.invokestatic(ClassDesc.of("pzbutter.RegionWorkerFast"), "bufIn", MethodTypeDesc.of(ins, ins)).with(e); return; }
                 if (RegionWorkerFast.isOut(e)) { cb.invokestatic(ClassDesc.of("pzbutter.RegionWorkerFast"), "bufOut", MethodTypeDesc.of(outs, outs)).with(e); return; }
