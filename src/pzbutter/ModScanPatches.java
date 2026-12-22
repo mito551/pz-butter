@@ -58,6 +58,15 @@ public final class ModScanPatches {
 
     // ---- advice faces ----
 
+    /** Whether ZombieBuddy hides any listed path or a folder between it and {@code dir}: such a list is the game's to build. */
+    static boolean hidesAny(File dir, List<String> els) {
+        if (!me.zed_0xff.zombie_buddy.DirHider.isEnabled()) return false;
+        int below = dir.getPath().length();
+        for (String el : els)   // shouldHide matches any component, so ask about the part below dir only (lengths: listed paths may differ in case)
+            if (el.length() > below && me.zed_0xff.zombie_buddy.DirHider.shouldHide(new File(el.substring(below)))) return true;
+        return false;
+    }
+
     /** True when the walk answered the whole root; false sends stock in. Other calls stay stock: the window is loadMod only. */
     public static boolean searchFolders(Object self, File dir) {
         if (dir == null) return false;
@@ -68,7 +77,7 @@ public final class ModScanPatches {
             try { els = tableList(dir); } catch (Throwable t) { BootDirs.guard.fail(t); }   // the default-on row trips its own guard
         }
         if (els == null && window) els = walkList(dir);   // outside the loadMod window only the table answers
-        if (els == null) return false;
+        if (els == null || hidesAny(dir, els)) return false;
         if (window) {
             URI base = toUri(dir.getPath().toLowerCase(Locale.ENGLISH));
             relMap = buildRels(els, base);
