@@ -15,6 +15,7 @@ final class StandDownTest {
     static void run() throws Exception {
         onlyAReplacedEditedMethodStandsDown();
         savedKeysRoundTrip();
+        aUnitHoldingAnArmedRewriteWaits();
         System.out.println("[test] StandDownTest ok");
     }
 
@@ -39,6 +40,17 @@ final class StandDownTest {
         assert on.apply(List.of(new ModCompat.Target("p.T", "a", false, "x.jar"))).isEmpty() : "observing composes";
         assert ModCompat.replacedRewrites(List.of(throwing), List.of(new ModCompat.Target("p.T", "b", true, "x.jar")), name -> cls(1, 2), log::add)
             .equals(Set.of("windGate")) : "cannot tell: stand down";
+    }
+
+    private static void aUnitHoldingAnArmedRewriteWaits() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        var part = new Rewrites.R("zombieCullSortFast", "p/T", true, (in, loader) -> in, List.of());
+        try {
+            assert part.enabled() : "a part of the characters unit, on by default";
+            var took = ModCompat.forceLate(Set.of("characters", "logs"), List.of(part));
+            assert took.equals(Set.of("logs")) : took;
+            assert part.enabled() && !Settings.forced("characters");
+        } finally { Settings.load(SelfTest.write("enabled=true\n")); }
     }
 
     private static void savedKeysRoundTrip() throws Exception {

@@ -259,7 +259,10 @@ final class ModCompat {
             String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
             lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": "
                 + (held.length == 0 ? "no key" : String.join(", ", held)));
-            keys.addAll(List.of(held));
+            for (String k : held) {
+                Keys.Key key = Keys.BY_NAME.get(k);
+                if (key == null || key.group() != Keys.Group.DEV) keys.add(k);   // harness switches are no feature (R-383: devAutoContinue stood down)
+            }
         }
         lines.forEach(log);
         if (!mode.equals("auto")) return Set.of();
@@ -404,6 +407,22 @@ final class ModCompat {
         } catch (IOException | RuntimeException e) { Log.say("modCompat: cannot save " + f + ": " + e); }
     }
 
+    /**
+     * Forces at Main what can still be taken back, and returns it: a key that would switch off a rewrite already in the classes, read directly
+     * or through its unit, waits for the next launch (R-295: a later retransform without the rewrite changes the class shape and fails).
+     */
+    static Set<String> forceLate(Set<String> keys, List<Rewrites.R> rewrites) {
+        List<Rewrites.R> armed = rewrites.stream().filter(Rewrites.R::enabled).toList();
+        Set<String> took = new TreeSet<>();
+        for (String k : keys) {
+            if (Settings.forced(k)) continue;
+            Settings.force(List.of(k));
+            if (armed.stream().allMatch(Rewrites.R::enabled)) took.add(k);
+            else Settings.unforce(k);
+        }
+        return took;
+    }
+
     /** The keys that switch a rewrite on. */
     private static Set<String> rewriteKeys(Rewrites.R r) {
         Set<String> out = new TreeSet<>(r.alsoBy());
@@ -492,16 +511,11 @@ final class ModCompat {
                 Set<String> save = new TreeSet<>(off);
                 save.addAll(replacedRewrites(Rewrites.ALL, theirs, ModCompat::stockBytes, System.out::println));
                 writeSaved(saved(), save);
-                // a rewrite armed at premain cannot be taken back now (R-295): those keys wait for the next launch
-                Set<String> armed = new java.util.HashSet<>();
-                for (Rewrites.R r : Rewrites.ALL) armed.addAll(rewriteKeys(r));
-                off.removeIf(k -> armed.contains(k) && !stoodDown.contains(k));
                 Set<String> later = new TreeSet<>(save);
-                later.removeAll(off);
+                later.removeAll(forceLate(off, Rewrites.ALL));
                 later.removeAll(stoodDown);
                 if (!later.isEmpty()) Log.say("modCompat: stand down from the next launch: " + String.join(", ", later));
             }
-            Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));
         } catch (Throwable t) {
