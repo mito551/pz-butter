@@ -498,6 +498,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `queryCache` | speedup | `true` | its unit | the texture-compression capability question is answered once instead of one blocking render-thread trip per ask (the options screen asks several times per open), and an unchanged display-mode request is skipped the same way. |
 | `worldMapFilterReuse` | speedup | `false` | overrides | while the world map's visible cells, zoom, style and data are unchanged, the sorting of map features into style layers is reused from the previous frame, and redone at least ten times a second. |
 | `mapVisitedPartial` | speedup | `false` | overrides | when new parts of the map are uncovered, only the changed rows of the map's fog texture are uploaded to the graphics card instead of the whole texture. |
+| `uiUpdateOnce` | speedup | `false` | overrides | a window looks for its Lua update function once per tick instead of twice. Needs a restart. |
 | `vehicleChatSkip` | speedup | `false` | overrides | vehicles are not searched for radio text to draw while no text is showing anywhere. |
 | `uiTickStagger` | speedup | `true` | its unit | each window runs its 10-per-second Lua update in its own slot instead of all in one frame. |
 | `uiLuaFast` | speedup | `true` | its unit | the inventory item list skips its second drawing pass when nothing is dragged. |
@@ -668,6 +669,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `fakeDeadFirst` | speedup | `false` | overrides | a zombie that does not play dead answers that question at once instead of reading the sandbox options first. |
 | `applianceIdle` | speedup | `false` | overrides | washing machines, dryers and stoves that are off skip their update. |
 | `wornItemSlotGuard` | tradeoff | always on | fixed | clothing whose body slot no longer exists (a removed mod) is not put on, instead of causing an error. |
+| `carryWeightShare` | speedup | `false` | overrides | the heavy load moodle and the body temperature share one sum of everything you carry, renewed five times a second and when an item comes or goes, instead of adding it all up on every update each. |
 | `zoneOutfitFallback` | tradeoff | always on | fixed | a zombie from a map zone whose outfit does not exist gets a random outfit instead of none. |
 | `glRestoreBatch` | speedup | `false` | overrides | while a character is drawn, the graphics state is restored after the first piece and once at the end instead of after every piece of clothing and every attachment. |
 | `blendAttribCache` | speedup | `false` | overrides | the two bone attribute positions of a model's vertex format are remembered instead of searched after every skinned draw. |

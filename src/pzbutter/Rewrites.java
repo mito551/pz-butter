@@ -93,6 +93,8 @@ final class Rewrites {
         for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
         ALL.add(new R("emptyActionTick", EmptyTick.TX, false, EmptyTick::rewrite));
         ALL.add(new R("tileVertexDepth", TileVertexDepth.CLS, false, TileVertexDepth::rewrite));
+        for (String c : new String[] {CarryWeight.MOODLE, CarryWeight.WARMTH}) ALL.add(new R("carryWeightShare", c, false, (b, l) -> CarryWeight.rewrite(b, l, c)));
+        ALL.add(new R("uiUpdateOnce", FastTransform.UI_ELEMENT, false, UiUpdateOnce::rewrite));
         ALL.add(new R("renderJobPace", RenderJobPace.CLS, false, RenderJobPace::rewrite));
         ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));
         ALL.add(new R("texDeleteLater", TexDeleteLater.TEXTURE, false, TexDeleteLater::rewriteTexture));
