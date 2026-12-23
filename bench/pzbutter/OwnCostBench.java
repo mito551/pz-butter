@@ -31,7 +31,7 @@ import zombie.vehicles.VehicleParts;
  * game objects. Arms: original (no patch), shipped (the patch before this branch), new. Two parts per target:
  *   replay  the same seeded random events on every arm; the traces of all stats and saved tables must be equal
  *   time    median ns per update when nothing happens, and with something happening every 50th update
- * Usage: ./bench.sh . owncost [gs|etw|damn ...]   env SEED=n repeats a replay
+ * Usage: ./bench.sh . owncost [gs|etw|damn|skully|smb ...]   env SEED=n repeats a replay
  */
 public final class OwnCostBench {
     static final Path REPO = Path.of(System.getProperty("repo", "."));
@@ -55,6 +55,7 @@ public final class OwnCostBench {
             long at = U.objectFieldOffset(f);
             if (f.getType() == float.class) U.putFloat(o, at, (Float) v);
             else if (f.getType() == int.class) U.putInt(o, at, (Integer) v);
+            else if (f.getType() == boolean.class) U.putBoolean(o, at, (Boolean) v);
             else U.putObject(o, at, v);
             return;
         }
@@ -112,7 +113,7 @@ public final class OwnCostBench {
         LuaManager.exposer = new LuaManager.Exposer(converters, LuaManager.platform, LuaManager.env);
         Class<?>[] used = { IsoPlayer.class, Stats.class, CharacterStat.class, CharacterTrait.class, BodyDamage.class, zombie.characters.BodyDamage.BodyPart.class,
             zombie.characters.BodyDamage.BodyPartType.class, ArrayList.class, BaseVehicle.class, VehiclePart.class, zombie.inventory.types.Moveable.class,
-            GameTime.class, zombie.scripting.objects.MoodleType.class, zombie.characters.Moodles.Moodles.class, java.util.Calendar.class, java.util.GregorianCalendar.class, zombie.core.math.PZMath.class, zombie.WorldSoundManager.class };
+            zombie.characters.IsoZombie.class, zombie.iso.IsoCell.class, GameTime.class, zombie.scripting.objects.MoodleType.class, zombie.characters.Moodles.Moodles.class, java.util.Calendar.class, java.util.GregorianCalendar.class, zombie.core.math.PZMath.class, zombie.WorldSoundManager.class };
         for (Class<?> c : used) LuaManager.exposer.setExposed(c);
         for (Class<?> c : used) LuaManager.exposer.exposeLikeJavaRecursively(c, LuaManager.env);
         LuaManager.env.rawset("getGameTime", (JavaFunction) (f, n) -> { f.push(GameTime.instance); return 1; });
@@ -159,11 +160,17 @@ public final class OwnCostBench {
             function fire(name, a, b) local list = H[name] or {} for i = 1, #list do list[i](a, b) end end
             isClient, isServer = function() return false end, function() return false end
             local function file(fn) return getFilenameOfClosure(fn):gsub("\\\\", "/"):lower() end
-            PZButter = { smooth = { gradualstress = true, damnlib = true },
+            PZButter = { smooth = { gradualstress = true, damnlib = true, smbqol = true },
+                setting = function() return true end,
                 Fix = { origin = file, owns = function(t, n) return type(t) == "table" and type(t[n]) == "function" end },
                 Census = { finish = function() end, routeByFile = function(event, suffix)
                     for _, fn in ipairs(H[event] or {}) do
                         if file(fn):sub(-#suffix) == suffix:lower() then Events[event].Remove(fn) return fn end
+                    end
+                    return nil, "none"
+                end, route = function(event, match)
+                    for _, fn in ipairs(H[event] or {}) do
+                        if match({ fn = fn, file = file(fn) }) then Events[event].Remove(fn) return fn end
                     end
                     return nil, "none"
                 end } }
@@ -457,14 +464,131 @@ public final class OwnCostBench {
         }
     }
 
+    // ---- SkullysZombieCollision: its OnPlayerUpdate handler in a horde of 120, 33 ms of game clock per update ----
+
+    static final class Skully implements Target {
+        static final String[] STATES = { "walktoward", "walktoward", "lunge", "attack", "staggerback", "falldown", "onground", "thump" };
+        final ArrayList<zombie.characters.IsoZombie> horde = new ArrayList<>();
+        final zombie.characters.action.ActionState[] states = new zombie.characters.action.ActionState[STATES.length];
+        final double[] clock = new double[1];
+        IsoPlayer p;
+        Object fire;
+
+        public void start(String arm) throws Exception {
+            world();
+            for (int i = 0; i < STATES.length; i++) states[i] = new zombie.characters.action.ActionState(STATES[i]);
+            p = player();
+            set(p, "x", 100f);
+            set(p, "y", 100f);
+            IsoPlayer.setInstance(p);
+            zombie.iso.IsoCell cell = (zombie.iso.IsoCell) U.allocateInstance(zombie.iso.IsoCell.class);
+            set(cell, "zombieList", horde);
+            if (zombie.iso.IsoWorld.instance == null) zombie.iso.IsoWorld.instance = (zombie.iso.IsoWorld) U.allocateInstance(zombie.iso.IsoWorld.class);
+            zombie.iso.IsoWorld.instance.currentCell = cell;
+            horde.clear();
+            Random r = new Random(3);
+            for (int i = 0; i < 120; i++) horde.add(zombie(r));
+            LuaManager.env.rawset("getTimeInMillis", (JavaFunction) (f, n) -> { f.push(clock[0]); return 1; });
+            lua("local seed = 7 ZombRand = function(n) seed = (seed * 16807) % 2147483647 return seed % n end SandboxVars.ZCollision = {}");
+            run(WORKSHOP.resolve("3778511497/mods/SkullysZombieCollision/42/media/lua/shared/ZombieHitboxCollision.lua"));
+            if (arm.equals("new")) {
+                expose(SkullyNear.class);
+                run(REPO.resolve("mod/PZButter/42/media/lua/client/PZButter/Mods/Skully/PZB_SkullyNear.lua"));
+            }
+            Object stock = ((KahluaTable) ((KahluaTable) LuaManager.env.rawget("H")).rawget("OnPlayerUpdate")).rawget(1.0);
+            lua("fire('OnInitGlobalModData') fire('OnGameStart')");
+            if (arm.equals("new") && ((KahluaTable) ((KahluaTable) LuaManager.env.rawget("H")).rawget("OnPlayerUpdate")).rawget(1.0) == stock) throw new AssertionError("the patch did not switch on");
+            fire = LuaManager.env.rawget("fire");
+        }
+
+        /** One in three crowds around the player, the rest is spread over 80 tiles. */
+        private zombie.characters.IsoZombie zombie(Random r) throws Exception {
+            var z = (zombie.characters.IsoZombie) U.allocateInstance(zombie.characters.IsoZombie.class);
+            float wide = r.nextInt(3) == 0 ? 4 : 80;
+            set(z, "x", 100 + (r.nextFloat() - 0.5f) * wide);
+            set(z, "y", 100 + (r.nextFloat() - 0.5f) * wide);
+            set(z, "health", 1f);
+            var context = (zombie.characters.action.ActionContext) U.allocateInstance(zombie.characters.action.ActionContext.class);
+            set(context, "currentState", states[r.nextInt(states.length)]);
+            set(z, "actionContext", context);
+            if (r.nextInt(5) > 0) z.target = p;
+            return z;
+        }
+
+        public void event(Random r) throws Exception {
+            var z = horde.get(r.nextInt(horde.size()));
+            switch (r.nextInt(5)) {
+                case 0 -> horde.set(r.nextInt(horde.size()), zombie(r));
+                case 1 -> set(z.getActionContext(), "currentState", states[r.nextInt(states.length)]);
+                case 2 -> z.target = r.nextBoolean() ? p : null;
+                case 3 -> set(z, "knockedDown", r.nextBoolean());
+                default -> set(p, "x", p.getX() + (r.nextFloat() - 0.5f));
+            }
+        }
+
+        public void update() { clock[0] += 33; call(fire, "OnPlayerUpdate", p); }
+
+        public void trace(StringBuilder out) { for (var z : horde) out.append(z.getX()).append(',').append(z.getY()).append(';'); }
+    }
+
+    // ---- SMB QOL: the moodle texts, rebuilt on every 30th tick; the game's text and moodle calls are small stand-ins ----
+
+    static final class Smb implements Target {
+        Object fire, level;
+        KahluaTable texts;
+
+        public void start(String arm) throws Exception {
+            world();
+            Path mod = WORKSHOP.resolve("3771987192/mods/SMB_QOL/42.22/media/lua");
+            for (String m : new String[] { "SMB_QOL_Switches", "SMB_QOL_ExplainData", "ISUI/ISUIElement" }) required.put(m, Boolean.TRUE);
+            lua("""
+                local any = { __index = function(_, k) return k end }
+                MoodleType, CharacterStat, UIFont = setmetatable({}, any), setmetatable({}, any), {}
+                VALUE, LEVEL, ON = 0.3, { HUNGRY = 1, TIRED = 2 }, true
+                getText = function(k, a, b, c) return k .. "(" .. tostring(a) .. "," .. tostring(b) .. "," .. tostring(c) .. ")" end
+                local manager = { MeasureStringX = function(_, _, t) return #t * 7 end }
+                getTextManager = function() return manager end
+                local moodles = { getMoodleLevel = function(_, k) return LEVEL[k] or 0 end }
+                local stats = { get = function() return VALUE end, getNicotineStress = function() return VALUE end }
+                local body = { getApparentInfectionLevel = function() return VALUE end, getNumPartsBleeding = function() return 1 end,
+                    getColdStrength = function() return VALUE end, getHealth = function() return 90 + VALUE end }
+                local bag = { getCapacityWeight = function() return 10 + VALUE end }
+                local p = { isDead = function() return false end, getMoodles = function() return moodles end, getStats = function() return stats end,
+                    getBodyDamage = function() return body end, getMaxWeight = function() return 20 end, getInventory = function() return bag end }
+                getSpecificPlayer = function() return p end
+                getNumActivePlayers = function() return 1 end
+                smbQOLLigada = function() return ON end
+                TEXTS = {}
+                local map = { get = function(_, k) return TEXTS[k] or "vanilla " .. k end, put = function(_, k, v) TEXTS[k] = v end }
+                Translator = { BY_NAME = { get = function() return map end } }
+                function level(k, n, v) LEVEL[SMBQOLExplainMoodles[k % #SMBQOLExplainMoodles + 1].mt] = n VALUE = v end
+                """);
+            run(mod.resolve("shared/SMB_QOL_ExplainData.lua"));
+            run(mod.resolve("client/SMB_QOL_MoodleNumbers.lua"));
+            if (arm.equals("new")) run(REPO.resolve("mod/PZButter/42/media/lua/client/PZButter/Mods/SMBQOL/PZB_SMBQOL_Moodles.lua"));
+            Object stock = ((KahluaTable) ((KahluaTable) LuaManager.env.rawget("H")).rawget("OnTick")).rawget(1.0);
+            lua("fire('OnGameStart')");
+            if (arm.equals("new") && ((KahluaTable) ((KahluaTable) LuaManager.env.rawget("H")).rawget("OnTick")).rawget(1.0) == stock) throw new AssertionError("the patch did not switch on");
+            fire = LuaManager.env.rawget("fire");
+            level = LuaManager.env.rawget("level");
+            texts = (KahluaTable) LuaManager.env.rawget("TEXTS");
+        }
+
+        public void event(Random r) { call(level, (double) r.nextInt(40), (double) (r.nextInt(4) == 0 ? 1 + r.nextInt(4) : 0), r.nextInt(100) / 100.0); }
+
+        public void update() { call(fire, "OnTick"); }
+
+        public void trace(StringBuilder out) { dump(texts, out, 0); }
+    }
+
     static Target target(String name) {
-        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); default -> new Etw(); };
+        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); default -> new Etw(); };
     }
 
     static void replay(String name, long seed, int steps) throws Exception {
         String[] first = null;
         for (String arm : ARMS) {
-            if (name.equals("damn") && arm.equals("shipped")) continue;   // the shipped patch does not touch this handler
+            if (List.of("damn", "skully", "smb").contains(name) && arm.equals("shipped")) continue;   // no shipped patch, or one that worked another way
             Target t = target(name);
             t.start(arm);
             Random r = new Random(seed);
