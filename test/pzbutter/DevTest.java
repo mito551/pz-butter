@@ -649,6 +649,13 @@ final class DevTest {
         VirtualKeys.releaseAll();
     }
 
+    // C-373: the drive scene's car must not land on a parked one
+    static void driveSpotKeepsClearOfCars() {
+        var cars = java.util.List.of(new float[] {13637.1f, 3070.4f});
+        assert !SceneDrive.clearOfCars(13634, 3070, cars) && !SceneDrive.clearOfCars(13637, 3077, cars);
+        assert SceneDrive.clearOfCars(13629, 3070, cars) && SceneDrive.clearOfCars(0, 0, java.util.List.of());
+    }
+
     static void steerChoice() {
         assert SceneDrive.steer(0, 0, 0, 60) == SceneDrive.FORWARD;
         assert SceneDrive.steer(0, 45, 0, 60) == (SceneDrive.FORWARD | SceneDrive.RIGHT);
