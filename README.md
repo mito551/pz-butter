@@ -321,9 +321,9 @@ These mods change the same parts of the game as Butter Smooth Frames. Their beha
 |---|---|---|---|---|
 | Viewpoint * | - | [3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) | the crowd engine (`hordeSched`, `hordeAnim`) could leave a zombie behind an obstacle without a model, or frozen in the 2D view | the crowd engine asks Viewpoint which zombies are seen, and drops its stored pose when Viewpoint animates the zombie |
 | Project Real Limbs * | deewindler | [3827957976](https://steamcommunity.com/sharedfiles/filedetails/?id=3827957976) | zombies updated on worker threads were pushed by its falling bodies; its zombies could get our crowd engine's simplified bones | its answer is read once per update for all threads; its zombies keep the game's own bones, model and update rate |
-| Physical Bullets * | Alkanshel | [3839695306](https://steamcommunity.com/sharedfiles/filedetails/?id=3839695306) | its start-up check read classes back before `zbRetransformBatch` had woven them (0 of 65 hooks verified) | a class that is read back is woven at once |
-| Atmospheric Light & Smoke * | Rene | [3847720099](https://steamcommunity.com/sharedfiles/filedetails/?id=3847720099) | classes that loaded during the weaving missed its hooks, so its shader pack was not installed or updated | such classes are woven afterwards |
-| Lugli - Dead Man's Stash *, and other mods with their own tiles | ViniciosLugli | [3842379885](https://steamcommunity.com/sharedfiles/filedetails/?id=3842379885) | `tileDefPreload` left out two steps, so the stash's lockbox became a stove | all steps run, in the game's order |
+| Physical Bullets | Alkanshel | [3839695306](https://steamcommunity.com/sharedfiles/filedetails/?id=3839695306) | its start-up check read classes back before `zbRetransformBatch` had woven them (0 of 65 hooks verified) | a class that is read back is woven at once |
+| Atmospheric Light & Smoke | Rene | [3847720099](https://steamcommunity.com/sharedfiles/filedetails/?id=3847720099) | classes that loaded during the weaving missed its hooks, so its shader pack was not installed or updated | such classes are woven afterwards |
+| Lugli - Dead Man's Stash, and other mods with their own tiles | ViniciosLugli | [3842379885](https://steamcommunity.com/sharedfiles/filedetails/?id=3842379885) | `tileDefPreload` left out two steps, so the stash's lockbox became a stove | all steps run, in the game's order |
 | Console Fixes * | Antikristianos | [3778165486](https://steamcommunity.com/sharedfiles/filedetails/?id=3778165486) | a co-op server hosted from the menu could fail to start when both add launch arguments | the arguments are passed in a form that works inside its file |
 | MCO Modern combat overhaul * | Thiago | [3844450966](https://steamcommunity.com/sharedfiles/filedetails/?id=3844450966) | zombies attacking on worker threads could start two grabs at once | attacking zombies are updated on the game thread while another mod hooks their attack |
 | Hotsco's New Body EX * | see Workshop page | [3834823670](https://steamcommunity.com/sharedfiles/filedetails/?id=3834823670) | `bodyModelCache` kept the first body model | the cache is off while another mod chooses body models |
@@ -336,8 +336,8 @@ A few mods call parts of the game or of Viewpoint that an update removed. `ModPo
 
 | Mod | Author | Workshop | What works again |
 |---|---|---|---|
-| Xen's Enhanced GUI * | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | its loading screen on Build 42.23 |
-| True Ragdolls: Real Limbs Bridge * | turnip | [3746603021](https://steamcommunity.com/sharedfiles/filedetails/?id=3746603021) | its Skully's part on Build 42.23 |
+| Xen's Enhanced GUI | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | its loading screen on Build 42.23 |
+| True Ragdolls: Real Limbs Bridge | turnip | [3746603021](https://steamcommunity.com/sharedfiles/filedetails/?id=3746603021) | its Skully's part on Build 42.23 |
 | Companion Dogs 3D Fix * | see Workshop page | [3825990309](https://steamcommunity.com/sharedfiles/filedetails/?id=3825990309) | the 3D dog in the car you drive, with current Viewpoint |
 | Viewpoint Physics & Collision | see Workshop page | [3817135911](https://steamcommunity.com/sharedfiles/filedetails/?id=3817135911) | seats that face the chair |
 | Viewpoint Living Props | - | [3840916373](https://steamcommunity.com/sharedfiles/filedetails/?id=3840916373) | mannequins on Build 42.23 |
