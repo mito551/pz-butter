@@ -83,3 +83,4 @@ zoomEaseMs 0 2000
 luaBudgetFps 0 240
 luaTimingTop 1 2000
 lootDeferNear 1 400
+chunkEdgeSlack 0 4

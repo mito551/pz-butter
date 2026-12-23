@@ -320,9 +320,9 @@ public final class KahluaRuntime {
         }
 
         @Override public boolean contains(Object o) {
-            if (!(o instanceof String s)) return super.contains(o);
+            if (o != null && !(o instanceof String)) return super.contains(o);   // null is asked too: a recipe without a meta recipe
             hash();
-            return names.contains(s);
+            return names.contains(o);
         }
 
         @Override public boolean add(E e) { namesOf = -1; return super.add(e); }

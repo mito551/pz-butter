@@ -92,6 +92,14 @@ final class Rewrites {
         for (String c : ZombieParseFast.CLASSES) ALL.add(new R("mpZombieParseFast", c, false, (b, l) -> ZombieParseFast.rewrite(b, l, c)));
         for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
         ALL.add(new R("emptyActionTick", EmptyTick.TX, false, EmptyTick::rewrite));
+        ALL.add(new R("luaPairsEmpty", EmptyPairs.CLS, false, EmptyPairs::rewrite));
+        ALL.add(new R("tilePropertySet", TileValues.CLS, false, TileValues::rewrite));
+        ALL.add(new R("mapCollisionFast", MapCells.CLS, false, MapCells::rewrite));
+        ALL.add(new R("recipeItemLists", RecipeItems.CLS, false, RecipeItems::rewrite));
+        ALL.add(new R("fakeDeadFirst", FakeDead.CLS, false, FakeDead::rewrite));
+        ALL.add(new R("vehicleChatSkip", ChatShowing.LINES, false, ChatShowing::rewriteLines));
+        ALL.add(new R("vehicleChatSkip", ChatShowing.CLS, false, ChatShowing::rewrite));
+        ALL.add(new R("knownRecipesIndex", KnownRecipes.CLS, false, KnownRecipes::rewrite));
         ALL.add(new R("lootDefer", LootDefer.STORY, false, LootDefer::rewriteStory));
         ALL.add(new R("lootDefer", LootDefer.STASH, false, LootDefer::rewriteStash));
         for (String c : SqliteWal.CLASSES) ALL.add(new R("sqliteWal", c, false, (b, l) -> SqliteWal.rewrite(b, l, c)));

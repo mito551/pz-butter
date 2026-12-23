@@ -36,7 +36,7 @@ public final class LuajitCoord {
     /** Findings 3, YIELD: pz-luajit does the job in the VM / Tier-B (FastInvoker, native rawget/strings), or the key reads Kahlua bytecode. KEEP keys (luaBudget, luaWorkerGate, luaTick...) stay. */
     static final List<String> YIELD = List.of("luaJit", "luaPrecompile", "luaInternConstants", "luaSkipEmpty", "luaPatternFast",
         "luaPatternNoPool", "luaPatternSingle", "luaStringFast", "luaJavaFast", "luaJavaFastNumbers", "luaJavaFastStubs",
-        "luaIndexCache", "kahluaTableAlloc", "luaBreakpointSkip", "fastDebugLua", "luaFrameKeep", "hordeTab",
+        "luaIndexCache", "kahluaTableAlloc", "luaPairsEmpty", "luaBreakpointSkip", "fastDebugLua", "luaFrameKeep", "hordeTab",
         "luaRequireIndex", "luaStringPool", "luaFastGlobals", "luaLoadPrefilter", "devLuaLoadCheck", "uiLuaFast");
 
     /** modsFeatures=false reads luajitCoord as stock (it is filed under the mod patches), but staying off pz-luajit's classes is no patch. */

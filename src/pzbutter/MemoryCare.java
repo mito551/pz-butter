@@ -102,12 +102,14 @@ public final class MemoryCare {
     }
 
     public static void onWorldStart() {
+        if (NativeTrim.guard.on) NativeTrim.worldStart(System.nanoTime() / 1_000_000);
         if (!softGuard.on && !gcGuard.on) return;
         worldMs = System.nanoTime() / 1_000_000;
         worldGcDue = gcGuard.on;
     }
 
     public static void onWorldExit() {
+        NativeTrim.worldExit();
         if (!softGuard.on && !gcGuard.on) return;
         worldMs = 0;
         worldGcDue = false;
@@ -115,10 +117,12 @@ public final class MemoryCare {
     }
 
     public static void onFrame() {
-        if (!softGuard.on && !gcGuard.on) return;
+        if (!softGuard.on && !gcGuard.on && !NativeTrim.guard.on) return;
         long now = System.nanoTime() / 1_000_000;
         if (now < nextMs) return;
         nextMs = now + 1000;
+        NativeTrim.poll(now);
+        if (!softGuard.on && !gcGuard.on) return;
         MemoryUsage heap;
         long freePhys = -1;
         try {
