@@ -37,6 +37,7 @@ final class DevTest {
         walkEndsWhenStuck();
         virtualKeyHold();
         virtualKeysReleasedOnEnd();
+        driveSpotKeepsClearOfCars();
         steerChoice();
         driveNoCarEndsScene();
         virtualKeysOffStock();
