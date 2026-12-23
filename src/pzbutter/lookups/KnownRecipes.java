@@ -1,9 +1,6 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Opcode;
-import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.List;
@@ -31,17 +28,7 @@ public final class KnownRecipes {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("KnownRecipes.rewrite: not IsoGameCharacter");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD && f.name().equalsString("knownRecipes")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.KnownRecipes"), "wrap", MethodTypeDesc.ofDescriptor("(Ljava/util/List;)Ljava/util/List;"));
-            }
-            cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("<init>"), ct);
-        return hits[0] == 1 ? out : Miss.because("KnownRecipes.rewrite: expected 1 write of knownRecipes, found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, "<init>", Edit.at(1, Edit.field(Opcode.PUTFIELD, null, "knownRecipes"),
+            (cb, e, _) -> cb.invokestatic(ClassDesc.of("pzbutter.KnownRecipes"), "wrap", MethodTypeDesc.ofDescriptor("(Ljava/util/List;)Ljava/util/List;")).with(e)));
     }
 }

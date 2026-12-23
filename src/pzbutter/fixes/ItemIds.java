@@ -1,9 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
-import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.Opcode;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
@@ -53,15 +49,9 @@ public final class ItemIds {
 
     /** parseInfoLoadList: the first read of nextInfoId (the limit test) becomes next(this); the later one reads the field that next has set. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("ItemIds.rewrite: not DictionaryData");
-        int[] reads = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof FieldInstruction f && f.opcode() == Opcode.GETFIELD && f.name().equalsString("nextInfoId") && reads[0]++ == 0)
-                cb.invokestatic(ClassDesc.of("pzbutter.ItemIds"), "next", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)S"));
+        return Edit.in(classFile, loader, CLS, "parseInfoLoadList", Edit.at(2, Edit.field(Opcode.GETFIELD, null, "nextInfoId"), (cb, e, n) -> {
+            if (n == 0) cb.invokestatic(ClassDesc.of("pzbutter.ItemIds"), "next", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)S"));
             else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("parseInfoLoadList"), ct);
-        return reads[0] == 2 ? out : Miss.because("ItemIds.rewrite: expected 2 reads of the count, found " + reads[0]);
+        }));
     }
 }

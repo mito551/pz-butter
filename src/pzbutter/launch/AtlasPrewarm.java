@@ -1,12 +1,10 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
-import java.lang.classfile.ClassFile;
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.ClassTransform;
+import java.lang.classfile.Opcode;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 
 /** E16 bodyAtlasPrewarm (split from BootFast and BootRewrites, C-442). */
 public final class AtlasPrewarm {
@@ -60,23 +58,10 @@ public final class AtlasPrewarm {
 
     /** E16 bodyAtlasPrewarm: IsoWorld.render calls AtlasPrewarm.prewarmTick right before its first DeadBodyAtlas.render. */
     static byte[] prewarm(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)) return pzbutter.Miss.because("AtlasPrewarm.prewarm: !m.thisClass().asInternalName().equals(Rewrites.ISOWORLD)");
-        ClassDesc bf = ClassDesc.of("pzbutter.AtlasPrewarm");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            java.lang.classfile.CodeElement held;
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                // "getstatic DeadBodyAtlas.instance; invokevirtual render": the tick goes before the getstatic
-                if (seen[0] == 0 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
-                    && f.owner().asInternalName().equals("zombie/core/skinnedmodel/DeadBodyAtlas") && f.name().equalsString("instance")) {
-                    cb.invokestatic(bf, "prewarmTick", MethodTypeDesc.of(ConstantDescs.CD_void));
-                    seen[0]++;
-                }
-                cb.with(e);
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("renderInternal") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        // "getstatic DeadBodyAtlas.instance; invokevirtual render": the tick goes before the first getstatic
+        return Edit.in(classFile, loader, Rewrites.ISOWORLD, "renderInternal()V", Edit.at(Edit.atLeast(1), Edit.field(Opcode.GETSTATIC, "zombie/core/skinnedmodel/DeadBodyAtlas", "instance"), (cb, e, n) -> {
+            if (n == 0) cb.invokestatic(ClassDesc.of("pzbutter.AtlasPrewarm"), "prewarmTick", MethodTypeDesc.of(ConstantDescs.CD_void));
+            cb.with(e);
+        }));
     }
 }

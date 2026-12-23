@@ -1,9 +1,6 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeElement;
 import java.lang.classfile.Opcode;
-import java.lang.classfile.instruction.FieldInstruction;
 
 /**
  * shaderResetFast (audit R-14, reset half): ShaderBufferData.Reset(list) ignores its argument and resets every parameter, so each
@@ -16,20 +13,8 @@ public final class ShaderResetFast {
 
     static final String CLS = "zombie/core/rendering/ShaderBufferData";
 
-    private static boolean isAll(CodeElement e) { return e instanceof FieldInstruction f && f.opcode() == Opcode.GETFIELD && f.name().equalsString("parameterList"); }
-
     /** Null unless Reset(List) reads parameterList exactly once, or when already rewritten. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(bytes, CLS);
-        if (m == null) return null;
-        int found = 0;
-        for (var mm : m.methods()) if (isReset(mm.methodName().stringValue(), mm.methodType().stringValue()) && mm.code().isPresent())
-            for (var e : mm.code().get().elementList()) if (isAll(e)) found++;
-        if (found != 1) return null;
-        return Rewrites.apply(m, loader, x -> isReset(x.methodName().stringValue(), x.methodType().stringValue()), (cb, e) -> {
-            if (isAll(e)) cb.pop().aload(1); else cb.with(e);
-        });
+        return Edit.in(bytes, loader, CLS, "Reset(Ljava/util/List;)V", Edit.at(1, Edit.field(Opcode.GETFIELD, null, "parameterList"), (cb, _, _) -> cb.pop().aload(1)));
     }
-
-    private static boolean isReset(String name, String type) { return name.equals("Reset") && type.equals("(Ljava/util/List;)V"); }
 }

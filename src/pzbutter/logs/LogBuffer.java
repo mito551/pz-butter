@@ -6,9 +6,6 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.Set;
@@ -67,18 +64,9 @@ public final class LogBuffer {
 
     /** new PrintStream(File) becomes new PrintStream(open(File)), at both places a log file is opened. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("LogBuffer.rewrite: not ZLogger");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/io/PrintStream") && i.name().equalsString("<init>") && i.type().equalsString("(Ljava/io/File;)V")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.LogBuffer"), "open", MethodTypeDesc.ofDescriptor("(Ljava/io/File;)Ljava/io/OutputStream;"))
-                  .invokespecial(ClassDesc.of("java.io.PrintStream"), "<init>", MethodTypeDesc.ofDescriptor("(Ljava/io/OutputStream;)V"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, null, ct);
-        return hits[0] == 2 ? out : Miss.because("LogBuffer.rewrite: expected 2 log files opened, found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, null, Edit.at(2, Edit.call("java/io/PrintStream", "<init>", "(Ljava/io/File;)V"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.LogBuffer"), "open", MethodTypeDesc.ofDescriptor("(Ljava/io/File;)Ljava/io/OutputStream;"))
+                .invokespecial(ClassDesc.of("java.io.PrintStream"), "<init>", MethodTypeDesc.ofDescriptor("(Ljava/io/OutputStream;)V"))));
     }
 
     @Patch(className = "zombie.core.logger.ZLogger", methodName = "checkSizeUnsafe", strictMatch = true)

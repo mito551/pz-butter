@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.List;
@@ -39,17 +36,7 @@ public final class SafehouseMember {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("SafehouseMember.rewrite: not AntiCheatSafeHouseMember");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("hasSafehouse") && i.type().equalsString("(Ljava/lang/String;)Lzombie/iso/areas/SafeHouse;")) {
-                hits[0]++;
-                cb.aload(2).invokestatic(ClassDesc.of("pzbutter.SafehouseMember"), "find",
-                    MethodTypeDesc.ofDescriptor("(Ljava/lang/String;Lzombie/network/packets/INetworkPacket;)Lzombie/iso/areas/SafeHouse;"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("validate"), ct);
-        return hits[0] == 1 ? out : Miss.because("SafehouseMember.rewrite: expected 1 hasSafehouse, found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, "validate", Edit.at(1, Edit.call(null, "hasSafehouse", "(Ljava/lang/String;)Lzombie/iso/areas/SafeHouse;"),
+            (cb, _, _) -> cb.aload(2).invokestatic(ClassDesc.of("pzbutter.SafehouseMember"), "find", MethodTypeDesc.ofDescriptor("(Ljava/lang/String;Lzombie/network/packets/INetworkPacket;)Lzombie/iso/areas/SafeHouse;"))));
     }
 }

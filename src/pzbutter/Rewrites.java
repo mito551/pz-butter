@@ -435,11 +435,6 @@ final class Rewrites {
         return n;
     }
 
-    /** The class does not have the shape a rewrite expects: its message names the anchor and the count, and the class stays stock. */
-    static final class Mismatch extends RuntimeException {
-        Mismatch(String message) { super(message, null, false, false); }
-    }
-
     /**
      * Every call of {@code call} ({@code owner.name(desc)ret}, owner with slashes) in {@code method} (null: every method) of {@code cls}
      * becomes a call of the static {@code hookClass.hook}, which takes the receiver first (none for a static call), then the arguments.
@@ -450,22 +445,8 @@ final class Rewrites {
         var target = java.lang.constant.ClassDesc.of(hookClass.replace('/', '.'));
         var plain = java.lang.constant.MethodTypeDesc.ofDescriptor(desc);
         var withReceiver = plain.insertParameterTypes(0, java.lang.constant.ClassDesc.ofInternalName(owner));
-        java.util.function.Predicate<java.lang.classfile.CodeElement> anchor = e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i
-            && i.name().equalsString(name) && i.owner().asInternalName().equals(owner) && i.type().equalsString(desc);
-        java.util.function.Predicate<MethodModel> which = method == null ? x -> true : x -> x.methodName().equalsString(method);
-        return (bytes, loader) -> {
-            ClassModel m = parseAs(bytes, cls);
-            if (m == null) throw new Mismatch("wrong class: expected " + cls);
-            int found = 0;
-            for (MethodModel mm : m.methods()) if (which.test(mm) && mm.code().isPresent())
-                for (var e : mm.code().get().elementList()) if (anchor.test(e)) found++;
-            if (found != expected) throw new Mismatch("expected " + expected + " call of " + owner + "." + name + " in " + (method == null ? "any method" : method) + ", found " + found);
-            return apply(m, loader, which, (cb, e) -> {
-                if (!anchor.test(e)) { cb.with(e); return; }
-                var op = ((java.lang.classfile.instruction.InvokeInstruction) e).opcode();
-                cb.invokestatic(target, hook, op == java.lang.classfile.Opcode.INVOKESTATIC ? plain : withReceiver);
-            });
-        };
+        return (bytes, loader) -> Edit.in(bytes, loader, cls, method, Edit.at(expected, Edit.call(owner, name, desc),
+            (cb, e, _) -> cb.invokestatic(target, hook, ((java.lang.classfile.instruction.InvokeInstruction) e).opcode() == java.lang.classfile.Opcode.INVOKESTATIC ? plain : withReceiver)));
     }
 
     /** The class with {@code ct} applied to every method body {@code which} accepts (null: all). */

@@ -1,12 +1,12 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 
 /** E2 earlyModels, E3 preloadAnimSets (split from BootFast and BootRewrites, C-442). */
 public final class AnimSetPreload {
@@ -106,40 +106,14 @@ public final class AnimSetPreload {
 
     /** E2 earlyModels: GameWindow.initShared calls AnimSetPreload.earlyModels right after SpriteModelManager.init. */
     static byte[] earlyModels(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("AnimSetPreload.earlyModels: !m.thisClass().asInternalName().equals(Rewrites.GW)");
-        ClassDesc bf = ClassDesc.of("pzbutter.AnimSetPreload");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                cb.with(e);
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("init") && i.owner().asInternalName().equals("zombie/spriteModel/SpriteModelManager")) {
-                    cb.invokestatic(bf, "earlyModels", MethodTypeDesc.of(ConstantDescs.CD_void));
-                    seen[0]++;
-                }
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, Rewrites.GW, "initShared()V", Edit.at(1, Edit.call("zombie/spriteModel/SpriteModelManager", "init", null),
+            (cb, e, _) -> cb.with(e).invokestatic(ClassDesc.of("pzbutter.AnimSetPreload"), "earlyModels", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 
     /** E3 preloadAnimSets (1/3): after the ModelManager.create in GameWindow.enter, AnimSetPreload.startAnimSets (a no-op when the early path started it). */
     static byte[] animSetStart(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("AnimSetPreload.animSetStart: !m.thisClass().asInternalName().equals(Rewrites.GW)");
-        ClassDesc bf = ClassDesc.of("pzbutter.AnimSetPreload");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                cb.with(e);
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("create") && i.owner().asInternalName().equals("zombie/core/skinnedmodel/ModelManager")) {
-                    cb.invokestatic(bf, "startAnimSets", MethodTypeDesc.of(ConstantDescs.CD_void));
-                    seen[0]++;
-                }
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, Rewrites.GW, "enter()V", Edit.at(1, Edit.call("zombie/core/skinnedmodel/ModelManager", "create", null),
+            (cb, e, _) -> cb.with(e).invokestatic(ClassDesc.of("pzbutter.AnimSetPreload"), "startAnimSets", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 
     /** E3 (2/3): GameLoadingState.enter joins the boot preload first, exit the animal preload (Plan 35 Task 2). */

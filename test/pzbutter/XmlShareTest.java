@@ -31,7 +31,7 @@ public final class XmlShareTest {
             assert out != null : cls;
             assert count(out, "javax/xml/bind/JAXBContext", "newInstance") == 0 && count(out, "pzbutter/XmlShare", "context") == 1 : cls;
             assert ClassFile.of().verify(out).isEmpty() : cls + ClassFile.of().verify(out);
-            RewritesSwapTest.assertMismatch(() -> XmlShare.rewrite(out, ClassLoader.getSystemClassLoader(), cls), "found 0");   // already rewritten
+            EditTest.refused("found 0", () -> XmlShare.rewrite(out, ClassLoader.getSystemClassLoader(), cls));   // already rewritten
         }
         for (String cls : RegexSwap.PATH_CLASSES) {
             byte[] out = RegexSwap.rewrite(read(cls), ClassLoader.getSystemClassLoader(), cls);

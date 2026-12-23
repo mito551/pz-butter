@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.nio.IntBuffer;
@@ -49,17 +46,8 @@ public final class TexDeleteLater {
     static void resetForTest() { waiting.clear(); }
 
     private static byte[] rewrite(byte[] classFile, ClassLoader loader, String cls) {
-        ClassModel m = Rewrites.parseAs(classFile, cls);
-        if (m == null) return Miss.because("TexDeleteLater.rewrite: not " + cls);
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("org/lwjgl/opengl/GL11") && i.name().equalsString("glDeleteTextures") && i.type().equalsString("(Ljava/nio/IntBuffer;)V")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.TexDeleteLater"), "delete", MethodTypeDesc.ofDescriptor("(Ljava/nio/IntBuffer;)V"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, null, ct);
-        return hits[0] == 1 ? out : Miss.because("TexDeleteLater.rewrite: expected 1 delete in " + cls + ", found " + hits[0]);
+        return Edit.in(classFile, loader, cls, null, Edit.at(1, Edit.call("org/lwjgl/opengl/GL11", "glDeleteTextures", "(Ljava/nio/IntBuffer;)V"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.TexDeleteLater"), "delete", MethodTypeDesc.ofDescriptor("(Ljava/nio/IntBuffer;)V"))));
     }
 
     static byte[] rewriteTexture(byte[] b, ClassLoader l) { return rewrite(b, l, TEXTURE); }

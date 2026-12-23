@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import me.zed_0xff.zombie_buddy.Patch;
@@ -43,17 +40,8 @@ public final class AnimReload {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("AnimReload.rewrite: not GlobalObject");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("reload") && i.type().equalsString("(Lzombie/asset/Asset;)V")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.AnimReload"), "reload", MethodTypeDesc.ofDescriptor("(Lzombie/core/skinnedmodel/advancedanimation/AnimNodeAssetManager;Lzombie/asset/Asset;)V"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("refreshAnimSets"), ct);
-        return hits[0] == 1 ? out : Miss.because("AnimReload.rewrite: expected 1 call(s), found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, "refreshAnimSets", Edit.at(1, Edit.call(null, "reload", "(Lzombie/asset/Asset;)V"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.AnimReload"), "reload", MethodTypeDesc.ofDescriptor("(Lzombie/core/skinnedmodel/advancedanimation/AnimNodeAssetManager;Lzombie/asset/Asset;)V"))));
     }
 
     @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "refreshAnimSets")

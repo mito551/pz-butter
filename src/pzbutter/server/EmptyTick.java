@@ -1,10 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassFile;
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.ClassTransform;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -54,23 +49,10 @@ public final class EmptyTick {
 
     /** isConsistent's String.format and getDescription calls go through the two helpers above. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TX)) return Miss.because("EmptyTick.rewrite: not TransactionManager");
         ClassDesc self = ClassDesc.of("pzbutter.EmptyTick");
-        int[] hits = {0, 0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/lang/String") && i.name().equalsString("format")
-                    && i.type().equalsString("(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;")) {
-                hits[0]++;
-                cb.invokestatic(self, "format", i.typeSymbol());
-            } else if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals(PACKET) && i.name().equalsString("getDescription")) {
-                hits[1]++;
-                cb.invokestatic(self, "describe", MethodTypeDesc.of(ClassDesc.of("java.lang.String"), ClassDesc.of("java.lang.Object")));
-            } else cb.with(e);
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            mm -> mm.methodName().equalsString("isConsistent"), ct));
-        return hits[0] == 1 && hits[1] == 1 ? out : Miss.because("EmptyTick.rewrite: expected one format and one getDescription");
+        String format = "(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;";
+        return Edit.in(classFile, loader, TX, "isConsistent", Edit.at(1, Edit.call("java/lang/String", "format", format), (cb, _, _) -> cb.invokestatic(self, "format", MethodTypeDesc.ofDescriptor(format))),
+            Edit.at(1, Edit.call(PACKET, "getDescription", null), (cb, _, _) -> cb.invokestatic(self, "describe", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Ljava/lang/String;"))));
     }
 
     @Patch(className = "zombie.core.ActionManager", methodName = "update", strictMatch = true)

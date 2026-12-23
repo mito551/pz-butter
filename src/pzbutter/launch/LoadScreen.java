@@ -1,12 +1,12 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 
 /** E19 noLoadingScreen, noLoadFade (split from BootFast and BootRewrites, C-442). */
 public final class LoadScreen {
@@ -153,39 +153,15 @@ public final class LoadScreen {
      * times, so queued menu frames are flushed before the menu video texture is freed; the fade loop then ends.
      */
     static byte[] noMenuFade(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(MENU)) return pzbutter.Miss.because("LoadScreen.noMenuFade: !m.thisClass().asInternalName().equals(MENU)");
-        int[] seen = new int[2];
-        java.lang.classfile.CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/lang/Math") && i.name().equalsString("min")) {
-                cb.pop().pop().fconst_1(); seen[0]++; return;
-            }
-            cb.with(e);
-            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(MENU) && i.name().equalsString("render")
-                && i.type().equalsString("()V")) {
-                for (int more = 0; more < 2; more++) cb.aload(0).invokevirtual(ClassDesc.ofInternalName(MENU), "render", MethodTypeDesc.of(ConstantDescs.CD_void));
-                seen[1]++;
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("exit") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 && seen[1] == 1 ? out : null;
+        MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
+        return Edit.in(classFile, loader, MENU, "exit()V", Edit.at(1, Edit.call("java/lang/Math", "min", null), (cb, _, _) -> cb.pop().pop().fconst_1()),
+            Edit.at(1, Edit.call(MENU, "render", "()V"), (cb, e, _) -> cb.with(e).aload(0).invokevirtual(ClassDesc.ofInternalName(MENU), "render", v)
+                .aload(0).invokevirtual(ClassDesc.ofInternalName(MENU), "render", v)));
     }
 
     static byte[] noFade(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(INGAME)) return pzbutter.Miss.because("LoadScreen.noFade: !m.thisClass().asInternalName().equals(INGAME)");
-        ClassDesc bf = ClassDesc.of("pzbutter.LoadScreen");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("FadeIn") && i.owner().asInternalName().equals("zombie/ui/UIManager") && i.type().equalsString("(D)V")) {
-                    cb.invokestatic(bf, "worldFadeIn", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_double)); seen[0]++; return;
-                }
-                cb.with(e);
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, INGAME, "enter()V", Edit.at(1, Edit.call("zombie/ui/UIManager", "FadeIn", "(D)V"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.LoadScreen"), "worldFadeIn", MethodTypeDesc.ofDescriptor("(D)V"))));
     }
 
     /**
@@ -221,19 +197,7 @@ public final class LoadScreen {
 
     /** E19 (3/3): GameWindow.logic ends the lighting boost after its pump. */
     static byte[] noLoadTick(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("LoadScreen.noLoadTick: !m.thisClass().asInternalName().equals(Rewrites.GW)");
-        ClassDesc bf = ClassDesc.of("pzbutter.LoadScreen");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                cb.with(e);
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("updateAsyncTransactions")) {
-                    cb.invokestatic(bf, "noLoadTick", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++;
-                }
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("logic") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, Rewrites.GW, "logic()V", Edit.at(1, Edit.call(null, "updateAsyncTransactions", null),
+            (cb, e, _) -> cb.with(e).invokestatic(ClassDesc.of("pzbutter.LoadScreen"), "noLoadTick", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 }

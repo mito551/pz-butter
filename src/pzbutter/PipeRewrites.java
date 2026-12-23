@@ -6,7 +6,7 @@ import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.MethodTransform;
-import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.Opcode;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -23,15 +23,8 @@ final class PipeRewrites {
      * becomes {@code new Object()}. The only consumer is ModelManager$ModelSlot.Update, which takes the field's value as it finds it.
      */
     static byte[] modelLock(byte[] cf, ClassLoader loader) {
-        int[] found = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof ConstantInstruction.LoadConstantInstruction c && LOCK_LITERAL.equals(c.constantValue())) {
-                found[0]++;
-                cb.new_(ClassDesc.of("java.lang.Object")).dup().invokespecial(ConstantDescs.CD_Object, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void));
-            } else cb.with(e);
-        };
-        byte[] out = BakeRewrites.on(cf, loader, MODELINST, "<init>", "()V", ct);
-        return found[0] == 1 ? out : null;
+        return Edit.in(cf, loader, MODELINST, "<init>()V", Edit.at(1, Edit.constant(LOCK_LITERAL),
+            (cb, _, _) -> cb.new_(ConstantDescs.CD_Object).dup().invokespecial(ConstantDescs.CD_Object, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 
     static final String GROUPS = "zombie/ai/ZombieGroupManager";
@@ -255,16 +248,7 @@ final class PipeRewrites {
      * task value or the shared field. Same stack shape (the GameTime is on the stack for the getfield). Null when the class has no read.
      */
     static byte[] pomReads(byte[] cf, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(cf);
-        int[] found = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
-                    && f.owner().asInternalName().equals("zombie/GameTime") && f.name().equalsString("perObjectMultiplier")) {
-                found[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.UpdateBatch"), "pom", MethodTypeDesc.of(ConstantDescs.CD_float, ClassDesc.of("zombie.GameTime")));
-            } else cb.with(e);
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
-        return found[0] > 0 ? out : null;
+        return Edit.in(cf, loader, null, null, Edit.at(Edit.atLeast(1), Edit.field(Opcode.GETFIELD, "zombie/GameTime", "perObjectMultiplier"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.UpdateBatch"), "pom", MethodTypeDesc.ofDescriptor("(Lzombie/GameTime;)F"))));
     }
 }

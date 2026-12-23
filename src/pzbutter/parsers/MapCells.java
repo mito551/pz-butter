@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.Arrays;
@@ -54,17 +51,8 @@ public final class MapCells {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("MapCells.rewrite: not MapCollisionData");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("getZombieIntensityForChunk")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.MapCells"), "intensity", MethodTypeDesc.ofDescriptor("(Lzombie/iso/LotHeader;II)I"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("init"), ct);
-        return hits[0] == 1 ? out : Miss.because("MapCells.rewrite: expected 1 call(s), found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, "init", Edit.at(1, Edit.call(null, "getZombieIntensityForChunk", null),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.MapCells"), "intensity", MethodTypeDesc.ofDescriptor("(Lzombie/iso/LotHeader;II)I"))));
     }
 
     @Patch(className = "zombie.MapCollisionData", methodName = "init")

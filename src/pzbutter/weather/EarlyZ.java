@@ -1,10 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassFile;
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.ClassTransform;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.Set;
@@ -39,22 +34,8 @@ public final class EarlyZ {
 
     /** The rewrite: ShaderUnit.compile hands loadShaderFile's text to {@link #source} before using it. */
     static byte[] compileHook(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(UNIT)) return pzbutter.Miss.because("EarlyZ.compileHook: !m.thisClass().asInternalName().equals(UNIT)");
-        String desc = "(Ljava/lang/String;Ljava/util/ArrayList;)Ljava/lang/String;";
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            cb.with(e);
-            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals(UNIT) && i.name().equalsString("loadShaderFile")
-                && i.typeSymbol().descriptorString().equals(desc)) {
-                hits[0]++;
-                cb.aload(0).invokestatic(ClassDesc.of("pzbutter.EarlyZ"), "source",
-                    MethodTypeDesc.ofDescriptor("(Ljava/lang/String;Lzombie/core/opengl/ShaderUnit;)Ljava/lang/String;"));
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("compile") && x.methodType().equalsString("()Z"), ct));
-        return hits[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, UNIT, "compile()Z", Edit.at(1, Edit.call(UNIT, "loadShaderFile", "(Ljava/lang/String;Ljava/util/ArrayList;)Ljava/lang/String;"),
+            (cb, e, _) -> cb.with(e).aload(0).invokestatic(ClassDesc.of("pzbutter.EarlyZ"), "source", MethodTypeDesc.ofDescriptor("(Ljava/lang/String;Lzombie/core/opengl/ShaderUnit;)Ljava/lang/String;"))));
     }
 
     /** ShaderUnit.compile, after loadShaderFile: the text to compile. Never throws; null stays null. */

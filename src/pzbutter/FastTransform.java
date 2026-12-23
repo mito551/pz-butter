@@ -177,8 +177,7 @@ public final class FastTransform implements ClassFileTransformer {
                     // A retransform that does not give an added member back is refused as a schema change (IsoMovingObject at Main).
                     if (r.addsFields() && redefining != null) Log.say("fastTransform " + r.key() + " " + className + " redefined: " + (o != null ? "members added again" : "nothing returned"));
                     if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
-                } catch (Rewrites.Mismatch e) { mark(r.key(), className, "failed: " + e.getMessage()); Log.say("fastTransform " + r.key() + " " + className + " left stock: " + e.getMessage()); }
-                  catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
+                } catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
             if (out != null) sums(className, bytes, out);
             return out;
@@ -592,31 +591,9 @@ public final class FastTransform implements ClassFileTransformer {
 
     /** texCompress: rewrites TextureID.generateHwId(Z)'s three GL11.glTexImage2D calls to TexCompress.texImage2D. */
     static byte[] texCompress(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(TEXTURE_ID)) return pzbutter.Miss.because("FastTransform.texCompress: !m.thisClass().asInternalName().equals(TEXTURE_ID)");
-        java.util.function.Predicate<MethodModel> pred = mm -> mm.methodName().equalsString("generateHwId") && mm.methodType().equalsString("(Z)V");
-        var target = m.methods().stream().filter(pred).findFirst();
-        if (target.isEmpty()) return pzbutter.Miss.because("FastTransform.texCompress: target.isEmpty()");
-        int[] sites = {0};
-        target.get().code().ifPresent(c -> { for (var e : c)
-            if (e instanceof InvokeInstruction inv && inv.opcode() == Opcode.INVOKESTATIC
-                    && inv.owner().asInternalName().equals("org/lwjgl/opengl/GL11")
-                    && inv.name().stringValue().equals("glTexImage2D")
-                    && inv.type().stringValue().equals("(IIIIIIIILjava/nio/ByteBuffer;)V")) sites[0]++; });
-        if (sites[0] != 3) return pzbutter.Miss.because("FastTransform.texCompress: sites[0] != 3");
-        ClassDesc tc = ClassDesc.of("pzbutter.TexCompress");
-        MethodTypeDesc desc = MethodTypeDesc.ofDescriptor("(IIIIIIIILjava/nio/ByteBuffer;)V");
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction inv && inv.opcode() == Opcode.INVOKESTATIC
-                    && inv.owner().asInternalName().equals("org/lwjgl/opengl/GL11")
-                    && inv.name().stringValue().equals("glTexImage2D")
-                    && inv.type().stringValue().equals("(IIIIIIIILjava/nio/ByteBuffer;)V")) {
-                cb.invokestatic(tc, "texImage2D", desc);
-            } else {
-                cb.with(e);
-            }
-        };
-        return classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(pred, ct));
+        String desc = "(IIIIIIIILjava/nio/ByteBuffer;)V";
+        return Edit.in(classFile, loader, TEXTURE_ID, "generateHwId(Z)V", Edit.at(3, Edit.call("org/lwjgl/opengl/GL11", "glTexImage2D", desc),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.TexCompress"), "texImage2D", MethodTypeDesc.ofDescriptor(desc))));
     }
 
     /**

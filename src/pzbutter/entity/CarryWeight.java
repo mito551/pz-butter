@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import zombie.inventory.ItemContainer;
@@ -41,16 +38,7 @@ public final class CarryWeight {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader, String cls) {
-        ClassModel m = Rewrites.parseAs(classFile, cls);
-        if (m == null) return Miss.because("CarryWeight.rewrite: not " + cls);
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("getCapacityWeight") && i.owner().asInternalName().equals("zombie/inventory/ItemContainer")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.CarryWeight"), "of", MethodTypeDesc.ofDescriptor("(Lzombie/inventory/ItemContainer;)F"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, null, ct);
-        return hits[0] == 1 ? out : Miss.because("CarryWeight.rewrite: expected 1 weight in " + cls + ", found " + hits[0]);
+        return Edit.in(classFile, loader, cls, null, Edit.at(1, Edit.call("zombie/inventory/ItemContainer", "getCapacityWeight", null),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.CarryWeight"), "of", MethodTypeDesc.ofDescriptor("(Lzombie/inventory/ItemContainer;)F"))));
     }
 }

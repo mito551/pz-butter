@@ -1,12 +1,11 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
-import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 
 /** E11 luaPrecompile (split from BootFast and BootRewrites, C-442). */
 public final class LuaPrecompile {
@@ -173,39 +172,15 @@ public final class LuaPrecompile {
 
     /** E11 (2/2): GameWindow.init starts the compile jobs right after loadModPackFiles. */
     static byte[] precompileStart(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("LuaPrecompile.precompileStart: !m.thisClass().asInternalName().equals(Rewrites.GW)");
-        ClassDesc bf = ClassDesc.of("pzbutter.LuaPrecompile");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                cb.with(e);
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("loadModPackFiles") && i.owner().asInternalName().equals("zombie/ZomboidFileSystem")) {
-                    cb.invokestatic(bf, "precompileStart", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++;
-                }
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, Rewrites.GW, "init()V", Edit.at(1, Edit.call("zombie/ZomboidFileSystem", "loadModPackFiles", null),
+            (cb, e, _) -> cb.with(e).invokestatic(ClassDesc.of("pzbutter.LuaPrecompile"), "precompileStart", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 
     static final String GS = "zombie/network/GameServer";
 
     /** server-lua-precompiler: GameServer.doMinimumInit starts the compile jobs right after ZomboidFileSystem.loadMods(List). */
     static byte[] precompileStartServer(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(GS)) return pzbutter.Miss.because("LuaPrecompile.precompileStartServer: !m.thisClass().asInternalName().equals(GS)");
-        ClassDesc bf = ClassDesc.of("pzbutter.LuaPrecompile");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                cb.with(e);
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("loadMods") && i.owner().asInternalName().equals("zombie/ZomboidFileSystem")) {
-                    cb.invokestatic(bf, "precompileStartServer", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++;
-                }
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("doMinimumInit") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, GS, "doMinimumInit()V", Edit.at(1, Edit.call("zombie/ZomboidFileSystem", "loadMods", null),
+            (cb, e, _) -> cb.with(e).invokestatic(ClassDesc.of("pzbutter.LuaPrecompile"), "precompileStartServer", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 }
