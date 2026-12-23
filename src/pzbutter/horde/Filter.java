@@ -18,6 +18,8 @@ import zombie.iso.objects.IsoThumpable;
 /** A mod handler's early exit, repeated in Java. need()==false only where the handler itself would have done nothing. */
 abstract class Filter {
     String name;
+    /** need() is the handler's own condition and nothing else: safe without the horde switches (modEventFilters). */
+    boolean exact;
     abstract boolean need(Object a, Object b);
 
     static Object up(LuaClosure c, int i) { return c.upvalues[i].getValue(); }
@@ -28,7 +30,8 @@ abstract class Filter {
 
     static Filter make(String h, LuaClosure c) {
         Filter f = switch (Known.kind(h)) {
-            case "CombatText" -> new Combat(); case "TchernoLib" -> new Tcherno(); case "BHZ" -> new Bhz(tab(c, 0));
+            case "CombatText" -> new Combat(); case "Ragdoll" -> new Ragdoll(); case "SoundIndicator" -> new Sound(c);
+            case "TchernoLib" -> new Tcherno(); case "BHZ" -> new Bhz(tab(c, 0));
             case "Cheval" -> new Cheval(); case "Marz" -> new Marz(); case "Fire" -> new Fire(c);
             case "Boss" -> tab(c, 0).rawget("isBossZombie") instanceof LuaClosure i && Long.toHexString(Events.hash(i.prototype)).equals(Known.BOSS_ID) ? new Boss() : null;
             case "BMCWrap" -> new Keyed(null, "cbyObj");
@@ -39,12 +42,26 @@ abstract class Filter {
             case "Alien" -> new Alien(tab(c, 0)); case "ZomVis" -> new Vis(c, tab(c, 5)); case "PZMCollide" -> new Mutant();
             default -> null;
         };
-        if (f != null) f.name = Known.kind(h);
+        if (f != null) { f.name = Known.kind(h); f.exact = f instanceof Combat || f instanceof Ragdoll || f instanceof Sound; }
         return f;
     }
 
     /** A zombie with a player; the other pairs the mod does not need. */
     static final class Mutant extends Filter { boolean need(Object a, Object b) { return a instanceof IsoPlayer && b instanceof IsoZombie || b instanceof IsoPlayer && a instanceof IsoZombie; } }
+
+    /** RagdollsInMP: the handler acts on dead zombies only. */
+    static final class Ragdoll extends Filter { boolean need(Object a, Object b) { return ((IsoZombie) a).isDead(); } }
+
+    /** VisualSoundsKA SDI.ZUpdate: up-values 0 enabled, 1 and 2 the player's position, 3 the squared range; it rolls only inside the range. */
+    static final class Sound extends Filter {
+        final LuaClosure c; Sound(LuaClosure c) { this.c = c; }
+        boolean need(Object a, Object b) {
+            if (!yes(up(c, 0))) return false;
+            IsoZombie z = (IsoZombie) a;
+            double dx = (Double) up(c, 1) - z.getX(), dy = (Double) up(c, 2) - z.getY();
+            return dx * dx + dy * dy < (Double) up(c, 3);
+        }
+    }
 
     static final class Combat extends Filter {
         boolean need(Object a, Object b) {

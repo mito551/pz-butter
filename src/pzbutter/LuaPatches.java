@@ -336,7 +336,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans"})
+    @Uses({"luaBudget", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans", "modEventFilters"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter(skipOn = true)
