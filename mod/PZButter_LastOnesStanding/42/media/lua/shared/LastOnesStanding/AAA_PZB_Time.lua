@@ -21,7 +21,27 @@ local function timed(register)
 end
 LOS.onTick, LOS.onTickMP = timed(LOS.onTick), timed(LOS.onTickMP)
 
+-- Main.onTick's own callees, wrapped once their files have loaded; their time is also inside Main.onTick's
+local SUB = { "Records.sweep", "Brain.tick", "Dialogue.update", "Voice.update", "TheirTalk.update", "Live.tick", "Bodies.update", "Bodies.captureSome" }
+local wrapped = false
+local function wrapSub()
+    for _, name in ipairs(SUB) do
+        local mod, field = string.match(name, "^(%a+)%.(%a+)$")
+        local t = LOS[mod]
+        local fn = t and t[field]
+        if fn then
+            t[field] = function(...)
+                local at = getTimestampMs()
+                local r = fn(...)
+                sum["> " .. name] = (sum["> " .. name] or 0) + getTimestampMs() - at
+                return r
+            end
+        end
+    end
+end
+
 Events.OnTick.Add(function()
+    if not wrapped then wrapped = true; wrapSub() end
     local now = getTimestampMs()
     local span = now - last
     if span < 10000 then return end
@@ -29,7 +49,7 @@ Events.OnTick.Add(function()
     for where, ms in pairs(sum) do list[#list + 1] = { where, ms } end
     table.sort(list, function(a, b) return a[2] > b[2] end)
     local out = {}
-    for i = 1, math.min(#list, 12) do out[i] = string.format("%s %.2f", list[i][1], list[i][2] * 1000 / span) end
+    for i = 1, math.min(#list, 16) do out[i] = string.format("%s %.2f", list[i][1], list[i][2] * 1000 / span) end
     print(string.format("[PZButter_LastOnesStanding] tick parts timed %d of %d, ms/s: %s", parts, (LOS.ticks()), table.concat(out, ", ")))
     sum, last = {}, now
 end)
