@@ -77,7 +77,8 @@ local errs = {}    -- tkey -> handler -> {n, till}; shared by reference into pla
 -- split screen: each local player has its own plan. A plan is the chain of the handlers that fit
 -- the player's vehicle type, built when the vehicle, type or seat changes instead of filtering every
 -- handler on every dispatch; a fresh chain also lets every sync handler run at once again.
-local plans = {}   -- player index -> plan (head object carrying its own key + chain)
+local plans = {}   -- player -> plan (head object carrying its own key + chain)
+local IDLE = 30    -- a plan without handlers: updates between two looks at more than the vehicle itself
 local FOOT, NOVT = "\0foot", "\0nil"
 
 local function errRec(tkey, h)
@@ -134,21 +135,25 @@ end
 
 function Ki5.dispatch(player)
     if not player then return end
+    local veh = player:getVehicle()
+    local plan = plans[player]
+    -- on foot, or in a vehicle none of the handlers is for: the seat does not matter, and a vehicle hardly ever changes its type
+    if plan and plan.nxt == nil and plan.veh == veh and plan.idle < IDLE then
+        plan.idle = plan.idle + 1
+        return
+    end
     local ok, now = pcall(Ki5.now)
     if not ok then now = nil end   -- no clock: every handler runs, unthrottled
-    local veh = player:getVehicle()
     local vtype, seat
     if veh then
         vtype = veh:getScriptName()
         seat = veh:getSeat(player)
     end
-    -- stub players in the tests (and some mods) carry no getPlayerNum; slot 0 covers them
-    local pi = player.getPlayerNum and player:getPlayerNum() or 0
-    local plan = plans[pi]
     if not plan or plan.veh ~= veh or plan.vtype ~= vtype or plan.seat ~= seat then
         plan = build(veh, vtype, seat)
-        plans[pi] = plan
+        plans[player] = plan
     end
+    plan.idle = 0
     local P = PZButter
     if anyEvery and P.ki5EveryStart then P.ki5EveryStart() end
     local node = plan.nxt
