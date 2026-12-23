@@ -31,7 +31,7 @@ public final class LuaPatches {
 
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
-        LuaSplit.push();
+        try { LuaSplit.push(); } catch (Throwable t) { LuaSplit.guard.fail(t); }
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
         if (LuaTick.guard.on) try { LuaTick.eventEnter(event); } catch (Throwable t) { LuaTick.guard.fail(t); }
@@ -40,8 +40,10 @@ public final class LuaPatches {
 
     /** pz-luajit: the handlers one by one where that is the faster way (LuaSplit); null leaves the event alone. */
     public static Boolean split(Object event, Object caller, Object args) {
-        return LuaSplit.enter(event instanceof zombie.Lua.Event e ? e : null,
-            caller instanceof se.krka.kahlua.integration.LuaCaller c ? c : null, args instanceof Object[] a ? a : null);
+        try {
+            return LuaSplit.enter(event instanceof zombie.Lua.Event e ? e : null,
+                caller instanceof se.krka.kahlua.integration.LuaCaller c ? c : null, args instanceof Object[] a ? a : null);
+        } catch (Throwable t) { LuaSplit.guard.fail(t); return null; }   // before any handler ran: enter keeps what a handler throws
     }
 
     public static void onTriggerExit() {
@@ -344,7 +346,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaMinuteSpread", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans", "modEventFilters"})
+    @Uses({"luaBudget", "luaMinuteSpread", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans", "modEventFilters", "luajitCoord"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter(skipOn = true)
