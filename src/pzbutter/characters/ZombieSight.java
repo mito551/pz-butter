@@ -38,6 +38,7 @@ public final class ZombieSight {
     static java.util.function.UnaryOperator<Object> modelOf = ZombieSight::gameModel;
 
     static void init() {
+        WorldExit.join("zombieFirstSightSprite", ZombieSight::reset).holds(waiting::size);
         guard.arm();
         budgetNs = 600 * 1000L;
         maxWaitNs = 250 * 1_000_000L;

@@ -22,7 +22,7 @@ public final class Dolls {
 
     static final IdentityHashMap<AnimatedModel, D> map = new IdentityHashMap<>(); static int made, kept;
 
-    public static void init() { HordeCore.onExit("dolls", Dolls::clear); }
+    public static void init() { pzbutter.WorldExit.join("hordeDolls", Dolls::clear).holds(map::size); }
 
     static void clear() { map.clear(); }
 

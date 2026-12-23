@@ -28,6 +28,9 @@ public final class VpMeshBudget {
     private static long t0;
     private static int given;
     private static ConcurrentLinkedQueue<Object> queue;
+
+    /** Meshes held back for a later frame go back to Viewpoint, which drops its own with the world. */
+    static { WorldExit.join("modViewpoint", () -> { if (queue != null) shape(queue, held, avgNs, true); }).off(() -> GATE.off("world exit")).holds(held::size).beforeToo(); }
     private static boolean tried;
     /** Frames that left meshes waiting, and meshes installed, for the log line. */
     static long deferredFrames, installed;

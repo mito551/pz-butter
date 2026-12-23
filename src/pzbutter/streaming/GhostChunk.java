@@ -56,6 +56,7 @@ public final class GhostChunk {
     static long deferredChunks, hydratedChunks, discardedChunks;
 
     static void init() {
+        WorldExit.join("ghostChunk", PENDING::clear).holds(PENDING::size);
         guard.arm();
         PENDING.clear();
     }

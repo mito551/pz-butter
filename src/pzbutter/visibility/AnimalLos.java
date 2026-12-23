@@ -33,6 +33,8 @@ public final class AnimalLos {
     // game thread: the sight pass in progress
     private static IsoAnimal animal;
     private static BaseAnimalBehavior behavior;
+
+    static { WorldExit.join("animalLosFast", () -> { animal = null; behavior = null; }); }
     private static int pending;
 
     static int pending() { return pending; }

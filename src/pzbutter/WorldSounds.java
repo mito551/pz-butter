@@ -117,6 +117,7 @@ public final class WorldSounds {
     private static final ThreadLocal<ResultBiggestSound> result = ThreadLocal.withInitial(ResultBiggestSound::new);
 
     static void init() {
+        WorldExit.join("worldSoundCleanupFast", () -> { synchronized (WorldSounds.class) { for (var slot : ring) slot.clear(); } }).holds(() -> { int n = 0; for (var slot : ring) n += slot.size(); return n; });
         SoundPatches.cleanupGuard.arm();
         SoundPatches.hearingGuard.arm();
         SoundPatches.fishGuard.arm();

@@ -74,6 +74,7 @@ public final class ZombieSpawn {
     }
 
     static void init() {
+        WorldExit.join("zombieSpawnSpread", queue::clear).holds(queue::size);
         guard.arm();
         shells = Settings.num("zombieSpawnShells");
         shellCost.forget();

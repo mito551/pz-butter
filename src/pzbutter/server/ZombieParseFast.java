@@ -48,7 +48,7 @@ public final class ZombieParseFast {
     private static final Hints ZOMBIES = new Hints(guard, Work.counter("mpZombieParseFast"));
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(ZombieParseFast::clear); }
+    public static void init() { guard.arm(); WorldExit.join("mpZombieParseFast", ZombieParseFast::clear); }
 
     static void clear() { ZOMBIES.clear(); }
 

@@ -33,7 +33,7 @@ public final class ServerTickFast {
     private static final ZombieParseFast.Hints CELLS = new ZombieParseFast.Hints(guard, Work.counter("serverTickFast"));
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(CELLS::clear); }
+    public static void init() { guard.arm(); WorldExit.join("serverTickFast", CELLS::clear); }
 
     /** {@code releventNow.contains(cell)}. Public: the rewritten class calls it. */
     public static boolean hasCell(ArrayList<?> list, Object cell) { return CELLS.has(list, cell); }

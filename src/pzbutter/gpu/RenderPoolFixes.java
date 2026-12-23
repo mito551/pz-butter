@@ -15,7 +15,7 @@ public final class RenderPoolFixes {
     public static final Guard guard = new Guard("renderPoolLeakFix");
 
     @Guarded("guard")
-    public static void init() { if (guard.arm()) WorldExitCleanup.register(RenderPoolFixes::scrubRenderDataPool); }   // the hook runs with worldExitCleanupFix off too: only when this key is on
+    public static void init() { if (guard.arm()) WorldExit.join("renderPoolLeakFix", RenderPoolFixes::scrubRenderDataPool); }
 
     /** Nulls the three references of every pooled entry (world exit: no model is drawn then; a racing draw's exception is caught by the hook runner). */
     public static void scrubRenderDataPool() {

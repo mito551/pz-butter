@@ -59,6 +59,8 @@ public final class LosFast {
     // ---- the sneak modifier ----
 
     private static final Object[] who = new Object[SpottedStack.SLOTS];
+
+    static { WorldExit.join("playerLosFast", () -> java.util.Arrays.fill(who, null)).holds(() -> WorldExit.filled(who)); }
     private static final long[] when = new long[SpottedStack.SLOTS];
     private static final float[] mod = new float[SpottedStack.SLOTS];
 

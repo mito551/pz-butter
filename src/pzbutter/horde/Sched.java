@@ -76,7 +76,7 @@ public final class Sched {
     static int lost;
 
     public static void init() {
-        HordeCore.onExit("sched", () -> { on = false; scan = false; clear(); restore(); lsRef = null; lsN = 0; lastZoom = -1f; zoomHold = 0; Arrays.fill(maxOffW, 0); Arrays.fill(maxOffH, 0); Fast.drop(); nobody(); });
+        pzbutter.WorldExit.join("hordeSched", () -> { on = false; scan = false; clear(); restore(); Fast.drop(); lsRef = null; lsN = 0; lastZoom = -1f; zoomHold = 0; Arrays.fill(maxOffW, 0); Arrays.fill(maxOffH, 0); Fast.drop(); nobody(); });
     }
 
     /** The frame's entry: gates, budgets, the scan, the plan. */

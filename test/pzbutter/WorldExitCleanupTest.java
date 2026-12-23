@@ -3,7 +3,7 @@ package pzbutter;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-/** worldExitCleanupFix: oracle (listed statics emptied, others untouched) and probe (hooks run once each, errors isolated). */
+/** worldExitCleanupFix: oracle (listed statics emptied, others untouched). */
 public final class WorldExitCleanupTest {
     static final ArrayList<Object> LIST = new ArrayList<>();
     static final HashMap<Object, Object> MAP = new HashMap<>();
@@ -12,7 +12,7 @@ public final class WorldExitCleanupTest {
     final ArrayList<Object> instanceField = new ArrayList<>();
 
     static void run() throws Exception {
-        clearsRegisteredHooksAndIsolatesErrors();
+        clearsOnlyWithTheKeyOn();
         nullAndMissingTargetsAreSafe();
         clearsPopulatedStaticCollections();
         targetsExistInGame();
@@ -21,18 +21,19 @@ public final class WorldExitCleanupTest {
 
     static final String ME = "pzbutter.WorldExitCleanupTest";
 
-    static void clearsRegisteredHooksAndIsolatesErrors() {
-        int[] ran = {0, 0};
+    /** At the World Exit, and with its Key off the game's statics stay. */
+    static void clearsOnlyWithTheKeyOn() {
         boolean was = WorldExitCleanup.guard.on;
-        try {
-            WorldExitCleanup.register(() -> { ran[0]++; throw new IllegalStateException("boom"); });
-            WorldExitCleanup.register(() -> ran[1]++);
-            WorldExitCleanup.register(null);
-            WorldExitCleanup.guard.on = false;   // key off (enabled=false): the game's statics stay, other features' own clears still run
-            WorldExitCleanup.cleared = 0;
-            WorldExitCleanup.onWorldExit();
-            assert ran[0] == 1 && ran[1] == 1 && WorldExitCleanup.cleared == 0 : ran[0] + "/" + ran[1] + "/" + WorldExitCleanup.cleared;
-        } finally { WorldExitCleanup.resetForTest(); WorldExitCleanup.guard.on = was; }
+        WorldExit.only(() -> {
+            WorldExitCleanup.init();
+            for (boolean on : new boolean[]{false, true}) {
+                WorldExitCleanup.guard.on = on;
+                WorldExitCleanup.cleared = 0;
+                WorldExit.left();
+                assert WorldExitCleanup.cleared > 0 == on : on + ": " + WorldExitCleanup.cleared;
+            }
+        });
+        WorldExitCleanup.resetForTest(); WorldExitCleanup.guard.on = was;
     }
 
     static void nullAndMissingTargetsAreSafe() {

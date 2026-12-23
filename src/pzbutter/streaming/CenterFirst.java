@@ -27,6 +27,7 @@ public final class CenterFirst {
         on = Settings.flag("centerFirstLoad");
         entryRadius = 3;
         reset();
+        WorldExit.join("centerFirstLoad", CenterFirst::reset).off(() -> on = false).holds(deferred::size).beforeToo();
     }
 
     static volatile boolean haveCenter, enteredEarly, entryDone;

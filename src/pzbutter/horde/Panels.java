@@ -40,7 +40,7 @@ public final class Panels {
     /** How long a recording may be shown: 66 ms, and with hordePanelsCalm up to 200 ms for a picture that came out the same 10, 20 redraws in a row. */
     static long keep(int same, boolean calm) { return calm ? KEEP * (1 + Math.min(2, same / 10)) : KEEP; }
 
-    public static void init() { HordeCore.onExit("panels", Panels::clear); }
+    public static void init() { pzbutter.WorldExit.join("hordePanels", Panels::clear).holds(map::size); }
 
     static void clear() { map.clear(); }
 

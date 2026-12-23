@@ -453,6 +453,12 @@ public final class ZombieMemo {
 
     static final Edges EDGES = new Edges();
 
+    static {
+        WorldExit.join("zombieStatsFold", () -> { FOLD.begin(); FOLD.end(); });
+        WorldExit.join("nearVehicleGrid", () -> { VEHICLE_CHUNKS.clear(); VEHICLE_CHUNKS.cell = null; VEHICLE_CHUNKS.frame = Long.MIN_VALUE; });
+        WorldExit.join("separateEdgeCache", () -> { java.util.Arrays.fill(EDGES.a, null); java.util.Arrays.fill(EDGES.b, null); }).holds(() -> WorldExit.filled(EDGES.a, EDGES.b));
+    }
+
     static int edgeSlot(int ax, int ay, int az, int bx, int by, int bz) {
         int h = ax * 73856093 ^ ay * 19349663 ^ az * 83492791 ^ bx * 2654435 ^ by * 40503 ^ bz * 7919;
         return (h ^ (h >>> 15)) & (Edges.SIZE - 1);

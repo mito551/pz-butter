@@ -43,7 +43,7 @@ public final class ItemTexCache {
 
     static void init() {
         guard.arm();
-        WorldExitCleanup.register(() -> drop = true);   // the textures belong to the render thread: it lets go of them at the next item
+        WorldExit.join("itemTexKept", () -> drop = true).holds(kept::size);   // the textures belong to the render thread: it lets go of them at the next item
     }
 
     /** By identity: a texture has no equals of its own, and must not get one. */

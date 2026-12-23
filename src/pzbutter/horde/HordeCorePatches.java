@@ -20,13 +20,4 @@ public final class HordeCorePatches {
             try { if (!pzbutter.Settings.hordeArmed("horde")) return; HordeCore.reuse(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
         }
     }
-
-
-    /** IngameState.exit is hooked once, by DeliveryPatches.WorldExit (ZombieBuddy takes one patch per method); its exit advice calls this. */
-    public static void worldExit(Object self) {
-        try {
-            if (!pzbutter.Settings.hordeArmed("horde")) return;
-            HordeCore.exit(self);
-        } catch (Throwable t) { HordeCore.guard.fail(t); }
-    }
 }

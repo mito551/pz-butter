@@ -44,6 +44,7 @@ public final class PlayerLos {
     private static byte[] res = new byte[1024];
 
     static void init() {
+        WorldExit.join("playerLosParallel", () -> { Arrays.fill(keys, null); Arrays.fill(cand, null); }).holds(() -> WorldExit.filled(cand));
         guard.on = Settings.enabled && Settings.flag("playerLosParallel");
         dev = guard.on && Settings.flag("devLosCheck");
         active = false;

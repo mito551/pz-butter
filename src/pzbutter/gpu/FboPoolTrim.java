@@ -32,7 +32,7 @@ public final class FboPoolTrim {
         STORE = Game.field(zombie.iso.fboRenderChunk.FBORenderChunkManager.class, "sizeChunkStore", java.util.HashMap.class);   // the same field RenderTopUp binds
         if (STORE == null) return;
         guard.arm();
-        WorldExitCleanup.register(FboPoolTrim::clear);
+        WorldExit.join("fboPoolTrimFix", FboPoolTrim::clear);
     }
 
     static void clear() { seen.clear(); lastTick = lastSeenFrame = Long.MIN_VALUE; keep = MIN_KEEP_PER_BUCKET; }

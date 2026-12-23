@@ -28,7 +28,7 @@ public final class Blood {
     public static int waiting, now, held, drawn, joined;
     private static GenericSpriteRenderState st; private static int num, frame;
 
-    public static void init() { HordeCore.onExit("blood", Blood::clear); }
+    public static void init() { pzbutter.WorldExit.join("hordeBlood", Blood::clear); }
 
     static void clear() { l.clear(); waiting = 0; st = null; }
 

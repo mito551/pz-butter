@@ -209,8 +209,9 @@ public final class TileDefs {
                 for (var o : priv.intMap.valueCollection()) f.set(o, global);
                 for (int i = 0; i < names.length; i++) global.namedMap.put(names[i], sprites[i]);
                 global.intMap.putAll(priv.intMap);
+                Log.say("tile definitions preload: installed " + names.length + " sprites");
+                names = new String[0]; sprites = new zombie.iso.sprite.IsoSprite[0]; priv = null;   // used once: the game's manager has them now and drops them with the world
             }
-            Log.say("tile definitions preload: installed " + names.length + " sprites");
             return true;
         } catch (Throwable t) {
             failed = true;

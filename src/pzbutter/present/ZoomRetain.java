@@ -28,6 +28,7 @@ public final class ZoomRetain {
         budgetMax = 12;
         frameMs = 10;
         reset();
+        WorldExit.join("zoomRetain", ZoomRetain::reset).off(() -> on = false).holds(() -> { int n = 0; for (State s : state) n += s.pending.size() + s.allowed.size(); return n; });
     }
 
     /** Per player: chunk -> levels pending (bit level + 32) and levels the plan allowed. */

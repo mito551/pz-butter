@@ -113,6 +113,8 @@ public final class ZombieExposure {
 
     private static final View view = new View();
 
+    static { WorldExit.join("zombieSight", () -> view.cell = null); }
+
     // ---- devVisCount (C-237): would a per-frame cache of the neighbour lookups hit? Counts only; the answers stay the game's. ----
 
     // ---- devVisCache (C-237 step 2): the same tile asked twice in one frame is answered from a small table. The game's own answer, kept for the frame. ----
