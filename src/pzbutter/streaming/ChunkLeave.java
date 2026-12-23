@@ -22,10 +22,11 @@ public final class ChunkLeave {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "Save", strictMatch = true)
-    @Uses({"lootDefer"})
+    @Uses({"squareDefer", "lootDefer"})
     public static class Write {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) java.nio.ByteBuffer bb, @Patch.Argument(1) java.util.zip.CRC32 crc, @Patch.Argument(2) boolean hot) {
+            SquareDefer.written(self);
             LootDefer.leaving(self);
         }
     }

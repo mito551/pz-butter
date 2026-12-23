@@ -54,8 +54,9 @@ public final class LootOddsTest {
         java.io.File before = media0.canonicalFile;
         var root = zombie.ZomboidFileSystem.instance.base;
         java.io.File game = new java.io.File(System.getProperty("pz.game", System.getenv("PZ_GAME")));
-        if (before == null) media0.set(new java.io.File(game, "media"));
-        if (root.canonicalFile == null) root.set(game);
+        java.io.File mediaDir = new java.io.File(game, "media").getCanonicalFile();   // on the build server a link to another folder
+        if (before == null) media0.set(mediaDir);
+        if (root.canonicalFile == null) root.set(mediaDir.getParentFile());
         if (LuaManager.thread == null) {
             LuaManager.env = LuaManager.platform.newTable();
             LuaManager.thread = new se.krka.kahlua.vm.KahluaThread(LuaManager.platform, LuaManager.env);

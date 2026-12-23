@@ -30,6 +30,7 @@ public final class SquareDeferTest {
         timingLine();
         newChunkRunsWhenItLeaves();
         oldChunkIsStillDropped();
+        serverRunsWaitingSquaresBeforeAChunkIsWritten();
         saveRunsNewChunksOnly();
         slowFramesStillDrain();
         reset();
@@ -56,7 +57,9 @@ public final class SquareDeferTest {
         final Map<Long, Ch> loaded = new HashMap<>();
         final List<String> ran = new ArrayList<>();
         Runnable onDispatch;
-        boolean owner = true, hasPlayer = true, inVehicle = true, paused;
+        boolean owner = true, hasPlayer = true, inVehicle = true, paused, server;
+
+        @Override boolean server() { return server; }
         double px, py;
         int fpsCap;
 
@@ -323,6 +326,25 @@ public final class SquareDeferTest {
         SquareDefer.leaving(c);
         assert fake.ran.equals(List.of("LoadGridsquare:n")) && SquareDefer.q.depth == 0 : "ran " + fake.ran;
         assert SquareDefer.deferring : "and the gate goes on queueing";
+    }
+
+    /** C-465: a server sends a chunk only after the handlers that wait for it ran; a client's hot save does not hurry them. */
+    static void serverRunsWaitingSquaresBeforeAChunkIsWritten() {
+        world();
+        Ch a = chunk(5, 5), b = chunk(6, 5);
+        SquareDefer.onEvent("LoadGridsquare", square("a", 40, 40, a));
+        SquareDefer.onEvent("LoadGridsquare", square("b", 48, 40, b));
+        SquareDefer.written(a);
+        assert fake.ran.isEmpty() : "not a server: nothing is hurried, ran " + fake.ran;
+        fake.server = true;
+        fake.owner = false;
+        SquareDefer.written(a);
+        assert fake.ran.isEmpty() : "a save thread runs no Lua";
+        fake.owner = true;
+        SquareDefer.written(a);
+        assert fake.ran.equals(List.of("LoadGridsquare:a")) && SquareDefer.q.depth == 1 : "only that chunk, ran " + fake.ran;
+        SquareDefer.written(a);
+        assert fake.ran.size() == 1 : "once";
     }
 
     static void oldChunkIsStillDropped() {
