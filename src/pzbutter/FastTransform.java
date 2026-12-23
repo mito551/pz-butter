@@ -122,7 +122,7 @@ public final class FastTransform implements ClassFileTransformer {
 
     /** One line with every rewrite's state; silent when all keys are off. A rewrite shows "waiting" until its class loads, so a scene logs it again at its end. */
     static void report(String prefix) {
-        if (!status.values().stream().allMatch("off"::equals)) Log.say(prefix + status);
+        if (!status.values().stream().allMatch("off"::equals)) { Log.say(prefix + status); Log.say(prefix + verifyLine()); }
         try {
             var missed = neverOffered(registrar);
             if (!missed.isEmpty()) Log.say(prefix + "loaded but never offered: " + missed);
@@ -180,6 +180,7 @@ public final class FastTransform implements ClassFileTransformer {
                 } catch (Rewrites.Mismatch e) { mark(r.key(), className, "failed: " + e.getMessage()); Log.say("fastTransform " + r.key() + " " + className + " left stock: " + e.getMessage()); }
                   catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
+            if (out != null) sums(className, bytes, out);
             return out;
         } catch (Throwable t) {
             try { Log.say("fastTransform " + className + " " + t); } catch (Throwable ignored) {}
@@ -205,15 +206,36 @@ public final class FastTransform implements ClassFileTransformer {
             String cached = VERIFY_CACHE.get(key);
             if (cached != null) return cached.isEmpty() ? null : cached;
         }
-        if (key != null && okOnDisk().contains(key)) { VERIFY_CACHE.put(key, VERIFY_OK); return null; }   // C-330: verified OK by an earlier launch of this build
+        if (key != null && okOnDisk().contains(key)) { VERIFY_CACHE.put(key, VERIFY_OK); fromDisk.incrementAndGet(); return null; }   // C-330: verified OK by an earlier launch of this build
         String res;
         try {
             var errs = FastTransform.classFile(l).verify(cf);
             res = errs.isEmpty() ? staleLocals(cf) : errs.get(0).getMessage();
         } catch (Throwable t) { res = "verify failed: " + t; }
         if (key != null && VERIFY_CACHE.size() < 4096) VERIFY_CACHE.put(key, res == null ? VERIFY_OK : res);
+        checkedNow.incrementAndGet();
         if (key != null && res == null) rememberOk(key);
         return res;
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger fromDisk = new java.util.concurrent.atomic.AtomicInteger(), checkedNow = new java.util.concurrent.atomic.AtomicInteger();
+    private static final Map<String, long[]> SUMS = new ConcurrentHashMap<>();   // class -> CRC32 of the bytes it came with and of ours, first time only
+
+    static void sums(String className, byte[] in, byte[] out) {
+        if (!SUMS.containsKey(className)) SUMS.putIfAbsent(className, new long[] {crc(in), crc(out)});
+    }
+
+    private static long crc(byte[] b) {
+        var c = new java.util.zip.CRC32();
+        c.update(b);
+        return c.getValue();
+    }
+
+    /** C-334: two launches with the same "in" and another "out" have a rewrite that is not repeatable; another "in" means the classes came changed already. The sums do not depend on the order. */
+    static String verifyLine() {
+        long in = 0, out = 0;
+        for (long[] s : SUMS.values()) { in += s[0]; out += s[1]; }
+        return "verify cache: " + fromDisk + " known from an earlier launch, " + checkedNow + " checked now; " + SUMS.size() + " classes, in " + Long.toHexString(in) + ", out " + Long.toHexString(out);
     }
 
     /** C-330: where the SHA-256s of rewritten classes that verified OK are kept between launches (emptied with the build: game revision or jar). Test seam. */
@@ -241,7 +263,7 @@ public final class FastTransform implements ClassFileTransformer {
     }
 
     /** Test seam: forget the loaded disk set and the memory cache. */
-    static synchronized void resetVerifyCaches() { okDisk = null; VERIFY_CACHE.clear(); }
+    static synchronized void resetVerifyCaches() { okDisk = null; VERIFY_CACHE.clear(); fromDisk.set(0); checkedNow.set(0); SUMS.clear(); }
 
     /** ClassFile.verify passes a local-variable table that names a slot past max_locals; the JVM then refuses the whole class. */
     private static String staleLocals(byte[] cf) {

@@ -343,6 +343,13 @@ final class BootFastTest {
             java.nio.file.Files.writeString(f, h2 + "\n", java.nio.file.StandardOpenOption.APPEND);
             FastTransform.resetVerifyCaches();
             assert FastTransform.verifyError(other, cl) == null : "a listed hash skips the verifier";
+            FastTransform.sums("a/B", good, other);
+            FastTransform.sums("a/B", other, good);   // a later retransform of the class does not count
+            String line = FastTransform.verifyLine();
+            assert line.startsWith("verify cache: 1 known from an earlier launch, 0 checked now; 1 classes, in ") : line;
+            FastTransform.resetVerifyCaches();
+            FastTransform.sums("a/B", good, other);
+            assert line.substring(line.indexOf("; ")).equals(FastTransform.verifyLine().substring(FastTransform.verifyLine().indexOf("; "))) : "the same bytes, the same sums";
         } finally {
             FastTransform.okFile = saved;
             FastTransform.resetVerifyCaches();
