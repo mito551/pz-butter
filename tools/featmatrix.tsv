@@ -181,6 +181,8 @@ vboQueueFast	perf	vboQueueFast=true		render thread	S4	full	Sandbox/2026-12-16_15
 shaderResetFast	perf	shaderResetFast=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-428	gpu
 downloadNoWait	perf	downloadNoWait=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	a player leaves during a download: no pause; C-432	server
 playerDbBatch	perf	playerDbBatch=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	eight players saved in one pass; C-433	server
+serverLosFast	perf	serverLosFast=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	LOS thread share, wait of the game thread; C-434	server
+pendingSaveIndex	perf	pendingSaveIndex=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	queued saves while cells load; C-436	server
 recalcOnce	perf	recalcOnce=true		world streaming, new and known areas (server and client)	S4	full	Sandbox/2026-12-16_15-21-56	none	devRecalcOnceCheck=true: 0 differ; RecalcProperties share of the main thread	streaming
 findItemMiss	perf	findItemMiss=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
 luaBreakpointSkip	perf	luaBreakpointSkip=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		luaengine

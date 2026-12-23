@@ -58,7 +58,7 @@ public final class ServerPatches {
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisitedServer", methodName = "update")
-    @Uses({"serverTickLog", "serverLuaSample"})
+    @Uses({"serverTickLog", "serverLuaSample", "serverCellSpread"})
     public static class TickEnd {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { ServerTick.end(); }

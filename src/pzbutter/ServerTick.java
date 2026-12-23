@@ -63,7 +63,13 @@ public final class ServerTick {
 
     static void beginAt(long nowNs) { beginAt(nowNs, cpu()); }
 
+    private static long spreadStartNs;   // serverCellSpread needs the tick's start and length without the log too
+
     static void beginAt(long nowNs, long cpuNs) {
+        if (CellSpread.armed) {
+            if (spreadStartNs != 0) lastIntervalNs = Math.max(0, nowNs - spreadStartNs);
+            spreadStartNs = tickStartNs = nowNs;
+        }
         if (!on && !luaGuard.on) return;
         try {
             running = true;
@@ -102,6 +108,7 @@ public final class ServerTick {
     public static void end() { endAt(System.nanoTime(), CPU ? cpu() : 0); }
 
     static void endAt(long nowNs, long nowCpuNs) {
+        if (CellSpread.armed && spreadStartNs != 0) CellSpread.noteRestTick(Math.round(Math.max(0, nowNs - spreadStartNs) * 1e-6));
         if (!on && !luaGuard.on) return;
         try {
             if (!running) return;
@@ -109,7 +116,6 @@ public final class ServerTick {
             long tickNs = Math.max(0, nowNs - tickStartNs);
             long intervalNs = prevStartNs == 0 ? tickNs : Math.max(0, tickStartNs - prevStartNs);
             lastIntervalNs = intervalNs;
-            if (CellSpread.armed) CellSpread.noteRestTick(Math.round(tickNs * 1e-6));
             long cpuNs = CPU ? Math.max(0, nowCpuNs - cpuStartNs) : tickNs;
             prevStartNs = tickStartNs;
 
