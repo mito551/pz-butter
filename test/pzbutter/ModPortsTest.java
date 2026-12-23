@@ -29,6 +29,20 @@ final class ModPortsTest {
         Object list = load("test.OldSeat", out).getMethod("list").invoke(null);
         assert list instanceof java.util.ArrayList<?> l && l.size() == zombie.characters.IsoPlayer.players.length : "one entry per local slot, as 42.22: " + list;
 
+        // C-449: square.getObjects() typed as the removed PZArrayList, then get/size on it
+        assert ModPorts.listRule : "42.23 returns List";
+        out = ModPorts.rewrite(listClass("test/OldWalk"));
+        assert out != null && FastTransform.verifyError(out, ClassLoader.getSystemClassLoader()) == null;
+        for (var mm : ClassFile.of().parse(out).methods())
+            for (var e : mm.code().orElseThrow())
+                assert !(e instanceof InvokeInstruction i && ModPorts.isPzList(i)) : "nothing names PZArrayList";
+
+        // the repackaged jar: invokevirtual on the List interface throws until it is an invokeinterface
+        byte[] bad = sizeClass("test/Repacked");
+        assert ModPorts.classRefOnList(bad) && !ModPorts.classRefOnList(listClass("test/OldWalk2"));
+        out = ModPorts.rewrite(bad);
+        assert out != null && load("test.Repacked", out).getMethod("size", java.util.List.class).invoke(null, java.util.List.of(1, 2)).equals(2);
+
         assert ModPremain.isModClass("trippingzombies/reallimbs/Skullys") && ModPremain.isModClass("vpp/Seat") && !ModPremain.isModClass("zombie/Lua/LuaManager");
         System.out.println("ModPortsTest ok");
     }
@@ -54,6 +68,24 @@ final class ModPortsTest {
         return ClassFile.of().build(ClassDesc.ofInternalName(name), cb -> cb.withFlags(ClassFile.ACC_PUBLIC)
             .withMethodBody("name", MethodTypeDesc.of(ConstantDescs.CD_String, o), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
                 code -> code.aload(0).getfield(o, "filename", ConstantDescs.CD_String).areturn()));
+    }
+
+    /** public class {name} { public static int count(IsoGridSquare s) { var l = s.getObjects(); l.get(0); return l.size(); } } */
+    static byte[] listClass(String name) {
+        ClassDesc square = ClassDesc.ofInternalName(ModPorts.SQUARE), list = ClassDesc.ofInternalName(ModPorts.PZ_LIST);
+        return ClassFile.of().build(ClassDesc.ofInternalName(name), cb -> cb.withFlags(ClassFile.ACC_PUBLIC)
+            .withMethodBody("count", MethodTypeDesc.of(ConstantDescs.CD_int, square), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                code -> code.aload(0).invokevirtual(square, "getObjects", MethodTypeDesc.of(list)).astore(1)
+                    .aload(1).iconst_0().invokevirtual(list, "get", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_int)).pop()
+                    .aload(1).invokevirtual(list, "size", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn()));
+    }
+
+    /** public class {name} { public static int size(List l) { invokevirtual List.size } } : not expressible in Java */
+    static byte[] sizeClass(String name) {
+        ClassDesc list = ClassDesc.of("java.util.List");
+        return ClassFile.of().build(ClassDesc.ofInternalName(name), cb -> cb.withFlags(ClassFile.ACC_PUBLIC)
+            .withMethodBody("size", MethodTypeDesc.of(ConstantDescs.CD_int, list), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                code -> code.aload(0).invokevirtual(list, "size", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn()));
     }
 
     /** public class {name} { public static ArrayList list() { return IsoPlayer.getPlayers(); } } */

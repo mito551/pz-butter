@@ -15,6 +15,8 @@ public final class ChunkPacer {
 
     public static volatile int divisor;
     public static volatile long budgetNs;
+    /** chunkHandoffBacklogLimit: a queue longer than this is not paced; 0 = the chunk map's width, at least 16. */
+    public static volatile int backlogLimit;
 
     public static volatile long lastFrameNo = -1;
     public static volatile int finishedThisFrame;
@@ -35,6 +37,8 @@ public final class ChunkPacer {
         try {
             divisor = Settings.num("chunkHandoffDivisor");
             budgetNs = (long) Settings.num("chunkHandoffFrameBudgetUs") * 1000L;
+            backlogLimit = Settings.num("chunkHandoffBacklogLimit");
+            if (backlogLimit > 0) Log.say("chunkHandoffBacklogLimit: joins paced while at most " + backlogLimit + " chunks wait");
             // chunkHandoffSlackMaxWait not built: the first join of each frame already guarantees progress.
             guard.on = Settings.enabled && (divisor > 0 || budgetNs > 0);
         } catch (Throwable t) {
@@ -46,7 +50,7 @@ public final class ChunkPacer {
     /** Pure decision. */
     public static boolean hold(int finishedThisFrame, int queued, int gridWidth, long sinceFrameStartNs, long meanJoinNs, int divisor, long budgetNs) {
         if (finishedThisFrame < 1) return false;
-        if (queued > Math.max(gridWidth, 16)) return false;
+        if (queued > (backlogLimit > 0 ? backlogLimit : Math.max(gridWidth, 16))) return false;
         boolean divisorHolds = divisor > 0 && finishedThisFrame >= 1 + queued / divisor;
         boolean budgetHolds = budgetNs > 0 && sinceFrameStartNs <= 1_000_000_000L && sinceFrameStartNs + meanJoinNs > budgetNs;
         return divisorHolds || budgetHolds || !FrameBudget.take(FrameBudget.Lane.CHUNK_HANDOFF, meanJoinNs);
@@ -95,6 +99,7 @@ public final class ChunkPacer {
             joinStartNs = 0;
             long dur = System.nanoTime() - s;
             if (Spans.guard.on) Spans.add(Spans.CHUNK, s, s + dur);
+            PerfProfile.note(PerfProfile.Cause.CHUNK, s + dur);
             if (meanJoinNs == 0) meanJoinNs = dur;
             else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
             FrameBudget.spent(FrameBudget.Lane.CHUNK_HANDOFF, dur);
@@ -122,7 +127,7 @@ public final class ChunkPacer {
             }
             int gw = IsoChunkMap.chunkGridWidth;
             long since = System.nanoTime() - FrameClock.frameStartNs;
-            boolean h = hold(finishedThisFrame, queued, gw, since, meanJoinNs, divisor, budgetNs);
+            boolean h = !ArrivalBurst.active && hold(finishedThisFrame, queued, gw, since, meanJoinNs, divisor, budgetNs);
             if (h) {
                 if (!heldThisFrame) {
                     heldThisFrame = true;
@@ -159,6 +164,7 @@ public final class ChunkPacer {
         joinStartNs = 0;
         divisor = 0;
         budgetNs = 0;
+        backlogLimit = 0;
         guard.on = false;
     }
 }

@@ -29,7 +29,7 @@ public final class MatchesCacheTest {
                     if (i.owner().asInternalName().equals("java/lang/String") && i.name().equalsString("matches")) stock++;
                     if (i.owner().asInternalName().equals("pzbutter/MatchesCache")) mine++;
                 }
-            assert stock == 0 && mine >= 2 : stock + "/" + mine;
+            assert stock == 0 && mine >= 1 : stock + "/" + mine;   // WorldGenUtils has one call
             assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);
             assert MatchesCache.rewrite(out, ClassLoader.getSystemClassLoader(), cls) == null;
         }

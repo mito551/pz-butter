@@ -228,7 +228,7 @@ public final class TexCompress {
      * is called only where call() already did (mips). Pool thread.
      */
     private static void encode(Object o, boolean mips) {
-        if (!(o instanceof zombie.core.textures.ImageData imageData) || imageData.data == null) return;
+        if (!(o instanceof zombie.core.textures.ImageData imageData) || imageData.data == null || TexQuality.latched()) return;
         try {
             int count = mips ? imageData.getMipMapCount() : 1;
             if (count <= 0) return;
@@ -262,6 +262,10 @@ public final class TexCompress {
                     else Bc3.encodeTo(src, w, h, dst);
                     bc3.put(dst, 0, size).flip();
                     if (key != null) TexDiskCache.bc3.put(key, BC3_FORMAT, bc3);
+                }
+                if (i == 0 && !seven && TexQuality.guard.on) {
+                    bc3.duplicate().get(dst, 0, size);   // dst is stale after a cache hit
+                    if (!TexQuality.accept(src, dst, w, h)) return;   // no entry: the game uploads it uncompressed
                 }
                 levels[i] = new Level(rgba, w, h, bc3);
             }

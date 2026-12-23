@@ -5,7 +5,14 @@ public final class DamnGateTest {
     private DamnGateTest() {}
     static final Object H = new Object(), OTHER = new Object();
 
-    public static void run() { index(); grows(); decideOnlyForHandler(); unbound(); nonSquareArgs(); reloadClears(); }
+    public static void run() { shape(); index(); grows(); decideOnlyForHandler(); unbound(); nonSquareArgs(); reloadClears(); }
+
+    static void shape() {
+        assert DamnGate.sameShape(new Object[] {"DAMN", "Spawns", "checkSquare"}, 6) : "the one-line handler";
+        assert !DamnGate.sameShape(new Object[] {"DAMN", "Spawns", "checkSquare"}, 7) : "an extra instruction";
+        assert !DamnGate.sameShape(new Object[] {"DAMN", "Spawns", "checkSquare", "print"}, 6) : "an extra name";
+        assert !DamnGate.sameShape(new Object[] {"DAMN", "Spawns", "other"}, 6) : "another call";
+    }
 
     static void index() {
         DamnGate.clear();

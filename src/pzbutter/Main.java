@@ -21,7 +21,9 @@ public class Main {
         } else if (Settings.flag("devAutoContinue") || Settings.frameLog) {
             // C-383: stock comparison arms still need the frame hook (auto-continue, scene marks, frames.out);
             // GameWindow loads before ZombieBuddy patches, so re-apply that one class and leave the rest stock.
-            int n = ZbAccess.retransformLoadedTargets(HARNESS_CLASSES);
+            var harness = new java.util.HashSet<>(HARNESS_CLASSES);
+            if (Settings.frameLog) harness.add("org.lwjglx.opengl.Display");   // present.out: the off arm's screen fps
+            int n = ZbAccess.retransformLoadedTargets(harness);
             Log.say("patches: enabled=false, dev harness frame hook re-applied to " + n + " class" + (n == 1 ? "" : "es"));
         }
         Features.start(Features.ALL);

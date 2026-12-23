@@ -363,10 +363,13 @@ public final class LoadPatches {
 
     /** logoSkip: after TISLogoState.enter the state is set to the stage a click ends it at. */
     @Patch(className = "zombie.gameStates.TISLogoState", methodName = "enter")
-    @Uses({"bootScreens"})
+    @Uses({"bootScreens", "modReadAhead"})
     public static class LogoEnter {
-        @Patch.OnExit
-        public static void exit(@Patch.This Object self) { IntroSkip.skipLogos(self); }
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.This Object self) {
+            ModReadAhead.preMenu();
+            IntroSkip.skipLogos(self);
+        }
     }
 
     /** logoSkip: the state's one remaining frame draws nothing, so no logo flashes beside the boot progress bar. */

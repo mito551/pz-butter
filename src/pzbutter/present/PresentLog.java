@@ -27,7 +27,7 @@ final class PresentLog {
     }
 
     static void init() {
-        if (Settings.enabled && Settings.frameLog) openLogs(Dirs.out(""));
+        if (Settings.frameLog) openLogs(Dirs.out(""));   // also with enabled=false: a stock arm needs present.out
         if (Settings.flag("frameStartGate")) { guard.on = true; FrameStamps.guard.on = true; }   // swap timing without the log
     }
 

@@ -10,6 +10,12 @@ final class AsyncChunkSaveTest {
         AsyncChunkSave.beforeSaveNow();
         AsyncChunkSave.stopForTest();
 
+        // a drained queue must not leave `saving` set: the streamer loops without sleeping while it is
+        var worker = new zombie.iso.ChunkSaveWorker();
+        AsyncChunkSave.init();
+        worker.saving = true;
+        AsyncChunkSave.onStreamerUpdate(worker, null);
+        assert !worker.saving : "an empty queue clears saving";
         ClassLoader cl = ClassLoader.getSystemClassLoader();
         byte[] ws = FastTest.bytes("zombie/iso/WorldStreamer.class");
         byte[] acs = AsyncChunkSave.rewriteStreamer(ws, cl);

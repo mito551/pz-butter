@@ -26,7 +26,7 @@ public final class GlAttribProbe {
         34964, 34965, 34229, 36006};
 
     private static final HashSet<String> seen = new HashSet<>();
-    private static long characters;
+    private static long characters, sampled;
     private static int[] before;
 
     static void init() { guard.on = Settings.enabled && Settings.flag("devGlAttribProbe"); }
@@ -43,6 +43,8 @@ public final class GlAttribProbe {
     public static void popAttrib() {
         if (guard.on && before != null) try {
             for (String line : changed(NAMES, before, snapshot(), seen)) Log.say("devGlAttribProbe: changed inside a character: " + line);
+            // says the probe runs even when nothing differs: silence alone cannot be told from a hook that never fired
+            if (sampled++ % 20 == 0) Log.say("devGlAttribProbe: " + sampled + " characters compared, " + seen.size() + " states seen changing");
             before = null;
         } catch (Throwable t) { before = null; guard.fail(t); }
         GlPops.popAttrib();   // the real pop, plus what GlPops would have added at this call site

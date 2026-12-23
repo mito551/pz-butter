@@ -60,6 +60,8 @@ final class MpClientTest {
     private static void refillBackoff() {
         MpClient.resetForTest();
         MpClient.hole(1, 2, 0);
+        assert !MpClient.busy(false, 0f) && !MpClient.busy(false, -4.9f) : "parked, idle streamer";
+        assert MpClient.busy(true, 0f) && MpClient.busy(false, -30f) : "streamer work, or driving either way";
         assert MpClient.holes(3_999, false).isEmpty() : "quiet hole counted before 4 s";
         List<MpClient.Hole> a = MpClient.holes(4_000, false);
         assert a.size() == 1 : a.size();

@@ -634,9 +634,11 @@ final class BakeHold {
             for (int i = 0; i < n; i++) if (pCls[i] == STRONG) pCls[i] = LIGHT;
         }
         Budget b = budgets[p];
-        if (!adaptiveOn) b.total = frameBudget;
+        int extra = ArrivalBurst.active ? ArrivalBurst.EXTRA_BAKES : 0;
+        if (!adaptiveOn) b.total = frameBudget + extra;
         else if (BakeFence.guard.on) b.total = adaptiveTotal[p] = paced(adaptiveTotal[p], frameBudget, budgetFloor, fenceSample(frame), capMs(), adaptiveCalm, p);
         else b.total = adaptiveTotal[p] = adaptive(adaptiveTotal[p], frameBudget, budgetFloor, GpuTimer.loadMs(FrameClock.stepMs), capMs(), adaptiveCalm, p);
+        if (adaptiveOn) b.total += extra;
         b.rebake = rebakeBudget;
         if (idleBoostOn) applyBoost(b, now, frame);
         if (Cfg.DEADLINE_PCT > 0 && lateUpdate((System.nanoTime() - FrameClock.frameStartNs) / 1e6, capMs(), Cfg.DEADLINE_PCT)) b.total = 0;

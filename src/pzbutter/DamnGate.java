@@ -9,6 +9,15 @@ public final class DamnGate {
 
     static Object handler;
 
+    /**
+     * An updated file is followed when its handler is still {@code function(square) DAMN.Spawns:checkSquare(square) end}:
+     * three names and six instructions. Anything else in it would be skipped with it, so it stays unbound.
+     */
+    static boolean sameShape(Object[] constants, int instructions) {
+        return instructions == 6 && constants.length == 3 && "DAMN".equals(constants[0])
+            && "Spawns".equals(constants[1]) && "checkSquare".equals(constants[2]);
+    }
+
     static final long EMPTY = Long.MIN_VALUE;   // pack(Integer.MIN_VALUE, 0); add() ignores that pair
     static long[] table = filled(64);
     static int size;

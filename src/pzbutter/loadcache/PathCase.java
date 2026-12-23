@@ -10,13 +10,14 @@ import java.util.function.UnaryOperator;
 /**
  * xmlPathCase (Plan 35 Task 4): an XML file that names another one (x_extends, x_include) in the wrong letter case loads on
  * Windows and fails on native Linux. When the game's resolved path is not a file, this looks for the one file below the same
- * {@code media} folder that differs only in case. Under Proton the JVM reports Windows and Wine folds case: inert there.
+ * {@code media} folder that differs only in case. Where the file system folds case the wrong name is already a file, so
+ * nothing is looked up. Paths of the mods in {@link #BLOCKED}, which ship names differing only in case, stay as the game resolved them.
  */
 public final class PathCase {
     private PathCase() {}
 
     public static final Guard guard = new Guard("xmlPathCase");
-    private static final boolean LINUX = System.getProperty("os.name", "").startsWith("Linux");
+    static final java.util.Set<String> BLOCKED = java.util.Set.of("gunsofmarz", "marzguns", "hbammocraft", "hbtacreload", "hbvcefb42", "zhbvcef");
     private static final AtomicLong exact = new AtomicLong(), caseless = new AtomicLong(), unresolved = new AtomicLong();
 
     /** The regular file that missing names below its nearest {@code media} folder, ignoring case where that is unambiguous; or null. */
@@ -49,10 +50,15 @@ public final class PathCase {
         return found;
     }
 
+    static boolean blocked(Path path) {
+        for (Path name : path) if (BLOCKED.contains(name.toString().toLowerCase(java.util.Locale.ROOT))) return true;
+        return false;
+    }
+
     /** stock is resolveRelativePath's result; open is what the loader turns it into before opening it. */
-    static String fix(String stock, boolean linux, UnaryOperator<String> open) {
-        if (stock == null || !linux) return stock;
-        if (Files.isRegularFile(Path.of(open.apply(stock)))) return stock;
+    static String fix(String stock, UnaryOperator<String> open) {
+        if (stock == null) return stock;
+        if (Files.isRegularFile(Path.of(open.apply(stock))) || blocked(Path.of(stock))) return stock;
         Path found = resolve(Path.of(stock));
         return found == null ? stock : found.toString();
     }
@@ -60,7 +66,7 @@ public final class PathCase {
     public static String onResolved(String stock) {
         if (!guard.on) return stock;
         try {
-            return fix(stock, LINUX, s -> zombie.ZomboidFileSystem.instance.resolveFileOrGUID(s));
+            return fix(stock, s -> zombie.ZomboidFileSystem.instance.resolveFileOrGUID(s));
         } catch (Throwable t) {
             guard.fail(t);
             return stock;

@@ -136,6 +136,7 @@ public final class GlShadow {
     /** devGlStateCheck: every read also asks the driver; the first 10 disagreements are logged. */
     static boolean check;
     static int disagreements;
+    private static long compared;
 
     /** True while the hooks feed the shadow; off, every getter answers UNKNOWN and readers go to the driver. */
     static boolean feeding() { return GlCounts.guard.on; }
@@ -155,6 +156,7 @@ public final class GlShadow {
     }
 
     private static void verify(String what, int shadow, int driverValue) {
+        if (compared++ % 10000 == 0) Log.say("glShadow: " + compared + " reads compared, " + disagreements + " disagreements");
         if (shadow == driverValue) return;
         if (++disagreements <= 10) Log.say("glShadow: " + what + " shadow " + shadow + " but the driver says " + driverValue);
     }

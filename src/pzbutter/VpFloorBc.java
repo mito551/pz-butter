@@ -12,6 +12,11 @@ public final class VpFloorBc {
 
   public static final AddonGate gate = Addons.vpGap("floorBc");
 
+  static {
+    // vpFloorBc (V6): the setting switches the held add-on on; PZViewpointOptimizer still keeps it off
+    if (!gate.on && Addons.vpGapOn(Settings.flag("vpFloorBc"), Addons.vpOptimizerPresent())) gate.on = true;
+  }
+
   /** BC3 needs the slice sides at least 64 and a multiple of 4; surface arrays only in BC7. */
   public static boolean eligible(int w, int h, boolean surfaceArray, int format) {
     if (w < 64 || h < 64) return false;
@@ -32,7 +37,7 @@ public final class VpFloorBc {
 
   // ---------------------------------------------------------------- held wiring
 
-  private static final String SOURCE = """
+  static final String SOURCE = """
       #version 430
       layout(local_size_x = 64) in;
       layout(std430, binding = 0) writeonly buffer Out { uvec4 blocks[]; };
@@ -51,7 +56,7 @@ public final class VpFloorBc {
           int sr = 0, sg = 0, sb = 0, srg = 0, srb = 0, sgb = 0;
           for (int i = 0; i < 16; i++) {
               int x = min((bx << 2) + (i & 3), size.x - 1), y = min((by << 2) + (i >> 2), size.y - 1);
-              uvec4 c = imageLoad(src, ivec2(x, y));
+              uvec4 c = uvec4(imageLoad(src, ivec2(x, y)) * 255.0 + 0.5);
               uint v = c.x | (c.y << 8) | (c.z << 16) | (c.w << 24);
               int r = int(v & 255u), g = int((v >> 8) & 255u), b = int((v >> 16) & 255u), a = int(v >> 24);
               pr[i] = r; pg[i] = g; pb[i] = b; pa[i] = a;
@@ -117,7 +122,7 @@ public final class VpFloorBc {
 
   private static boolean bound;
   private static VarHandle sizeVH, mipsVH, surfacesVH, perArrayVH;
-  private static MethodHandle clearMH, texStorage3D, glBindImageTexture, memoryBarrier, dispatchCompute,
+  private static MethodHandle texStorage3D, glBindImageTexture, memoryBarrier, dispatchCompute,
       compressedTexSubImage3D, glGenTextures, glGenBuffers, glBindTexture, glTexParameteri, glTexParameterf, glGetFloat,
       glCreateShader, glShaderSource, glCompileShader, glGetShaderi, glCreateProgram, glAttachShader, glLinkProgram,
       glDeleteShader, glGetProgrami, glUseProgram, glGetUniformLocation, glUniform2i, glBindBuffer, glBufferData,
@@ -142,7 +147,6 @@ public final class VpFloorBc {
     mipsVH = priv.findVarHandle(slices, "mips", int.class);
     surfacesVH = priv.findVarHandle(slices, "surfaces", boolean.class);
     perArrayVH = priv.findVarHandle(slices, "perArray", int.class);
-    clearMH = priv.findVirtual(slices, "clear", MethodType.methodType(void.class));
 
     Class<?> gl11 = AddonGate.cls("org.lwjgl.opengl.GL11");
     Class<?> gl13 = AddonGate.cls("org.lwjgl.opengl.GL13");
@@ -200,6 +204,11 @@ public final class VpFloorBc {
       boolean surfaces = (boolean) surfacesVH.get(s);
       // surfaces are only eligible in BC7 and the GPU encoder is BC3: they stay stock
       if (!eligible(size, size, surfaces, 1) || surfaces) return null;
+      // probe before allocating: once an array is BC3 nothing else can fill it, and emptying the list under a bake crashes Viewpoint
+      if (!initEncoder()) {
+        gate.off("floorBc off: the GPU encoder is not available");
+        return null;
+      }
       int prev = (int) glGetInteger.invoke(GL_TEXTURE_BINDING_2D_ARRAY);
       int tex = (int) glGenTextures.invoke();
       glBindTexture.invoke(GL_TEXTURE_2D_ARRAY, tex);
@@ -243,12 +252,9 @@ public final class VpFloorBc {
       ensureBound();
       int size = (int) sizeVH.get(s), mips = (int) mipsVH.get(s);
       if (!eligible(size, size, (boolean) surfacesVH.get(s), 1) || (boolean) surfacesVH.get(s)) return false;
-      if (!initEncoder()) {
-        gate.off("floorBc off: the GPU encoder is not available");
-        clearMH.invoke(s);
-        return true;
-      }
-      int layer = index % 32;
+      if (!initEncoder()) return false;
+      int perArray = (int) perArrayVH.get(s);
+      int layer = index % (perArray > 0 ? perArray : 32);
       int prevProgram = GlShadow.readProgram();
       int prevArray = (int) glGetInteger.invoke(GL_TEXTURE_BINDING_2D_ARRAY);
       try {
@@ -282,12 +288,8 @@ public final class VpFloorBc {
         }
       }
     } catch (Throwable t) {
-      // first failed bake compression: off for the session, every array rebuilds in stock format
+      // first failed bake compression: off for the session. The arrays keep their slots (Viewpoint holds the indices).
       gate.off("floorBc off: " + t);
-      try {
-        clearMH.invoke(s);
-      } catch (Throwable ignored) {
-      }
       return true;
     }
   }

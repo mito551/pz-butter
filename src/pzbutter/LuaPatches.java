@@ -260,6 +260,7 @@ public final class LuaPatches {
                     Object key = n > 0 ? frame.get(0) : null;
                     Object value = n > 1 ? frame.get(1) : null;
                     frame.push(Settings.setValueFromUi(key instanceof String s ? s : null, value instanceof String s ? s : String.valueOf(value)));
+                    if (key instanceof String s && s.startsWith("chunkHandoff")) ChunkPacer.init();   // applies without a restart
                     return 1;
                 }
             });
@@ -305,8 +306,10 @@ public final class LuaPatches {
                         se.krka.kahlua.vm.LuaClosure c = Callbacks.find("LoadGridsquare", "damn_spawns.lua");
                         if (c == null) { frame.push(false); frame.push("no handler"); return 2; }
                         String sha = Callbacks.sha256(GameCompat.fullName(c.prototype));
-                        if (!DamnGate.KNOWN_SHA.equals(sha)) { frame.push(false); frame.push("unknown file " + sha); return 2; }
+                        boolean known = DamnGate.KNOWN_SHA.equals(sha);
+                        if (!known && !DamnGate.sameShape(c.prototype.constants, c.prototype.code.length)) { frame.push(false); frame.push("unknown file " + sha); return 2; }
                         DamnGate.bind(c);
+                        if (!known) Log.say("damnGate: following an updated DAMN_Spawns.lua (sha " + sha + ")");
                         frame.push(true); frame.push("bound");
                         return 2;
                     } catch (Throwable x) { frame.push(false); frame.push("error"); return 2; }

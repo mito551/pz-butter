@@ -191,7 +191,10 @@ final class LuaUiTest {
         for (String k : new String[] {"luaInternConstants", "luaSkipEmpty", "uiTickStagger", "textWidthCache",
                                       "uiLuaFast", "mapStreetMemo", "mapStreetCache", "mapVisitedFast"})
             assert Settings.flag(k) : k;
-        assert !Settings.flag("luaTiming");
+        assert !Settings.flag("luaTiming") && !Settings.flag("worldMapFilterReuse");
+        // worldMapFilterReuse: only the same view, and never past the age limit
+        assert MapFilterReuse.fresh(7, 0, 7, 99_000_000L);
+        assert !MapFilterReuse.fresh(7, 0, 8, 1L) && !MapFilterReuse.fresh(7, 0, 7, 100_000_000L);
         UiTick.init(); TextWidths.init(); MapFast.init();   // the hooks' guards are live, not only the flags
         assert UiPatches.tickGuard.on && UiPatches.widthGuard.on && MapPatches.guard.on;
         SelfTest.load("enabled=false\n");

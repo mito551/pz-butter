@@ -88,10 +88,10 @@ local function errRec(tkey, h)
     return r
 end
 
-local function build(veh, vtype, seat)
-    local plan = {veh = veh, vtype = vtype, seat = seat}
-    local tkey = (not veh) and FOOT or vtype or NOVT
-    local tail = plan
+local matches = {}   -- vehicle script (or on foot) -> the handlers that apply, filtered once; cleared when one is added
+
+local function filter(veh, vtype)
+    local out = {}
     for i = 1, #handlers do
         local h = handlers[i]
         local row = h.row
@@ -109,18 +109,33 @@ local function build(veh, vtype, seat)
                 end
             end
         end
-        if ok then
-            local node = {h = h, sync = row.kind == "sync", ms = row.ms or syncMs, e = errRec(tkey, h)}
-            tail.nxt = node
-            tail = node
-        end
+        if ok then out[#out + 1] = h end
+    end
+    return out
+end
+
+local function build(veh, vtype, seat)
+    local plan = {veh = veh, vtype = vtype, seat = seat}
+    local tkey = (not veh) and FOOT or vtype or NOVT
+    local list = matches[tkey]
+    if not list then
+        list = filter(veh, vtype)
+        matches[tkey] = list
+    end
+    local tail = plan
+    for i = 1, #list do
+        local h = list[i]
+        local node = {h = h, sync = h.row.kind == "sync", ms = h.row.ms or syncMs, e = errRec(tkey, h)}
+        tail.nxt = node
+        tail = node
     end
     return plan
 end
 
 function Ki5.dispatch(player)
     if not player then return end
-    local now = Ki5.now()
+    local ok, now = pcall(Ki5.now)
+    if not ok then now = nil end   -- no clock: every handler runs, unthrottled
     local veh = player:getVehicle()
     local vtype, seat
     if veh then
@@ -139,9 +154,9 @@ function Ki5.dispatch(player)
     local node = plan.nxt
     while node do
         local e = node.e
-        if now >= e.till then
+        if not now or now >= e.till then
             local last = node.last
-            if not (node.sync and last and now - last < node.ms) then
+            if not (now and node.sync and last and now - last < node.ms) then
                 if node.sync then node.last = now end
                 local h = node.h
                 local ok, err = pcall(h.fn, player)
@@ -150,7 +165,7 @@ function Ki5.dispatch(player)
                 else
                     local n = e.n + 1
                     e.n = n
-                    e.till = now + (n == 1 and 1000 or n == 2 and 5000 or 30000)
+                    e.till = (now or -1e300) + (n == 1 and 1000 or n == 2 and 5000 or 30000)
                     if n == 1 then
                         print("[PZButter_KI5] " .. tostring(h.row.name) .. " error: " .. tostring(err))
                     end
@@ -175,6 +190,7 @@ local function owned(row)
 end
 
 local function add(row, fn)
+    for k in pairs(matches) do matches[k] = nil end
     local h = {row = row, fn = fn}
     handlers[#handlers + 1] = h
     by_name[row.name] = h

@@ -58,7 +58,7 @@ final class ChadCoordTest {
     static void tableKeysAreKnown() {
         Set<String> known = Keys.BY_NAME.keySet();
         for (ChadCoord.Row r : ChadCoord.TABLE) for (String k : r.ourKeys()) check(known.contains(k), "unknown key " + k + " in row " + r.part());
-        check(ChadCoord.TABLE.size() == 49, "49 rows, got " + ChadCoord.TABLE.size());
+        check(ChadCoord.TABLE.size() == 50, "50 rows, got " + ChadCoord.TABLE.size());
     }
 
     /**
@@ -107,6 +107,9 @@ final class ChadCoordTest {
     static void keepRowDoesNothing() {
         check(!ChadCoord.mainForces(ALL_ON, NONE).contains("telemetryLevel"), "ao is KEEP");
         check(row("ao").winner() == ChadCoord.Side.KEEP, "ao KEEP");
+        // parts their build compiles off cost us nothing; the set-backed seen list is their playerlos
+        check(row("impostor").ourKeys().isEmpty() && row("zmodelbudget").ourKeys().isEmpty(), "disabled parts force nothing off");
+        check(row("playerlos").winner() == ChadCoord.Side.CHAD && row("playerlos").ourKeys().contains("playerLosFast"), "playerlos row");
     }
 
     static void holderDroppedOnlyWhenEveryPartIsChadWon() {

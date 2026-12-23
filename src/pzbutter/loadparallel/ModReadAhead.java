@@ -3,6 +3,9 @@ package pzbutter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -15,7 +18,8 @@ import java.util.function.Consumer;
  * the mod load (the first place the game has resolved a mod root), one daemon thread per root reads, and discards, the
  * four subtrees the checksum and script load read (media/animation, media/AnimSets, media/lua, media/script), so the OS
  * file cache is warm when the game reads them for real. Threads run at minimum priority and stop at the shared size
- * budget; pzbutter's warm phase is the mod load itself, not a pre-menu pass (the mod list resolves there).
+ * budget. {@link #preMenu} does the same for the mods of {@code mods/default.txt} at the first logo, ahead of the mod load
+ * (O8); a folder warmed there is not read again.
  */
 public final class ModReadAhead {
     private ModReadAhead() {}
@@ -56,11 +60,65 @@ public final class ModReadAhead {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    private static final java.util.regex.Pattern ENABLED = java.util.regex.Pattern.compile("(?m)^\\s*mod\\s*=\\s*\\\\?(.*?),?\\s*$");
+    private static final java.util.regex.Pattern ID = java.util.regex.Pattern.compile("(?m)^\\s*id\\s*=\\s*(.*?)\\s*$");
+    private static final java.util.concurrent.atomic.AtomicBoolean preMenuDone = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** The logo state's exit (O8): once, on the boot pool, so the menu does not wait. */
+    public static void preMenu() {
+        if (!guard.on || !preMenuDone.compareAndSet(false, true)) return;
+        try {
+            Threads.bootPool().execute(() -> {
+                try {
+                    List<File> roots = new ArrayList<>();
+                    roots.add(new File(Dirs.zomboid(), "mods"));
+                    for (File at = new File(System.getProperty("user.dir", ".")).getAbsoluteFile(); at != null; at = at.getParentFile()) {
+                        File[] items = new File(at, "workshop/content/108600").listFiles();
+                        if (items == null) continue;
+                        for (File item : items) roots.add(new File(item, "mods"));
+                        break;
+                    }
+                    for (File dir : modDirs(new File(Dirs.zomboid(), "mods/default.txt"), roots)) warm(dir);
+                } catch (Throwable t) { guard.fail(t); }
+            });
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
+    static Set<String> enabledIds(String defaultTxt) {
+        Set<String> ids = new HashSet<>();
+        for (var m = ENABLED.matcher(defaultTxt); m.find(); ) ids.add(m.group(1));
+        return ids;
+    }
+
+    /** For every enabled mod under one of the roots: its common folder and its newest 42 folder. */
+    static List<File> modDirs(File defaultTxt, List<File> roots) throws java.io.IOException {
+        List<File> out = new ArrayList<>();
+        if (!defaultTxt.isFile()) return out;
+        Set<String> ids = enabledIds(Files.readString(defaultTxt.toPath()));
+        for (File root : roots) {
+            File[] mods = root.listFiles(File::isDirectory);
+            if (mods == null) continue;
+            for (File mod : mods) {
+                File common = new File(mod, "common");
+                File newest = null;
+                File[] versions = mod.listFiles(v -> v.isDirectory() && v.getName().startsWith("42"));
+                if (versions != null) for (File v : versions) if (newest == null || v.getName().compareTo(newest.getName()) > 0) newest = v;
+                File info = newest != null && new File(newest, "mod.info").isFile() ? new File(newest, "mod.info") : new File(common, "mod.info");
+                if (!info.isFile()) continue;
+                var m = ID.matcher(Files.readString(info.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1));
+                if (!m.find() || !ids.contains(m.group(1))) continue;
+                if (common.isDirectory()) out.add(common);
+                if (newest != null) out.add(newest);
+            }
+        }
+        return out;
+    }
+
     public static void warm(File dir) {
         if (!guard.on || dir == null) return;
         try {
             if (budget.get() >= BUDGET) return;
-            if (!warmed.add(dir.getPath())) return;
+            if (!warmed.add(dir.toPath().toAbsolutePath().normalize().toString())) return;
             WORK.increment();
             Consumer<Thread> custom = LAUNCH;
             if (custom != null) {
