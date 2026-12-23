@@ -55,6 +55,18 @@ final class SquareScheduler {
         return budget;
     }
 
+    /**
+     * The least time a frame gives the queue while something waits, in ms. {@link #budget} alone can stay at zero: uneven frames look
+     * slow next to the fastest of the last two buckets. The queue should be empty before the player has gone 32 tiles (at most 3 s,
+     * at least half a second), within 4 ms and 35 % of the frame.
+     */
+    static double floorMs(int depth, double nsPerItem, double frameMs, double tilesPerSec) {
+        if (depth <= 0) return 0;
+        double seconds = tilesPerSec <= 0 ? 3 : Math.max(0.5, Math.min(3, 32 / tilesPerSec));
+        double need = depth * nsPerItem / 1e6 * frameMs / (seconds * 1000);
+        return Math.min(Math.min(4, 0.35 * frameMs), Math.max(0.5, need));
+    }
+
     /** The three-frame typical: the minimum of the present samples, so a lone slow frame does not lower the budget; three in a row do. */
     double typical() {
         double t = Double.POSITIVE_INFINITY;

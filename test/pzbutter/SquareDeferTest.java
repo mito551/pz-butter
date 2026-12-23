@@ -28,6 +28,10 @@ public final class SquareDeferTest {
         sweepDropsUnloaded();
         lmdBlocks();
         timingLine();
+        newChunkRunsWhenItLeaves();
+        oldChunkIsStillDropped();
+        saveRunsNewChunksOnly();
+        slowFramesStillDrain();
         reset();
     }
 
@@ -35,6 +39,7 @@ public final class SquareDeferTest {
 
     static final class Ch {
         final int wx, wy;
+        boolean fresh;
         Ch(int wx, int wy) { this.wx = wx; this.wy = wy; }
     }
 
@@ -67,6 +72,7 @@ public final class SquareDeferTest {
         @Override int cwx(Object chunk) { return ((Ch) chunk).wx; }
         @Override int cwy(Object chunk) { return ((Ch) chunk).wy; }
         @Override Object loadedChunk(int wx, int wy) { return loaded.get(key(wx, wy)); }
+        @Override boolean newChunk(Object c) { return ((Ch) c).fresh; }
         @Override boolean hasPlayer() { return hasPlayer; }
         @Override double px() { return px; }
         @Override double py() { return py; }
@@ -307,6 +313,46 @@ public final class SquareDeferTest {
         SquareDefer.guard.on = true;
         tick();
         assert fake.ran.isEmpty() : "the next tick runs nothing, got " + fake.ran;
+    }
+
+    static void newChunkRunsWhenItLeaves() {
+        world();
+        Ch c = chunk(5, 5);
+        c.fresh = true;
+        assert SquareDefer.onEvent("LoadGridsquare", square("n", 40, 40, c));
+        SquareDefer.leaving(c);
+        assert fake.ran.equals(List.of("LoadGridsquare:n")) && SquareDefer.q.depth == 0 : "ran " + fake.ran;
+        assert SquareDefer.deferring : "and the gate goes on queueing";
+    }
+
+    static void oldChunkIsStillDropped() {
+        world();
+        Ch c = chunk(5, 5);
+        assert SquareDefer.onEvent("LoadGridsquare", square("o", 40, 40, c));
+        SquareDefer.leaving(c);
+        assert fake.ran.isEmpty() : "its events fire again at the next load, ran " + fake.ran;
+    }
+
+    static void saveRunsNewChunksOnly() {
+        world();
+        Ch a = chunk(5, 5), b = chunk(6, 5);
+        a.fresh = true;
+        SquareDefer.onEvent("LoadGridsquare", square("a", 40, 40, a));
+        SquareDefer.onEvent("LoadGridsquare", square("b", 48, 40, b));
+        SquareDefer.onEvent1("OnSave");
+        assert fake.ran.equals(List.of("LoadGridsquare:a")) && SquareDefer.q.depth == 1 : "ran " + fake.ran;
+    }
+
+    /** Uneven frames: one fast frame in four holds the scheduler's own budget near zero. */
+    static void slowFramesStillDrain() {
+        world();
+        Ch c = chunk(0, 0);
+        tick();
+        for (int i = 0; i < 200; i++) { now += (i % 4 == 0 ? 5 : 12) * 1_000_000L; tick(); }
+        fake.onDispatch = () -> now += 50_000;   // 0.05 ms an item
+        for (int i = 0; i < 100; i++) SquareDefer.onEvent("LoadGridsquare", square("s" + i, i % 8, i / 8, c));
+        for (int i = 0; i < 40 && SquareDefer.q.depth > 0; i++) { now += 12_000_000L; tick(); }
+        assert SquareDefer.q.depth == 0 : "100 squares are done within 40 frames, left " + SquareDefer.q.depth;
     }
 
     static void arrivalGateHolds() {

@@ -217,24 +217,19 @@ public final class DevPatches {
 
         @me.zed_0xff.zombie_buddy.Patch.OnExit
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.SQUARE, start); }
-    }   // @dev-end
-
-    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.inventory.ItemPickerJava", methodName = "fillContainer")
-    @Uses({"devLootTiming", "lootDefer", "lootDeferNear"})
-    public static class LootRoll {
-        /** True = skip the stock roll: lootDefer queued it for a later frame (C-272); devLootTiming times whatever runs. */
-        @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)
-        public static boolean enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start,
-                                    @me.zed_0xff.zombie_buddy.Patch.Argument(0) Object container, @me.zed_0xff.zombie_buddy.Patch.Argument(1) Object player) {
-            start = LootTiming.begin();   // @dev
-            return LootDefer.defer(container, player);
-        }
-
-        @me.zed_0xff.zombie_buddy.Patch.OnExit   // @dev-begin
-        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.ROLL, start); }   // @dev-end
     }
 
-    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.randomizedWorld.randomizedBuilding.RandomizedBuildingBase", methodName = "ChunkLoaded")   // @dev-begin
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.inventory.ItemPickerJava", methodName = "fillContainer")
+    @Uses({"devLootTiming"})
+    public static class LootRoll {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = LootTiming.begin(); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.ROLL, start); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.randomizedWorld.randomizedBuilding.RandomizedBuildingBase", methodName = "ChunkLoaded")
     @Uses({"devLootTiming"})
     public static class LootStory {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter

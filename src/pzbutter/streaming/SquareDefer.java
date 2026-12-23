@@ -15,6 +15,7 @@ public final class SquareDefer {
     static final long DISCONTINUITY_NS = 5_000_000_000L, SWEEP_WINDOW_NS = 10_000_000_000L;
     static final long STALL_NS = 33_000_000L, FREEZE_NS = 300_000_000L;
     static final long UNLIMITED = Long.MAX_VALUE;
+    static final double NS_PER_ITEM = 50_000, JUMP_TILES = 8;   // the first guess for an item's cost; a longer move in one tick is a teleport
 
     /** The engine, behind a seam so the gate logic can be tested without it. */
     static abstract class World {
@@ -27,6 +28,8 @@ public final class SquareDefer {
         abstract int cwy(Object chunk);
         /** The chunk the cell holds for that chunk's grid square; null when it has unloaded. */
         abstract Object loadedChunk(int wx, int wy);
+        /** Made in this session, not read from the save: its load events will not fire a second time as new. */
+        abstract boolean newChunk(Object chunk);
         abstract boolean hasPlayer();
         abstract double px();
         abstract double py();
@@ -58,6 +61,7 @@ public final class SquareDefer {
     static long ticks, stalls, stallsWithArrivals, freezes;
     static double lastTick, lastPx, lastPy, headingX, headingY;
     static long windowStart, sweepLeft;
+    static double tilesPerSec, nsPerItem = NS_PER_ITEM;   // smoothed: how fast the player moves, what one queued item costs
 
     private static long[] cand = new long[PICK_N];
     private static final SquareQueue.Dead DEAD = (wx, wy) -> world == null || world.loadedChunk(wx, wy) == null;
@@ -82,6 +86,37 @@ public final class SquareDefer {
     public static void onEvent1(String event) {
         if ("OnGameStart".equals(event) || "OnServerStarted".equals(event)) enterWorld();
         else if ("OnMainMenuEnter".equals(event)) { rearm(); mainMenu(); }
+        else if ("OnSave".equals(event) && q.depth > 0 && world != null && world.ownerThread()) runNew();   // fires before the game writes the world
+    }
+
+    /**
+     * A chunk is about to leave the map. What waits for a chunk read from the save is dropped as before: the game fires its events
+     * again at the next load. A new chunk comes back as an old one, so a handler that acts on new chunks only runs now or never.
+     */
+    @Guarded("guard")
+    public static void leaving(Object chunk) {
+        if (!guard.on || q.depth == 0 || world == null || !world.ownerThread() || !world.newChunk(chunk)) return;
+        runNow(q.get(SquareQueue.key(world.cwx(chunk), world.cwy(chunk))), chunk);
+    }
+
+    /** Runs what waits for new chunks; returns how many items ran. */
+    static int runNew() {
+        int n = 0;
+        for (int i = q.n - 1; i >= 0; i--) {
+            if (i >= q.n) continue;   // a handler emptied other buckets
+            SquareQueue.Bucket b = q.liveAt(i);
+            Object live = world.loadedChunk(b.wx, b.wy);
+            if (live != null && world.newChunk(live)) n += runNow(b, live);
+        }
+        return n;
+    }
+
+    /** One bucket without a budget; squares its handlers load meanwhile run inline, as in flushAll. */
+    private static int runNow(SquareQueue.Bucket b, Object live) {
+        if (b == null) return 0;
+        boolean was = deferring;
+        deferring = false;
+        try { return drainBucket(b, live, true, 0); } finally { deferring = was; }
     }
 
     /** While the gate is off, a queue left behind still has to run: one draining tick and it is gone. */
@@ -153,6 +188,7 @@ public final class SquareDefer {
             double dx = px - lastPx, dy = py - lastPy;
             double len = Math.sqrt(dx * dx + dy * dy);
             if (gap >= 0 && len >= 0.1) { hx = dx / len; hy = dy / len; }
+            if (gap > 0 && len <= JUMP_TILES) tilesPerSec += (len * 1000 / gap - tilesPerSec) / 8;
             lastPx = px;
             lastPy = py;
         }
@@ -172,6 +208,8 @@ public final class SquareDefer {
         int minFps = minFpsSetting > 0 ? minFpsSetting : world.gameFpsCap();
         double budget = sched.budget(world.paused(), inGame, frameMs, (int) Math.min(arrivals, Integer.MAX_VALUE),
                 minFps, maxBudgetMs, ARRIVAL_GATE);
+        if (inGame && !world.paused() && !Double.isNaN(frameMs) && arrivals < ARRIVAL_GATE)
+            budget = Math.max(budget, SquareScheduler.floorMs(q.depth, nsPerItem, frameMs, tilesPerSec));
         budget = Math.min(budget, MAX_TICK_BUDGET_MS);
         budgetSumMs += budget;
         ticks++;
@@ -179,13 +217,14 @@ public final class SquareDefer {
         lastDrainMs = 0;
 
         if (flushNear || flushing || (drainMode && budget > 0 && q.depth > 0)) {
-            long before = clock.getAsLong();
+            long before = clock.getAsLong(), ranBefore = ran;
             if (flushNear) flushNear(px, py);
             if (flushing || (drainMode && budget > 0 && q.depth > 0)) drain((long) (budget * 1e6));
             // the exit flush is work this frame did too, so it is charged to the drain and not to the native frame;
             // a drain this long also shows up as a stall in the next frame's gap, so it is not counted twice here
             lastDrainMs = (clock.getAsLong() - before) / 1e6;
             if (lastDrainMs * 1e6 > longestDrainNs) longestDrainNs = lastDrainMs * 1e6;
+            if (ran > ranBefore) nsPerItem += (lastDrainMs * 1e6 / (ran - ranBefore) - nsPerItem) / 8;
         }
 
         if (inGame) {
@@ -354,6 +393,8 @@ public final class SquareDefer {
         ticks = stalls = stallsWithArrivals = freezes = 0;
         lastTick = lastPx = lastPy = headingX = headingY = 0;
         windowStart = sweepLeft = 0;
+        tilesPerSec = 0;
+        nsPerItem = NS_PER_ITEM;
         minute.reset();
         lastReport = null;
         guard.rearm();
@@ -389,6 +430,7 @@ public final class SquareDefer {
             zombie.iso.IsoCell c = w == null ? null : w.getCell();
             return c == null ? null : c.getChunkForGridSquare(wx * 8, wy * 8, 0);
         }
+        @Override boolean newChunk(Object chunk) { return ((zombie.iso.IsoChunk) chunk).isNewChunk(); }
         @Override boolean hasPlayer() {
             return !zombie.network.GameServer.server && zombie.characters.IsoPlayer.players[0] != null;
         }

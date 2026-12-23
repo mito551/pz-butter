@@ -1,39 +1,56 @@
 package pzbutter;
 
-import java.util.ArrayDeque;
-import java.util.Iterator;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
+import java.util.ArrayList;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
+import me.zed_0xff.zombie_buddy.Patch;
 
 /**
  * lootDefer (C-272, SPEC 6.5, simulation change, off): a joined chunk's container loot is rolled from the spare time of later frames for squares
  * far from every local player. {@code ItemPickerJava.fillContainer} is skipped at the join for a far container and the same call is made later
  * on the game thread (the rolls draw the shared RNG and fire OnFillContainer in Lua, so they stay on the game thread). Near containers, a
- * server and a multiplayer client roll at the join as stock. A deferred container that comes within {@code lootDeferNear} tiles of a local
- * player rolls at once, one that is no longer in a loaded chunk is dropped. Never throws; five failures switch the key off for the session.
+ * server and a multiplayer client roll at the join as stock; so does every call that is not part of a join (loot respawn, mods).
+ *
+ * <p>The game marks a container as searched right after the call we skip, so a container that is stored, or changed by a building story,
+ * before its roll would stay empty or get normal loot on top. Waiting containers are therefore rolled before their chunk leaves the map
+ * ({@link ChunkLeave}), before the game saves (OnSave), and before a story or a stash changes their building. A container that comes within
+ * {@code lootDeferNear} tiles of a local player rolls at once. Known limit: after a crash that follows a hot save, containers that were
+ * waiting at that save stay empty. Never throws; five failures switch the key off for the session.
  */
 public final class LootDefer {
     private LootDefer() {}
 
     public static final Guard guard = new Guard("lootDefer");
 
-    /** One deferred roll. {@link #near} and {@link #stale} are asked on the game thread. */
+    /** One deferred roll. All of it is asked on the game thread. */
     interface Job {
         boolean near(int tiles);
         boolean stale();
+        Object chunk();
+        Object building();
         void run();
     }
 
-    static final int MAX_QUEUE = 20_000, SCAN = 64;
+    static final int MAX_QUEUE = 4_000, SCAN = 256;
     static final long BUDGET_NS = 1_000_000L;
-    private static final ArrayDeque<Job> Q = new ArrayDeque<>();
-    private static boolean replaying;
-    static long deferred, rolledNear, rolledLater, dropped, overflow;
+    private static final ArrayList<Job> Q = new ArrayList<>();   // oldest first
+    private static int cursor;                                   // where the next near check starts
+    private static boolean replaying, joining, armed;
+    static long deferred, rolledNear, rolledLater, rolledEarly, dropped, overflow;
 
-    private static boolean armed;
+    /** The chunk join's container pass runs (true) or ended (false): only its calls may wait. */
+    @Guarded("guard")
+    public static void joining(boolean on) { joining = on && Threads.main(); }   // the first load of a world runs on another thread: all of it rolls there, as stock
 
     /** The fillContainer advice (game thread): true = skip the stock call, the roll is queued. */
     public static boolean defer(Object container, Object player) {
         try {
+            if (!joining) return false;
             if (!armed) { armed = true; guard.arm(); }   // first chunk join: the settings are read by now
             if (!guard.on || replaying) return false;
             if (zombie.network.GameServer.server || zombie.network.GameClient.client) return false;
@@ -44,16 +61,17 @@ public final class LootDefer {
 
     /** Testable core. */
     static boolean defer(Job j, int nearTiles) {
-        if (!guard.on || replaying) return false;
-        if (j.near(nearTiles) || Q.size() >= MAX_QUEUE) { if (Q.size() >= MAX_QUEUE) overflow++; return false; }
+        if (!guard.on || !joining || replaying) return false;
+        if (Q.size() >= MAX_QUEUE) { overflow++; return false; }
+        if (j.near(nearTiles)) return false;
         Q.add(j);
         deferred++;
         return true;
     }
 
-    /** Once per frame, game thread, after the step: rolls near jobs at once, then far ones for up to {@link #BUDGET_NS}. */
+    /** Once per frame, game thread, after the step: rolls near jobs at once, then the oldest ones for up to {@link #BUDGET_NS}. */
     public static void tick() {
-        if (!guard.on || Q.isEmpty()) return;
+        if (Q.isEmpty()) return;
         try {
             if (zombie.characters.IsoPlayer.getInstance() == null) { Q.clear(); return; }   // the world ended: nothing to roll into
             tick(Settings.num("lootDeferNear"), BUDGET_NS, System::nanoTime);
@@ -61,40 +79,78 @@ public final class LootDefer {
     }
 
     static void tick(int nearTiles, long budgetNs, LongSupplier clock) {
-        int seen = 0;
-        for (Iterator<Job> it = Q.iterator(); it.hasNext() && seen < SCAN; seen++) {   // the first SCAN entries: near or stale go now
-            Job j = it.next();
-            if (j.stale()) { it.remove(); dropped++; }
-            else if (j.near(nearTiles)) { it.remove(); roll(j); rolledNear++; }
+        if (!guard.on) { rollIf(j -> true); return; }   // switched off or tripped: what waits must not be lost
+        for (int seen = 0; seen < SCAN && seen < Q.size(); seen++) {   // SCAN jobs a frame, all of them in turn: near or stale go now
+            if (cursor >= Q.size()) cursor = 0;
+            Job j = Q.get(cursor);
+            if (j.stale()) { Q.remove(cursor); dropped++; }
+            else if (j.near(nearTiles)) { Q.remove(cursor); roll(j); rolledNear++; }
+            else cursor++;
         }
         long end = clock.getAsLong() + budgetNs;
         while (!Q.isEmpty() && clock.getAsLong() < end) {
-            Job j = Q.poll();
+            Job j = Q.remove(0);
+            if (cursor > 0) cursor--;
             if (j.stale()) { dropped++; continue; }
             roll(j);
             rolledLater++;
         }
     }
 
+    /** A chunk is about to leave the map and be stored. */
+    @Guarded("guard")
+    public static void leaving(Object chunk) {
+        if (Q.isEmpty() || chunk == null || !Threads.main()) return;
+        rollIf(j -> j.chunk() == chunk);
+    }
+
+    /** A building story is about to change this building's containers. */
+    @Guarded("guard")
+    public static void beforeStory(Object building) {
+        if (Q.isEmpty() || building == null || !Threads.main()) return;
+        rollIf(j -> j.building() == building);
+    }
+
+    /** In place of the stash's {@code def.setAllExplored(b)}, its first change to the building. */
+    public static void beforeStash(Object building, boolean explored) {
+        beforeStory(building);
+        ((zombie.iso.BuildingDef) building).setAllExplored(explored);
+    }
+
+    /** Lua event entry: OnSave fires before the game writes the world. */
+    @Guarded("guard")
+    public static void onEvent(String event) {
+        if (Q.isEmpty() || !"OnSave".equals(event) || !Threads.main()) return;
+        rollIf(j -> true);
+    }
+
+    /** Takes the matching jobs out first: a roll runs Lua, which may load more squares. */
+    private static void rollIf(Predicate<Job> which) {
+        ArrayList<Job> now = new ArrayList<>();
+        Q.removeIf(j -> { if (!which.test(j)) return false; now.add(j); return true; });
+        cursor = 0;
+        for (Job j : now) { roll(j); rolledEarly++; }
+    }
+
     private static void roll(Job j) {
+        boolean was = replaying;
         replaying = true;
         try { j.run(); } catch (Throwable t) { guard.fail(t); }
-        finally { replaying = false; }
+        finally { replaying = was; }
     }
 
     static int queued() { return Q.size(); }
 
-    static String line() { return "lootDefer: " + deferred + " deferred, " + rolledNear + " rolled when a player came near, " + rolledLater + " rolled from spare time, " + dropped + " dropped (chunk gone), " + overflow + " over the queue cap, " + Q.size() + " still queued"; }
+    static String line() { return "lootDefer: " + deferred + " deferred, " + rolledNear + " rolled when a player came near, " + rolledLater + " rolled from spare time, " + rolledEarly + " rolled before a save, an unload or a building story, " + dropped + " dropped (container gone), " + overflow + " over the queue cap, " + Q.size() + " still queued"; }
 
-    /** Scene or world end: one summary line, then forget the queue. */
+    /** Scene end: one summary line. What waits stays queued; the world end clears it. */
     static void report() {
         try { if (guard.on && (deferred > 0 || overflow > 0)) Log.say(line()); } catch (Throwable t) { /* summary only */ }
-        Q.clear();
     }
 
-    static void resetForTest() { Q.clear(); replaying = false; armed = false; deferred = rolledNear = rolledLater = dropped = overflow = 0; guard.on = false; guard.rearm(); }
+    static void resetForTest() { Q.clear(); cursor = 0; replaying = joining = armed = false; deferred = rolledNear = rolledLater = rolledEarly = dropped = overflow = 0; guard.on = false; guard.rearm(); }
 
-    /** The real container: the square it sits in decides near and stale. */
+    /** The real container: the square it sits in decides near, stale, chunk and building. */
     private static final class GameJob implements Job {
         private final zombie.inventory.ItemContainer c;
         private final zombie.characters.IsoPlayer p;
@@ -117,11 +173,73 @@ public final class LootDefer {
             return false;
         }
 
-        @Override public boolean stale() {
-            zombie.iso.IsoGridSquare s = square();
-            return s == null || s.getChunk() == null;
-        }
+        @Override public boolean stale() { return chunk() == null; }
 
-        @Override public void run() { zombie.inventory.ItemPickerJava.fillContainer(c, p); }
+        @Override public Object chunk() { zombie.iso.IsoGridSquare s = square(); return s == null ? null : s.getChunk(); }
+
+        @Override public Object building() { zombie.iso.IsoGridSquare s = square(); return s == null ? null : s.getBuildingDef(); }
+
+        /** The skipped call, then the shelf picture: the join looked at it while the container was still empty. */
+        @Override public void run() {
+            zombie.inventory.ItemPickerJava.fillContainer(c, p);
+            zombie.iso.IsoObject o = c.getParent();
+            if (o != null && !c.isEmpty()) zombie.inventory.ItemPickerJava.updateOverlaySprite(o);
+        }
+    }
+
+    // ---- hooks ----
+
+    @Patch(className = "zombie.LoadGridsquarePerformanceWorkaround", methodName = "LoadGridsquare")
+    @Uses({"lootDefer"})
+    @On(Threads.Kind.MAIN)
+    public static class Join {
+        @Patch.OnEnter
+        public static void enter() { joining(true); }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { joining(false); }
+    }
+
+    @Patch(className = "zombie.inventory.ItemPickerJava", methodName = "fillContainer")
+    @Uses({"lootDefer", "lootDeferNear"})
+    @On(Threads.Kind.ANY)   // mods and servers call it from anywhere; only a join on the main thread may queue
+    public static class Fill {
+        /** True = skip the stock roll: it is queued for a later frame. */
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object container, @Patch.Argument(1) Object player) { return defer(container, player); }
+    }
+
+    static final String STORY = "zombie/randomizedWorld/randomizedBuilding/RandomizedBuildingBase", STASH = "zombie/core/stash/StashSystem";
+    private static final ClassDesc SELF = ClassDesc.of("pzbutter.LootDefer");
+
+    /** ChunkLoaded: every randomizeBuilding(def) call is announced with the same def. */
+    static byte[] rewriteStory(byte[] bytes, ClassLoader loader) {
+        ClassModel m = Rewrites.parseAs(bytes, STORY);
+        if (m == null) return Miss.because("LootDefer.rewriteStory: not RandomizedBuildingBase");
+        int[] hits = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof InvokeInstruction i && i.name().equalsString("randomizeBuilding") && i.type().equalsString("(Lzombie/iso/BuildingDef;)V")) {
+                hits[0]++;
+                cb.dup().invokestatic(SELF, "beforeStory", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));
+            }
+            cb.with(e);
+        };
+        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("ChunkLoaded"), ct);
+        return hits[0] == 4 ? out : Miss.because("LootDefer.rewriteStory: expected 4 randomizeBuilding calls, found " + hits[0]);
+    }
+
+    /** doBuildingStash: setAllExplored is its first change to a building that holds a stash. */
+    static byte[] rewriteStash(byte[] bytes, ClassLoader loader) {
+        ClassModel m = Rewrites.parseAs(bytes, STASH);
+        if (m == null) return Miss.because("LootDefer.rewriteStash: not StashSystem");
+        int[] hits = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof InvokeInstruction i && i.name().equalsString("setAllExplored") && i.owner().asInternalName().equals("zombie/iso/BuildingDef")) {
+                hits[0]++;
+                cb.invokestatic(SELF, "beforeStash", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Z)V"));
+            } else cb.with(e);
+        };
+        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("doBuildingStash"), ct);
+        return hits[0] == 1 ? out : Miss.because("LootDefer.rewriteStash: expected 1 setAllExplored call, found " + hits[0]);
     }
 }

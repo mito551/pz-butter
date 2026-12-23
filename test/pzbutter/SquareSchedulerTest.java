@@ -12,9 +12,18 @@ public final class SquareSchedulerTest {
         pausedCap();
         arrivalGate();
         bucketRollover();
+        floorFollowsSpeed();
     }
 
     static boolean near(double a, double b) { return Math.abs(a - b) < 1e-9; }
+
+    static void floorFollowsSpeed() {
+        assert SquareScheduler.floorMs(0, 80_000, 12, 16) == 0 : "nothing waits";
+        assert Math.abs(SquareScheduler.floorMs(700, 80_000, 12, 0) - 0.5) < 0.01 : "standing: the minimum";
+        assert Math.abs(SquareScheduler.floorMs(2800, 80_000, 12, 16) - 1.34) < 0.01 : "driving: done within 32 tiles";
+        assert Math.abs(SquareScheduler.floorMs(60_000, 80_000, 12, 16) - 4) < 0.01 : "never over 4 ms";
+        assert Math.abs(SquareScheduler.floorMs(60_000, 80_000, 6, 16) - 2.1) < 0.01 : "never over 35 % of the frame";
+    }
 
     static void startsAtZeroThenSteps() {
         SquareScheduler s = new SquareScheduler();

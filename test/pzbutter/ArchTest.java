@@ -350,6 +350,8 @@ public final class ArchTest {
         "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)",
         // the horde crowd's blood pack can replace renderOneLevel_Blood (it is folded into BloodBake); the run-count layer probe only observes
         "patches: overlap zombie.core.skinnedmodel.model.ModelSlotRenderData.performRenderCharacter: GlRestoreBatch.Character + HordeAnimPatches.Character (one)",
+        // lootDefer queues the roll in place of fillContainer; devLootTiming's clock only observes
+        "patches: overlap zombie.inventory.ItemPickerJava.fillContainer: DevPatches.LootRoll + LootDefer.Fill (one)",
         "patches: overlap zombie.iso.fboRenderChunk.FBORenderCell.renderOneLevel_Blood: ChunkPatches.BloodBake + DevPatches.LayerBlood (one)");
 
     static void patchTableOverlaps() {
