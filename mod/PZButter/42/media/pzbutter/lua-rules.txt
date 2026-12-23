@@ -12,5 +12,5 @@
 # Each rule needs a checklist entry in SETTINGS.md before it ships: what it refreshes, and why
 # skipping it cannot change what the player gets.
 #
-HotscoNewBody|hnbheadcomponents/naturalzombies.lua|OnZombieUpdate|always:6|modHNB: own 1 s timer per zombie
+HotscoNewBody|hnbheadcomponents/naturalzombies.lua|OnZombieUpdate|always:3|modHNB: own 1 s timer per zombie; it forgets a zombie not seen for 5 s, and a far one updates once in 16 frames, so no more than 3
 HotscoNewBody|hnbheadcomponents/chestbridgeoverlay.lua|OnZombieUpdate|always:6|modHNB: own 2 s timer per zombie
