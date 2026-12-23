@@ -1,72 +1,48 @@
 package pzbutter;
 
+import java.util.ArrayList;
 import se.krka.kahlua.integration.annotations.LuaMethod;
-import se.krka.kahlua.vm.JavaFunction;
-import se.krka.kahlua.vm.KahluaTable;
 import se.krka.kahlua.vm.LuaClosure;
-import se.krka.kahlua.vm.UpValue;
-import zombie.Lua.LuaManager;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 
 /**
- * modEventFilters, SkullysZombieCollision: every 200 ms its UpdateCandidates reads the animation state of every zombie with a
- * player target (a dozen string searches each) and only then drops those beyond MaxDistSq. The state reader is swapped for one
- * that answers "none" for a zombie beyond that distance - the same zombies are dropped - and asks the mod's own for the rest.
+ * modEventFilters, SkullysZombieCollision: every 200 ms its UpdateCandidates reads the target and animation state of every zombie in
+ * the cell (a dozen string searches each) and only then drops those beyond MaxDistSq. PZB_SkullyNear.lua hands it, through the global
+ * getPlayer it asks, a zombie list without the ones it would drop. No look inside the mod's functions, so it works with pz-luajit too.
  */
 public final class SkullyNear {
     private SkullyNear() {}
 
     static final Guard guard = new Guard("modEventFilters");
+    /** SHA-256 of the ZombieHitboxCollision.lua that was read: another version may ask the player for more than the stand-in answers. */
+    static final String READ = "9e196f9b7f4fe050fe6a7110add392cbb823f10efa13f0359a144a71c4ce565d";
+    private static final ArrayList<IsoZombie> near = new ArrayList<>();
 
-    @LuaMethod(name = "pzbSkullyNear", global = true)
-    public static boolean install() {
+    /** Lua: the handler comes from the file version that was read. */
+    @LuaMethod(name = "pzbSkullyKnown", global = true)
+    public static boolean known(Object handler) {
         try {
-            LuaClosure handler = Callbacks.find("OnPlayerUpdate", "ZombieHitboxCollision.lua");
-            if (handler == null || !swap(handler)) {
-                Log.say("modEventFilters: Skully's hitbox code is not the one read, left alone");
-                return false;
-            }
-            guard.arm();
-            Log.say("modEventFilters: Skully's hitbox scan checks distance first");
-            return true;
+            return guard.arm() && handler instanceof LuaClosure c && READ.equals(Callbacks.sha256(GameCompat.fullName(c.prototype)));
         } catch (Throwable t) { guard.fail(t); return false; }
     }
 
-    /** Finds UpdateCandidates below the handler and replaces its state reader; false when the shape differs. */
-    static boolean swap(LuaClosure handler) {
-        for (UpValue a : handler.upvalues) {
-            if (!(a.getValue() instanceof LuaClosure separation)) continue;
-            for (UpValue b : separation.upvalues) {
-                if (!(b.getValue() instanceof LuaClosure scan)) continue;
-                UpValue reader = null;
-                KahluaTable settings = null;
-                for (UpValue c : scan.upvalues) {
-                    Object v = c.getValue();
-                    if (v instanceof LuaClosure f && f.prototype.numParams == 1
-                        && java.util.Arrays.asList(f.prototype.constants).contains("getActionStateName")) reader = c;   // math.min takes one too
-                    else if (v instanceof KahluaTable t && (t.rawget("MaxDistSq") != null || t.rawget("BaseRadius") != null)) settings = t;
-                }
-                if (reader != null && settings != null) {
-                    reader.setValue(near((LuaClosure) reader.getValue(), settings));
-                    return true;
-                }
-            }
-        }
-        return false;
+    /** Lua: the player's cell's zombies the mod would not drop for target or distance, in the cell's order; null when it cannot say. */
+    @LuaMethod(name = "pzbSkullyNear", global = true)
+    public static ArrayList<IsoZombie> near(Object player, double maxDistSq) {
+        if (!guard.on || !(player instanceof IsoPlayer p)) return null;
+        try { return near(p.getCell().getZombieList(), p.getX(), p.getY(), maxDistSq); }
+        catch (Throwable t) { guard.fail(t); return null; }
     }
 
-    private static JavaFunction near(LuaClosure stock, KahluaTable settings) {
-        Double none = 0.0;   // the mod's STATE_NONE
-        return (frame, args) -> {
-            Object o = frame.get(0);
-            IsoPlayer p = IsoPlayer.getInstance();
-            if (guard.on && o instanceof IsoZombie z && p != null && settings.rawget("MaxDistSq") instanceof Double max) {
-                double dx = (double) z.getX() - p.getX(), dy = (double) z.getY() - p.getY();
-                if (dx * dx + dy * dy > max) { frame.push(none); return 1; }
-            }
-            frame.push(LuaManager.thread.call(stock, o, null, null));
-            return 1;
-        };
+    static ArrayList<IsoZombie> near(ArrayList<IsoZombie> all, double px, double py, double maxDistSq) {
+        near.clear();
+        for (int i = 0, n = all.size(); i < n; i++) {
+            IsoZombie z = all.get(i);
+            if (z == null || !(z.getTarget() instanceof IsoPlayer)) continue;
+            double dx = z.getX() - px, dy = z.getY() - py;
+            if (dx * dx + dy * dy <= maxDistSq) near.add(z);
+        }
+        return near;
     }
 }
