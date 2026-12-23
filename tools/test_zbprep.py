@@ -55,6 +55,12 @@ class Zbprep(unittest.TestCase):
         env = mock.patch.dict(os.environ)
         env.start()
         self.addCleanup(env.stop)
+        t = tempfile.TemporaryDirectory()   # no game, whatever runs on this machine: swap.py asks pgrep, also as its own process
+        self.addCleanup(t.cleanup)
+        with open(os.path.join(t.name, "pgrep"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(f.name, 0o755)
+        os.environ["PATH"] = t.name + ":" + os.environ["PATH"]
 
     def test_native_layout_uses_home(self):
         with tempfile.TemporaryDirectory() as t:
