@@ -399,6 +399,5 @@ glRestoreBatch	perf	glRestoreBatch=true		render	S3,S4	bare	Sandbox/pzb-test-bare
 blendAttribCache	perf	blendAttribCache=true		render	S3,S4	bare	Sandbox/pzb-test-bare	none		gpu
 enumValuesCache	perf	enumValuesCache=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 whitelistIndex	perf	whitelistIndex=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
-worldGenGlobCache	perf	worldGenGlobCache=true		worldgen	S6	bare	Sandbox/pzb-test-bare	none	unexplored area	parsers
 worldGenAttachFast	perf	worldGenAttachFast=true		worldgen	S6	bare	Sandbox/pzb-test-bare	none	unexplored area	parsers
 devLosTiming	diag	devLosTiming=true		diagnostic / dev	S6	full		none	log lines: tick parts timed	
