@@ -12,6 +12,7 @@ final class TileDefsTest {
 
     static void run() throws Exception {
         filesMatchBytecode();
+        stepsMatchBytecode();
         rewrites();
         inertCases();
         buildInstallSameSprites();
@@ -39,6 +40,36 @@ final class TileDefsTest {
         assert props.equals(want) : props + " vs " + want;
         assert defs.equals(want) : defs + " vs " + want;
         assert fake;
+    }
+
+    /** The steps of IsoWorld.init's tile definition block, each once however often it repeats: build() takes the same ones in the same order. */
+    static void stepsMatchBytecode() {
+        var m = ClassFile.of().parse(FastTest.bytes(Rewrites.ISOWORLD + ".class"));
+        var init = m.methods().stream().filter(x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V")).findFirst().get();
+        List<String> got = new ArrayList<>(); boolean in = false;
+        for (var e : init.code().get()) {
+            if (!(e instanceof InvokeInstruction i)) continue;
+            String n = i.name().stringValue(), o = i.owner().asInternalName();
+            in |= n.equals("LoadTileDefinitionsPropertyStrings");
+            if (in && !n.equals("getMediaPath") && (o.equals(Rewrites.ISOWORLD) || o.equals("zombie/ZomboidFileSystem")) && !got.contains(n)) got.add(n);
+            if (n.equals("loadModTileDefs")) break;
+        }
+        assert got.equals(List.of("LoadTileDefinitionsPropertyStrings", "loadModTileDefPropertyStrings", "SetCustomPropertyValues",
+            "GenerateTilePropertyLookupTables", "LoadTileDefinitions", "registerFakeJumboTree", "loadModTileDefs")) : got;
+    }
+
+    /** A mod's tile file with one tile that has a container kind the game does not know. */
+    static String modTiles() throws Exception {
+        var b = new java.io.ByteArrayOutputStream();
+        b.write(new byte[] {116, 100, 101, 102});
+        java.util.function.IntConsumer num = x -> { for (int k = 0; k < 4; k++) b.write(x >> 8 * k); };
+        java.util.function.Consumer<String> str = x -> b.writeBytes((x + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        num.accept(1); num.accept(1);
+        str.accept("pzbtest_box"); str.accept("pzbtest_box.png"); num.accept(1); num.accept(1); num.accept(1); num.accept(1);
+        num.accept(1); str.accept("container"); str.accept("pzbtestbox");
+        var f = java.io.File.createTempFile("pzbtest", ".tiles"); f.deleteOnExit();
+        java.nio.file.Files.write(f.toPath(), b.toByteArray());
+        return f.getPath();
     }
 
     static void rewrites() {
@@ -85,7 +116,9 @@ final class TileDefsTest {
         String g = game();
         if (g == null) { System.out.println("tileDefs: game media not found, differential test skipped"); return; }
         var w = zombie.iso.IsoWorld.instance;
-        var media = TileDefs.media;
+        var media = TileDefs.media; var mods = TileDefs.modFiles;
+        String mod = modTiles(); int modNumber = 999;
+        TileDefs.modFiles = List.of(new TileDefs.ModFiles("pzbtest", List.<String[]>of(new String[] {mod, "" + modNumber, "pzbtest"})));
         TileDefs.media = p -> g + "/media/" + p;
         boolean on = TileDefs.on;
         try {
@@ -93,9 +126,13 @@ final class TileDefsTest {
             var stock = new zombie.iso.sprite.IsoSpriteManager();
             w.getTileImageNames().clear();
             for (String[] f : TileDefs.FILES) w.LoadTileDefinitionsPropertyStrings(stock, TileDefs.media.apply("tile_definitions/" + f[0] + ".tiles"), Integer.parseInt(f[1]));
+            w.LoadTileDefinitionsPropertyStrings(stock, mod, modNumber);
+            var custom = zombie.iso.IsoWorld.class.getDeclaredMethod("SetCustomPropertyValues"); custom.setAccessible(true); custom.invoke(w);
             var gen = zombie.iso.IsoWorld.class.getDeclaredMethod("GenerateTilePropertyLookupTables"); gen.setAccessible(true); gen.invoke(w);
             for (String[] f : TileDefs.FILES) w.LoadTileDefinitions(stock, TileDefs.media.apply("tile_definitions/" + f[0] + ".tiles"), Integer.parseInt(f[1]));
             var jumbo = zombie.iso.IsoWorld.class.getDeclaredMethod("registerFakeJumboTree", zombie.iso.sprite.IsoSpriteManager.class, int.class); jumbo.setAccessible(true); jumbo.invoke(w, stock, TileDefs.FAKE_JUMBO);
+            w.LoadTileDefinitions(stock, mod, modNumber);
+            assert "pzbtestbox".equals(stock.namedMap.get("pzbtest_box_0").getProperties().get("container")) : "the game's own steps";
             List<String> imagesStock = new ArrayList<>(w.getTileImageNames());
             // the preload build on its own thread, then installed into a fresh manager
             TileDefs.on = true; TileDefs.used = false; TileDefs.failed = false; TileDefs.built = false; TileDefs.cursor = 0;
@@ -111,15 +148,15 @@ final class TileDefsTest {
             assert global.namedMap.size() == stock.namedMap.size() : global.namedMap.size() + " vs " + stock.namedMap.size();
             assert global.intMap.size() == stock.intMap.size();
             var pm = zombie.iso.sprite.IsoSprite.class.getDeclaredField("parentManager"); pm.setAccessible(true);
-            int checked = 0;
+            assert "pzbtestbox".equals(global.namedMap.get("pzbtest_box_0").getProperties().get("container")) : "a mod's own container kind: " + global.namedMap.get("pzbtest_box_0").getProperties().get("container");
             for (var e : stock.namedMap.entrySet()) {
                 var s = e.getValue(); var o = global.namedMap.get(e.getKey());
                 assert o != null : e.getKey();
                 assert o.id == s.id && o.getTileType() == s.getTileType() : e.getKey();
                 if (!e.getKey().isEmpty()) assert pm.get(o) == global : "parent manager of " + e.getKey();
-                if (++checked % 97 == 0) assert o.getProperties().toString().equals(s.getProperties().toString()) : "properties of " + e.getKey();
+                assert o.getProperties().toString().equals(s.getProperties().toString()) : "properties of " + e.getKey();
             }
             assert !TileDefs.install(w, global) : "once per boot";
-        } finally { TileDefs.media = media; TileDefs.on = on; TileDefs.builder = null; TileDefs.started = false; TileDefs.used = false; TileDefs.built = false; TileDefs.priv = null; }
+        } finally { TileDefs.media = media; TileDefs.modFiles = mods; TileDefs.on = on; TileDefs.builder = null; TileDefs.started = false; TileDefs.used = false; TileDefs.built = false; TileDefs.priv = null; }
     }
 }

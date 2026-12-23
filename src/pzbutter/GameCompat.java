@@ -46,6 +46,12 @@ public final class GameCompat {
         catch (Throwable t) { return null; }
     }
 
+    /** What 42.22's static Core.gameMode held: the mode's name ("Sandbox"), which is also its save folder's. 42.23 only (ModPorts asks there). */
+    public static String gameMode() {
+        var mode = zombie.core.Core.getInstance().getGameMode();
+        return mode == null ? null : mode.toString();
+    }
+
     private static MethodHandle findSaveWorld() {
         try {
             Class<?> core = Class.forName("zombie.core.Core");

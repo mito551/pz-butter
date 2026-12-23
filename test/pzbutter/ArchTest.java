@@ -368,13 +368,15 @@ public final class ArchTest {
         check(last.startsWith("patches: " + ModCompat.ours().size() + " targets"), "N: " + last);
     }
 
+    /** The start-up cost of reading our own patches, in this thread's CPU time: beside the other test JVMs the clock mostly measures waiting. */
     static void patchTableCost() {
+        var cpu = java.lang.management.ManagementFactory.getThreadMXBean();
         ModCompat.resetOursForTest();
-        long t0 = System.nanoTime();
+        long t0 = System.nanoTime(), c0 = cpu.getCurrentThreadCpuTime();
         ModCompat.ours();
-        long ms = (System.nanoTime() - t0) / 1_000_000;
-        System.out.println("[test] ModCompat.ours() cold: " + ms + " ms");
-        check(ms < 250, "ours() cold took " + ms + " ms");
+        long ms = (cpu.getCurrentThreadCpuTime() - c0) / 1_000_000;
+        System.out.println("[test] ModCompat.ours() cold: " + ms + " ms CPU, " + (System.nanoTime() - t0) / 1_000_000 + " ms by the clock");
+        check(ms < 250, "ours() cold took " + ms + " ms of CPU time");
     }
 
     static void keysOfReadsOwnOrOuter() {

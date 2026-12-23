@@ -20,12 +20,35 @@ final class RetransformBatchTest {
         boolean failBatch;
         Set<Class<?>> bad = Set.of(), frozen = Set.of();
 
+        final List<java.lang.instrument.ClassFileTransformer> transformers = new ArrayList<>();
+
+        final List<Class<?>> loaded = new ArrayList<>();
+        /** Weaving a class loads another one, and no transformer is told. */
+        final java.util.Map<Class<?>, Class<?>> loads = new java.util.HashMap<>();
+
         Fake() { super(null); }
+
+        @Override public Class<?>[] getAllLoadedClasses() { return loaded.toArray(new Class<?>[0]); }
+
+        @Override public void addTransformer(java.lang.instrument.ClassFileTransformer t, boolean can) { transformers.add(t); }
+        @Override public boolean removeTransformer(java.lang.instrument.ClassFileTransformer t) { return transformers.remove(t); }
+        @Override public boolean isRetransformClassesSupported() { return true; }
 
         @Override public synchronized void retransformClasses(Class<?>... cs) throws UnmodifiableClassException {
             calls.add(List.of(cs));
             if (failBatch && cs.length > 1) throw new UnmodifiableClassException("batch");
             for (Class<?> c : cs) if (bad.contains(c)) throw new UnmodifiableClassException(c.getName());
+            for (Class<?> c : cs) {   // as the JVM: each transformer gets what the one before made of the class
+                byte[] b = c.getName().getBytes();
+                for (var t : List.copyOf(transformers)) {
+                    try {
+                        byte[] n = t.transform(c.getClassLoader(), c.getName().replace('.', '/'), c, c.getProtectionDomain(), b);
+                        if (n != null) b = n;
+                    } catch (java.lang.instrument.IllegalClassFormatException e) { throw new AssertionError(e); }
+                }
+                Class<?> more = loads.remove(c);
+                if (more != null) loaded.add(more);
+            }
         }
         @Override public boolean isModifiableClass(Class<?> c) { return !frozen.contains(c); }
         @Override public void redefineClasses(ClassDefinition... defs) { redefined.addAll(List.of(defs)); }
@@ -53,6 +76,68 @@ final class RetransformBatchTest {
         aroundRunsLoaderOnceAndBatches();
         aroundRethrowsLoaderFailure();
         aroundInsideWindowIsStock();
+        readerGetsLiveBytes();
+        classLoadedWhileWeavingGetsItsHooks();
+    }
+
+    /** Weaving X loads Y, and weaving Y loads Z: no transformer hears of either (Atmospheric Light's hooks on Viewpoint's ShaderPacks). */
+    static void classLoadedWhileWeavingGetsItsHooks() throws Throwable {
+        Class<?> X = zombie.iso.Vector2.class, Y = zombie.iso.Vector3.class, Z = zombie.core.Color.class, heard = zombie.iso.IsoDirections.class;
+        Fake f = new Fake();
+        f.loaded.addAll(List.of(X, A));
+        f.loads.put(X, Y);
+        f.loads.put(Y, Z);
+        String out = captured(() -> RetransformBatch.window(f, x -> cur = x, () -> {
+            cur.retransformClasses(X);
+            f.loaded.addAll(List.of(heard, C, Fake.class));   // loaded the usual way; the JDK's; PZ Butter's own
+            for (var t : List.copyOf(f.transformers)) t.transform(null, heard.getName().replace('.', '/'), null, null, new byte[0]);
+        }));
+        assert f.calls.equals(List.of(List.of(X), List.of(Y), List.of(Z))) : f.calls;
+        assert f.transformers.isEmpty() : f.transformers;
+        assert out.contains("had loaded while others were woven: zombie.iso.Vector3") : out;
+    }
+
+    /** Adds a mark to every class's bytes, as a mod's hooks would. */
+    private static java.lang.instrument.ClassFileTransformer mark(String m) {
+        return new java.lang.instrument.ClassFileTransformer() {
+            @Override public byte[] transform(ClassLoader l, String name, Class<?> type, java.security.ProtectionDomain pd, byte[] bytes) {
+                return (new String(bytes) + m).getBytes();
+            }
+        };
+    }
+
+    private static String readBack(Class<?> c) throws Exception {
+        try (var from = net.bytebuddy.dynamic.ClassFileLocator.ForInstrumentation.of(cur, c)) { return new String(from.locate(c.getName()).resolve()); }
+    }
+
+    /** ByteBuddy reads a live class through one retransform (Physical Bullets' hook check): answered at once, the mod's classes in one call. */
+    static void readerGetsLiveBytes() throws Throwable {
+        Class<?> X = Fake.class, Y = FakeLoader.class, Z = RetransformBatchTest.class;   // no JDK class: ByteBuddy finds those another way
+        Fake f = new Fake();
+        RetransformBatch.window(f, x -> cur = x, () -> {
+            cur.addTransformer(mark("+one"), true);
+            cur.retransformClasses(Z);
+            cur.addTransformer(mark("+two"), true);   // the next mod
+            cur.retransformClasses(X, Y);
+            assert f.calls.isEmpty() : f.calls;
+            assert readBack(Y).equals(Y.getName() + "+one+two") : readBack(Y);
+            assert readBack(X).equals(X.getName() + "+one+two") : readBack(X);
+            assert readBack(Y).equals(Y.getName() + "+one+two") : "asked again";
+            assert f.calls.equals(List.of(List.of(Y, X))) : "one call for the mod's classes: " + f.calls;
+            assert f.transformers.size() == 3 : "the window's own and the two mods', the readers are gone: " + f.transformers;
+            cur.addTransformer(mark("+three"), true);
+            assert readBack(X).equals(X.getName() + "+one+two+three") : "a later mod's hooks are seen: " + readBack(X);
+            cur.retransformClasses(X);
+        });
+        assert f.calls.equals(List.of(List.of(Y, X), List.of(X), List.of(Z, X))) : "the rest at the end: " + f.calls;
+
+        Fake g = new Fake();
+        g.failBatch = true;
+        RetransformBatch.window(g, x -> cur = x, () -> {
+            cur.retransformClasses(X, Y);
+            assert readBack(X).equals(X.getName()) : "a failing batch still answers";
+        });
+        assert g.transformers.isEmpty() : g.transformers;
     }
 
     /** Stands in for ZombieBuddy's Loader: the same static field and method names. */

@@ -482,6 +482,13 @@ final class ModCompat {
     /** The other mods' targets modCompat found at init; empty with modCompat=off. */
     static List<Target> theirs() { return theirsMemo; }
 
+    /** Whether another mod hooks this method. */
+    static boolean hooks(List<Target> theirs, String cls, String method) {
+        if (theirs == null) return false;
+        for (Target t : theirs) if (t.className().equals(cls) && nameMatches(t.methodName(), method)) return true;
+        return false;
+    }
+
     static void init() {
         Log.replayEarly();    // C-296: in case ZombieBuddy's loadMods hook did not run
         ModCoords.mainAll();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load (R-294: with off these never ran)

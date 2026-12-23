@@ -18,7 +18,8 @@ import java.util.function.Function;
 
 /**
  * E5 tileDefPreload: once the main menu is up, a boot thread parses the game's tile definition files and the mods' ones into a private
- * IsoSpriteManager (property strings, lookup tables, definitions, the fake jumbo tree, the mod files: the order of IsoWorld.init's block)
+ * IsoSpriteManager (property strings of the game and the mods, the game's own extra values, lookup tables, definitions, the fake jumbo tree,
+ * the mods' definitions: the steps of IsoWorld.init's block in its order)
  * without binding textures. The menu binds the sprites' textures 4000 a frame; IsoWorld.init asks install() instead of running its block: the
  * rest is bound by name, the sprites move into the world's manager and the block is skipped. Used once per boot, only when the mod list and the
  * language are unchanged; anything else runs the stock block.
@@ -51,8 +52,8 @@ public final class TileDefs {
     static String lang = "";
 
     /** One mod's tile files, in the order the stock loader walks them: {path, file number}. */
-    private record ModFiles(String mod, List<String[]> files) {}
-    private static List<ModFiles> modFiles = List.of();
+    record ModFiles(String mod, List<String[]> files) {}
+    static List<ModFiles> modFiles = List.of();   // a test sets it
 
     // ---- start (main thread) ----
 
@@ -116,26 +117,16 @@ public final class TileDefs {
             w.getTileImageNames().clear();
             var lk = Game.lookup(zombie.iso.IsoWorld.class);
             var gen = lk.findVirtual(zombie.iso.IsoWorld.class, "GenerateTilePropertyLookupTables", java.lang.invoke.MethodType.methodType(void.class));
+            var custom = lk.findVirtual(zombie.iso.IsoWorld.class, "SetCustomPropertyValues", java.lang.invoke.MethodType.methodType(void.class));
             var jumbo = lk.findVirtual(zombie.iso.IsoWorld.class, "registerFakeJumboTree",
                 java.lang.invoke.MethodType.methodType(void.class, zombie.iso.sprite.IsoSpriteManager.class, int.class));
             for (String[] f : FILES) w.LoadTileDefinitionsPropertyStrings(m, media.apply("tile_definitions/" + f[0] + ".tiles"), Integer.parseInt(f[1]));
+            eachModFile((f, n) -> w.LoadTileDefinitionsPropertyStrings(m, f, n));   // a value that is not in the tables becomes the property's first value
+            custom.invoke(w);
             gen.invoke(w);
             for (String[] f : FILES) w.LoadTileDefinitions(m, media.apply("tile_definitions/" + f[0] + ".tiles"), Integer.parseInt(f[1]));
             jumbo.invoke(w, m, FAKE_JUMBO);
-            Set<Integer> seen = new HashSet<>();
-            for (ModFiles mf : modFiles) {
-                try {
-                    for (String[] f : mf.files()) {
-                        int n = Integer.parseInt(f[1]);
-                        if (seen.contains(n)) { zombie.debug.DebugType.Mod.error("tiledef file number " + n + " already used"); continue; }
-                        if (f[0] == null) { zombie.debug.DebugType.Mod.error("tiledef file \"" + f[2] + "\" needed by " + mf.mod() + " not found"); continue; }
-                        w.LoadTileDefinitions(m, f[0], n);
-                        seen.add(n);
-                    }
-                } catch (Throwable t) {
-                    zombie.debug.DebugType.General.printException(t, zombie.debug.LogSeverity.Error);
-                }
-            }
+            eachModFile((f, n) -> w.LoadTileDefinitions(m, f, n));
             var es = new ArrayList<Map.Entry<String, zombie.iso.sprite.IsoSprite>>(m.namedMap.entrySet());
             es.removeIf(e -> e.getKey().isEmpty());   // the manager's own empty sprite stays where it is
             String[] ns = new String[es.size()];
@@ -147,6 +138,24 @@ public final class TileDefs {
         } catch (Throwable t) {
             failed = true;
             Log.say("tile definitions preload: build failed: " + t);
+        }
+    }
+
+    /** The walk of ZomboidFileSystem.loadModTileDefPropertyStrings and loadModTileDefs over the files collected at the start. */
+    private static void eachModFile(java.util.function.ObjIntConsumer<String> load) {
+        Set<Integer> seen = new HashSet<>();
+        for (ModFiles mf : modFiles) {
+            try {
+                for (String[] f : mf.files()) {
+                    int n = Integer.parseInt(f[1]);
+                    if (seen.contains(n)) { zombie.debug.DebugType.Mod.error("tiledef fileNumber " + n + " used by more than one mod"); continue; }
+                    if (f[0] == null) { zombie.debug.DebugType.Mod.error("tiledef file \"" + f[2] + "\" needed by " + mf.mod() + " not found"); continue; }
+                    load.accept(f[0], n);
+                    seen.add(n);
+                }
+            } catch (Throwable t) {
+                zombie.debug.DebugType.General.printException(t, zombie.debug.LogSeverity.Error);
+            }
         }
     }
 

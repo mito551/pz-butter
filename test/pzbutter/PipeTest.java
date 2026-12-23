@@ -176,6 +176,15 @@ final class PipeTest {
         // in game (c9, 2026-11-29): PathFindState.execute on a worker threw IndexOutOfBounds in PathFindBehavior2.update, 46 times
         assert !UpdateBatch.stateAllowed(zombie.ai.states.PathFindState.instance()) : "path finding stays on the game thread";
         assert UpdateBatch.stateAllowed(zombie.ai.states.ZombieIdleState.instance()) && UpdateBatch.stateAllowed(zombie.ai.states.WalkTowardState.instance());
+        // Modern Attack's grab escape runs inside the attack: only while such a mod is there do attackers stay on the game thread
+        assert UpdateBatch.stateAllowed(zombie.ai.states.AttackState.instance());
+        assert !UpdateBatch.hooksAttack(null) && !UpdateBatch.hooksAttack(java.util.List.of(new ModCompat.Target("zombie.characters.IsoGameCharacter", "Hit", false, "x")));
+        assert UpdateBatch.hooksAttack(java.util.List.of(new ModCompat.Target("zombie.characters.IsoGameCharacter", "testDefense", true, "x")));
+        UpdateBatch.attackHooked = true;
+        try {
+            assert !UpdateBatch.stateAllowed(zombie.ai.states.AttackState.instance()) && !UpdateBatch.stateAllowed(zombie.vehicles.AttackVehicleState.instance());
+            assert UpdateBatch.stateAllowed(zombie.ai.states.WalkTowardState.instance());
+        } finally { UpdateBatch.attackHooked = false; }
         Calm.Facts calm = new Calm.Facts(true, false, false, true, false, false, false, false, false, false, false, false, false, false, false, 20f);
         assert UpdateBatch.calmOk(calm);
         assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, 20f)) : "a state outside the list";

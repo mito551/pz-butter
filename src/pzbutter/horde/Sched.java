@@ -99,7 +99,9 @@ public final class Sched {
         on = schedOn && l.size() > Tune.crowd;
         Tune.frame(frameMs);
         if (on) try { bodies(cell); } catch (Throwable t) { guard.fail(t); on = false; }
+        pzbutter.ViewpointCoord.culling(true);
         try { scan(l); } catch (Throwable t) { guard.fail(t); on = false; scan = false; }
+        finally { pzbutter.ViewpointCoord.culling(false); }
     }
 
     public static volatile boolean schedOn, renderOn, animOn, perfOn; static int opt;
@@ -231,7 +233,7 @@ public final class Sched {
 
     /** Why a zombie cannot be run less often (1..10); 11 - less often is fine, but draw the real model. */
     static int why(IsoZombie z, ZState d) {
-        if (z.vehicle4testCollision != null) return 1;
+        if (z.vehicle4testCollision != null || pzbutter.LimbsCoord.owns(z)) return 1;   // a body of Real Limbs moves with its physics every frame
         if (z.getPrimaryHandItem() != null) return 2;
         if (z.isOnFire()) return 3;
         if (z.isBeingGrappled() || z.isReanimatedForGrappleOnly()) return 4;

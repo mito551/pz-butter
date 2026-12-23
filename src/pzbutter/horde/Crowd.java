@@ -193,7 +193,7 @@ public final class Crowd {
             float dx = x - camX, dy = y - camY, d2 = dx * dx + dy * dy; z.dist2 = d2;
             dist[Math.min(511, (int) (Math.sqrt(d2) * 16))]++;
             // 3D <-> impostor hysteresis: 0.85..1.15 of fullDist2
-            draw = z.draw == ZState.IMPOSTOR ? (d2 > fullDist2 * 0.85f ? ZState.IMPOSTOR : ZState.MODEL)
+            draw = pzbutter.LimbsCoord.owns(zb) ? ZState.MODEL : z.draw == ZState.IMPOSTOR ? (d2 > fullDist2 * 0.85f ? ZState.IMPOSTOR : ZState.MODEL)
                 : (d2 > fullDist2 * 1.15f ? ZState.IMPOSTOR : ZState.MODEL);
             z.draw = draw;
         }
