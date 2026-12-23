@@ -21,13 +21,14 @@ import zombie.scripting.objects.CharacterTrait;
  * Gates:
  *   always      fn()            every tick while registered (Lua adds/removes it as work starts/stops)
  *   players     fn(player)      each online player that has any listed trait or active ETW tick state
+ *   traitWork   fn(player, due) like players, but only when one of those traits has work this tick (see Due)
  *   local       fn(player)      the local player when it has any listed trait
  *   sleepMoodle fn(player)      the local player when its SleepHealthMoodle backing data is incomplete
  */
 public final class Tick {
     private Tick() {}
 
-    private static final int ALWAYS = 0, PLAYERS = 1, LOCAL = 2, SLEEP_MOODLE = 3;
+    private static final int ALWAYS = 0, PLAYERS = 1, LOCAL = 2, SLEEP_MOODLE = 3, TRAIT_WORK = 4;
     private static final Object[] NO_ARGS = new Object[0];
 
     private static final class Handler {
@@ -152,6 +153,19 @@ public final class Tick {
                             if (p != null && (hasAny(p, h.traits) || etwStateActive(p.getModData()))) call(h.fn, p);
                         }
                     }
+                    case TRAIT_WORK -> {
+                        if (online == null) online = players();
+                        for (int i = 0; i < online.size(); i++) {
+                            IsoPlayer p = online.get(i);
+                            if (p == null) continue;
+                            KahluaTable data = p.getModData();
+                            boolean active = etwStateActive(data);
+                            if (!active && !hasAny(p, h.traits)) continue;
+                            int due = active ? Due.ALL : Due.of(p, data);
+                            if (due != 0) LuaManager.caller.protectedCallVoid(LuaManager.thread, h.fn, p, Due.table(due));
+                            if (due == Due.ALL) Due.ran(p, data);
+                        }
+                    }
                     case LOCAL, SLEEP_MOODLE -> {
                         if (!localResolved) { local = IsoPlayer.getInstance(); localResolved = true; }
                         if (local == null) break;
@@ -224,7 +238,7 @@ public final class Tick {
         return m == null || m.rawget("Level") == null || m.rawget("GoodBadNeutral") == null || m.rawget("Value") == null;
     }
 
-    private static KahluaTable table(KahluaTable t, String key) {
+    static KahluaTable table(KahluaTable t, String key) {
         return t != null && t.rawget(key) instanceof KahluaTable v ? v : null;
     }
 
@@ -237,6 +251,7 @@ public final class Tick {
         if (gate == null) return ALWAYS;
         return switch (gate) {
             case "players" -> PLAYERS;
+            case "traitWork" -> TRAIT_WORK;
             case "local" -> LOCAL;
             case "sleepMoodle" -> SLEEP_MOODLE;
             default -> ALWAYS;

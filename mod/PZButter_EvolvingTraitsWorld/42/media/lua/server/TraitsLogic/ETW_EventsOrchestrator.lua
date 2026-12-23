@@ -222,16 +222,17 @@ local TICK_HANDLER_ID = "ETW_EventsOrchestrator"
 
 ---Processes tick-level trait effects for one player, called per player by the ETW_Perf tick dispatcher.
 ---@param player IsoPlayer
-local function everyTickPlayer(player)
+---@param due table|nil PZ Butter: names of the traits with work this tick (etw.perf.Due); nil runs all
+local function everyTickPlayer(player, due)
 	local modData = ETW_CommonFunctions.getETWModData(player)
 	local bodyDamage
 	local stats
 	local startingInjuryParts
-	if player:hasTrait(ETWTraitsRegistry.PAIN_TOLERANCE) then
+	if (not due or due.pain) and player:hasTrait(ETWTraitsRegistry.PAIN_TOLERANCE) then
 		stats = stats or player:getStats()
 		ETW_HealthTraits.painToleranceTrait(player, stats)
 	end
-	if player:hasTrait(ETWTraitsRegistry.NOODLE_LEGS) then
+	if (not due or due.noodle) and player:hasTrait(ETWTraitsRegistry.NOODLE_LEGS) then
 		ETW_HealthTraits.noodleLegsTrait(player)
 	end
 	if modData then
@@ -247,11 +248,11 @@ local function everyTickPlayer(player)
 			bodyDamage = bodyDamage or player:getBodyDamage()
 			startingInjuryParts = ETW_StartingTraits.updateStartingInjuries(player, bodyDamage, modData)
 		end
-		if player:hasTrait(ETWTraitsRegistry.BRITTLE_BONES) or player:hasTrait(ETWTraitsRegistry.STRONG_BONES) then
+		if (not due or due.bones) and (player:hasTrait(ETWTraitsRegistry.BRITTLE_BONES) or player:hasTrait(ETWTraitsRegistry.STRONG_BONES)) then
 			bodyDamage = bodyDamage or player:getBodyDamage()
 			ETW_HealthTraits.boneTraits(player, bodyDamage, modData, startingInjuryParts)
 		end
-		if player:hasTrait(ETWTraitsRegistry.MADE_OF_GLASS) then
+		if (not due or due.glass) and player:hasTrait(ETWTraitsRegistry.MADE_OF_GLASS) then
 			bodyDamage = player:getBodyDamage()
 			ETW_HealthTraits.madeOfGlassTrait(player, bodyDamage, modData)
 		end
@@ -260,17 +261,17 @@ local function everyTickPlayer(player)
 			bodyDamage = bodyDamage or player:getBodyDamage()
 			ETW_HealthTraits.indefatigableProtection(player, bodyDamage, modData)
 		end
-		if player:hasTrait(ETWTraitsRegistry.BOUNCER) then
+		if (not due or due.bouncer) and player:hasTrait(ETWTraitsRegistry.BOUNCER) then
 			ETW_CombatTraits.bouncerTrait(player, modData)
 		end
-		if player:hasTrait(ETWTraitsRegistry.INDEFATIGABLE) then
+		if (not due or due.indefatigable) and player:hasTrait(ETWTraitsRegistry.INDEFATIGABLE) then
 			bodyDamage = bodyDamage or player:getBodyDamage()
 			ETW_HealthTraits.indefatigableTrait(player, bodyDamage, modData)
 		end
 		if modData.AntiGunAimingXPCheckPending and player:hasTrait(ETWTraitsRegistry.ANTI_GUN_ACTIVIST) then
 			ETW_CombatTraits.antiGunAimingXPPenalty(player, modData)
 		end
-		if player:hasTrait(ETWTraitsRegistry.QUICK_REST) then
+		if (not due or due.rest) and player:hasTrait(ETWTraitsRegistry.QUICK_REST) then
 			stats = stats or player:getStats()
 			ETW_HealthTraits.quickRestTrait(player, stats, modData)
 		end
@@ -290,7 +291,8 @@ local function initializeTraitsLogic(playerIndex, player)
 	Events.EveryOneMinute.Add(oneMinuteUpdate)
 	Events.EveryHours.Remove(oneHourUpdate)
 	Events.EveryHours.Add(oneHourUpdate)
-	ETW_PerfTick.register(TICK_HANDLER_ID, everyTickPlayer, "players", TICK_TRAITS)
+	local gate = etwPerfTraitWork and etwPerfTraitWork(SandboxVars.EvolvingTraitsWorld, TICK_TRAITS) and "traitWork" or "players"
+	ETW_PerfTick.register(TICK_HANDLER_ID, everyTickPlayer, gate, TICK_TRAITS)
 	if gameMode == ETW_CommonFunctions.GameMode.MP_SERVER then
 		Events.OnTick.Remove(initializeTraitsLogic)
 	end

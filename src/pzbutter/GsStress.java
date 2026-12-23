@@ -1,6 +1,8 @@
 package pzbutter;
 
 import se.krka.kahlua.integration.annotations.LuaMethod;
+import se.krka.kahlua.vm.KahluaTable;
+import se.krka.kahlua.vm.KahluaTableIterator;
 import zombie.GameTime;
 import zombie.WorldSoundManager;
 import zombie.characters.CharacterStat;
@@ -123,6 +125,56 @@ public final class GsStress {
                 stats.set(CharacterStat.STRESS, (float) clamp01((double) stats.get(CharacterStat.STRESS) + delta));
             }
             return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static final String LEDGER = "GradualStress", PENDING = "GradualStressNewCharacterPending";
+    static final double EPSILON = 0.00001, MINUTE = 1.0;
+
+    /** A value the mod wrote and one it reads now, after its clamp to 0..max, are the same within its EPSILON. */
+    static boolean unmoved(Object written, double raw, double max) {
+        if (!(written instanceof Double w)) return false;
+        double v = Double.isNaN(raw) || Double.isInfinite(raw) || raw < 0 ? 0 : Math.min(raw, max);
+        return Math.abs(v - w) <= EPSILON;   // a NaN in the ledger answers false
+    }
+
+    /** No game minute has passed since the ledger's last step, and time did not run backwards. */
+    static boolean sameMinute(Object last, double now) {
+        return last instanceof Double l && now >= l && now - l < MINUTE;
+    }
+
+    /** The stress floor the mod would read now is 0, as it already is on the ledger. etwFloor: its one known provider. */
+    static boolean floorZero(KahluaTable state, KahluaTable providers, Object etwFloor, KahluaTable modData) {
+        if (!(state.rawget("_externalBaseFloor") instanceof Double f) || f != 0.0) return false;
+        if (providers.isEmpty()) return true;
+        KahluaTableIterator it = providers.iterator();
+        while (it.advance()) if (etwFloor == null || it.getValue() != etwFloor) return false;
+        // that provider answers 0 at once unless Evolving Traits World has a withdrawal running
+        if (!(modData.rawget("EvolvingTraitsWorld") instanceof KahluaTable etw)) return true;
+        Object system = etw.rawget("AlcoholicSystem");
+        if (!(system instanceof KahluaTable a)) return true;
+        Object severity = a.rawget("WithdrawalSeverity");
+        return severity == null || severity instanceof Double d && d <= 0;
+    }
+
+    /**
+     * GS-3: true when GradualStress_Controller.lua's processLocalPlayer would only read: the ledger is the one it last
+     * worked on, neither stress stat moved, no game minute passed and the external floor stays 0. Writes nothing.
+     */
+    @LuaMethod(name = "gsStressQuiet", global = true)
+    public static boolean quiet(Object player, Object ledger, Object providers, Object etwFloor, boolean smooth, double nicotineMax) {
+        try {
+            if (!(player instanceof IsoPlayer p) || !(ledger instanceof KahluaTable state)
+                || !(providers instanceof KahluaTable floors) || GameClient.client || p.isDead()) return false;
+            KahluaTable data = p.getModData();
+            if (data.rawget(LEDGER) != state || data.rawget(PENDING) != null || state.rawget("writing") == Boolean.TRUE) return false;
+            Stats stats = p.getStats();
+            return unmoved(state.rawget("lastWrittenBase"), stats.get(CharacterStat.STRESS), 1)
+                && (!smooth || unmoved(state.rawget("lastWrittenNicotine"), stats.get(CharacterStat.NICOTINE_WITHDRAWAL), nicotineMax))
+                && sameMinute(state.rawget("lastWorldMinute"), GameTime.instance.getWorldAgeHours() * 60.0)
+                && floorZero(state, floors, etwFloor, data);
         } catch (Throwable t) {
             return false;
         }

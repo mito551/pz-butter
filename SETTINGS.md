@@ -932,7 +932,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modKJEveryWall3D` | modpatch | `true` | overrides | patch for KJ Every Wall 3D: runs while that mod is enabled. Set -modKJEveryWall3D in overrides to turn it off. |
 | `modShelfContents3D` | modpatch | `true` | overrides | patch for ShelfContents3D: runs while that mod is enabled. Set -modShelfContents3D in overrides to turn it off. |
 | `modViewpoint` | modpatch | `true` | overrides | patch for Viewpoint: runs while that mod is enabled. Set -modViewpoint in overrides to turn it off. |
-| `modEventFilters` | modpatch | `false` | overrides | CombatText, RagdollsInMP and VisualSoundsKA are not called for a zombie their own first test would turn away. |
+| `modEventFilters` | modpatch | `true` | overrides | CombatText, RagdollsInMP and VisualSoundsKA are not called for a zombie their own first test would turn away. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 | `lugliCoord` | modpatch | `true` | overrides | with Lugli Optimizations or Lugli Fast Loading installed, each part both mods have runs on the faster side only (false: no coordination). |
 | `chadCoord` | modpatch | `true` | overrides | with Chad Optimizer installed, each part both mods have runs on one side only (false: no coordination). |

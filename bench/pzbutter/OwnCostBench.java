@@ -1,0 +1,468 @@
+package pzbutter;
+
+import java.io.StringReader;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+import java.util.TreeMap;
+
+import se.krka.kahlua.luaj.compiler.LuaCompiler;
+import se.krka.kahlua.vm.JavaFunction;
+import se.krka.kahlua.vm.KahluaTable;
+import se.krka.kahlua.vm.KahluaTableIterator;
+import zombie.GameTime;
+import zombie.Lua.LuaManager;
+import zombie.characters.BodyDamage.BodyDamage;
+import zombie.characters.CharacterStat;
+import zombie.characters.IsoPlayer;
+import zombie.characters.Stats;
+import zombie.characters.traits.CharacterTraits;
+import zombie.scripting.objects.CharacterTrait;
+import zombie.vehicles.BaseVehicle;
+import zombie.vehicles.VehiclePart;
+import zombie.vehicles.VehicleParts;
+
+/**
+ * Own cost of a target mod's per-update handlers, in the game's Lua engine, with the installed mod's files and real (bare)
+ * game objects. Arms: original (no patch), shipped (the patch before this branch), new. Two parts per target:
+ *   replay  the same seeded random events on every arm; the traces of all stats and saved tables must be equal
+ *   time    median ns per update when nothing happens, and with something happening every 50th update
+ * Usage: ./bench.sh . owncost [gs|etw|damn ...]   env SEED=n repeats a replay
+ */
+public final class OwnCostBench {
+    static final Path REPO = Path.of(System.getProperty("repo", "."));
+    static final Path WORKSHOP = Path.of(System.getProperty("workshop"));
+    static final String[] ARMS = { "original", "shipped", "new" };
+
+    static final sun.misc.Unsafe U;
+    static {
+        try {
+            Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            U = (sun.misc.Unsafe) f.get(null);
+        } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
+    }
+
+    @SuppressWarnings("deprecation")
+    static void set(Object o, String name, Object v) throws Exception {
+        for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+            Field f;
+            try { f = c.getDeclaredField(name); } catch (NoSuchFieldException e) { continue; }
+            long at = U.objectFieldOffset(f);
+            if (f.getType() == float.class) U.putFloat(o, at, (Float) v);
+            else if (f.getType() == int.class) U.putInt(o, at, (Integer) v);
+            else U.putObject(o, at, v);
+            return;
+        }
+        throw new NoSuchFieldException(name);
+    }
+
+    // ---- one Lua world ----
+
+    static final TreeMap<String, Path> files = new TreeMap<>();
+    static final java.util.Map<String, Object> required = new java.util.HashMap<>();
+
+    static void index(Path root) throws Exception {
+        try (var s = Files.walk(root)) {
+            s.filter(p -> p.toString().endsWith(".lua")).forEach(p -> {
+                String rel = root.relativize(p).toString().replace('\\', '/');
+                rel = rel.substring(rel.indexOf('/') + 1, rel.length() - 4);   // without client|server|shared
+                files.put(rel, p);
+            });
+        }
+    }
+
+    static Object[] call(Object fn, Object... args) {
+        Object[] r = LuaManager.caller.pcall(LuaManager.thread, fn, args);
+        if (!Boolean.TRUE.equals(r[0])) throw new RuntimeException("Lua: " + Arrays.toString(r));
+        return r;
+    }
+
+    static Object[] lua(String text, Object... args) throws Exception {
+        return call(LuaCompiler.loadstring(text, "bench", LuaManager.env), args);
+    }
+
+    static Object run(Path p) throws Exception {
+        String text = Files.readString(p).replace("\r", "");
+        Object[] r = call(LuaCompiler.loadis(new StringReader(text), p.toString().replace('\\', '/'), LuaManager.env));
+        return r.length > 1 ? r[1] : null;
+    }
+
+    static void world() throws Exception {
+        LuaManager.init();
+        files.clear();
+        required.clear();
+        LuaManager.env.rawset("require", (JavaFunction) (f, n) -> {
+            String name = (String) f.get(0);
+            if (!required.containsKey(name)) {
+                Path p = files.get(name);
+                if (p == null) throw new RuntimeException("require: no file for " + name);
+                required.put(name, Boolean.TRUE);
+                try { required.put(name, run(p)); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new RuntimeException(e); }
+            }
+            f.push(required.get(name));
+            return 1;
+        });
+        // handlers by event and file, with the parts of PZ Butter's shared Lua the patches use
+        lua("""
+            print = function() end
+            H = {}
+            Events = setmetatable({}, { __index = function(t, name)
+                local list = {}
+                H[name] = list
+                t[name] = {
+                    Add = function(fn) list[#list + 1] = fn end,
+                    Remove = function(fn) for i = #list, 1, -1 do if list[i] == fn then table.remove(list, i) end end end }
+                return t[name]
+            end })
+            function fire(name, a, b) local list = H[name] or {} for i = 1, #list do list[i](a, b) end end
+            isClient, isServer = function() return false end, function() return false end
+            local function file(fn) return getFilenameOfClosure(fn):gsub("\\\\", "/"):lower() end
+            PZButter = { smooth = { gradualstress = true, damnlib = true },
+                Fix = { origin = file, owns = function(t, n) return type(t) == "table" and type(t[n]) == "function" end },
+                Census = { finish = function() end, routeByFile = function(event, suffix)
+                    for _, fn in ipairs(H[event] or {}) do
+                        if file(fn):sub(-#suffix) == suffix:lower() then Events[event].Remove(fn) return fn end
+                    end
+                    return nil, "none"
+                end } }
+            """);
+        LuaManager.env.rawset("getFilenameOfClosure", (JavaFunction) (f, n) -> {
+            f.push(f.get(0) instanceof se.krka.kahlua.vm.LuaClosure c ? GameCompat.fullName(c.prototype) : "java");
+            return 1;
+        });
+        SandboxTables();
+    }
+
+    static void SandboxTables() throws Exception { lua("SandboxVars = { EvolvingTraitsWorld = {}, GradualStress = {} }"); }
+
+    static void expose(Class<?> holder) throws Exception {
+        LuaManager.exposer.exposeGlobalFunctions(holder.getDeclaredConstructors()[0].trySetAccessible() ? holder.getDeclaredConstructors()[0].newInstance() : null);
+    }
+
+    static IsoPlayer player() throws Exception {
+        IsoPlayer p = (IsoPlayer) U.allocateInstance(IsoPlayer.class);
+        set(p, "health", 1f);
+        set(p, "stats", new Stats());
+        set(p, "characterTraits", new CharacterTraits());
+        set(p, "bodyDamage", new BodyDamage(p));
+        set(p, "table", LuaManager.platform.newTable());
+        return p;
+    }
+
+    static void time(double minutes) throws Exception {
+        set(GameTime.instance, "nightsSurvived", (int) (minutes / 1440));
+        set(GameTime.instance, "timeOfDay", (float) (7 + (minutes % 1440) / 60) % 24);
+    }
+
+    /** Every value reachable from a table, in key order. */
+    static void dump(Object v, StringBuilder out, int depth) {
+        if (!(v instanceof KahluaTable t)) { out.append(v instanceof String || v instanceof Double || v instanceof Boolean ? v : v == null ? "nil" : v.getClass().getSimpleName()).append(';'); return; }
+        if (depth > 8) return;
+        TreeMap<String, Object> m = new TreeMap<>();
+        KahluaTableIterator it = t.iterator();
+        while (it.advance()) m.put(String.valueOf(it.getKey()), it.getValue());
+        m.remove("GradualStressCharacterId");   // holds a real-time stamp
+        out.append('{');
+        for (var e : m.entrySet()) { out.append(e.getKey()).append('='); dump(e.getValue(), out, depth + 1); }
+        out.append('}');
+    }
+
+    interface Target {
+        void start(String arm) throws Exception;
+        void event(Random r) throws Exception;
+        void update() throws Exception;
+        void trace(StringBuilder out);
+    }
+
+    // ---- Gradual Stress: both OnPlayerUpdate handlers ----
+
+    static final class Gs implements Target {
+        IsoPlayer p;
+        Object fire;
+        double minutes;
+
+        public void start(String arm) throws Exception {
+            world();
+            Path mod = WORKSHOP.resolve("3777481047/mods/GradualStress/42/media/lua");
+            index(mod);
+            minutes = 600;
+            time(minutes);
+            p = player();
+            run(mod.resolve("shared/GradualStress_Runtime.lua"));
+            run(mod.resolve("shared/GradualStress_Engine.lua"));
+            Path ours = REPO.resolve("mod/PZButter/42/media/lua");
+            if (!arm.equals("original")) {
+                expose(GsStress.class);
+                run(ours.resolve("shared/PZButter/Mods/GradualStress/PZB_GS_Engine.lua"));
+                run(ours.resolve("shared/PZButter/Mods/GradualStress/PZB_GS_Runtime.lua"));
+            }
+            run(mod.resolve("client/GradualStress_Controller.lua"));
+            // the floor Evolving Traits World's part registers, from the mod's own file
+            lua("local f = ... GradualStress.registerBaseFloor('ETW_Alcoholic.withdrawal', f)", floor(mod));
+            if (arm.equals("new")) run(ours.resolve("client/PZButter/Mods/GradualStress/PZB_GS_Controller.lua"));
+            lua("fire('OnGameBoot') fire('OnGameStart') GradualStress.Runtime.configure(GradualStress.getOptions()) fire('OnCreatePlayer', 0, ...)", p);
+            fire = LuaManager.env.rawget("fire");
+        }
+
+        private static Object floor(Path mod) throws Exception {
+            Path f = mod.resolve("shared/GradualStress_CompatETW.lua");
+            String s = Files.readString(f).replace("\r", "");
+            int a = s.indexOf("local function alcoholicWithdrawalFloor"), b = s.indexOf("\nend", a) + 4;
+            String text = s.substring(a, b) + "\nreturn function(player) return alcoholicWithdrawalFloor({ getAlcoholicTraitStage = function() return 1 end }, player) end";
+            return call(LuaCompiler.loadis(new StringReader(text), f.toString().replace('\\', '/'), LuaManager.env))[1];
+        }
+
+        public void event(Random r) throws Exception {
+            Stats s = p.getStats();
+            KahluaTable d = p.getModData();
+            switch (r.nextInt(8)) {
+                case 0 -> s.set(CharacterStat.STRESS, r.nextFloat());
+                case 1 -> s.set(CharacterStat.STRESS, s.get(CharacterStat.STRESS) + (r.nextFloat() - 0.5f) * 4e-5f);   // around the mod's epsilon
+                case 2 -> s.set(CharacterStat.NICOTINE_WITHDRAWAL, r.nextFloat() * 0.5f);
+                case 3 -> s.set(CharacterStat.PANIC, r.nextFloat() * 100);
+                case 4 -> minutes += r.nextDouble() * 3;
+                case 5 -> minutes -= r.nextDouble();
+                case 6 -> {
+                    KahluaTable etw = LuaManager.platform.newTable(), a = LuaManager.platform.newTable();
+                    a.rawset("WithdrawalSeverity", (double) r.nextInt(3) * 20);
+                    a.rawset("WithdrawalStress", r.nextInt(3) * 0.2);
+                    etw.rawset("AlcoholicSystem", a);
+                    d.rawset("EvolvingTraitsWorld", r.nextInt(3) == 0 ? null : etw);
+                }
+                default -> { if (r.nextInt(6) == 0) d.rawset("GradualStressNewCharacterPending", Boolean.TRUE); }
+            }
+            time(minutes);
+        }
+
+        public void update() { call(fire, "OnPlayerUpdate", p); }
+
+        public void trace(StringBuilder out) {
+            for (CharacterStat s : new CharacterStat[] { CharacterStat.STRESS, CharacterStat.NICOTINE_WITHDRAWAL, CharacterStat.PANIC }) out.append(p.getStats().get(s)).append(';');
+            dump(p.getModData(), out, 0);
+        }
+    }
+
+    // ---- damnlib: DAMN.inVehicleUpdateTask with an installed vehicle's armor script ----
+
+    static final class Damn implements Target {
+        static final String[] CAR = { "2962175696/mods/92fordCVPI/42.13/media/lua/client/92fordCVPI_armor.lua" };
+        BaseVehicle v;
+        IsoPlayer p;
+        Object task;
+        final List<VehiclePart> parts = new ArrayList<>();
+
+        public void start(String arm) throws Exception {
+            world();
+            Path mod = WORKSHOP.resolve("3171167894/mods/damnlib/42.20/media/lua");
+            index(mod);
+            p = player();
+            parts.clear();
+            v = (BaseVehicle) U.allocateInstance(BaseVehicle.class);
+            VehicleParts all = new VehicleParts();
+            set(v, "parts", all);
+            Path car = WORKSHOP.resolve(CAR[0]);
+            lua("DAMN = { Parts = {}, log = function() end, arrayIsEmpty = function(self, t) for _ in pairs(t) do return false end return true end }\nSENT = 0\nfunction DAMN:sendLibCommand() SENT = SENT + 1 end\nlocal seed = 7 ZombRandBetween = function(a, b) seed = (seed * 16807) % 2147483647 return a + seed % (b - a) end ZombRand = function(n) return ZombRandBetween(0, n) end");
+            run(mod.resolve("shared/DAMN_Armor_Shared.lua"));
+            run(mod.resolve("client/DAMN_Armor_Client.lua"));
+            // the update task alone, cut from its file: the rest of that file needs a running game
+            String s = Files.readString(mod.resolve("client/DAMN_Client.lua")).replace("\r", "");
+            int a = s.indexOf("function DAMN.inVehicleUpdateTask"), b = s.indexOf("\nend", a) + 4;
+            lua(s.substring(a, b));
+            String script = Files.readString(car);
+            run(car);
+            Field list = VehicleParts.class.getDeclaredField("parts"), ids = VehicleParts.class.getDeclaredField("partsById");
+            list.setAccessible(true); ids.setAccessible(true);
+            var names = new java.util.LinkedHashSet<String>();
+            var m = java.util.regex.Pattern.compile("\"([A-Za-z0-9]+)\"").matcher(script);
+            while (m.find()) names.add(m.group(1));
+            for (String id : names) {
+                VehiclePart part = new VehiclePart(v);
+                set(part, "partId", id);
+                set(part, "condition", 80);
+                zombie.inventory.InventoryItem item = (zombie.inventory.InventoryItem) U.allocateInstance(zombie.inventory.types.Moveable.class);
+                set(item, "fullType", "Base." + id);
+                set(item, "condition", 80);
+                set(item, "conditionMax", 100);
+                set(part, "item", item);
+                part.getModData().rawset("saveCond", 80.0);
+                parts.add(part);
+                @SuppressWarnings("unchecked") List<Object> l = (List<Object>) list.get(all);
+                @SuppressWarnings("unchecked") java.util.Map<String, Object> i = (java.util.Map<String, Object>) ids.get(all);
+                l.add(part);
+                i.put(id, part);
+            }
+            String key = (String) lua("for k in pairs(DAMN.Armor.byVehicleScript) do return k end")[1];
+            lua("local v, k = ... DAMN.currentVehicle, DAMN.currentVehicleScript = v, k", v, key);
+            if (arm.equals("new")) {
+                expose(ArmorQuiet.class);
+                run(REPO.resolve("mod/PZButter/42/media/lua/client/PZButter/Mods/DamnLib/PZB_DamnArmor.lua"));
+            }
+            lua("fire('OnGameStart')");
+            task = lua("return DAMN.inVehicleUpdateTask")[1];
+        }
+
+        public void event(Random r) throws Exception {
+            VehiclePart part = parts.get(r.nextInt(parts.size()));
+            switch (r.nextInt(4)) {
+                case 0, 1 -> set(part, "condition", r.nextInt(101));
+                case 2 -> part.getModData().rawset("saveCond", r.nextInt(4) == 0 ? null : (Object) (double) r.nextInt(101));
+                default -> {
+                    zombie.inventory.InventoryItem item = (zombie.inventory.InventoryItem) U.allocateInstance(zombie.inventory.types.Moveable.class);
+                    set(item, "fullType", "Base." + part.getId() + r.nextInt(3));
+                    set(item, "condition", 50);
+                    set(item, "conditionMax", 100);
+                    set(part, "item", item);
+                }
+            }
+        }
+
+        public void update() { call(task, p); }
+
+        public void trace(StringBuilder out) {
+            for (VehiclePart part : parts) out.append(part.getCondition()).append(',');
+            dump(((KahluaTable) ((KahluaTable) LuaManager.env.rawget("DAMN")).rawget("Armor")).rawget("partUpdateBuffer"), out, 0);
+        }
+    }
+
+    // ---- Evolving Traits World: the per-tick trait pass ----
+
+    static final class Etw implements Target {
+        static final String[] TRAITS = { "PainTolerance", "NoodleLegs", "BrittleBones", "StrongBones", "MadeOfGlass", "Bouncer", "Indefatigable", "AntiGunActivist", "QuickRest" };
+        static final TreeMap<String, CharacterTrait> traits = new TreeMap<>();
+        IsoPlayer p;
+        Object fire;
+        boolean java;
+        java.lang.reflect.Method tick;
+
+        public void start(String arm) throws Exception {
+            for (String t : TRAITS) if (!traits.containsKey(t)) traits.put(t, CharacterTrait.register("ETW:" + t));
+            world();
+            index(WORKSHOP.resolve("2914075159/mods/Evolving Traits World/42.19/media/lua"));
+            java = !arm.equals("original");
+            if (java) index(REPO.resolve("mod/PZButter_EvolvingTraitsWorld/42/media/lua"));
+            KahluaTable reg = LuaManager.platform.newTable(), byName = LuaManager.platform.newTable();
+            for (String t : TRAITS) byName.rawset(t.replaceAll("(?<=[a-z])([A-Z])", "_$1").toUpperCase(java.util.Locale.ROOT), traits.get(t));
+            lua("local t = ... setmetatable(t, { __index = function(_, k) return CharacterTrait.DEAF end })", byName);
+            reg.rawset("traits", byName);
+            required.put("ETW_Registry", reg);
+            // the mod's data set-up needs a running game: the table it leaves behind stands in for it
+            KahluaTable any = (KahluaTable) lua("local any = {} return setmetatable(any, { __index = function() return any end, __call = function() return any end })")[1];
+            for (String m : new String[] { "ETW_ModDataServer", "ETW_CommonServerFunctions", "ETW_CommonLogicChecks", "TraitsLogic/ETW_Alcoholic", "TraitsLogic/ETW_MentalTraits", "TraitsLogic/ETW_WeatherTraits" })
+                required.put(m, any);
+            lua("SandboxVars.EvolvingTraitsWorld.PainToleranceThreshold = 40");
+            p = player();
+            for (String t : new String[] { "PainTolerance", "StrongBones", "Bouncer", "Indefatigable", "QuickRest" }) p.getCharacterTraits().set(traits.get(t), true);
+            p.getStats().set(CharacterStat.ENDURANCE, 1);
+            lua("""
+                local p = ...
+                local s = {}
+                local parts = p:getBodyDamage():getBodyParts()
+                for i = 0, parts:size() - 1 do s[BodyPartType.ToString(parts:get(i):getType())] = 0 end
+                p:getModData().EvolvingTraitsWorld = { ModDataVersion = 1.19, BouncerCooldownTicks = 0, IndefatigableUses = 0, IndefatigableCooldownUntilHours = 0,
+                    IndefatigableProtectionExpiresAt = 0, QuickRestLastEndurance = 1, InjurySnapshotSystem = { FractureTimeSnapshots = s, InjuredBodyParts = {}, BurnedBodyParts = {}, BrokenBodyParts = {} } }
+                """, p);
+            IsoPlayer.setInstance(p);
+            time(600);
+            if (java) {
+                for (String c : new String[] { "Nearby", "Tick", "Due" }) {
+                    if (c.equals("Due") && !arm.equals("new")) continue;
+                    expose(Class.forName("etw.perf." + c));
+                }
+                tick = Class.forName("etw.perf.Tick").getMethod("run");
+            }
+            run(files.get("TraitsLogic/ETW_EventsOrchestrator"));
+            lua("fire('OnCreatePlayer', 0, ...)", p);
+            fire = LuaManager.env.rawget("fire");
+        }
+
+        public void event(Random r) throws Exception {
+            Stats s = p.getStats();
+            switch (r.nextInt(6)) {
+                case 0 -> s.set(CharacterStat.PAIN, r.nextFloat() * 100);
+                case 1 -> s.set(CharacterStat.ENDURANCE, r.nextFloat());
+                case 2, 3 -> p.getBodyDamage().getBodyParts().get(r.nextInt(17)).setFractureTime(r.nextInt(3) == 0 ? 0 : r.nextFloat() * 50);
+                case 4 -> {
+                    KahluaTable etw = (KahluaTable) p.getModData().rawget("EvolvingTraitsWorld");
+                    etw.rawset("BouncerCooldownTicks", (double) r.nextInt(5));
+                }
+                default -> {
+                    String t = TRAITS[r.nextInt(TRAITS.length)];
+                    if (t.equals("StrongBones") || t.equals("BrittleBones") || t.equals("PainTolerance") || t.equals("QuickRest"))
+                        p.getCharacterTraits().set(traits.get(t), r.nextBoolean());
+                }
+            }
+        }
+
+        public void update() throws Exception {
+            if (java) tick.invoke(null);
+            else call(fire, "OnTick");
+        }
+
+        public void trace(StringBuilder out) {
+            out.append(p.getStats().get(CharacterStat.PAIN)).append(';').append(p.getStats().get(CharacterStat.ENDURANCE)).append(';');
+            for (var b : p.getBodyDamage().getBodyParts()) out.append(b.getFractureTime()).append(',');
+            dump(p.getModData(), out, 0);
+        }
+    }
+
+    static Target target(String name) {
+        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); default -> new Etw(); };
+    }
+
+    static void replay(String name, long seed, int steps) throws Exception {
+        String[] first = null;
+        for (String arm : ARMS) {
+            if (name.equals("damn") && arm.equals("shipped")) continue;   // the shipped patch does not touch this handler
+            Target t = target(name);
+            t.start(arm);
+            Random r = new Random(seed);
+            String[] trace = new String[steps];
+            int moved = 0;
+            for (int i = 0; i < steps; i++) {
+                if (r.nextInt(4) == 0) t.event(r);
+                t.update();
+                StringBuilder b = new StringBuilder();
+                t.trace(b);
+                trace[i] = b.toString();
+                if (i > 0 && !trace[i].equals(trace[i - 1])) moved++;
+            }
+            if (first == null) { first = trace; System.out.printf("%s replay seed=%d: %d updates, state moved on %d%n", name, seed, steps, moved); continue; }
+            for (int i = 0; i < steps; i++) {
+                if (!trace[i].equals(first[i])) throw new AssertionError(name + " " + arm + " differs at update " + i + "\n  original " + first[i] + "\n  " + arm + "      " + trace[i]);
+            }
+            System.out.printf("%s replay seed=%d: %s equals original%n", name, seed, arm);
+        }
+    }
+
+    static void time(String name, String arm, int every) throws Exception {
+        Target t = target(name);
+        t.start(arm);
+        Random r = new Random(1);
+        int n = 20_000;
+        double[] ns = new double[9];
+        for (int round = -6; round < ns.length; round++) {
+            long spent = 0;
+            for (int i = 0; i < n; i++) {
+                if (every > 0 && i % every == 0) t.event(r);
+                long t0 = System.nanoTime();
+                t.update();
+                spent += System.nanoTime() - t0;
+            }
+            if (round >= 0) ns[round] = spent / (double) n;
+        }
+        Arrays.sort(ns);
+        System.out.printf("%s time %-8s %-10s median %8.0f ns/update  (min %.0f, max %.0f)%n", name, arm, every == 0 ? "quiet" : "event/" + every, ns[4], ns[0], ns[8]);
+    }
+
+    public static void main(String[] a) throws Exception {
+        if (a[0].equals("time")) { time(a[1], a[2], Integer.parseInt(a[3])); System.exit(0); }
+        long seed = System.getenv("SEED") != null ? Long.parseLong(System.getenv("SEED")) : System.nanoTime();
+        for (int i = 0; i < 5; i++) replay(a[1], seed + i, 3000);
+        System.exit(0);
+    }
+}

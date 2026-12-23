@@ -1,0 +1,101 @@
+package etw.perf;
+
+import java.util.ArrayList;
+import java.util.WeakHashMap;
+import se.krka.kahlua.integration.annotations.LuaMethod;
+import se.krka.kahlua.vm.KahluaTable;
+import zombie.Lua.LuaManager;
+import zombie.characters.BodyDamage.BodyPart;
+import zombie.characters.BodyDamage.BodyPartType;
+import zombie.characters.CharacterStat;
+import zombie.characters.IsoPlayer;
+import zombie.characters.Stats;
+import zombie.scripting.objects.CharacterTrait;
+
+/**
+ * Which of the per-tick trait functions would do anything this tick. Each test only repeats the early way out of the
+ * mod's own function (ETW_HealthTraits, ETW_CombatTraits, 14.6.4); whatever it cannot rule out counts as due, and the
+ * mod's function decides. ETW_EventsOrchestrator.lua runs the branches named in the table it gets, or all for nil.
+ */
+final class Due {
+    private Due() {}
+
+    static final int PAIN = 1, NOODLE = 2, BONES = 4, GLASS = 8, BOUNCER = 16, INDEFATIGABLE = 32, ANTIGUN = 64, REST = 128, ALL = -1;
+    private static final String[] NAMES = { "pain", "noodle", "bones", "glass", "bouncer", "indefatigable", "antigun", "rest" };
+
+    private static KahluaTable sandbox, out;
+    private static CharacterTrait pain, noodle, brittle, strong, glass, bouncer, indefatigable, antigun, rest;
+    /** The ETW table each player's last full run worked on: a new or migrated one takes a full run first. */
+    private static final WeakHashMap<IsoPlayer, KahluaTable> checked = new WeakHashMap<>();
+
+    /** Traits in the order of TICK_TRAITS in ETW_EventsOrchestrator.lua. False: the caller keeps the plain gate. */
+    @LuaMethod(name = "etwPerfTraitWork", global = true)
+    public static boolean setup(Object sandboxVars, Object traits) {
+        if (!(sandboxVars instanceof KahluaTable sb) || !(traits instanceof KahluaTable t) || t.len() != 9) return false;
+        CharacterTrait[] c = new CharacterTrait[9];
+        for (int i = 0; i < 9; i++) {
+            if (!(t.rawget(i + 1) instanceof CharacterTrait x)) return false;
+            c[i] = x;
+        }
+        pain = c[0]; noodle = c[1]; brittle = c[2]; strong = c[3]; glass = c[4];
+        bouncer = c[5]; indefatigable = c[6]; antigun = c[7]; rest = c[8];
+        sandbox = sb;
+        out = LuaManager.platform.newTable();
+        checked.clear();
+        return true;
+    }
+
+    static void ran(IsoPlayer p, KahluaTable data) {
+        KahluaTable etw = Tick.table(data, "EvolvingTraitsWorld");
+        if (etw != null) checked.put(p, etw);
+    }
+
+    static KahluaTable table(int due) {
+        if (due == ALL) return null;
+        for (int i = 0; i < NAMES.length; i++) out.rawset(NAMES[i], (due & 1 << i) != 0 ? Boolean.TRUE : null);
+        return out;
+    }
+
+    static int of(IsoPlayer p, KahluaTable data) {
+        KahluaTable etw = Tick.table(data, "EvolvingTraitsWorld");
+        if (etw == null || checked.get(p) != etw) return ALL;
+        int due = 0;
+        Stats stats = p.getStats();
+        if (p.hasTrait(pain) && !(sandbox.rawget("PainToleranceThreshold") instanceof Double max && stats.get(CharacterStat.PAIN) <= max)) due |= PAIN;
+        if (p.hasTrait(noodle) && (p.isRunning() || p.isSprinting())) due |= NOODLE;
+        if ((p.hasTrait(brittle) || p.hasTrait(strong)) && !bonesSame(p, etw)) due |= BONES;
+        if (p.hasTrait(glass)) due |= GLASS;
+        if (p.hasTrait(bouncer) && bouncerDue(p, etw)) due |= BOUNCER;
+        // the function can only act on low health (the trigger setting is clamped to at most 40) or four zombies at hand
+        if (p.hasTrait(indefatigable) && (!(p.getBodyDamage().getHealth() > 40) || Nearby.scan(p, 1.5, null) >= 4)) return ALL;
+        if (truthy(etw.rawget("AntiGunAimingXPCheckPending"))) due |= ANTIGUN;
+        if (p.hasTrait(rest) && !same(etw.rawget("QuickRestLastEndurance"), stats.get(CharacterStat.ENDURANCE))) due |= REST;
+        return due;
+    }
+
+    /** Every body part's fracture time is the one in the snapshot, so a pass would only write the same numbers. */
+    private static boolean bonesSame(IsoPlayer p, KahluaTable etw) {
+        KahluaTable system = Tick.table(etw, "InjurySnapshotSystem");
+        if (system == null) return true;
+        KahluaTable snaps = Tick.table(system, "FractureTimeSnapshots");
+        if (snaps == null) return false;
+        ArrayList<BodyPart> parts = p.getBodyDamage().getBodyParts();
+        for (int i = 0; i < parts.size(); i++) {
+            BodyPart part = parts.get(i);
+            if (!same(snaps.rawget(BodyPartType.ToString(part.getType())), part.getFractureTime())) return false;
+        }
+        return true;
+    }
+
+    private static boolean bouncerDue(IsoPlayer p, KahluaTable etw) {
+        if (!(etw.rawget("BouncerCooldownTicks") instanceof Double c) || c > 0) return true;
+        Object d = sandbox.rawget("BouncerDistance");
+        double radius = d == null ? 1.75 : d instanceof Double x ? x : Double.NaN;
+        return !(radius >= 0) || Nearby.scan(p, radius, null) >= 3;
+    }
+
+    /** A Lua number and a game float are the same number. */
+    static boolean same(Object lua, float game) { return lua instanceof Double d && d == (double) game; }
+
+    static boolean truthy(Object lua) { return lua != null && lua != Boolean.FALSE && !Boolean.FALSE.equals(lua); }
+}

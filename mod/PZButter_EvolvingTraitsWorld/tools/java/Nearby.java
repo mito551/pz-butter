@@ -19,10 +19,14 @@ public final class Nearby {
     @LuaMethod(name = "etwPerfNearbyLivingZombies", global = true)
     public static KahluaTable nearbyLivingZombies(Object playerObject, double radius) {
         KahluaTable out = LuaManager.platform.newTable();
-        if (!(playerObject instanceof IsoGameCharacter)) return out;
-        IsoGameCharacter player = (IsoGameCharacter) playerObject;
+        if (playerObject instanceof IsoGameCharacter player) scan(player, radius, out);
+        return out;
+    }
+
+    /** Living zombies within radius on the player's level; out, when given, gets { zombie, distanceSquared, ... }. */
+    static int scan(IsoGameCharacter player, double radius, KahluaTable out) {
         IsoCell cell = player.getCell();
-        if (cell == null) return out;
+        if (cell == null) return 0;
 
         double r = radius < 0 ? 0 : radius;
         double r2 = r * r;
@@ -49,12 +53,14 @@ public final class Nearby {
                     float dy = z.getY() - py;
                     double d2 = dx * dx + dy * dy;
                     if (d2 <= r2) {
-                        out.rawset(++n, z);
-                        out.rawset(++n, (Object) Double.valueOf(d2));
+                        n++;
+                        if (out == null) continue;
+                        out.rawset(2 * n - 1, z);
+                        out.rawset(2 * n, (Object) Double.valueOf(d2));
                     }
                 }
             }
         }
-        return out;
+        return n;
     }
 }
