@@ -37,7 +37,7 @@ public final class VpFloorBc {
 
   // ---------------------------------------------------------------- held wiring
 
-  private static final String SOURCE = """
+  static final String SOURCE = """
       #version 430
       layout(local_size_x = 64) in;
       layout(std430, binding = 0) writeonly buffer Out { uvec4 blocks[]; };
@@ -56,7 +56,7 @@ public final class VpFloorBc {
           int sr = 0, sg = 0, sb = 0, srg = 0, srb = 0, sgb = 0;
           for (int i = 0; i < 16; i++) {
               int x = min((bx << 2) + (i & 3), size.x - 1), y = min((by << 2) + (i >> 2), size.y - 1);
-              uvec4 c = imageLoad(src, ivec2(x, y));
+              uvec4 c = uvec4(imageLoad(src, ivec2(x, y)) * 255.0 + 0.5);
               uint v = c.x | (c.y << 8) | (c.z << 16) | (c.w << 24);
               int r = int(v & 255u), g = int((v >> 8) & 255u), b = int((v >> 16) & 255u), a = int(v >> 24);
               pr[i] = r; pg[i] = g; pb[i] = b; pa[i] = a;
