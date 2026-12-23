@@ -35,6 +35,8 @@ public final class SquareDefer {
         abstract double py();
         abstract boolean inVehicle();
         abstract boolean paused();
+        /** A dedicated or hosting server process: it sends chunks to players. */
+        boolean server() { return false; }
         /** The game's frame cap, or 0 on a server or when the frame rate is uncapped. */
         abstract int gameFpsCap();
         abstract void dispatch(String event, Object item);
@@ -96,6 +98,16 @@ public final class SquareDefer {
     @Guarded("guard")
     public static void leaving(Object chunk) {
         if (!guard.on || q.depth == 0 || world == null || !world.ownerThread() || !world.newChunk(chunk)) return;
+        runNow(q.get(SquareQueue.key(world.cwx(chunk), world.cwy(chunk))), chunk);
+    }
+
+    /**
+     * The server writes a chunk, for a player who downloads it or for the disk. In the unmodified game every handler has run by then, so
+     * an object a mod places on a fresh square is part of what the player gets; what still waits for this chunk runs first (C-465).
+     */
+    @Guarded("guard")
+    public static void written(Object chunk) {
+        if (!guard.on || q.depth == 0 || world == null || !world.server() || !world.ownerThread()) return;
         runNow(q.get(SquareQueue.key(world.cwx(chunk), world.cwy(chunk))), chunk);
     }
 
@@ -441,6 +453,7 @@ public final class SquareDefer {
             return p != null && p.getVehicle() != null;
         }
         @Override boolean paused() { return zombie.GameTime.isGamePaused(); }
+        @Override boolean server() { return zombie.network.GameServer.server; }
         @Override int gameFpsCap() {
             if (zombie.network.GameServer.server) return 0;
             zombie.core.PerformanceSettings s = zombie.core.PerformanceSettings.instance;
