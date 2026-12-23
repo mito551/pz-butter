@@ -6,9 +6,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:?out dir}"; REPS="${2:-3}"
-export PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+export PZ_DIR="${PZ_DIR:-$(python3 tools/pzdir.py root)}"
 source tools/runlib.sh
-Z="$(pz_prefix_z)"
+Z="${Z:-$HOME/Zomboid}"
 SAVE="${SAVE:-Sandbox/2026-11-19_23-09-16_crash}"
 BASE="bootSampler=true"
 NOVP="overrides=-modViewpoint"   # the Viewpoint patch lives in PZ Butter (on by default); the arms without it turn it off
@@ -16,9 +16,11 @@ declare -A PROPS=( [off]="$BASE $NOVP" [bd]="$BASE $NOVP bootDirCache=true"     
                    [all]="$BASE bootDirCache=true zbsKeyCacheHours=6" )
 declare -A MODS=()
 mkdir -p "$OUT"
-cp -a build/mod/PZButter/. "$Z/mods/PZButter/"
-tools/zbprep.py on PZButter
-trap 'tools/zbprep.py off' EXIT
+swap begin --by boot-ab.sh --owner $$ "$Z/mods/PZButter" || die "the installed mod is not saved; nothing was changed"
+trap 'rc=$?; swap end --owner $$ || (( rc )) || rc=5; exit $rc' EXIT   # the installed mod and what zbprep.py changed
+trap 'exit 130' INT TERM
+cp -a build/mod/PZButter/. "$Z/mods/PZButter/" || die "install failed"
+tools/zbprep.py on PZButter || die "zbprep failed"
 
 one() {   # arm outdir
     local arm="$1" dir="$2"

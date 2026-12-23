@@ -8,9 +8,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:?out dir}"; REPS="${2:-5}"
-export PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+export PZ_DIR="${PZ_DIR:-$(python3 tools/pzdir.py root)}"
 source tools/runlib.sh
-Z="$(pz_prefix_z)"
+Z="${Z:-$HOME/Zomboid}"
 SAVE="${SAVE:?SAVE=Sandbox/<name> from tools/newsave.sh}"
 INSTR="bootSampler=true devAutoContinue=true"
 GROUPS_OFF="frameFeatures=false systemFeatures=false bootFeatures=false luaFeatures=false uiFeatures=false renderFeatures=false entitiesFeatures=false soundFeatures=false worldFeatures=false engineFeatures=false serverFeatures=false modsFeatures=false"
@@ -20,9 +20,11 @@ declare -A PROPS=( [PP]="$INSTR devLugliSide=P=pzb,W=pzb" [PL]="$INSTR devLugliS
 ARMS=(PP PL LP LL lugli)
 ADD="--add-mod PZButter --add-mod Lugli_Optimizations --add-mod Lugli_FastLoading"
 mkdir -p "$OUT"
-cp -a build/mod/PZButter/. "$Z/mods/PZButter/"
-tools/zbprep.py on PZButter
-trap 'tools/zbprep.py off' EXIT
+swap begin --by lugli-ab.sh --owner $$ "$Z/mods/PZButter" || die "the installed mod is not saved; nothing was changed"
+trap 'rc=$?; swap end --owner $$ || (( rc )) || rc=5; exit $rc' EXIT   # the installed mod and what zbprep.py changed
+trap 'exit 130' INT TERM
+cp -a build/mod/PZButter/. "$Z/mods/PZButter/" || die "install failed"
+tools/zbprep.py on PZButter || die "zbprep failed"
 
 one() {   # arm outdir
     local arm="$1" dir="$2"

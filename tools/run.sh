@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
-PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py" root)}"
 PROTON=0
 if pz_detect_proton; then PROTON=1; Z="${Z:-$(pz_prefix_z)}"; fi
 Z="${Z:-$HOME/Zomboid}"
@@ -153,11 +153,9 @@ if ! pgrep -x steam >/dev/null 2>&1; then
 fi
 MEM_START_TS="$(date '+%Y-%m-%d %H:%M:%S')"   # the host-OOM report counts kills from here
 echo "[step1] ok"
-# only with no game running: a live run's files must stay as they are
-if (( ! DRY )); then recover_pending "$Z" "$PZ_DIR" || die "an earlier run's files are not restored"; fi
 
 RUN_STAMP="$(date +%Y-%m-%d_%H%M%S)"
-OUT="$(realpath -m -- "$OUT")"   # the launch cds into $Z: a relative backup path would skip the restore
+OUT="$(realpath -m -- "$OUT")"   # the launch cds into $Z
 RUN_BASE="${OUT%/}/${RUN_STAMP}-${SCENE}-${LIST}"
 RUN_DIR="$RUN_BASE"
 _run_n=2
@@ -165,27 +163,20 @@ while [[ -e "$RUN_DIR" ]]; do
     RUN_DIR="${RUN_BASE}-${_run_n}"
     _run_n=$((_run_n + 1))
 done
-BAK="$RUN_DIR/.backup"
-mkdir -p "$RUN_DIR" "$BAK" || die "cannot create run dir $RUN_DIR"
+mkdir -p "$RUN_DIR" || die "cannot create run dir $RUN_DIR"
 # C-332: a launch on a swapping or memory-short machine measures nothing. MEMGATE=0 skips the check.
 if (( ! DRY )) && [[ "${MEMGATE:-1}" != 0 ]]; then
     bash "$(dirname "${BASH_SOURCE[0]}")/memgate.sh" "$RUN_DIR/memgate.log" || die "memory gate: machine not quiet (see $RUN_DIR/memgate.log)"
 fi
 SYSMON_PID=""
 PERF_PID=""
-_RESTORED=0
+RESTORE_RC=0
 _CLEANED=0
 BENCH_CREATED=0
 GAME_STARTED=0
 TIMED_OUT=0
 GAME_PID_ACTUAL=""
 
-restore_files() {
-    [[ -f "$BAK/done" ]] || return 0
-    [[ "$_RESTORED" -eq 0 ]] || return 0
-    _RESTORED=1
-    restore_run "$BAK" "$Z" "$PZ_DIR" && echo "[trap] restored backed-up files"
-}
 cleanup() {
     [[ "$_CLEANED" -eq 0 ]] || return 0
     _CLEANED=1
@@ -197,14 +188,15 @@ cleanup() {
             */pzbutter-bench-*) rm -rf "$BENCH_SAVE"; echo "[trap] removed bench copy" ;;
         esac
     fi
-    restore_files
+    swap end --owner $$ || RESTORE_RC=5
     # host OOM kills since the launch go into the run log (progress.txt readers grep for it)
     if [[ -n "${MEM_START_TS:-}" ]]; then
         _oom="$(journalctl -k --since "$MEM_START_TS" 2>/dev/null | grep -E 'Out of memory: Killed process' | sed -E 's/.*Killed process ([0-9]+) \(([^)]*)\).*/\2 (pid \1)/' | paste -sd, - || true)"
         [[ -z "$_oom" ]] || echo "[mem] HOST OOM KILL during this run: $_oom"
     fi
 }
-trap cleanup EXIT
+# exit 5: the run itself is good, but the user's files are not back (RESTORE FAILED above says what to do)
+trap 'rc=$?; cleanup; exit $(( rc ? rc : RESTORE_RC ))' EXIT
 trap 'cleanup; exit 130' INT TERM
 
 # properties array
@@ -282,25 +274,15 @@ if [[ -n "$TIMEOUT" ]]; then
     [[ "$TIMEOUT" =~ ^[0-9]+$ ]] || die "timeout must be an integer"
 fi
 
-# step 3 backup
-echo "[step3] backing up files to $BAK"
-for f in default.txt options.ini PZButter.properties latestSave.ini; do
-    if [[ -f "$Z/$([[ "$f" == "default.txt" ]] && echo mods/default.txt || echo "$f")" ]]; then
-        if [[ "$f" == "default.txt" ]]; then
-            cp -p "$Z/mods/default.txt" "$BAK/default.txt" || die "backup default.txt failed"
-        else
-            cp -p "$Z/$f" "$BAK/$f" || die "backup $f failed"
-        fi
-    else
-        touch "$BAK/.absent.$f" || die "backup marker failed"
-    fi
-done
-if [[ -d "$Z/Lua" ]]; then
-    rsync -a --exclude='*_qa_*' "$Z/Lua/" "$BAK/Lua/" || die "backup Lua/ failed"
+# step 3: save the user's files (first recovers what a killed run left); the trap puts them back
+SWAPPED=("$Z/mods/default.txt" "$Z/options.ini" "$Z/PZButter.properties" "$Z/latestSave.ini")
+if (( PROTON )); then SWAPPED+=("$PZ_DIR/ProjectZomboid64.json"); fi
+if (( DRY )); then
+    echo "[step3] + would save ${SWAPPED[*]} and $Z/Lua (dry-run: skipped)"
+else
+    # mod settings (ModOptions.ini, XEG_prefs, ThisIsYourLife gates ...) live in Lua/; the game rewrites them during a run
+    swap begin --by run.sh --owner $$ --merge "$Z/Lua" "${SWAPPED[@]}" || die "the user's files are not saved; nothing was changed"
 fi
-touch "$BAK/done" || die "backup marker failed"
-mark_pending "$Z" "$BAK" || die "cannot record the pending restore"
-echo "[step3] backup done"
 
 START_TIME="$(date -Iseconds)"
 
@@ -345,7 +327,7 @@ if [[ "$LIST" == "bare" ]]; then
 elif [[ "$LIST" == "save" ]]; then
     CHOSEN_IDS="$(mod_ids "$SRC_SAVE/mods.txt")"
 else
-    if [[ -f "$BAK/default.txt" ]]; then CHOSEN_IDS="$(mod_ids "$BAK/default.txt")"; else CHOSEN_IDS="$(mod_ids "$Z/mods/default.txt")"; fi
+    CHOSEN_IDS="$(mod_ids "$Z/mods/default.txt")"   # step 5 left it as the user has it
 fi
 if (( DRY )); then
     CMP_MODS_PATH="$SRC_SAVE/mods.txt"
@@ -412,7 +394,7 @@ if (( ! DRY )); then
     cp "$Z/PZButter.properties" "$RUN_DIR/PZButter.properties" || die "properties copy failed"
 fi
 
-# step 6b: frame cap for this run (options.ini is backed up above and restored by the trap)
+# step 6b: frame cap for this run (options.ini is saved in step 3 and restored by the trap)
 if (( ! DRY )); then
     [[ -f "$Z/options.ini" ]] || die "no $Z/options.ini to edit (--fps)"
     pz_ini_set "$Z/options.ini" $FPS_EDITS || die "options.ini edit failed"
@@ -519,11 +501,11 @@ fi
 
 # move marks aside before launch
 if [[ -f "$Z/pzbutter/marks.out" ]]; then
-    mv "$Z/pzbutter/marks.out" "$BAK/marks.out.prev" || die "marks move failed"
+    mv "$Z/pzbutter/marks.out" "$RUN_DIR/marks.out.prev" || die "marks move failed"
 fi
 # lua.out is appended forever (C-331: a run's copy held 20,800 lines from 2026-11-13 on): start every launch with an empty one
 if [[ -f "$Z/pzbutter/lua.out" ]]; then
-    mv "$Z/pzbutter/lua.out" "$BAK/lua.out.prev" || die "lua.out move failed"
+    mv "$Z/pzbutter/lua.out" "$RUN_DIR/lua.out.prev" || die "lua.out move failed"
 fi
 
 # step 8 launch
@@ -545,7 +527,6 @@ if (( MANGO )); then
 fi
 cd "$Z" 2>/dev/null || true
 if (( PROTON )); then
-    cp -p "$PZ_DIR/ProjectZomboid64.json" "$BAK/ProjectZomboid64.json" || die "ProjectZomboid64.json backup failed"
     # shellcheck disable=SC2086
     pz_json_add "$PZ_DIR/ProjectZomboid64.json" $JVM_STR || die "ProjectZomboid64.json patch failed"
     steam -applaunch 108600 > "$RUN_DIR/stdout.txt" 2>&1 &
