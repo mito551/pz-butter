@@ -18,12 +18,17 @@ public final class SkullyNear {
     static final String READ = "9e196f9b7f4fe050fe6a7110add392cbb823f10efa13f0359a144a71c4ce565d";
     private static final ArrayList<IsoZombie> near = new ArrayList<>();
 
-    /** Lua: the handler comes from the file version that was read. */
-    @LuaMethod(name = "pzbSkullyKnown", global = true)
-    public static boolean known(Object handler) {
+    /**
+     * Lua: the mod's OnPlayerUpdate handler, when it comes from the file version that was read; false for another version, null when there
+     * is none. Taken from the event itself: the mod's file is a shared one and can load before PZ Butter's handler census.
+     */
+    @LuaMethod(name = "pzbSkullyHandler", global = true)
+    public static Object handler() {
         try {
-            return guard.arm() && Callbacks.from(handler, READ);
-        } catch (Throwable t) { guard.fail(t); return false; }
+            if (!guard.arm()) return null;
+            Object fn = Callbacks.find("OnPlayerUpdate", "ZombieHitboxCollision.lua");
+            return fn == null ? null : Callbacks.from(fn, READ) ? fn : (Object) Boolean.FALSE;
+        } catch (Throwable t) { guard.fail(t); return null; }
     }
 
     /** Lua: the player's cell's zombies the mod would not drop for target or distance, in the cell's order; null when it cannot say. */

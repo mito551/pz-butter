@@ -23,6 +23,6 @@ final class SkullyNearTest {
         ArrayList<IsoZombie> all = new ArrayList<>(Arrays.asList(z));
         all.add(1, null);
         assert SkullyNear.near(all, 10, 0, 9).equals(List.of(z[0], z[3])) : "the edge counts as near, a zombie without a player target does not";
-        assert !SkullyNear.known("x") : "not a function of the mod";
+        assert !Callbacks.from("x", SkullyNear.READ) : "not a function of the mod";
     }
 }

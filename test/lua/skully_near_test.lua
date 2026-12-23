@@ -45,16 +45,12 @@ local function play(patched, first)
     instanceof = function(o, c) return c == "IsoPlayer" and o.isPlayer == true end
     SandboxVars = { ZCollision = { MaxDistanceFromPlayer = 9, MaxHitboxes = 12 } }
     Events = { OnInitGlobalModData = { Add = function(fn) init[#init + 1] = fn end }, OnGameStart = { Add = function(fn) start[#start + 1] = fn end },
-        OnPlayerUpdate = { Add = function(fn) handlers[#handlers + 1] = fn end } }
+        OnPlayerUpdate = { Add = function(fn) handlers[#handlers + 1] = fn end,
+            Remove = function(fn) for i = #handlers, 1, -1 do if handlers[i] == fn then table.remove(handlers, i) end end end } }
     dofile(MOD)
     if patched then
-        PZButter = { setting = function() return true end, Census = { finish = function() end, route = function(_, match)
-            local fn = handlers[1]
-            if not match({ fn = fn, file = "C:\\mods\\ZombieHitboxCollision.lua" }) then return nil, "no match" end
-            handlers = {}
-            return fn
-        end } }
-        pzbSkullyKnown = function(fn) return patched ~= "unknown" end
+        PZButter = { setting = function() return true end }
+        pzbSkullyHandler = function() if patched == "unknown" then return false end return handlers[1] end
         pzbSkullyNear = function(p, max)
             if patched == "null" then return nil end
             local near = { size = list.size, get = list.get }

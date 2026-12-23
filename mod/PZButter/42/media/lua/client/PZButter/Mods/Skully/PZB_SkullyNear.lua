@@ -12,20 +12,14 @@ local done = false
 Events.OnGameStart.Add(function()
     if done or not PZButter.setting("modEventFilters") then return end
     done = true
-    local C, near, known = PZButter.Census, pzbSkullyNear, pzbSkullyKnown
-    if not (C and near and known and maxDistSq) then return end
-    C.finish()
-    local ours = false
-    local stock, why = C.route("OnPlayerUpdate", function(entry)
-        local file = entry.file and entry.file:gsub("\\", "/"):lower()
-        if not file or file:sub(-26) ~= "/zombiehitboxcollision.lua" then return false end
-        ours = true
-        return known(entry.fn)
-    end)
+    local near, find = pzbSkullyNear, pzbSkullyHandler
+    if not (near and find and maxDistSq) then return end
+    local stock = find()
     if not stock then
-        if ours then print("[PZButter] Skully's hitbox scan left alone (" .. tostring(why) .. ")") end
+        if stock == false then print("[PZButter] Skully's hitbox scan left alone (another version of the mod)") end
         return
     end
+    Events.OnPlayerUpdate.Remove(stock)
 
     local who
     local cell = { getZombieList = function() return near(who, maxDistSq) or who:getCell():getZombieList() end }
