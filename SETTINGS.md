@@ -936,7 +936,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 | `lugliCoord` | modpatch | `true` | overrides | with Lugli Optimizations or Lugli Fast Loading installed, each part both mods have runs on the faster side only (false: no coordination). |
 | `chadCoord` | modpatch | `true` | overrides | with Chad Optimizer installed, each part both mods have runs on one side only (false: no coordination). |
-| `luajitCoord` | modpatch | `true` | overrides | with pz-luajit installed (LuaJIT in place of the game's Lua engine), PZ Butter keeps out of its way: no AOT cache, the woven jar leaves the Lua engine classes out, and while it runs PZ Butter's own Lua engine parts stand aside (false: no coordination). |
+| `luajitCoord` | modpatch | `true` | overrides | with pz-luajit installed (LuaJIT in place of the game's Lua engine), PZ Butter keeps out of its way: no AOT cache, the woven jar leaves the Lua engine classes out, and while it runs PZ Butter's own Lua engine parts stand aside. For an event with a skip rule or mod filter it measures whether pz-luajit running all handlers at once or one by one with the skips is faster, and keeps the faster way (false: no coordination). |
 | `luajitMode` | tradeoff | `auto` | line | whether pz-luajit runs (auto and on: it runs; off: PZ Butter switches it off from the next launch through Zomboid/pz-luajit.properties, and PZ Butter's own Lua engine runs instead). Shown only while pz-luajit is installed. |
 
 ### Logs and diagnostics

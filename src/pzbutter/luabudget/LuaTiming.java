@@ -74,31 +74,6 @@ final class LuaTiming {
         curFrame = 1;
     }
 
-
-    /**
-     * luaTiming with pz-luajit: that runs a whole event in one native call, so no handler passes LuaCaller and nothing is timed.
-     * While luaTiming is on, the handlers are called one by one here, as the game's own loop does; each still runs in LuaJIT.
-     * Null: not our case, the event goes its usual way. Not for luaAdvise alone: that one is on in normal play.
-     */
-    static Boolean dispatch(Event event, se.krka.kahlua.integration.LuaCaller caller, Object[] args) {
-        if (!guard.on || !LuajitCoord.active() || event == null || caller == null) return null;
-        if (event.callbacks.isEmpty()) return Boolean.FALSE;
-        each(event.callbacks, c -> {
-            try { caller.protectedCallVoid(zombie.Lua.LuaManager.thread, c, args); }
-            catch (Exception e) { zombie.core.logger.ExceptionLogger.logException(e); }
-        });
-        return Boolean.TRUE;
-    }
-
-    /** Event.trigger's loop: a handler that took itself off the list does not make the next one be missed. */
-    static <T> void each(ArrayList<T> list, java.util.function.Consumer<T> call) {
-        for (int n = 0; n < list.size(); n++) {
-            T c = list.get(n);
-            call.accept(c);
-            if (!list.contains(c)) n--;
-        }
-    }
-
     static void eventEnter(Object event) {
         if (!Threads.main()) return;
         noteFrame();

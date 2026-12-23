@@ -31,21 +31,21 @@ public final class LuaPatches {
 
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
+        LuaSplit.push();
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
         if (LuaTick.guard.on) try { LuaTick.eventEnter(event); } catch (Throwable t) { LuaTick.guard.fail(t); }
         if (LuaZombie.on) try { LuaZombie.eventEnter(event); } catch (Throwable t) { LuaZombie.on = false; }
     }
 
-    /** luaTiming with pz-luajit: the handlers one by one (LuaTiming.dispatch); null leaves the event alone. */
-    public static Boolean timed(Object event, Object caller, Object args) {
-        try {
-            return LuaTiming.dispatch(event instanceof zombie.Lua.Event e ? e : null,
-                caller instanceof se.krka.kahlua.integration.LuaCaller c ? c : null, args instanceof Object[] a ? a : null);
-        } catch (Throwable t) { LuaTiming.guard.fail(t); return Boolean.TRUE; }   // some handlers have run: never run the event again
+    /** pz-luajit: the handlers one by one where that is the faster way (LuaSplit); null leaves the event alone. */
+    public static Boolean split(Object event, Object caller, Object args) {
+        return LuaSplit.enter(event instanceof zombie.Lua.Event e ? e : null,
+            caller instanceof se.krka.kahlua.integration.LuaCaller c ? c : null, args instanceof Object[] a ? a : null);
     }
 
     public static void onTriggerExit() {
+        LuaSplit.pop();
         LuaBudget.eventExit();
         if (LuaTiming.on()) LuaTiming.eventExit();
         if (LuaTick.guard.on) try { LuaTick.eventExit(); } catch (Throwable t) { LuaTick.guard.fail(t); }
@@ -356,7 +356,7 @@ public final class LuaPatches {
             Boolean done = pzbutter.horde.Events.stock(event, env, caller, args);
             if (done != null) { r = done; return true; }
             if (MinuteSpread.take(event)) { r = true; return true; }
-            done = timed(event, caller, args);
+            done = split(event, caller, args);
             if (done != null) { r = done; return true; }
             return false;   // the stock body runs, the budget's timing keeps counting
         }

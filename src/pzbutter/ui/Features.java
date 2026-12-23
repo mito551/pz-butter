@@ -50,6 +50,7 @@ row("JvmJson", JvmJson::init),
         row("AtlasPrewarm", AtlasPrewarm::init),
         row("TileDefs", TileDefs::init),
         row("LuaTiming", LuaTiming::init, "FrameClock"),
+        row("LuaSplit", LuaSplit::init, "LuaTiming"),
         row("HitchSampler", HitchSampler::init),   // @dev
         row("ServerTick", ServerTick::init),
         row("CellSpread", CellSpread::init),
