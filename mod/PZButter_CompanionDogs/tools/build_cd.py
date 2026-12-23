@@ -351,3 +351,24 @@ def spawn(rep, between):
 
 edit("server/CompanionDogs_Spawn.lua", spawn)
 
+
+
+# Every zombie state change asked for the zombie's target and whether that is a dog before looking at the state's name.
+# The states are single objects: one whose name is not the thrown-out one is remembered, and answers with one lookup.
+def climb_guard(rep, between):
+    rep("local thrownOut = nil\n", "local thrownOut = nil\nlocal other = {}  -- CD_Perf: states seen that are none of the three\n")
+    rep("    if not known and thrownOut ~= nil then return end\n", """    if not known then
+        if thrownOut ~= nil or other[cur] then return end
+        if not string.find(tostring(cur), "GrappledThrownOutWindowState", 1, true) then
+            other[cur] = true
+            return
+        end
+    end
+""")
+    rep("""        if not string.find(tostring(cur), "GrappledThrownOutWindowState", 1, true) then return end
+        thrownOut = cur
+""", "        thrownOut = cur\n")
+    return HOOK_HEADER.replace("@VERSION@", built_version())
+
+
+edit("shared/CompanionDogs/ZombieClimbGuard.lua", climb_guard)

@@ -161,7 +161,20 @@ if PIN_PERF_OFF then
         end)
         print("[PZButter_CompanionDogs] evAdd timing on")
     else
-        CD.evAdd = function(ev, fn, _key) ev.Add(fn) end
+        -- CD-12: in a vehicle the carry check walks the whole inventory on every update for a carried animal. The walk is
+        -- made in Java; the mod's handler runs when there is one, and outside a vehicle, where it only resets its memory.
+        local function carryGate(fn)
+            local has = pzbHasAnimalItem
+            if not has then return fn end
+            return function(player)
+                if player and CD.isMounted(player) and not has(player) then return end
+                fn(player)
+            end
+        end
+        CD.evAdd = function(ev, fn, key)
+            if key == "cli.carry" then fn = carryGate(fn) end
+            ev.Add(fn)
+        end
     end
 end
 
