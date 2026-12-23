@@ -1,6 +1,5 @@
 package pzbutter;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
@@ -106,12 +105,11 @@ public final class ServerPatches {
 
     /** serverNioPool: the stock pool recycles only 2048-capacity packet readers; oversized packets
      *  (> 2048, from GameServer.addIncoming's getLong branch) allocate one ZomboidNetData heap buffer
-     *  per packet. Pool those around and back them with direct off-heap buffers. */
+     *  per packet. Pool those around. Same buffers as stock: until 2026-12-23 they were replaced by direct ones in the machine's byte
+     *  order, so the server read every number of a packet over 2048 bytes the wrong way round (C-464). */
     public static final Guard nioGuard = new Guard("serverNioPool");
     public static final int BIG_CAP = 64;
     private static final ConcurrentLinkedDeque<zombie.network.ZomboidNetData> BIG_POOL = new ConcurrentLinkedDeque<>();
-    private static sun.misc.Unsafe theUnsafe;
-    private static long bufferOffset = -1;
 
     @Guarded("nioGuard")
     public static void initNioPool() {
@@ -133,11 +131,7 @@ public final class ServerPatches {
                 spare.add(d); // smaller buffer: back to the pool, it serves smaller asks
             }
             for (int i = spare.size() - 1; i >= 0; i--) BIG_POOL.add(spare.get(i));
-            if (d == null) {
-                d = new zombie.network.ZomboidNetData(n);
-                backWithDirect(d, n);
-            }
-            return d;
+            return d != null ? d : new zombie.network.ZomboidNetData(n);
         } catch (Throwable t) {
             nioGuard.fail(t);
             return null;
@@ -156,18 +150,6 @@ public final class ServerPatches {
             nioGuard.fail(t);
             return false;
         }
-    }
-
-    private static void backWithDirect(zombie.network.ZomboidNetData d, int n) throws Exception {
-        if (theUnsafe == null) {
-            Field f0 = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            f0.setAccessible(true);
-            theUnsafe = (sun.misc.Unsafe) f0.get(null);
-            Field f = zombie.network.ZomboidNetData.class.getDeclaredField("buffer"); // public final; Field.set throws
-            bufferOffset = theUnsafe.objectFieldOffset(f);
-        }
-        java.nio.ByteBuffer direct = org.lwjglx.BufferUtils.createByteBuffer(n);
-        theUnsafe.putObject(d, bufferOffset, new zombie.core.network.ByteBufferReader(direct));
     }
 
     @Patch(className = "zombie.network.ZomboidNetDataPool", methodName = "getLong")

@@ -51,7 +51,17 @@ public final class NetTest {
 
         zombie.network.ZomboidNetData first = ServerPatches.pooledBig(4096);
         check("oversized packet answered", first != null);
-        check("buffer is direct off-heap", first.buffer != null && first.buffer.bb != null && first.buffer.bb.isDirect());
+        // C-464: what a client wrote must read back the same, in a new buffer and in a used one
+        for (int round = 0; round < 2; round++) {
+            java.nio.ByteBuffer sent = java.nio.ByteBuffer.allocate(4096);
+            for (int i = 0; i < 1024; i++) sent.putInt(i * 7919);
+            sent.flip();
+            first.buffer.bb.put(sent);
+            first.buffer.bb.flip();
+            for (int i = 0; i < 1024; i++) check("packet number " + i, first.buffer.getInt() == i * 7919);
+            check("the game may ask for the array", first.buffer.bb.hasArray());
+            first.reset();
+        }
         check("capacity kept", first.buffer.bb.capacity() == 4096);
         first.type = null;
 
