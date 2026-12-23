@@ -190,6 +190,8 @@ public final class OwnCostBench {
         set(p, "characterTraits", new CharacterTraits());
         set(p, "bodyDamage", new BodyDamage(p));
         set(p, "table", LuaManager.platform.newTable());
+        set(p, "cheats", new zombie.characters.PlayerCheats());
+        set(p, "extraInfoFlags", new zombie.characters.PlayerCheats());
         set(p, "moodles", new zombie.characters.Moodles.Moodles(p));
         return p;
     }
@@ -488,7 +490,7 @@ public final class OwnCostBench {
         Target t = target(name);
         t.start(arm);
         Random r = new Random(1);
-        int n = 20_000;
+        int n = 8_000;
         double[] ns = new double[9];
         for (int round = -6; round < ns.length; round++) {
             long spent = 0;

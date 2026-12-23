@@ -26,14 +26,15 @@ Events.OnGameStart.Add(function()
 
     same(nil)   -- drops the vehicle of the world before this one
     local stock = armor.runArmorCode
-    local quietScript   -- the armor script whose last run changed nothing
+    local quietScript   -- the armor script whose last run wrote and sent nothing
     function armor.runArmorCode(self, player, vehicle)
         local script = armor.byVehicleScript[DAMN.currentVehicleScript]
+        -- compares with the values just before that run: equal means the run changed none of them, nor has anything since
         local unchanged = same(vehicle)
         if unchanged and script == quietScript and not DAMN.armorEventDebug then return end
         acted, quietScript = false, nil
         stock(self, player, vehicle)
-        if not acted and same(vehicle) then quietScript = script end
+        if not acted then quietScript = script end
     end
     print("[PZButter_DamnLib] armor skip on")
 end)

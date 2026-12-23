@@ -19,6 +19,7 @@ local function step() DAMN.Armor:runArmorCode("p", "v") return runs end
 setup(); assert(step() == 1); assert(step() == 1 and step() == 1, "nothing changed: left out")
 value = 2; assert(step() == 2, "a part changed"); assert(step() == 2)
 setup(); act = function() value = value + 1 end; step(); assert(step() == 2 and step() == 3, "a run that changed a part is followed by another")
+setup(); act = function() if runs == 1 then value = 9 end end; step(); assert(step() == 2 and step() == 2, "one change, one more run, then quiet")
 setup(); act = function() DAMN.Armor:setPartCondition("x", 1) end; step(); assert(step() == 2, "a write that leaves equal values is not quiet")
 setup(); act = function() KI5:sendVehicleCommandWrapper() end; step(); assert(step() == 2, "a command sent is not quiet")
 setup(); step(); DAMN.Armor.byVehicleScript.car = function() runs = runs + 10 end; assert(step() == 11, "another script for the car")
