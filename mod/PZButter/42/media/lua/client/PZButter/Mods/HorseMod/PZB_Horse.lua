@@ -26,7 +26,7 @@ else
 end
 
 -- PlayerDamage looks at every zombie update for a zombie attacking a rider. In single player, with PZ Butter's
--- handler census, it is called only on ticks where a local player is mounted.
+-- handler census, it is on that event only while a local player is mounted: otherwise no zombie update enters Lua.
 if not (PZButter and Events.OnGameStart) then return end
 Events.OnGameStart.Add(function()
     local function off(why) say("rider attack gate off (" .. why .. ")") end
@@ -38,18 +38,18 @@ Events.OnGameStart.Add(function()
     C.finish()
     local fn, why = C.routeByFile("OnZombieUpdate", "media/lua/client/HorseMod/player/PlayerDamage.lua")
     if not fn then off("handler not found: " .. tostring(why)) return end
-    local mounted = false
+    local on = false
     local function look()
-        mounted = false
+        local mounted = false
         for i = 0, getNumActivePlayers() - 1 do
             local player = getSpecificPlayer(i)
             if player and Mounts.getMount(player) then mounted = true end
         end
+        if mounted == on then return end
+        on = mounted
+        if on then Events.OnZombieUpdate.Add(fn) else Events.OnZombieUpdate.Remove(fn) end
     end
     look()
     Events.OnTick.Add(look)
-    Events.OnZombieUpdate.Add(function(zombie)
-        if mounted then fn(zombie) end
-    end)
     say("rider attack gate on")
 end)
