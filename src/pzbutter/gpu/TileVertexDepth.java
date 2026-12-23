@@ -67,7 +67,7 @@ public final class TileVertexDepth {
 
     /** Runs a draw the stock way. Replaced in tests. */
     interface Stock { void add(Object ring, TextureDraw draw, TextureDraw prev, Style style) throws Throwable; }
-    static Stock stock = (ring, draw, prev, style) -> Fields.ADD.invokeExact((SpriteRenderer.RingBuffer) ring, draw, prev, style);
+    static Stock stock = (ring, draw, prev, style) -> { Fields.ADD.invokeExact((SpriteRenderer.RingBuffer) ring, draw, prev, style); };   // a statement: as an expression the call would ask for a result
 
     private static final class Fields {
         static final VarHandle LOCATION = of("location", int.class), F1 = of("f1", float.class), NEXT = of("next", ShaderUniformSetter.class);

@@ -87,6 +87,12 @@ public final class TileVertexDepthTest {
             check("off: stock", List.of("start 7", "quad 0.0 0.0", "start 7"), tile(STOCK, .5f, .5f, .25f), op(quad), tile(STOCK, .5f, .5f, .25f));
         } finally { TileVertexDepth.guard.on = was; TileVertexDepth.programs = programs; TileVertexDepth.stock = stock; }
 
+        var unsafeField = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        unsafeField.setAccessible(true);
+        Object ring = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(zombie.core.SpriteRenderer.RingBuffer.class);
+        try { TileVertexDepth.stock.add(ring, op(TextureDraw.Type.DrawModel), null, null); }   // the real call: the game's add leaves a draw without a style out
+        catch (Throwable t) { throw new AssertionError("the game's own add can be called", t); }
+
         String game = System.getenv("PZ_GAME");
         if (game != null && Files.isDirectory(Path.of(game, "media", "shaders"))) {
             Path s = Path.of(game, "media", "shaders");
