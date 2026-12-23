@@ -132,7 +132,7 @@ public final class VpFloorBc {
   private static long outCap;
 
   private static final int GL_TEXTURE_2D_ARRAY = 35866, GL_TEXTURE_BINDING_2D_ARRAY = 35869,
-      GL_TEXTURE_2D_ARRAY_TARGET = 35874, GL_RGBA8 = 32856, GL_BC3 = 0x83F3, GL_MIN_FILTER = 10241,
+      GL_RGBA8 = 32856, GL_BC3 = 0x83F3, GL_MIN_FILTER = 10241,
       GL_MAG_FILTER = 10240, GL_WRAP_S = 10242, GL_WRAP_T = 10243, GL_CLAMP_EDGE = 33071, GL_MAX_LEVEL = 33085,
       GL_MAX_ANISOTROPY = 34047, GL_TEXTURE_MAX_ANISOTROPY = 34046,
       GL_PIXEL_UNPACK_BUFFER = 0x88EC, GL_SHADER_STORAGE_BUFFER = 0x90D2, GL_READ_ONLY = 0x88B8,
@@ -258,7 +258,7 @@ public final class VpFloorBc {
       int prevProgram = GlShadow.readProgram();
       int prevArray = (int) glGetInteger.invoke(GL_TEXTURE_BINDING_2D_ARRAY);
       try {
-        glBindTexture.invoke(GL_TEXTURE_2D_ARRAY_TARGET, arrayTex);
+        glBindTexture.invoke(GL_TEXTURE_2D_ARRAY, arrayTex);
         for (int m = 0; m < mips; m++) {
           int w = Math.max(1, size >> m);
           int blocks = ((w + 3) >> 2) * ((w + 3) >> 2);
@@ -276,14 +276,14 @@ public final class VpFloorBc {
           memoryBarrier.invoke(GL_SHADER_STORAGE_BARRIER | GL_BUFFER_UPDATE_BARRIER | GL_PIXEL_BUFFER_BARRIER);
           glBindBuffer.invoke(GL_SHADER_STORAGE_BUFFER, 0);
           glBindBuffer.invoke(GL_PIXEL_UNPACK_BUFFER, outBuf);
-          compressedTexSubImage3D.invoke(GL_TEXTURE_2D_ARRAY_TARGET, m, 0, 0, layer, w, w, 1, GL_BC3, (long) blocks * 16, 0L);
+          compressedTexSubImage3D.invoke(GL_TEXTURE_2D_ARRAY, m, 0, 0, layer, w, w, 1, GL_BC3, blocks * 16, 0L);
           glBindBuffer.invoke(GL_PIXEL_UNPACK_BUFFER, 0);
         }
         return true;
       } finally {
         try {
           glUseProgram.invoke(prevProgram);
-          glBindTexture.invoke(GL_TEXTURE_2D_ARRAY_TARGET, prevArray);
+          glBindTexture.invoke(GL_TEXTURE_2D_ARRAY, prevArray);
         } catch (Throwable ignored) {
         }
       }

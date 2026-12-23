@@ -29,8 +29,8 @@ public final class Events {
     /** null - not our case (the game's own body answers); TRUE/FALSE - handled, the stock answer. */
     /** The holder's entry: perfOn checked and every Throwable caught here, so the inlined advice touches only public members. */
     public static Boolean stock(Object event, Object env, Object caller, Object args) {
-        if (!Sched.perfOn && !mods()) return null;
         try {
+            if (!Sched.perfOn && !mods()) return null;
             return trigger((zombie.Lua.Event) event,
                 env instanceof se.krka.kahlua.vm.KahluaTable t ? t : null,
                 caller instanceof se.krka.kahlua.integration.LuaCaller lc ? lc : null,
