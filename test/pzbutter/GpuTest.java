@@ -659,7 +659,7 @@ final class GpuTest {
         try {
             SelfTest.load("enabled=true\nbakeNoSync=true\nbakeNoSyncCheck=true\n");
             NoSync.init();
-            assert NoSync.guard.on && NoSync.check;
+            assert NoSync.guard.on && NoSync.check != SelfTest.lean;   // the check is developer code
             SelfTest.load("enabled=true\nbakeNoSyncCheck=true\n");
             NoSync.init();
             assert !NoSync.guard.on && !NoSync.check;

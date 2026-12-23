@@ -1215,7 +1215,7 @@ final class StreamTest {
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
         assert SelfTest.dflt("wake=true") : t;
-        assert SelfTest.dflt("streamTiming=false") : t;
+        assert SelfTest.lean || SelfTest.dflt("streamTiming=false") : t;
     }
 
     static void driveTraceLineFormat() {
