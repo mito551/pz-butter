@@ -190,6 +190,8 @@ public final class VpFloorBc {
     if (!bound) bind();
   }
 
+  private static int encoded;   // render thread only
+
   /** The compressed-array allocation (make replacement): same filters and anisotropy as stock, BC3 storage. */
   public static Integer onMake(Object s) throws Throwable {
     if (!gate.on) return null;
@@ -224,6 +226,7 @@ public final class VpFloorBc {
       } catch (Throwable ignored) {
       }
       glBindTexture.invoke(GL_TEXTURE_2D_ARRAY, prev);
+      Log.say("vpFloorBc: BC3 array " + size + "x" + size + "x" + perArray + " made");
       return tex;
     } catch (Throwable t) {
       gate.fail(t);
@@ -279,6 +282,7 @@ public final class VpFloorBc {
           compressedTexSubImage3D.invoke(GL_TEXTURE_2D_ARRAY, m, 0, 0, layer, w, w, 1, GL_BC3, blocks * 16, 0L);
           glBindBuffer.invoke(GL_PIXEL_UNPACK_BUFFER, 0);
         }
+        if ((encoded++ & 255) == 0) Log.say("vpFloorBc: " + encoded + " floor layer(s) encoded, last " + size + "x" + size);
         return true;
       } finally {
         try {

@@ -27,6 +27,13 @@ final class SkullyNearTest {
         Object[] r = caller.pcall(thread, LuaCompiler.loadstring(stubs + Files.readString(f), "ZombieHitboxCollision.lua", env), new Object[0]);
         assert Boolean.TRUE.equals(r[0]) : java.util.Arrays.toString(r);
         assert env.rawget("CAPTURED") instanceof LuaClosure : "no OnPlayerUpdate handler";
-        assert SkullyNear.swap((LuaClosure) env.rawget("CAPTURED")) : "shape changed: read the new file";
+        LuaClosure handler = (LuaClosure) env.rawget("CAPTURED");
+        Object min = ((KahluaTable) env.rawget("math")).rawget("min");
+        assert SkullyNear.swap(handler) : "shape changed: read the new file";
+        boolean kept = false;
+        for (var a : handler.upvalues) if (a.getValue() instanceof LuaClosure separation)
+            for (var b : separation.upvalues) if (b.getValue() instanceof LuaClosure scan)
+                for (var c : scan.upvalues) kept |= c.getValue() == min;
+        assert min == null || kept : "the swap replaced math.min, not the state reader";
     }
 }

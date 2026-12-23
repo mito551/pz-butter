@@ -43,7 +43,8 @@ public final class SkullyNear {
                 KahluaTable settings = null;
                 for (UpValue c : scan.upvalues) {
                     Object v = c.getValue();
-                    if (v instanceof LuaClosure f && f.prototype.numParams == 1) reader = c;
+                    if (v instanceof LuaClosure f && f.prototype.numParams == 1
+                        && java.util.Arrays.asList(f.prototype.constants).contains("getActionStateName")) reader = c;   // math.min takes one too
                     else if (v instanceof KahluaTable t && (t.rawget("MaxDistSq") != null || t.rawget("BaseRadius") != null)) settings = t;
                 }
                 if (reader != null && settings != null) {
