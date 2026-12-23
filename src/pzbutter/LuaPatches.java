@@ -336,7 +336,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans"})
+    @Uses({"luaBudget", "luaMinuteSpread", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter(skipOn = true)
@@ -347,6 +347,7 @@ public final class LuaPatches {
             // so the inlined advice touches only public members
             Boolean done = pzbutter.horde.Events.stock(event, env, caller, args);
             if (done != null) { r = done; return true; }
+            if (MinuteSpread.take(event)) { r = true; return true; }
             return false;   // the stock body runs, the budget's timing keeps counting
         }
 

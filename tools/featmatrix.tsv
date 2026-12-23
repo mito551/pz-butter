@@ -351,6 +351,7 @@ mpZeroDebugPing	perf	mpZeroDebugPing=true		server	S12	bare	Sandbox/pzb-test-bare
 playerSaveBuf	perf	playerSaveBuf=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 downloadDeflateFast	perf	downloadDeflateFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 mapVisitedPartial	perf	mapVisitedPartial=true		ui	S6	bare	Sandbox/pzb-test-bare	none		ui
+luaMinuteSpread	perf	luaMinuteSpread=true		luabudget	S6	bare	Sandbox/pzb-test-bare	none		luabudget
 regionNullGuard	perf	regionNullGuard=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 poolReturnGuard	perf	poolReturnGuard=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 logFileBuffer	perf	logFileBuffer=true		logs	S6	bare	Sandbox/pzb-test-bare	none		logs

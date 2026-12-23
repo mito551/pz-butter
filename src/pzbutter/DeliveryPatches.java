@@ -59,7 +59,7 @@ public final class DeliveryPatches {
     }
 
     /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
-    public static void onFrameEnd() { /*@dev*/ ChunkDump.tick(); /*@end*/ PresentLog.tick(); SlackWork.frameEnd(); LootDefer.tick(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
+    public static void onFrameEnd() { /*@dev*/ ChunkDump.tick(); /*@end*/ PresentLog.tick(); SlackWork.frameEnd(); LootDefer.tick(); MinuteSpread.frameEnd(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
 
     // ---- input (InputLatch) ----
 
@@ -211,7 +211,7 @@ public final class DeliveryPatches {
     /** Scene end (the harness quits before the world-exit report): the input latch line, C-030 / R-196. */
     public static void reportInputLatch() { quiet(FramePacer::reportInputLatch); }
 
-    public static void onWorldExit() { quiet(ChunkSlack::reset); /*@dev*/ quiet(DrawRecorder::report); /*@end*/ quiet(FramePacer::reportInputLatch); quiet(HordeBatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); /*@dev*/ quiet(ChunkDump::reset); /*@end*/ quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { ReflexBoost.exitWorld(); } catch (Throwable t) { ReflexBoost.guard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
+    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(MinuteSpread::reset); /*@dev*/ quiet(DrawRecorder::report); /*@end*/ quiet(FramePacer::reportInputLatch); quiet(HordeBatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); /*@dev*/ quiet(ChunkDump::reset); /*@end*/ quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { ReflexBoost.exitWorld(); } catch (Throwable t) { ReflexBoost.guard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     @Guarded(value = "FrameStamps.guard", check = true)

@@ -99,6 +99,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `fastDebugLua` | `false` | with -debug only. The Lua interpreter stops running the debugger's per-instruction work (line and local-variable tracking) until a breakpoint is set; mod Lua is much faster in debug. The cost: pause and step buttons do nothing until a breakpoint exists. Without -debug nothing changes. |
 | `luaTickHz` | `0` | handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz). |
 | `luaTickModsCapped` | `` | comma list of mod folders whose handlers are always spaced by luaTickHz, even when cheap or when luaTickScan would keep them. |
+| `luaMinuteSpread` | `false` | the mods' handlers that run every game minute or every ten run one after another over the next frames, 1.5 ms a frame, instead of all in one. They run in the same order, and before the game saves. |
 | `luaTickModsEveryFrame` | `` | comma list of mod folders whose handlers always run every frame. |
 | `hordePerf` | `true` | with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling. |
 | `hordePanels` | `true` | with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. Replaces uiRetained. |
@@ -454,6 +455,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `luaTickHz` | tradeoff | `0` | line | handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz). |
 | `luaTickMaxStaleMs` | tradeoff | `250` | fixed | no spaced handler waits longer than this many milliseconds, whatever the frame rate. |
 | `luaTickModsCapped` | tradeoff | `` | line | comma list of mod folders whose handlers are always spaced by luaTickHz, even when cheap or when luaTickScan would keep them. |
+| `luaMinuteSpread` | tradeoff | `false` | line | the mods' handlers that run every game minute or every ten run one after another over the next frames, 1.5 ms a frame, instead of all in one. They run in the same order, and before the game saves. |
 | `luaTickModsEveryFrame` | tradeoff | `` | line | comma list of mod folders whose handlers always run every frame. |
 | `luaStringFast` | speedup | `false` | its unit | Lua string.find, match, gmatch and gsub take their position objects from the heap instead of a shared locked pool. |
 | `luaPatternFast` | speedup | `false` | its unit | Lua string.find, match, gmatch and gsub with a pattern run on plain integer positions instead of one object per matching step (back-reference patterns stay stock). |
