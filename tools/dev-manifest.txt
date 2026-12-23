@@ -87,6 +87,7 @@ keep devMarkKey
 keep devAutoContinue
 keep devLuaTickSplit
 keep devLuaZombieSplit
+keep devLosTiming
 keep devReenter
 keep devVboRunCensus
 keep devGlAttribProbe

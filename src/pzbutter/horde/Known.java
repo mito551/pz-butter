@@ -11,6 +11,8 @@ final class Known {
     static String kind(String h) {
         return switch (h) {
             case "cb97a75650945c6f" -> "CombatText";
+            case "dc4b5cd20f6c5229" -> "SoundIndicator";
+            case "b55c431ebbe09bd3" -> "Ragdoll";
             case "d066de72ddc3276f" -> "TchernoLib";
             case "2e67b30a39f970f5" -> "BHZ";
             case "3fdfe04ea8511a1b" -> "Cheval";

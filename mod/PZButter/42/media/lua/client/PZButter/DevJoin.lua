@@ -23,9 +23,9 @@ local function visible(ui)
 end
 
 -- true once the world is running
-function PZButterDevJoinTick()
+function PZButterDevJoinTick(connecting)
     -- the connect reloads the mods and with them this file: the phase starts over as idle, so a client that is connecting resumes it
-    if phase == "idle" and isClient and isClient() then
+    if phase == "idle" and (connecting or (isClient and isClient())) then
         phase = "connecting"
         print("[PZButter] devJoin: Lua reloaded by the connect, resuming")
     end

@@ -29,8 +29,8 @@ public final class Events {
     /** null - not our case (the game's own body answers); TRUE/FALSE - handled, the stock answer. */
     /** The holder's entry: perfOn checked and every Throwable caught here, so the inlined advice touches only public members. */
     public static Boolean stock(Object event, Object env, Object caller, Object args) {
-        if (!Sched.perfOn) return null;
         try {
+            if (!Sched.perfOn && !mods()) return null;
             return trigger((zombie.Lua.Event) event,
                 env instanceof se.krka.kahlua.vm.KahluaTable t ? t : null,
                 caller instanceof se.krka.kahlua.integration.LuaCaller lc ? lc : null,
@@ -41,7 +41,7 @@ public final class Events {
     public static Boolean trigger(Event e, KahluaTable env, LuaCaller caller, Object[] a) {
         boolean on = Sched.perfOn;
         if ((Blood.waiting > 0 || Blood.drawn > 0) && "OnTick".equals(e.name)) try { Blood.flush(!pzbutter.Settings.flag("hordeBlood")); } catch (Throwable t) { Blood.clear(); guard.fail(t); }
-        if (!on) return null;
+        if (!on && !(mods() && "OnZombieUpdate".equals(e.name))) return null;
         ArrayList<LuaClosure> cb = e.callbacks;
         if (cb.isEmpty()) return Boolean.FALSE;   // nothing to call, the stock answer
         // pz-luajit closures have no Kahlua bytecode (Prototype.code == null), so bytecode filters cannot match;
@@ -56,7 +56,7 @@ public final class Events {
             if (s != null) {
                 Filter f = s.c.length > n && s.c[n] == c ? s.f[n] : bind(s, n, c);
                 boolean need = true;
-                if (f != null) try { need = f.need(p0, p1); } catch (Throwable t) { guard.fail(t); }
+                if (f != null && (on || f.exact)) try { need = f.need(p0, p1); } catch (Throwable t) { guard.fail(t); }
                 if (!need) { filtered++; continue; }
             }
             called++;
@@ -64,6 +64,14 @@ public final class Events {
             if (n >= cb.size() || cb.get(n) != c) { if (!cb.contains(c)) n--; }
         }
         return Boolean.TRUE;
+    }
+
+    private static Boolean modOn;
+    /** modEventFilters: the exact mod filters on OnZombieUpdate, without the horde switches. */
+    static boolean mods() {
+        Boolean m = modOn;
+        if (m == null) modOn = m = pzbutter.Settings.flag("modEventFilters");
+        return m;
     }
 
     static void call(LuaCaller caller, LuaClosure c, Object[] a) {

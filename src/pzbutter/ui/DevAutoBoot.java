@@ -136,12 +136,22 @@ public final class DevAutoBoot {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    private static int joinTicks;
+
     private static void joinTick() {
         if (!Threads.main()) return;
         try {
             Object tf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoinTick");
-            if (tf == null) { joinDone = true; return; }
-            Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, tf);
+            boolean say = ++joinTicks % 600 == 0;
+            if (tf == null) {   // the connect is reloading Lua: DevJoin.lua is not back yet
+                if (say) Log.say("devJoin: tick " + joinTicks + ", no tick function; PZButter " + (zombie.Lua.LuaManager.env.rawget("PZButter") != null)
+                    + ", MainScreen " + (zombie.Lua.LuaManager.env.rawget("MainScreen") != null)
+                    + ", ISContextMenu " + (zombie.Lua.LuaManager.env.rawget("ISContextMenu") != null)
+                    + ", mods " + zombie.ZomboidFileSystem.instance.getModIDs());
+                return;
+            }
+            Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, tf, Boolean.TRUE);
+            if (say) Log.say("devJoin: tick " + joinTicks + ", returned " + java.util.Arrays.toString(r));
             if (r != null && r.length > 1 && Boolean.TRUE.equals(r[0]) && Boolean.TRUE.equals(r[1])) joinDone = true;
         } catch (Throwable t) { guard.fail(t); joinDone = true; }
     }

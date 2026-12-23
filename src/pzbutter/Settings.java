@@ -536,7 +536,7 @@ public final class Settings {
     static String uiBoolean(String key) {
         if (key == null || !BOOLEAN_KEYS.contains(key)) return null;
         if (forced(key)) return Boolean.toString(STOCK_ON.contains(key));
-        String raw = raw(key);
+        String raw = devValues.getOrDefault(key, raw(key));   // a run's devOn reaches the Lua features too, as flag() does
         return Boolean.toString(bool(raw, Boolean.parseBoolean(BOOLEAN_DEFAULTS.get(key))));
     }
 
