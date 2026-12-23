@@ -12,7 +12,7 @@ import java.lang.management.ThreadMXBean;
  * or world (the rest).
  *
  * <p>Written to Zomboid/pzbutter/ticks.out in the same place FrameClock writes frames.out.
- * Closed on GameServer.startServer exit, GameServer.close and a JVM shutdown hook (Ctrl-C).
+ * Closed by a JVM shutdown hook: the server ends with System.exit. Not on startServer's exit, which in 42.23 comes before the first tick.
  */
 public final class ServerTick {
     static final Guard guard = new Guard("serverTickLog", () -> { on = false; log = null; });

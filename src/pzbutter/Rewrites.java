@@ -33,6 +33,7 @@ final class Rewrites {
             Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
             Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog")),
             Map.entry("handoffLinkDefer", List.of("devRecalcDeferCheck")),
+            Map.entry("plantRemovalFast", List.of("devPlantRemovalCheck")),
             Map.entry("handoffPairMemo", List.of("devPairMemoCheck")),
             Map.entry("handoffBorderBits", List.of("devBorderBitsCheck")),
             Map.entry("separateEdgeBits", List.of("devEdgeBitsCheck")),
@@ -97,6 +98,7 @@ final class Rewrites {
         ALL.add(new R("uiUpdateOnce", FastTransform.UI_ELEMENT, false, UiUpdateOnce::rewrite));
         ALL.add(new R("itemIdRange", ItemIds.CLS, false, ItemIds::rewrite));
         ALL.add(new R("luaCompactTables", CompactTables.CLS, false, CompactTables::rewrite));
+        ALL.add(new R("plantRemovalFast", PlantRemoval.CLS, false, PlantRemoval::rewrite));
         ALL.add(new R("renderJobPace", RenderJobPace.CLS, false, RenderJobPace::rewrite));
         ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));
         ALL.add(new R("texDeleteLater", TexDeleteLater.TEXTURE, false, TexDeleteLater::rewriteTexture));
