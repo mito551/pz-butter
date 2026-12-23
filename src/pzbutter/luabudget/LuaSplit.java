@@ -111,7 +111,8 @@ final class LuaSplit {
 
     /** Which of two ways is faster: they take turns in blocks of frames, the middle block of each counts, the winner stays for a while. */
     static final class Faster {
-        static final int FRAMES = 30, BLOCKS = 8, HOLD = 3600;
+        static final int FRAMES = 30, BLOCKS = 8, FIRST_HOLD = 450, HOLD = 3600;
+        private int hold = FIRST_HOLD;   // the first choice falls into the seconds after loading: checked again soon, then ever less often
         /** One by one must be at least this much faster, so a tie leaves the event to pz-luajit. */
         static final double MARGIN = 0.97;
         private final double[] cost = new double[BLOCKS];
@@ -150,7 +151,8 @@ final class LuaSplit {
             singleNs = middle(1);
             winner = singleNs < batchNs * MARGIN;
             measuring = false;
-            until = frame + HOLD;
+            until = frame + hold;
+            hold = Math.min(HOLD, 2 * hold);
         }
 
         private double middle(int first) {

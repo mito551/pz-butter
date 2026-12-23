@@ -46,8 +46,15 @@ final class LuaSplitTest {
         assert settle(new LuaSplit.Faster(), 0, 1000, 800, 1) : "one hitch does not decide it";
         LuaSplit.Faster f = new LuaSplit.Faster();
         assert settle(f, 0, 1000, 800, 0);
-        long later = 240 + LuaSplit.Faster.HOLD + 1000;
-        assert !settle(f, later, 1000, 1500, 0) : "checked again later, and the other way wins now";
+        long at = 240;
+        for (int hold = LuaSplit.Faster.FIRST_HOLD; ; hold = Math.min(LuaSplit.Faster.HOLD, 2 * hold)) {
+            f.single(at + hold - 1);
+            assert !f.measuring() : "the choice holds " + hold + " frames";
+            boolean slower = hold == LuaSplit.Faster.HOLD;
+            assert settle(f, at + hold, 1000, slower ? 1500 : 800, 0) != slower : "measured again after " + hold;
+            at += hold + 240;
+            if (slower) break;
+        }
     }
 
     /** Runs three calls a frame until the choice stands; hitch: that many blocks of one by one hold a 1 ms call. */
@@ -64,7 +71,7 @@ final class LuaSplitTest {
         }
         assert !f.measuring() : "the choice is made after eight blocks";
         assert singles == 3 * 30 * 4 : "half the blocks go one by one: " + singles;
-        assert f.single(frame + 300) == way && f.single(frame + 3000) == way : "and it holds";
+        assert f.single(frame + 300) == way : "and it holds";
         return way;
     }
 }
