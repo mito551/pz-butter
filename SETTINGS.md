@@ -56,6 +56,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `power` | `true` | unit switch for CPU & GPU power. false: every part of this unit acts as in the unmodded game. |
 | `memory` | `true` | unit switch for Memory & GC. false: every part of this unit acts as in the unmodded game. |
 | `logFileBuffer` | `false` | lines for the files in the Logs folder are collected and written about 13 times a second; after a crash the last moment can be missing. |
+| `soundStreamMb` | `0` | sound files of mods of this many MB and more play from disk instead of being loaded whole and kept in memory. The same file can play four times at once. 0 = off. |
 | `gcForced` | `false` | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
 | `launch` | `true` | unit switch for Launch flags. false: every part of this unit acts as in the unmodded game. |
 | `loadCache` | `true` | unit switch for Load from cache. false: every part of this unit acts as in the unmodded game. |
@@ -275,6 +276,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `nativeShaderLeakFix` | speedup | always on | fixed | a model shader property block keeps the buffer the allocator returns when it grows (the stock code drops it and uses freed memory), allocates instead of resizing nothing, and frees its native buffer when collected. Fixes a native leak and a possible crash; nothing changes in play. |
 | `worldExitCleanupFix` | speedup | always on | fixed | leaving a world empties the static lists and maps the game fills while playing (floor and shadow squares, bodies, fishing and trading state, zones, vehicle cache) so their contents can be freed; a second world starts from the same empty state a fresh launch has. |
 | `logFileBuffer` | tradeoff | `false` | line | lines for the files in the Logs folder are collected and written about 13 times a second; after a crash the last moment can be missing. |
+| `soundStreamMb` | tradeoff | `0` | line | sound files of mods of this many MB and more play from disk instead of being loaded whole and kept in memory. The same file can play four times at once. 0 = off. |
 | `luaGcNoop` | speedup | `false` | its unit | a mod's collectgarbage no longer forces a full collection. Off by default. |
 | `lightingSyncPark` | speedup | `false` | its unit | the lighting thread parks to its next update instead of yield-spinning. Off by default. |
 | `corePlacement` | speedup | `false` | its unit | latency threads on performance cores on hybrid CPUs. Off by default. |
