@@ -66,6 +66,7 @@ final class PreloadSafetyTest {
             if (name.replaceAll("\\$.*", "").endsWith("Test")) continue;   // test classes are not in the shipped jar
             Class<?> c = Class.forName(name, false, PreloadSafetyTest.class.getClassLoader());
             Set<Class<?>> types = new HashSet<>();
+            if (SelfTest.lean) try { c.getDeclaredMethods(); } catch (NoClassDefFoundError e) { continue; }   // a test's helper: the shipped classes compiled without the developer ones
             for (var m : c.getDeclaredMethods()) { types.add(m.getReturnType()); types.addAll(List.of(m.getParameterTypes())); }
             if (c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))
                 for (var m : c.getDeclaredMethods())

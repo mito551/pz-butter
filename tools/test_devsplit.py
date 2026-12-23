@@ -55,6 +55,14 @@ class DevSplit(unittest.TestCase):
         code, _ = run("key devFoo\nkeep devKept\n", other='package pzbutter;\nfinal class Other { String s = "devFoo"; }\n')
         self.assertNotEqual(code, 0)
 
+    def test_key_in_a_list_with_bars_is_stripped(self):
+        code, _ = run("key devFoo\nkeep devKept\n", other='package pzbutter;\nfinal class Other { String s = "devFoo|foo", t = "foo|devFoo"; }\n')
+        self.assertEqual(code, 0)
+
+    def test_hook_left_without_a_key_fails(self):
+        code, _ = run("key devFoo\nkeep devKept\n", other='package pzbutter;\nfinal class Other {\n    @Uses({"devFoo"})\n    static class H {}\n}\n')
+        self.assertNotEqual(code, 0)
+
     def test_key_and_keep_together_fail(self):
         code, _ = run("key devFoo\nkeep devFoo\nkeep devKept\n")
         self.assertNotEqual(code, 0)

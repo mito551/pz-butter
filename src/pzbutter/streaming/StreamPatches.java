@@ -138,12 +138,14 @@ public final class StreamPatches {
         public static void exit() { BorderBits.prepare(); }
     }
 
+    // @dev-begin devRecalcDeferCheck
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "setBlockedGridPointers")
     @Uses({"devRecalcDeferCheck"})
     public static class DeferPointed {
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object getter) { RecalcDefer.pointed(self, getter); }
     }
+    // @dev-end
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "addJob")
     @Uses({"streaming", "streamTiming"})

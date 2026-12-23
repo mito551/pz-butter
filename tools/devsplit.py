@@ -54,6 +54,7 @@ def main(src, out, man, tsv=None):
     tok = re.compile(r'"(?:%s)"\s*,\s*' % alt)
     cls = re.compile(r'\b(?:%s)\.class,\s*' % '|'.join(re.escape(os.path.splitext(os.path.basename(c))[0]) for c in classes if c.endswith('Patches.java')) ) if any(c.endswith('Patches.java') for c in classes) else None                 # "key", inside a list
     tail = re.compile(r',\s*"(?:%s)"(?=\s*[})\]])' % alt)      # , "key" at the end of a list
+    pipe = re.compile(r'\b(?:%s)\||\|(?:%s)\b(?=[|"])' % (alt, alt))   # "key|other", a site armed by any of several keys
     lone = re.compile(r'List\.of\(\s*"(?:%s)"\s*\)' % alt)
     only = re.compile(r'\{\s*"(?:%s)"\s*\}' % alt)             # {"key"} alone
     for root, _, files in os.walk(base):
@@ -74,6 +75,7 @@ def main(src, out, man, tsv=None):
                 line = lone.sub('List.of()', line)
                 line = flag.sub('false', line)
                 line = raw.sub('((String) null)', line)
+                line = pipe.sub('', line)
                 line = tok.sub('', line)
                 if cls: line = cls.sub('', line)
                 line = tail.sub('', line)
@@ -89,7 +91,8 @@ def main(src, out, man, tsv=None):
     stubbed = {os.path.splitext(f)[0] for _, _, fs in os.walk(stubs) for f in fs}
     names = [n for n in (os.path.splitext(os.path.basename(c))[0] for c in classes) if n not in stubbed]
     bad = []
-    pats = [(re.compile(r'\b%s\b' % re.escape(n)), n) for n in names] + [(re.compile(r'"%s"' % re.escape(k)), k) for k in keys]
+    pats = [(re.compile(r'\b%s\b' % re.escape(n)), n) for n in names] + [(re.compile(r'[|"]%s[|"]' % re.escape(k)), k) for k in keys]
+    pats.append((re.compile(r'@Uses\(\{\s*\}\)'), 'a hook whose last key was removed (put it between // @dev-begin and // @dev-end)'))
     for root, _, files in os.walk(base):
         for f in files:
             if not f.endswith('.java'): continue

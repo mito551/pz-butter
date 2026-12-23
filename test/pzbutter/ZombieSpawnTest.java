@@ -15,7 +15,7 @@ final class ZombieSpawnTest {
         lodPriced();
         sight();
         sightPaced();
-        compositeRepeats();
+        if (!SelfTest.lean) compositeRepeats();
         bodyModel();
         skinPalette();
         rewrite();

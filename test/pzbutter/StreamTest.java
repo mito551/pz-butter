@@ -362,6 +362,7 @@ final class StreamTest {
         cameraOffIsStock();
         cameraFieldsBind();
         cameraDefaultsWritten();
+        if (SelfTest.lean) return;
         driveTraceLineFormat();
         driveTraceDefaultsWritten();
     }

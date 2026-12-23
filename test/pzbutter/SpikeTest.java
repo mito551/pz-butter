@@ -15,7 +15,7 @@ final class SpikeTest {
         classifyPrecedence();
         streamBurstCounted();
         offIsOneFlagCheck();
-        sampleThreshold();
+        if (!SelfTest.lean) sampleThreshold();
         collapseSkipsPlumbing();
         luaSlowFrameRateLimited();
         hsperfParsesCounters();

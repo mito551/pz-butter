@@ -146,7 +146,7 @@ final class GlTest {
                     : c == GlPatches.BindFramebuffer.class || c == GlPatches.Viewport.class || c == GlPatches.LinkProgram.class ? new String[] {"glCounters", "bakes", "bakeNoSyncCheck", "gpuStats"}
                     : c == GlPatches.UseProgram.class ? new String[] {"glCounters", "gpu", "bakes", "bakeNoSyncCheck", "gpuStats"}
                     : new String[] {"glCounters"};
-            check(java.util.Arrays.equals(ModCompat.keysOf(c), want), c + " keys");
+            check(java.util.Arrays.equals(ModCompat.keysOf(c), SelfTest.known(want)), c + " keys");
         }
         check(n == HOLDERS, "holder count " + n);
         check(java.util.Arrays.asList(ModCompat.OUTERS).contains(GlPatches.class), "GlPatches in OUTERS");

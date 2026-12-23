@@ -124,7 +124,7 @@ if (( ! DEV )); then
         (cd "$B/classes" && find . -type f -print0) | (cd "$B/lean-test" && xargs -0 rm -f)
         cp -r "$B/lean-classes/." "$B/lean-test/"
         JOB=lean; mkdir -p "$TEST_TMP/$JOB/home" "$TEST_TMP/$JOB/tmp"
-        tj -ea -Dpz.game="$PZ_GAME" -cp "$B/lean-test:$CP" pzbutter.SelfTest --skip-heavy --keep-going --lean || true
+        tj -ea -Dpz.game="$PZ_GAME" -cp "$B/lean-test:$CP" pzbutter.SelfTest --skip-heavy --keep-going --lean
     fi
     echo "[build] lean tree compile and guard weave: $((SECONDS - t))s"
 fi

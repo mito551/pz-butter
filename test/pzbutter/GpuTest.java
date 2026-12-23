@@ -42,8 +42,7 @@ final class GpuTest {
         noSyncShimsAnswerFromRecords();
         fboStatusOnlyInsideInit();
         noSyncOffOrOtherThreadAsks();
-        bakeNoSyncCheckLogsMismatch();
-        bakeNoSyncCheckCorrectsUniformAndStatus();
+        if (!SelfTest.lean) { bakeNoSyncCheckLogsMismatch(); bakeNoSyncCheckCorrectsUniformAndStatus(); }
         noSyncStalePendingIsNotTaken();
         stateRecordAnswersBindingsAndViewport();
         stateRecordFollowsTargetsAndDeletes();
@@ -69,7 +68,7 @@ final class GpuTest {
         gpuStatsInitReadsKey();
     }
 
-    static final String[] PLAN9_FLAGS = {"smartTextureRelease", "bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "bakeBudgetGpu", "gpuStats"};
+    static final String[] PLAN9_FLAGS = SelfTest.known("smartTextureRelease", "bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "bakeBudgetGpu", "gpuStats");
 
     static void plan9KeysDefaults() {
         SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
@@ -80,9 +79,9 @@ final class GpuTest {
 
     static void settingsTemplateHasPlan9Keys() {
         String t = Settings.render(new java.util.Properties());
-        for (String k : new String[] {"vboBatchKb=0",
+        for (String k : SelfTest.known("vboBatchKb=0",
                 "vboSizeClasses=orphan", "vboSizeClassMinKb=64", "smartTextureRelease=false", "bakeNoSync=false",
-                "bakeNoSyncCheck=false", "bakeBudgetGpu=false", "gpuStats=false"})
+                "bakeNoSyncCheck=false", "bakeBudgetGpu=false", "gpuStats=false"))
             assert SelfTest.dflt(k) : k;
     }
 
