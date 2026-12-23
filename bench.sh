@@ -19,9 +19,11 @@ if [[ "${2:-}" == globals ]]; then   # Plan 29: standalone (DeliveryBench does n
 fi
 if [[ "${2:-}" == owncost ]]; then   # own cost of target mods' handlers: original | shipped | new, one JVM per arm
     WS="$(python3 "$HERE/tools/pzdir.py" workshop)"; shift 2
-    "$JDK/bin/javac" --release 25 -nowarn -proc:none -cp "$CP" -d "$O" "${SRC[@]}" "$R"/mod/PZButter_EvolvingTraitsWorld/tools/java/*.java "$HERE"/bench/pzbutter/OwnCostBench.java
-    "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$O" >/dev/null
-    J=("$JDK/bin/java" -ea:pzbutter... -Drepo="$R" -Dworkshop="$WS" --enable-native-access=ALL-UNNAMED -cp "$O:$CP:$PZ_GAME/*" pzbutter.OwnCostBench)
+    ZB="${ZB_JAR:-$(python3 "$HERE/tools/pzdir.py" zb)}"; CP="$PZ_GAME/projectzomboid.jar:$ZB"
+    "$JDK/bin/java" -Xmx1g "$HERE/tools/HordeStub.java" stub "$PZ_GAME/projectzomboid.jar" "$O/pz-open.jar"   # as build.sh: the horde code needs it
+    "$JDK/bin/javac" -J-Xmx1g --release 25 -nowarn -proc:none -cp "$O/pz-open.jar:$ZB" -d "$O" "${SRC[@]}" "$R"/mod/PZButter_EvolvingTraitsWorld/tools/java/*.java "$HERE"/bench/pzbutter/OwnCostBench.java
+    "$JDK/bin/java" -Xmx1g "$HERE/tools/GuardWeave.java" "$CP" "$O" >/dev/null
+    J=("$JDK/bin/java" -Xms1g -Xmx1g -ea:pzbutter... -Drepo="$R" -Dworkshop="$WS" --enable-native-access=ALL-UNNAMED -cp "$O:$CP:$PZ_GAME/*" pzbutter.OwnCostBench)
     cd "$PZ_GAME"   # Kahlua reads stdlib from the working directory
     for t in "${@:-gs}"; do
         "${J[@]}" replay "$t"

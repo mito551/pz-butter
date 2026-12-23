@@ -98,8 +98,39 @@ public final class OwnCostBench {
         return LuaCompiler.loadis(new StringReader(text), name, LuaManager.env, new se.krka.kahlua.vm.ChunkOrigin(p.getFileName().toString(), name, "bench"));
     }
 
+    /** LuaManager.init with the few classes these handlers touch: exposing all of them needs a running game. */
+    static void lightInit() throws Exception {
+        LuaManager.platform = new se.krka.kahlua.j2se.J2SEPlatform();
+        LuaManager.env = LuaManager.platform.newEnvironment();
+        var converters = new se.krka.kahlua.converter.KahluaConverterManager();
+        LuaManager.converterManager = converters;
+        LuaManager.thread = new se.krka.kahlua.vm.KahluaThread(LuaManager.platform, LuaManager.env);
+        LuaManager.thread.debugOwnerThread = Thread.currentThread();
+        zombie.ui.UIManager.defaultthread = LuaManager.thread;
+        LuaManager.caller = new se.krka.kahlua.integration.LuaCaller(converters);
+        zombie.Lua.KahluaNumberConverter.install(converters);
+        LuaManager.exposer = new LuaManager.Exposer(converters, LuaManager.platform, LuaManager.env);
+        Class<?>[] used = { IsoPlayer.class, Stats.class, CharacterStat.class, CharacterTrait.class, BodyDamage.class, zombie.characters.BodyDamage.BodyPart.class,
+            zombie.characters.BodyDamage.BodyPartType.class, ArrayList.class, BaseVehicle.class, VehiclePart.class, zombie.inventory.types.Moveable.class,
+            GameTime.class, zombie.scripting.objects.MoodleType.class, zombie.characters.Moodles.Moodles.class, java.util.Calendar.class, java.util.GregorianCalendar.class, zombie.core.math.PZMath.class, zombie.WorldSoundManager.class };
+        for (Class<?> c : used) LuaManager.exposer.setExposed(c);
+        for (Class<?> c : used) LuaManager.exposer.exposeLikeJavaRecursively(c, LuaManager.env);
+        LuaManager.env.rawset("getGameTime", (JavaFunction) (f, n) -> { f.push(GameTime.instance); return 1; });
+        LuaManager.env.rawset("getTimestampMs", (JavaFunction) (f, n) -> { f.push(Double.valueOf(System.currentTimeMillis())); return 1; });
+        LuaManager.env.rawset("getWorldSoundManager", (JavaFunction) (f, n) -> { f.push(zombie.WorldSoundManager.instance); return 1; });
+        LuaManager.env.rawset("getOnlinePlayers", (JavaFunction) (f, n) -> { f.push(new ArrayList<IsoPlayer>()); return 1; });   // single player
+        LuaManager.env.rawset("getPlayer", (JavaFunction) (f, n) -> { f.push(IsoPlayer.getInstance()); return 1; });
+        LuaManager.env.rawset("instanceof", (JavaFunction) (f, n) -> {
+            Object o = f.get(0);
+            boolean is = false;
+            for (Class<?> c = o == null ? null : o.getClass(); c != null; c = c.getSuperclass()) is |= c.getSimpleName().equals(f.get(1));
+            f.push(is);
+            return 1;
+        });
+    }
+
     static void world() throws Exception {
-        LuaManager.init();
+        lightInit();
         files.clear();
         required.clear();
         LuaManager.env.rawset("require", (JavaFunction) (f, n) -> {
@@ -147,7 +178,9 @@ public final class OwnCostBench {
     static void SandboxTables() throws Exception { lua("SandboxVars = { EvolvingTraitsWorld = {}, GradualStress = {} }"); }
 
     static void expose(Class<?> holder) throws Exception {
-        LuaManager.exposer.exposeGlobalFunctions(holder.getDeclaredConstructors()[0].trySetAccessible() ? holder.getDeclaredConstructors()[0].newInstance() : null);
+        var c = holder.getDeclaredConstructors()[0];
+        c.setAccessible(true);
+        LuaManager.exposer.exposeGlobalFunctions(c.newInstance());
     }
 
     static IsoPlayer player() throws Exception {
@@ -157,6 +190,7 @@ public final class OwnCostBench {
         set(p, "characterTraits", new CharacterTraits());
         set(p, "bodyDamage", new BodyDamage(p));
         set(p, "table", LuaManager.platform.newTable());
+        set(p, "moodles", new zombie.characters.Moodles.Moodles(p));
         return p;
     }
 
@@ -199,6 +233,7 @@ public final class OwnCostBench {
             minutes = 600;
             time(minutes);
             p = player();
+            lua("ZomboidGlobals = { StressDecrease = 0.00003, StressFromSoundsMultiplier = 0.00002, StressFromDiscomfort = 0.00001, StressFromHemophobic = 0.0001, StressFromBiteOrScratch = 0.00005 }");
             run(mod.resolve("shared/GradualStress_Runtime.lua"));
             run(mod.resolve("shared/GradualStress_Engine.lua"));
             Path ours = REPO.resolve("mod/PZButter/42/media/lua");
@@ -304,6 +339,7 @@ public final class OwnCostBench {
                 i.put(id, part);
             }
             String key = (String) lua("for k in pairs(DAMN.Armor.byVehicleScript) do return k end")[1];
+            lua("for i = #(H.OnGameStart or {}), 1, -1 do H.OnGameStart[i] = nil end");   // the library's own start-up needs a game
             lua("local v, k = ... DAMN.currentVehicle, DAMN.currentVehicleScript = v, k", v, key);
             if (arm.equals("new")) {
                 expose(ArmorQuiet.class);
@@ -343,15 +379,15 @@ public final class OwnCostBench {
         static final TreeMap<String, CharacterTrait> traits = new TreeMap<>();
         IsoPlayer p;
         Object fire;
-        boolean java;
+        boolean patched;
         java.lang.reflect.Method tick;
 
         public void start(String arm) throws Exception {
             for (String t : TRAITS) if (!traits.containsKey(t)) traits.put(t, CharacterTrait.register("ETW:" + t));
             world();
             index(WORKSHOP.resolve("2914075159/mods/Evolving Traits World/42.19/media/lua"));
-            java = !arm.equals("original");
-            if (java) index(REPO.resolve("mod/PZButter_EvolvingTraitsWorld/42/media/lua"));
+            patched = !arm.equals("original");
+            if (patched) index(REPO.resolve("mod/PZButter_EvolvingTraitsWorld/42/media/lua"));
             KahluaTable reg = LuaManager.platform.newTable(), byName = LuaManager.platform.newTable();
             for (String t : TRAITS) byName.rawset(t.replaceAll("(?<=[a-z])([A-Z])", "_$1").toUpperCase(java.util.Locale.ROOT), traits.get(t));
             lua("local t = ... setmetatable(t, { __index = function(_, k) return CharacterTrait.DEAF end })", byName);
@@ -361,6 +397,8 @@ public final class OwnCostBench {
             KahluaTable any = (KahluaTable) lua("local any = {} return setmetatable(any, { __index = function() return any end, __call = function() return any end })")[1];
             for (String m : new String[] { "ETW_ModDataServer", "ETW_CommonServerFunctions", "ETW_CommonLogicChecks", "TraitsLogic/ETW_Alcoholic", "TraitsLogic/ETW_MentalTraits", "TraitsLogic/ETW_WeatherTraits" })
                 required.put(m, any);
+            LuaManager.env.rawset("PZAPI", any);
+            lua("local frame = 0 local w = { getFrameNo = function() frame = frame + 1 return frame end } getWorld = function() return w end");
             lua("SandboxVars.EvolvingTraitsWorld.PainToleranceThreshold = 40");
             p = player();
             for (String t : new String[] { "PainTolerance", "StrongBones", "Bouncer", "Indefatigable", "QuickRest" }) p.getCharacterTraits().set(traits.get(t), true);
@@ -375,7 +413,7 @@ public final class OwnCostBench {
                 """, p);
             IsoPlayer.setInstance(p);
             time(600);
-            if (java) {
+            if (patched) {
                 for (String c : new String[] { "Nearby", "Tick", "Due" }) {
                     if (c.equals("Due") && !arm.equals("new")) continue;
                     expose(Class.forName("etw.perf." + c));
@@ -406,7 +444,7 @@ public final class OwnCostBench {
         }
 
         public void update() throws Exception {
-            if (java) tick.invoke(null);
+            if (patched) tick.invoke(null);
             else call(fire, "OnTick");
         }
 
