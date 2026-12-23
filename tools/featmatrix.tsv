@@ -415,3 +415,7 @@ enumValuesCache	perf	enumValuesCache=true		server	S12	bare	Sandbox/pzb-test-bare
 whitelistIndex	perf	whitelistIndex=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 worldGenAttachFast	perf	worldGenAttachFast=true		worldgen	S6	bare	Sandbox/pzb-test-bare	none	unexplored area	parsers
 devLosTiming	diag	devLosTiming=true		diagnostic / dev	S6	full		none	log lines: tick parts timed	
+xmlDirectUnmarshal	perf	xmlDirectUnmarshal=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		parsers
+vehicleSaveBatch	perf	vehicleSaveBatch=true		save / chunk unload	S6	bare	Sandbox/pzb-test-bare	none	driving with many vehicles	streaming
+physicsMeshEarly	perf	physicsMeshEarly=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
+worldGenVeinsHoist	perf	worldGenVeinsHoist=true		WorldGenVeins	S6	bare	Sandbox/pzb-test-bare	none	unexplored area, ores as stock	parsers
