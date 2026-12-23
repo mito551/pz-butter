@@ -144,7 +144,7 @@ final class ZombieLod {
         }
     }
 
-    static boolean pricedOn;
+    static boolean pricedOn, pricedWanted;   // wanted: at start; on: now, so devToggle can switch it inside a scene
     static int band;   // a zombie without a model gets one only this many ranks below the cap
     static int bandKey;   // zombieLodBand: the user's band; 0 = the priced rule (max(5, cap / 10)) when priced, else none
     static final Pricer pricer = new Pricer();
@@ -171,6 +171,7 @@ final class ZombieLod {
         }
         if (nowNs - lastDecideNs >= (pricedOn ? 1_000_000_000L : 500_000_000L)) {
             lastDecideNs = nowNs;
+            if (pricedWanted) pricedOn = Settings.flag("zombieLodPriced");
             double b = budgetMs.getAsDouble();
             if (b <= 0) gov.level = 1;   // no target: stock detail
             else {
@@ -202,7 +203,7 @@ final class ZombieLod {
         dynMin3d = 100;
         dynMinBlend = 4;
         gov.level = 1;
-        pricedOn = dynOn && Settings.flag("zombieLodPriced");
+        pricedOn = pricedWanted = dynOn && Settings.flag("zombieLodPriced");
         bandKey = dynOn ? Settings.num("zombieLodBand") : 0;
         band = 0;
         blended = Settings.enabled ? Settings.num("numberZombiesBlended") : 0;
@@ -351,7 +352,7 @@ final class ZombieLod {
         simSteps = 1;
         inCull = false;
         cullThread = null;
-        pricedOn = false;
+        pricedOn = pricedWanted = false;
         band = 0;
         grants = adds = effCap = depth = 0;
         addNs = 0;

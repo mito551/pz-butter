@@ -48,6 +48,7 @@ final class LuaSplit {
     static Boolean enter(Event e, LuaCaller caller, Object[] args) {
         boolean force = LuaTiming.guard.on && LuajitCoord.active();   // luaTiming times each handler, so it needs them one by one
         if (!on && !force || e == null || caller == null || e.callbacks.isEmpty() || !Threads.main()) return null;
+        if (!force && !guard.on) return null;   // switched off inside a scene (devToggle)
         boolean one = force;
         if (!force) try {
             Plan p = plan(e);
@@ -68,7 +69,7 @@ final class LuaSplit {
 
     /** Event.trigger entry and exit: one level per running event, so a measured event inside another one is told apart. */
     static void push() {
-        if (!on || !Threads.main()) return;
+        if (!on || !Threads.main()) return;   // also while devToggle has the guard off: every pop needs its push
         if (depth < DEEP) timed[depth] = null;
         depth++;
     }
