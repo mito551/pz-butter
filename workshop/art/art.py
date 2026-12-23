@@ -190,17 +190,19 @@ def crate(w, h, label):
 
 # ---- pieces ----------------------------------------------------------------------------------------------------
 def butter_header(_):
-    doc = Doc(W, 590, "Butter Smooth Frames. Subscribe, enable, play.")
+    doc = Doc(W, 590, "Butter Smooth Frames. Does the bare minimum to give you the absolute maximum.")
     doc.add(f'<rect width="{W}" height="590" fill="{BG}"/>')
     b, _ = text("BUTTER", 0, 48, 236, YEL, fit=744)
     s, _ = text("SMOOTH FRAMES", 0, 48, 334, INK, fit=744)
-    tag, _ = text("SUBSCRIBE. ENABLE. PLAY.", 34, 50, 388, INK2, "Barlow")
+    t1, w1 = text("DOES THE BARE MINIMUM TO GIVE YOU THE ", 33, 50, 388, INK2, "Barlow")
+    t2, w2 = text("ABSOLUTE MAXIMUM", 33, 50 + w1, 388, YEL, "Barlow")
+    assert w1 + w2 <= 744, w1 + w2
     doc.add(gears(doc, 1000, 232), can(1158, 402))
     for start in (8, 17, 26):                                # oil drops from the straw onto the big gear
         hide, fall = "transform:translateY(0);opacity:0", "transform:translateY(44px);opacity:"
         a = doc.anim({0: hide, start: hide, start + 1: "transform:translateY(0);opacity:1", start + 6: fall + "1", start + 7: fall + "0", 100: fall + "0"}, ease="ease-in")
         doc.add(f'<g transform="translate(1024 126)"><path {a} opacity="0" d="M0-12C6-2 9 2 9 7a9 9 0 0 1-18 0C-9 2-6-2 0-12Z" fill="#e9b44c"/></g>')
-    doc.add(b, drips(doc, [(98, 26, 34), (356, 20, 24), (572, 24, 40)], 232, start=30), s, tag, pat(170, 78))
+    doc.add(b, drips(doc, [(98, 26, 34), (356, 20, 24), (572, 24, 40)], 232, start=30), s, t1, t2, pat(170, 78))
     # frame times: spikes, then the knife spreads butter over them
     rnd, x, pts = random.Random(42), 48, []
     while x < 1224:
