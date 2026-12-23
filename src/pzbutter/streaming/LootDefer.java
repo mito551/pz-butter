@@ -12,15 +12,15 @@ import me.zed_0xff.zombie_buddy.Patch;
 
 /**
  * lootDefer (C-272, SPEC 6.5, simulation change, off): a joined chunk's container loot is rolled from the spare time of later frames for squares
- * far from every local player. {@code ItemPickerJava.fillContainer} is skipped at the join for a far container and the same call is made later
- * on the game thread (the rolls draw the shared RNG and fire OnFillContainer in Lua, so they stay on the game thread). Near containers, a
- * server and a multiplayer client roll at the join as stock; so does every call that is not part of a join (loot respawn, mods).
+ * far from every player. {@code ItemPickerJava.fillContainer} is skipped at the join for a far container and the same call is made later
+ * on the game thread (the rolls draw the shared RNG and fire OnFillContainer in Lua, so they stay on the game thread). Near containers and a
+ * multiplayer client roll at the join as stock; so does every call that is not part of a join (loot respawn, mods).
  *
- * <p>The game marks a container as searched right after the call we skip, so a container that is stored, or changed by a building story,
- * before its roll would stay empty or get normal loot on top. Waiting containers are therefore rolled before their chunk leaves the map
- * ({@link ChunkLeave}), before the game saves (OnSave), and before a story or a stash changes their building. A container that comes within
- * {@code lootDeferNear} tiles of a local player rolls at once. Known limit: after a crash that follows a hot save, containers that were
- * waiting at that save stay empty. Never throws; five failures switch the key off for the session.
+ * <p>The game marks a container as searched right after the call we skip, so a container that is written out, or changed by a building story,
+ * before its roll would stay empty or get normal loot on top. Waiting containers are therefore rolled before their chunk is written, for the
+ * disk or for a player who downloads it, and before it leaves the map ({@link ChunkLeave}); before the game saves (OnSave); and before a story
+ * or a stash changes their building. So on a server nobody ever receives a chunk with a waiting container. A container that comes within
+ * {@code lootDeferNear} tiles of a player rolls at once. Never throws; five failures switch the key off for the session.
  */
 public final class LootDefer {
     private LootDefer() {}
@@ -43,9 +43,12 @@ public final class LootDefer {
     private static boolean replaying, joining, armed;
     static long deferred, rolledNear, rolledLater, rolledEarly, dropped, overflow;
 
+    /** The thread the world runs on: a server has no frame clock, so its own main thread. */
+    private static boolean gameThread() { return zombie.network.GameServer.server ? Thread.currentThread() == zombie.network.GameServer.mainThread : Threads.main(); }
+
     /** The chunk join's container pass runs (true) or ended (false): only its calls may wait. */
     @Guarded("guard")
-    public static void joining(boolean on) { joining = on && Threads.main(); }   // the first load of a world runs on another thread: all of it rolls there, as stock
+    public static void joining(boolean on) { joining = on && gameThread(); }   // the first load of a world runs on another thread: all of it rolls there, as stock
 
     /** The fillContainer advice (game thread): true = skip the stock call, the roll is queued. */
     public static boolean defer(Object container, Object player) {
@@ -53,7 +56,7 @@ public final class LootDefer {
             if (!joining) return false;
             if (!armed) { armed = true; guard.arm(); }   // first chunk join: the settings are read by now
             if (!guard.on || replaying) return false;
-            if (zombie.network.GameServer.server || zombie.network.GameClient.client) return false;
+            if (zombie.network.GameClient.client) return false;
             if (!(container instanceof zombie.inventory.ItemContainer c) || (player != null && !(player instanceof zombie.characters.IsoPlayer))) return false;
             return defer(new GameJob(c, (zombie.characters.IsoPlayer) player), Settings.num("lootDeferNear"));
         } catch (Throwable t) { guard.fail(t); return false; }
@@ -69,11 +72,11 @@ public final class LootDefer {
         return true;
     }
 
-    /** Once per frame, game thread, after the step: rolls near jobs at once, then the oldest ones for up to {@link #BUDGET_NS}. */
+    /** Once per frame or server tick, game thread, after the step: rolls near jobs at once, then the oldest ones for up to {@link #BUDGET_NS}. */
     public static void tick() {
         if (Q.isEmpty()) return;
         try {
-            if (zombie.characters.IsoPlayer.getInstance() == null) { Q.clear(); return; }   // the world ended: nothing to roll into
+            if (!zombie.network.GameServer.server && zombie.characters.IsoPlayer.getInstance() == null) { Q.clear(); return; }   // the world ended: nothing to roll into
             tick(Settings.num("lootDeferNear"), BUDGET_NS, System::nanoTime);
         } catch (Throwable t) { guard.fail(t); }
     }
@@ -97,17 +100,17 @@ public final class LootDefer {
         }
     }
 
-    /** A chunk is about to leave the map and be stored. */
+    /** A chunk is about to leave the map or to be written, for the disk or for a player. */
     @Guarded("guard")
     public static void leaving(Object chunk) {
-        if (Q.isEmpty() || chunk == null || !Threads.main()) return;
+        if (Q.isEmpty() || chunk == null || !gameThread()) return;
         rollIf(j -> j.chunk() == chunk);
     }
 
     /** A building story is about to change this building's containers. */
     @Guarded("guard")
     public static void beforeStory(Object building) {
-        if (Q.isEmpty() || building == null || !Threads.main()) return;
+        if (Q.isEmpty() || building == null || !gameThread()) return;
         rollIf(j -> j.building() == building);
     }
 
@@ -120,7 +123,7 @@ public final class LootDefer {
     /** Lua event entry: OnSave fires before the game writes the world. */
     @Guarded("guard")
     public static void onEvent(String event) {
-        if (Q.isEmpty() || !"OnSave".equals(event) || !Threads.main()) return;
+        if (Q.isEmpty() || !"OnSave".equals(event) || !gameThread()) return;
         rollIf(j -> true);
     }
 
@@ -166,11 +169,16 @@ public final class LootDefer {
         @Override public boolean near(int tiles) {
             zombie.iso.IsoGridSquare s = square();
             if (s == null) return true;   // no square to judge by: roll now, as stock
-            for (zombie.characters.IsoPlayer q : zombie.characters.IsoPlayer.players) {
-                if (q == null) continue;
-                if (Math.max(Math.abs(q.getX() - s.getX()), Math.abs(q.getY() - s.getY())) <= tiles) return true;
+            if (zombie.network.GameServer.server) {
+                for (int i = 0; i < zombie.network.GameServer.Players.size(); i++) if (within(zombie.network.GameServer.Players.get(i), s, tiles)) return true;
+                return false;
             }
+            for (zombie.characters.IsoPlayer q : zombie.characters.IsoPlayer.players) if (within(q, s, tiles)) return true;
             return false;
+        }
+
+        private static boolean within(zombie.characters.IsoPlayer q, zombie.iso.IsoGridSquare s, int tiles) {
+            return q != null && Math.max(Math.abs(q.getX() - s.getX()), Math.abs(q.getY() - s.getY())) <= tiles;
         }
 
         @Override public boolean stale() { return chunk() == null; }
@@ -207,6 +215,15 @@ public final class LootDefer {
         /** True = skip the stock roll: it is queued for a later frame. */
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object container, @Patch.Argument(1) Object player) { return defer(container, player); }
+    }
+
+    /** The server's tick end; on a client the frame end calls {@link #tick()} (DeliveryPatches). */
+    @Patch(className = "zombie.worldMap.WorldMapVisitedServer", methodName = "update")
+    @Uses({"lootDefer", "lootDeferNear"})
+    @On(Threads.Kind.ANY)
+    public static class ServerTickEnd {
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { if (zombie.network.GameServer.server) tick(); }
     }
 
     static final String STORY = "zombie/randomizedWorld/randomizedBuilding/RandomizedBuildingBase", STASH = "zombie/core/stash/StashSystem";
