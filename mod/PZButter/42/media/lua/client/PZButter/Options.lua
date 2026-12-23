@@ -109,6 +109,7 @@ local TEXT = {
 	texCompress = { "Compress textures on load", "Textures are compressed (BC3) in the background instead of on the drawing side. Only applies when the game's texture compression is on." },
 	translucentTilesInChunkTexture = { "Bake fences and signs into chunk textures", "Fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame." },
 	treesInChunkTexture = { "Bake trees and fences into map textures", "Trees that are not fading, fences, railings, signs and wall decorations are drawn into the map textures instead of every frame." },
+	hordePanelsCalm = { "Redraw still windows less often", "A window whose picture has not changed for a while is redrawn five times a second instead of fifteen. A change in it can show up to 0.2 seconds late." },
 	uiRetained = { "Reuse unchanged UI windows", "A window that read nothing new since its last frame is drawn from its saved draw list." },
 	invTooltipCache = { "Reuse inventory tooltip sizes", "The tooltip is measured at most every 250 ms; it is still drawn every frame." },
 	joinProgressBar = { "Say when a server stops sending the map", "While joining, a line appears when no map data has arrived for 5 seconds." },

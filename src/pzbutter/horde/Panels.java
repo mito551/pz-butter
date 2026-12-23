@@ -35,14 +35,17 @@ public final class Panels {
     static final IdentityHashMap<Object, P> map = new IdentityHashMap<>();
     static int frame, shift, mx, my; static boolean fresh;
     static long now, moved, pressed; static boolean off, action; static boolean[] keys = new boolean[0];
-    static volatile boolean on;
+    static volatile boolean on, calm;
+
+    /** How long a recording may be shown: 66 ms, and with hordePanelsCalm up to 200 ms for a picture that came out the same 10, 20 redraws in a row. */
+    static long keep(int same, boolean calm) { return calm ? KEEP * (1 + Math.min(2, same / 10)) : KEEP; }
 
     public static void init() { HordeCore.onExit("panels", Panels::clear); }
 
     static void clear() { map.clear(); }
 
     /** The start of the UI's draw: our own counter, because Frame.no stands still in the menu, loading and pause. */
-    public static void start() { fresh = true; on = pzbutter.Settings.flag("hordePanels"); }
+    public static void start() { fresh = true; on = pzbutter.Settings.flag("hordePanels"); calm = pzbutter.Settings.flag("hordePanelsCalm"); }
 
     static boolean game() { return zombie.gameStates.IngameState.instance != null && GameWindow.states.current == zombie.gameStates.IngameState.instance; }
 
@@ -101,7 +104,7 @@ public final class Panels {
     }
 
     static boolean use(UIElement u, P p) {
-        if (off || !p.ok || p.live || p.ep != HordeCore.epoch || now - p.at >= KEEP || frame - p.seen > 2 || UIElement.stencilLevel != p.sten || p.busy && action || u.capture) return false;
+        if (off || !p.ok || p.live || p.ep != HordeCore.epoch || now - p.at >= keep(p.same, calm) || frame - p.seen > 2 || UIElement.stencilLevel != p.sten || p.busy && action || u.capture) return false;
         if (u.x != p.x || u.y != p.y || u.width != p.w || u.height != p.h || u.table != p.table || u.controls.size() != p.kids) return false;
         if ((mouseBusy || now - moved < TOUCH) && mx >= u.x - 8 && my >= u.y - 8 && mx <= u.x + u.width + 8 && my <= u.y + u.height + 8) return false;
         return p.same >= CALM || p.inside;
