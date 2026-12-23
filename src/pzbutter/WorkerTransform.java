@@ -85,7 +85,7 @@ public final class WorkerTransform implements ClassFileTransformer {
         ClassTransform extra = ClassTransform.endHandler(cb -> {
             for (var a : added) cb.withField(a.name(), ClassDesc.ofDescriptor(a.desc()), ClassFile.ACC_PUBLIC);
             cb.withField(MARKER, ConstantDescs.CD_int, fb -> fb
-                .withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL)
+                .withFlags(ClassFile.ACC_STATIC | ClassFile.ACC_FINAL | ClassFile.ACC_SYNTHETIC)   // not public: the game offers every public static field to Lua and warns about this one on a parent and its child
                 .with(ConstantValueAttribute.of(cb.constantPool().intEntry(list.textHash()))));
         });
         return cf.transformClass(m, bodies.andThen(extra));

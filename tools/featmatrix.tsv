@@ -177,6 +177,10 @@ findItemOnce	perf	findItemOnce=true		Lua runtime / general game thread	S3,S6	bar
 findItemKept	perf	findItemKept=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
 lootOddsFast	perf	lootOddsFast=true		Lua runtime / general game thread	S4	full	Sandbox/2026-12-16_15-21-56	none	devLootTiming=true, a town never visited: ms per roll	lookups
 flatPairFast	perf	flatPairFast=true		world streaming, new and known areas (server and client)	S4	full	Sandbox/2026-12-16_15-21-56	none	devFlatPairCheck=true: 0 differ; RecalcAll thread and Load2 time	streaming
+vboQueueFast	perf	vboQueueFast=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-424	gpu
+shaderResetFast	perf	shaderResetFast=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-428	gpu
+downloadNoWait	perf	downloadNoWait=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	a player leaves during a download: no pause; C-432	server
+playerDbBatch	perf	playerDbBatch=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	eight players saved in one pass; C-433	server
 recalcOnce	perf	recalcOnce=true		world streaming, new and known areas (server and client)	S4	full	Sandbox/2026-12-16_15-21-56	none	devRecalcOnceCheck=true: 0 differ; RecalcProperties share of the main thread	streaming
 findItemMiss	perf	findItemMiss=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
 luaBreakpointSkip	perf	luaBreakpointSkip=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		luaengine

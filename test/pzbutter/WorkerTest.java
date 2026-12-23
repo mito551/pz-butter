@@ -106,7 +106,7 @@ final class WorkerTest {
 
     static void transformAddsFieldAndMarker() throws Exception {
         Class<?> c = WorkerTestSynth.loadTransformed();
-        assert c.getField(WorkerTransform.MARKER).getInt(null) == WorkerTestSynth.list().textHash();
+        assert marker(c) == WorkerTestSynth.list().textHash();
         java.lang.invoke.VarHandle h = Game.field(c, "pzbIdx", int.class);
         Object a = c.getConstructor().newInstance();
         h.set(a, 7);
@@ -579,5 +579,12 @@ final class WorkerTest {
         if (writeIdx <= 0) return false;
         java.lang.classfile.CodeElement prev = insns.get(writeIdx - 1);
         return prev instanceof java.lang.classfile.instruction.ConstantInstruction ci && Float.valueOf(1.0f).equals(ci.constantValue());
+    }
+
+    private static int marker(Class<?> c) throws Exception {
+        var f = c.getDeclaredField(WorkerTransform.MARKER);
+        assert !java.lang.reflect.Modifier.isPublic(f.getModifiers()) : "the game shows public static fields to Lua";
+        f.setAccessible(true);
+        return f.getInt(null);
     }
 }
