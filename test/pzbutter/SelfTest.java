@@ -37,6 +37,7 @@ public final class SelfTest {
         }
         var flags = java.util.List.of(args);
         boolean skipHeavy = flags.contains("--skip-heavy"), keepGoing = flags.contains("--keep-going");
+        lean = flags.contains("--lean");
         int failed = 0;
         for (String check : new String[] {"settingsDefaultsWritten", "settingsRead", "settingsGarbage", "revisionGatesOnKnownRevisions", "setFromUiValid", "setFromUiRejects", "setFromUiUnknownKey", "setValueFromUiNumber", "setValueFromUiMode", "rangesMatchSource", "settingsCache", "settingsMemoSeesPageWrite", "settingsEntry", "frameEnd", "frameInterval", "frameEnterTwice", "exitAdviceSuppresses", "openLogUnwritable", "frameLogRotates", "frameFailureDisables"}) {   // order matters: the last one switches the clock off
             var m = SelfTest.class.getDeclaredMethod(check);
@@ -53,6 +54,9 @@ public final class SelfTest {
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
         System.out.println("ok");
     }
+
+    /** --lean: the tests run on the player's version, where the developer code is taken out. */
+    private static boolean lean;
 
     private static int step(String name, java.lang.reflect.Method m, boolean keepGoing) throws Exception {
         try { m.invoke(null); return 0; }

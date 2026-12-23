@@ -20,12 +20,15 @@ final class SelfLocateTest {
         Map<String, byte[]> got = new HashMap<>();
         got.put("self", bytes(SelfLocateTest.class));
         got.put("java/util/HashMap", bytes(HashMap.class));
+        got.put("java/util/TreeMap", bytes(java.util.TreeMap.class));
         got.put("java/util/ArrayList", bytes(java.util.ArrayList.class));
         WovenJar.dropSelfLocating(got, Set.of(jar));
         assert got.keySet().equals(Set.of("java/util/ArrayList")) : got.keySet();
     }
 
     static Object asks() { return HashMap.class.getProtectionDomain().getCodeSource(); }
+
+    static Object asksByName() throws Exception { return Class.forName("java.util.TreeMap").getProtectionDomain().getCodeSource(); }
 
     private static byte[] bytes(Class<?> c) throws Exception {
         try (var in = ClassLoader.getSystemResourceAsStream(c.getName().replace('.', '/') + ".class")) {

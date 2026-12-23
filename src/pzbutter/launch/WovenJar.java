@@ -568,7 +568,7 @@ public final class WovenJar {
      * Flashlight's Lua) looks in the wrong folder. A class that asks, and a class a mod jar asks about, is not saved; it loads from its
      * own jar and is woven then. Left out on the save side because classes from the AOT cache bypass the class loader.
      */
-    // ponytail: sees getClass() and X.class; a class named by string (Class.forName) is missed
+    // ponytail: a class whose name is put together at run time is missed
     static void dropSelfLocating(Map<String, byte[]> got, Collection<Path> modJars) {
         var asked = new java.util.HashSet<String>();
         for (Path jar : modJars) askedAbout(jar, asked);
@@ -579,15 +579,19 @@ public final class WovenJar {
         });
     }
 
-    /** The classes this jar's code takes the protection domain of, as a class literal. */
+    /** The classes this jar's code takes the protection domain of, as a class literal or by name. */
     private static void askedAbout(Path jar, Set<String> out) {
         try (var j = new JarFile(jar.toFile(), false)) {
             for (var entry : Collections.list(j.entries())) {
                 if (!entry.getName().endsWith(".class")) continue;
                 byte[] bytes;
                 try (var in = j.getInputStream(entry)) { bytes = in.readAllBytes(); }
-                if (!new String(bytes, StandardCharsets.ISO_8859_1).contains("getProtectionDomain")) continue;
-                for (var method : ClassFile.of().parse(bytes).methods()) {
+                String text = new String(bytes, StandardCharsets.ISO_8859_1);
+                if (!text.contains("getProtectionDomain")) continue;
+                var model = ClassFile.of().parse(bytes);
+                if (text.contains("forName") || text.contains("loadClass"))   // named by text: every text of the class counts, a name too many only costs that class its place in the jar
+                    for (var constant : model.constantPool()) if (constant instanceof java.lang.classfile.constantpool.StringEntry s) out.add(s.stringValue().replace('.', '/'));
+                for (var method : model.methods()) {
                     ClassDesc literal = null;
                     for (var element : method.code().map(c -> c.elementList()).orElse(List.of())) {
                         if (!(element instanceof Instruction in)) continue;

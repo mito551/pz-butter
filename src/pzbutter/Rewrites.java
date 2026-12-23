@@ -103,6 +103,8 @@ final class Rewrites {
         for (String c : VboCursor.CLASSES) ALL.add(new R("vboQueueFast", c, false, (b, l) -> VboCursor.rewrite(b, l, c)));
         ALL.add(new R("shaderResetFast", ShaderResetFast.CLS, false, ShaderResetFast::rewrite));
         ALL.add(new R("downloadNoWait", DownloadDestroy.CLS, false, DownloadDestroy::rewrite));
+        ALL.add(new R("downloadDedupeFast", DownloadDedupe.CLS, false, DownloadDedupe::rewrite));
+        ALL.add(new R("downloadOneCopy", DownloadOneCopy.CLS, false, DownloadOneCopy::rewrite));
         ALL.add(new R("playerDbBatch", PlayerDbBatch.CLS, false, PlayerDbBatch::rewrite));
         ALL.add(new R("serverLosFast", LosColumns.CLS, false, LosColumns::rewrite));
         for (String c : JobBracket.CLASSES) ALL.add(new R("chunkJobsOnce", c, false, (b, l) -> JobBracket.rewrite(b, l, c)));

@@ -95,9 +95,7 @@ public final class SceneDrive implements SceneDriver.Action {
             vehicle = driver.spawn(player, targetKmh);
             if (vehicle == null) { SceneDriver.end("no car: spawn"); return; }
             if (!driver.inWorld(vehicle)) { SceneDriver.end("no car: invalid spot"); return; }
-            zombie.iso.Vector2 at = driver.position(vehicle); // route origin = the spawn square
-            originX = (int) Math.floor(at.x);
-            originY = (int) Math.floor(at.y);
+            // the route's origin stays the start square, as tools/routes.txt counts it: the car can stand up to 40 tiles from there
         } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("no car: " + t); }
     }
 
