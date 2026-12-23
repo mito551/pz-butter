@@ -532,6 +532,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `lightCheckFast` | speedup | `false` | overrides | the lighting update checks every light the lighting library knows against the list of lamp posts with a locked list scan each, which is slow in towns with many lights; the list is looked up through an identity set instead, with the same result. |
 | `texDeleteLater` | tradeoff | always on | fixed | a freed texture is deleted half a second later, so a frame that was already prepared cannot draw a deleted or reused one. |
 | `hiddenVehicleSkip` | speedup | `false` | overrides | a vehicle that has faded out completely because you cannot see it is no longer drawn. |
+| `renderJobPace` | speedup | `false` | overrides | while you play, queued texture uploads stop after 4 ms a frame instead of 10, later when many wait; a texture that is needed sooner is still uploaded at once. |
 | `occlusionSkipLightingOnly` | speedup | `false` | its unit | the wall occlusion grid is rebuilt only when something other than light changed, so light updates cost less. |
 | `lightInfoOncePerFrame` | speedup | `false` | its unit | a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less. |
 | `lightSwitchCheckMs` | tradeoff | `0` | line | a light switch reuses its power answer for this many milliseconds of real time (0 = stock; 250 = a quarter second at any frame rate), so a power change shows that late. |
