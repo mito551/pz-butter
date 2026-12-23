@@ -16,6 +16,8 @@ public final class SkullyNear {
     static final Guard guard = new Guard("modEventFilters");
     /** SHA-256 of the ZombieHitboxCollision.lua that was read: another version may ask the player for more than the stand-in answers. */
     static final String READ = "9e196f9b7f4fe050fe6a7110add392cbb823f10efa13f0359a144a71c4ce565d";
+    /** The same for the TrippingZombiesBridge.lua whose wrapper runs the handler between Real Limbs' begin and end; neither asks for the player. */
+    static final String READ_BRIDGE = "89acaa7090232cd8f09f47843fa56c1fbcb555565f0d3d129828ccc40bca3960";
     private static final ArrayList<IsoZombie> near = new ArrayList<>();
 
     /**
@@ -23,11 +25,17 @@ public final class SkullyNear {
      * is none. Taken from the event itself: the mod's file is a shared one and can load before PZ Butter's handler census.
      */
     @LuaMethod(name = "pzbSkullyHandler", global = true)
-    public static Object handler() {
+    public static Object handler() { return find("ZombieHitboxCollision.lua", READ); }
+
+    /** Lua: the same for Tripping Zombies' wrapper, which takes the handler's place in the event at the start of a game with Real Limbs. */
+    @LuaMethod(name = "pzbSkullyWrapper", global = true)
+    public static Object wrapper() { return find("TrippingZombiesBridge.lua", READ_BRIDGE); }
+
+    private static Object find(String file, String sha) {
         try {
             if (!guard.arm()) return null;
-            Object fn = Callbacks.find("OnPlayerUpdate", "ZombieHitboxCollision.lua");
-            return fn == null ? null : Callbacks.from(fn, READ) ? fn : (Object) Boolean.FALSE;
+            Object fn = Callbacks.find("OnPlayerUpdate", file);
+            return fn == null ? null : Callbacks.from(fn, sha) ? fn : (Object) Boolean.FALSE;
         } catch (Throwable t) { guard.fail(t); return null; }
     }
 

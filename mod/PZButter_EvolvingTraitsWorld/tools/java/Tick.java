@@ -162,7 +162,7 @@ public final class Tick {
                             boolean active = etwStateActive(data);
                             if (!active && !hasAny(p, h.traits)) continue;
                             int due = active ? Due.ALL : Due.of(p, data);
-                            if (due != 0) LuaManager.caller.protectedCallVoid(LuaManager.thread, h.fn, p, Due.table(due));
+                            if (due != 0) Due.call(h.fn, p, due);
                             if (due == Due.ALL) Due.ran(p, data);
                         }
                     }

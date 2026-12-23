@@ -2,10 +2,11 @@
 -- runs, the global getPlayer it asks answers a stand-in whose cell lists only the zombies it would keep (pzbutter.SkullyNear).
 if not PZButter then return end
 
-local maxDistSq
+local maxDistSq, known
 Events.OnInitGlobalModData.Add(function()   -- when the mod reads it; a later change does not reach the mod either
     local dist = SandboxVars.ZCollision and SandboxVars.ZCollision.MaxDistanceFromPlayer or 6
     maxDistSq = dist * dist
+    known = pzbSkullyHandler and pzbSkullyHandler()   -- before Tripping Zombies can wrap it
 end)
 
 local done = false
@@ -13,10 +14,15 @@ Events.OnGameStart.Add(function()
     if done or not PZButter.setting("modEventFilters") then return end
     done = true
     local near, find = pzbSkullyNear, pzbSkullyHandler
-    if not (near and find and maxDistSq) then return end
-    local stock = find()
+    if not (near and find and maxDistSq) or known == nil then return end
+    -- With Real Limbs, Tripping Zombies puts a wrapper in the handler's place, and finds the handler by its file: it goes first,
+    -- whatever the mod order (its own start handler does nothing the second time), and the stand-in goes around the wrapper.
+    local bridge = TrippingZombiesBridge
+    if bridge and bridge.wrapSkullys then pcall(bridge.wrapSkullys) end
+    local stock = known and find()
+    if known and stock == nil and pzbSkullyWrapper then stock = pzbSkullyWrapper() end
     if not stock then
-        if stock == false then print("[PZButter] Skully's hitbox scan left alone (another version of the mod)") end
+        print("[PZButter] Skully's hitbox scan left alone (another version of the mod, or another mod runs it)")
         return
     end
     Events.OnPlayerUpdate.Remove(stock)

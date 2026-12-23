@@ -3,6 +3,7 @@
 dofile("test/lua/stubs.lua")
 local MOD = os.getenv("HOME") .. "/Samsung/SteamLibrary/steamapps/workshop/content/108600/3778511497/mods/SkullysZombieCollision/42/media/lua/shared/ZombieHitboxCollision.lua"
 local PATCH = "mod/PZButter/42/media/lua/client/PZButter/Mods/Skully/PZB_SkullyNear.lua"
+local BRIDGE = os.getenv("HOME") .. "/Samsung/SteamLibrary/steamapps/workshop/content/108600/3746603021/mods/TrippingZombies/42/media/lua/client/TrippingZombies/TrippingZombiesBridge.lua"
 local f = io.open(MOD) if not f then print("skully_near: mod not installed, skipped") return end f:close()
 
 local STATES = { "idle", "walktoward", "staggerback", "falldown", "onground", "thump", "hitreaction", "crawling" }
@@ -48,9 +49,20 @@ local function play(patched, first)
         OnPlayerUpdate = { Add = function(fn) handlers[#handlers + 1] = fn end,
             Remove = function(fn) for i = #handlers, 1, -1 do if handlers[i] == fn then table.remove(handlers, i) end end end } }
     dofile(MOD)
+    local stock, begun, ended = handlers[1], 0, 0
+    TrippingZombiesBridge, pzbSkullyWrapper = nil, nil
+    local function bridge()
+        Events.OnMainMenuEnter = { Add = function() end }
+        TrippingZombiesRealLimbs_skullysHandler = function() return handlers[1] == stock and stock or nil end
+        TrippingZombiesRealLimbs_skullysBegin = function() begun = begun + 1 end
+        TrippingZombiesRealLimbs_skullysEnd = function() ended = ended + 1 end
+        dofile(BRIDGE)
+    end
+    if patched == "bridge first" then bridge() end
     if patched then
         PZButter = { setting = function() return true end }
-        pzbSkullyHandler = function() if patched == "unknown" then return false end return handlers[1] end
+        pzbSkullyHandler = function() if patched == "unknown" then return false end return handlers[1] == stock and stock or nil end
+        pzbSkullyWrapper = function() return handlers[1] ~= stock and handlers[1] or nil end
         pzbSkullyNear = function(p, max)
             if patched == "null" then return nil end
             local near = { size = list.size, get = list.get }
@@ -61,6 +73,7 @@ local function play(patched, first)
             return near
         end
         dofile(PATCH)
+        if patched == "bridge last" then bridge() end
     end
     for _, fn in ipairs(init) do fn() end
     for _, fn in ipairs(start) do fn() end
@@ -76,6 +89,7 @@ local function play(patched, first)
         handlers[1](me)
         assert(getPlayer == real, "the game's getPlayer is back")
     end
+    if TrippingZombiesBridge then assert(begun == 600 and ended == 600, "Real Limbs' begin and end run once per update: " .. begun .. ", " .. ended) end
     return table.concat(log, "\n"), reads, #log
 end
 
@@ -86,6 +100,15 @@ for s = 1, 5 do
     assert(moves > 100, "the horde is pushed around: " .. moves)
     assert(got == want, "the same moves, seed " .. s)
     assert(fast < slow * 0.8, "fewer states read: " .. fast .. " of " .. slow)
+    local b = io.open(BRIDGE)
+    if b then
+        b:close()
+        for _, order in ipairs({ "bridge first", "bridge last" }) do
+            local same, few = play(order, s)
+            assert(same == want, order .. ": the same moves, seed " .. s)
+            assert(few == fast, order .. ": the patch works through the wrapper, states read " .. few .. ", without it " .. fast)
+        end
+    end
     assert(play("null", s) == want, "no list from Java: the cell's own")
     assert(play("unknown", s) == want, "another version of the mod is left alone")
 end

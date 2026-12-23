@@ -2,6 +2,7 @@ package etw.perf;
 
 import java.util.ArrayList;
 import java.util.WeakHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import se.krka.kahlua.vm.KahluaTable;
 import zombie.Lua.LuaManager;
@@ -15,12 +16,13 @@ import zombie.scripting.objects.CharacterTrait;
 /**
  * Which of the per-tick trait functions would do anything this tick. Each test only repeats the early way out of the
  * mod's own function (ETW_HealthTraits, ETW_CombatTraits, 14.6.4); whatever it cannot rule out counts as due, and the
- * mod's function decides. ETW_EventsOrchestrator.lua runs the branches named in the table it gets, or all for nil.
+ * mod's function decides. Two ways out also write one number, and so does this: the bouncer countdown and the endurance
+ * quick rest remembers while the player is not sitting. ETW_EventsOrchestrator.lua runs the branches named in the table it gets, or all for nil.
  */
 public final class Due {
     private Due() {}
 
-    static final int PAIN = 1, NOODLE = 2, BONES = 4, GLASS = 8, BOUNCER = 16, INDEFATIGABLE = 32, ANTIGUN = 64, REST = 128, ALL = -1;
+    static final int PAIN = 1, NOODLE = 2, BONES = 4, GLASS = 8, BOUNCER = 16, INDEFATIGABLE = 32, ANTIGUN = 64, REST = 128, ROLLED = 256, ALL = -1;
     private static final String[] NAMES = { "pain", "noodle", "bones", "glass", "bouncer", "indefatigable", "antigun", "rest" };
 
     private static KahluaTable sandbox, out;
@@ -65,11 +67,12 @@ public final class Due {
         if (p.hasTrait(noodle) && (p.isRunning() || p.isSprinting())) due |= NOODLE;
         if ((p.hasTrait(brittle) || p.hasTrait(strong)) && !bonesSame(p, etw)) due |= BONES;
         if (p.hasTrait(glass)) due |= GLASS;
-        if (p.hasTrait(bouncer) && bouncerDue(p, etw)) due |= BOUNCER;
         // the function can only act on low health (the trigger setting is clamped to at most 40) or four zombies at hand
         if (p.hasTrait(indefatigable) && !spent(etw) && (!(p.getBodyDamage().getHealth() > 40) || Nearby.scan(p, 1.5, null) >= 4)) return ALL;
+        // these two write: only past the last way to a full run, which would count the same tick again
+        if (p.hasTrait(bouncer)) due |= bouncer(p, etw);
         if (truthy(etw.rawget("AntiGunAimingXPCheckPending"))) due |= ANTIGUN;
-        if (p.hasTrait(rest) && !same(etw.rawget("QuickRestLastEndurance"), stats.get(CharacterStat.ENDURANCE))) due |= REST;
+        if (p.hasTrait(rest) && restDue(p, etw, stats.get(CharacterStat.ENDURANCE))) due |= REST;
         return due;
     }
 
@@ -95,11 +98,45 @@ public final class Due {
         return etw.rawget("IndefatigableCooldownUntilHours") instanceof Double until && zombie.GameTime.getInstance().getWorldAgeHours() < until;
     }
 
-    private static boolean bouncerDue(IsoPlayer p, KahluaTable etw) {
-        if (!(etw.rawget("BouncerCooldownTicks") instanceof Double c) || c > 0) return true;
-        Object d = sandbox.rawget("BouncerDistance");
+    /** Quick rest adds endurance only to a sitting player who gained some; otherwise it just remembers the current value. */
+    private static boolean restDue(IsoPlayer p, KahluaTable etw, float now) {
+        Object last = etw.rawget("QuickRestLastEndurance");
+        if (same(last, now)) return false;
+        if (!(last instanceof Double before) || now > before && (p.isSitOnGround() || p.isSittingOnFurniture())) return true;
+        etw.rawset("QuickRestLastEndurance", (Object) Double.valueOf(now));
+        return false;
+    }
+
+    /**
+     * With three zombies at hand the mod collects them all and then rolls 1 to 100 against BouncerChance, which mostly
+     * fails. The roll is made here first; when it passes, the mod's function runs with its own roll sure to pass
+     * (ROLLED, see call), so the odds per tick are the mod's.
+     */
+    private static int bouncer(IsoPlayer p, KahluaTable etw) {
+        if (!(etw.rawget("BouncerCooldownTicks") instanceof Double c)) return BOUNCER;
+        if (c > 0) {
+            etw.rawset("BouncerCooldownTicks", (Object) Double.valueOf(c - 1));
+            return 0;
+        }
+        Object d = sandbox.rawget("BouncerDistance"), odds = sandbox.rawget("BouncerChance");
         double radius = d == null ? 1.75 : d instanceof Double x ? x : Double.NaN;
-        return !(radius >= 0) || Nearby.scan(p, radius, null) >= 3;
+        if (!(radius >= 0)) return BOUNCER;
+        if (Nearby.scan(p, radius, null) < 3) return 0;
+        if (odds != null && !(odds instanceof Double)) return BOUNCER;
+        double chance = odds == null ? 5 : (Double) odds;
+        return ThreadLocalRandom.current().nextInt(1, 101) > chance ? 0 : BOUNCER | ROLLED;
+    }
+
+    /** Runs the mod's handler for the branches in due. */
+    static void call(Object fn, IsoPlayer p, int due) {
+        boolean rolled = due != ALL && (due & ROLLED) != 0;
+        Object chance = rolled ? sandbox.rawget("BouncerChance") : null;
+        if (rolled) sandbox.rawset("BouncerChance", (Object) 100.0);
+        try {
+            LuaManager.caller.protectedCallVoid(LuaManager.thread, fn, p, table(due));
+        } finally {
+            if (rolled) sandbox.rawset("BouncerChance", chance);
+        }
     }
 
     /** A Lua number and a game float are the same number. */

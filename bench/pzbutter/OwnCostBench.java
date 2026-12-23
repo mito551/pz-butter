@@ -31,7 +31,7 @@ import zombie.vehicles.VehicleParts;
  * game objects. Arms: original (no patch), shipped (the patch before this branch), new. Two parts per target:
  *   replay  the same seeded random events on every arm; the traces of all stats and saved tables must be equal
  *   time    median ns per update when nothing happens, and with something happening every 50th update
- * Usage: ./bench.sh . owncost [gs|etw|damn|skully|smb ...]   env SEED=n repeats a replay
+ * Usage: ./bench.sh . owncost [gs|etw|etwcrowd|damn|skully|smb ...]   env SEED=n repeats a replay
  */
 public final class OwnCostBench {
     static final Path REPO = Path.of(System.getProperty("repo", "."));
@@ -383,7 +383,19 @@ public final class OwnCostBench {
 
     // ---- Evolving Traits World: the per-tick trait pass ----
 
+    /** A cell of a few squares, held in a map. */
+    static final class FewSquares extends zombie.iso.IsoCell {
+        FewSquares() { super(0, 0); }   // never called: allocated bare
+        java.util.HashMap<Long, zombie.iso.IsoGridSquare> squares;
+        @Override public zombie.iso.IsoGridSquare getGridSquare(int x, int y, int z) { return squares.get((long) x << 32 | y); }
+    }
+
+    /** crowd: ten zombies within two tiles, Indefatigable used up. A replay has the bouncer roll always pass, so both sides stagger on the same ticks. */
     static final class Etw implements Target {
+        static boolean timing;
+        final boolean crowd;
+        final ArrayList<zombie.characters.IsoZombie> near = new ArrayList<>();
+        Etw(boolean crowd) { this.crowd = crowd; }
         static final String[] TRAITS = { "PainTolerance", "NoodleLegs", "BrittleBones", "StrongBones", "MadeOfGlass", "Bouncer", "Indefatigable", "AntiGunActivist", "QuickRest" };
         static final TreeMap<String, CharacterTrait> traits = new TreeMap<>();
         IsoPlayer p;
@@ -432,11 +444,41 @@ public final class OwnCostBench {
             run(files.get("TraitsLogic/ETW_EventsOrchestrator"));
             lua("fire('OnCreatePlayer', 0, ...)", p);
             fire = LuaManager.env.rawget("fire");
+            if (crowd) crowd();
+        }
+
+        private void crowd() throws Exception {
+            set(p, "x", 100.5f);
+            set(p, "y", 100.5f);
+            FewSquares cell = (FewSquares) U.allocateInstance(FewSquares.class);
+            cell.squares = new java.util.HashMap<>();
+            if (zombie.iso.IsoWorld.instance == null) zombie.iso.IsoWorld.instance = (zombie.iso.IsoWorld) U.allocateInstance(zombie.iso.IsoWorld.class);
+            zombie.iso.IsoWorld.instance.currentCell = cell;
+            Random r = new Random(5);
+            for (int i = 0; i < 10; i++) {
+                var z = (zombie.characters.IsoZombie) U.allocateInstance(zombie.characters.IsoZombie.class);
+                float x = 99 + r.nextFloat() * 3, y = 99 + r.nextFloat() * 3;
+                set(z, "x", x);
+                set(z, "y", y);
+                set(z, "health", 1f);
+                near.add(z);
+                long at = (long) (int) x << 32 | (int) y;
+                var q = cell.squares.get(at);
+                if (q == null) {
+                    q = (zombie.iso.IsoGridSquare) U.allocateInstance(zombie.iso.IsoGridSquare.class);
+                    set(q, "movingObjects", new ArrayList<>());
+                    cell.squares.put(at, q);
+                }
+                q.getMovingObjects().add(z);
+            }
+            lua("SandboxVars.EvolvingTraitsWorld.BouncerChance = ... HITS = 0 require('ETW_CommonFunctions').triggerBouncerStagger = function() HITS = HITS + 1 end", timing ? 5.0 : 100.0);
+            ((KahluaTable) p.getModData().rawget("EvolvingTraitsWorld")).rawset("IndefatigableUses", (Object) 1.0);
         }
 
         public void event(Random r) throws Exception {
             Stats s = p.getStats();
-            switch (r.nextInt(8)) {
+            if (crowd && r.nextInt(3) == 0) { set(near.get(r.nextInt(near.size())), "knockedDown", r.nextBoolean()); return; }
+            switch (r.nextInt(crowd ? 7 : 8)) {
                 case 6 -> p.getBodyDamage().setOverallBodyHealth(r.nextBoolean() ? 100 : 20 + r.nextInt(30));   // Indefatigable looks at it only while it can act
                 case 7 -> {
                     KahluaTable etw = (KahluaTable) p.getModData().rawget("EvolvingTraitsWorld");
@@ -467,6 +509,7 @@ public final class OwnCostBench {
             out.append(p.getStats().get(CharacterStat.PAIN)).append(';').append(p.getStats().get(CharacterStat.ENDURANCE)).append(';');
             for (var b : p.getBodyDamage().getBodyParts()) out.append(b.getFractureTime()).append(',');
             dump(p.getModData(), out, 0);
+            if (crowd) out.append("hits ").append(LuaManager.env.rawget("HITS"));
         }
     }
 
@@ -590,7 +633,7 @@ public final class OwnCostBench {
     }
 
     static Target target(String name) {
-        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); default -> new Etw(); };
+        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "etwcrowd" -> new Etw(true); default -> new Etw(false); };
     }
 
     static void replay(String name, long seed, int steps) throws Exception {
@@ -619,6 +662,7 @@ public final class OwnCostBench {
     }
 
     static void time(String name, String arm, int every) throws Exception {
+        Etw.timing = true;
         Target t = target(name);
         t.start(arm);
         Random r = new Random(1);
