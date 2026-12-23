@@ -176,6 +176,7 @@ bodyLocationOnce	perf	bodyLocationOnce=true		UI windows, Lua UI	S9	bare	Sandbox/
 findItemOnce	perf	findItemOnce=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	default on	lookups
 findItemKept	perf	findItemKept=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
 lootOddsFast	perf	lootOddsFast=true		Lua runtime / general game thread	S4	full	Sandbox/2026-12-16_15-21-56	none	devLootTiming=true, a town never visited: ms per roll	lookups
+flatPairFast	perf	flatPairFast=true		world streaming, new and known areas (server and client)	S4	full	Sandbox/2026-12-16_15-21-56	none	devFlatPairCheck=true: 0 differ; RecalcAll thread and Load2 time	streaming
 findItemMiss	perf	findItemMiss=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
 luaBreakpointSkip	perf	luaBreakpointSkip=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		luaengine
 kahluaTableAlloc	perf	kahluaTableAlloc=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		luaengine
