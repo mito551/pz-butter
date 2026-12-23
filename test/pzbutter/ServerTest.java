@@ -18,6 +18,7 @@ final class ServerTest {
     private ServerTest() {}
 
     static void run() {
+        outfitWait();
         tickLineFormat();
         tickFlushOnStop();
         stageOnSlowTick();
@@ -131,6 +132,13 @@ final class ServerTest {
             if (defs != null) for (AnimalDefinitions d : defs)
                 if (d != null && d.animset != null && !d.animset.isEmpty()) assert names.contains(d.animset) : d.animset;
         } catch (Throwable ignored) { }   // script data is not loaded in the test JVM
+    }
+
+    static void outfitWait() {
+        int[] left = {3}, pumps = {0};
+        assert ServerFixes.waitDone(() -> left[0] > 0, () -> { left[0]--; pumps[0]++; }, () -> 0L, 10) && pumps[0] == 3 : "waits until all is loaded";
+        long[] now = {0};
+        assert !ServerFixes.waitDone(() -> true, () -> { }, () -> now[0] += 5, 10) : "but not for ever";
     }
 
     private static String text(File f) {

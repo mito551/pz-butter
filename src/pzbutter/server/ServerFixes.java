@@ -82,10 +82,12 @@ public final class ServerFixes {
         try {
             boolean anims = Settings.flag("serverPrewarm");
             boolean classes = Settings.flag("serverClassPrewarm");
-            if (!anims && !classes) return;
+            boolean outfits = Settings.flag("outfitPreload");
+            if (!anims && !classes && !outfits) return;
             prewarmed = true;
             if (anims) prewarmAnimations();
             if (classes) prewarmClasses();
+            if (outfits) prewarmOutfits();
         } catch (Throwable t) {
             Log.say("server prewarm failed: " + t);
         }
@@ -102,6 +104,30 @@ public final class ServerFixes {
             Log.say("serverPrewarm: no animal definitions: " + t);
         }
         return new ArrayList<>(names);
+    }
+
+    /** outfitPreload: every clothing file a zombie outfit names, asked for now and waited for, so no zombie waits for one in play. */
+    private static void prewarmOutfits() {
+        long t0 = System.nanoTime();
+        var m = zombie.core.skinnedmodel.population.OutfitManager.instance;
+        if (m == null) return;
+        int n = 0;
+        for (var list : List.of(m.maleOutfits, m.femaleOutfits))
+            for (var o : list) {
+                try { o.loadItems(); n++; } catch (Throwable t) { Log.say("outfitPreload: " + o.getName() + " failed: " + t); }
+            }
+        boolean done = waitDone(m::isLoadingClothingItems, () -> { zombie.GameWindow.fileSystem.updateAsyncTransactions(); Thread.onSpinWait(); }, System::nanoTime, 60_000_000_000L);
+        Log.say("outfitPreload: " + n + " outfits in " + (System.nanoTime() - t0) / 1_000_000 + " ms" + (done ? "" : ", some files still loading after 60 s"));
+    }
+
+    /** Runs {@code pump} until nothing loads any more; false when the time is up first. */
+    static boolean waitDone(java.util.function.BooleanSupplier loading, Runnable pump, java.util.function.LongSupplier clock, long capNs) {
+        long end = clock.getAsLong() + capNs;
+        do {
+            pump.run();
+            if (!loading.getAsBoolean()) return true;
+        } while (clock.getAsLong() < end);
+        return false;
     }
 
     private static void prewarmAnimations() {
