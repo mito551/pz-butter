@@ -255,13 +255,10 @@ end
 
 -- Load-phase takeover, usable while files are still loading (before finish): remove and return the one handler
 -- of this event whose file ends with fileSuffix, for the caller to run later. Same "exactly one" rule; no owner
--- check, since owners are only known at finish. A file that registered before the census was installed is not
--- found. A nil answer has a second value naming why.
-function Census.take(event, fileSuffix)
-    local want = normalize(fileSuffix)
+-- check, since owners are only known at finish. A nil answer has a second value naming why.
+local function take_recorded(event, want)
     local st = state[event]
-    if finished then return nil, "load phase is over" end
-    if not want or not st then return nil, "no handler registered for " .. tostring(event) end
+    if not st then return nil, "no handler registered for " .. tostring(event) end
     local found
     for _, entry in ipairs(st.entries) do
         local f = normalize(entry.file)
@@ -276,6 +273,21 @@ function Census.take(event, fileSuffix)
     if not ev or ev.Remove == nil or not pcall(ev.Remove, found.fn) then return nil, "Remove failed" end
     if st.by_fn[found.fn] then record_remove(event, found.fn) end
     return found.fn
+end
+
+-- A mod above PZ Butter in the mod list loads its shared files first, so the census never saw its Add
+-- (Repairable Windows, 2026-12-23). Java then finds the handler in the event itself.
+function Census.take(event, fileSuffix)
+    local want = normalize(fileSuffix)
+    if finished then return nil, "load phase is over" end
+    if not want then return nil, "no file given" end
+    local fn, why = take_recorded(event, want)
+    if fn or why:find("^no ") == nil then return fn, why end
+    local find, ev = PZButter.findCallback, Events and Events[event]
+    local ok, early = pcall(function() return find and find(event, want) end)
+    if not (ok and early and ev and ev.Remove) then return nil, why end
+    if not pcall(ev.Remove, early) or find(event, want) then return nil, "Remove failed" end
+    return early
 end
 
 -- route() by source file alone: the one load-phase handler whose file ends with

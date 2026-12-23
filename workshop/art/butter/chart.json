@@ -1,0 +1,16 @@
+{
+  "placeholder": true,
+  "title": ["SAME TOWN.", "LESS WAITING."],
+  "subtitle": "Vanilla vs PZ Optimization vs Butter Smooth Frames",
+  "series": ["Vanilla", "PZ Optimization", "Butter Smooth Frames"],
+  "delta": "percent",
+  "footnote": "Build 42.23, i7-8700K, RTX 3080, 16 GB RAM. Median of three runs.",
+  "rows": [
+    {"label": "Town walk", "metric": "typical frame, lower is better", "unit": "ms", "values": [10, 8, 6]},
+    {"label": "Town walk", "metric": "slowest 1% of frames, lower is better", "unit": "ms", "values": [40, 30, 20]},
+    {"label": "Town walk", "metric": "1% low, higher is better", "unit": "fps", "higher": true, "values": [30, 40, 50]},
+    {"label": "Horde", "metric": "slowest 1% of frames, lower is better", "unit": "ms", "values": [80, 60, 40]},
+    {"label": "Start the game", "metric": "to the main menu, lower is better", "unit": "s", "values": [60, 50, 40]},
+    {"label": "Load a save", "metric": "until you can play, lower is better", "unit": "s", "values": [30, 25, 20]}
+  ]
+}

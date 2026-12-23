@@ -47,6 +47,14 @@ public final class SceneDrive implements SceneDriver.Action {
         return bits;
     }
 
+    /** A car is up to 6 tiles long, so two centres 8 tiles apart never touch. */
+    private static final float CAR_GAP = 8f;
+
+    static boolean clearOfCars(int x, int y, java.util.List<float[]> cars) {
+        for (float[] c : cars) if (Math.hypot(c[0] - x, c[1] - y) < CAR_GAP) return false;
+        return true;
+    }
+
     /** The spawned car, for the removeFromWorld diagnostic in DevPatches. */
     public static volatile Object watched;
 
@@ -315,12 +323,15 @@ public final class SceneDrive implements SceneDriver.Action {
                 // without placing it: only a placed car gets its chunk. Try the facing direction first, then the others, 3-10 tiles out.
                 zombie.iso.IsoDirections[] dirs = {facing, zombie.iso.IsoDirections.N, zombie.iso.IsoDirections.NE, zombie.iso.IsoDirections.E,
                     zombie.iso.IsoDirections.SE, zombie.iso.IsoDirections.S, zombie.iso.IsoDirections.SW, zombie.iso.IsoDirections.W, zombie.iso.IsoDirections.NW};
+                // C-373: the player of the full save sits in a car, and a car spawned 3 tiles from it stood on that car and never moved
+                java.util.List<float[]> cars = new java.util.ArrayList<>();
+                for (zombie.vehicles.BaseVehicle o : cell.getVehicles()) if (o != null) cars.add(new float[] {o.getX(), o.getY()});
                 int tries = 0;
                 for (int dist = 3; dist <= 40; dist++) {
                     for (zombie.iso.IsoDirections d : dirs) {
                         if (d.dx() == 0 && d.dy() == 0) continue;
                         zombie.iso.IsoGridSquare sq = cell.getGridSquare(sx + d.dx() * dist, sy + d.dy() * dist, sz);
-                        if (sq == null || !clearOutdoors(cell, sx + d.dx() * dist, sy + d.dy() * dist, sz)) continue;
+                        if (sq == null || !clearOfCars(sx + d.dx() * dist, sy + d.dy() * dist, cars) || !clearOutdoors(cell, sx + d.dx() * dist, sy + d.dy() * dist, sz)) continue;
                         tries++;
                         zombie.vehicles.BaseVehicle v = zombie.Lua.LuaManager.GlobalObject.addVehicleDebug(car, d, null, sq);
                         if (v == null || CHUNK == null || CHUNK.get(v) == null) continue;

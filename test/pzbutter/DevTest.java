@@ -37,6 +37,7 @@ final class DevTest {
         walkEndsWhenStuck();
         virtualKeyHold();
         virtualKeysReleasedOnEnd();
+        driveSpotKeepsClearOfCars();
         steerChoice();
         driveNoCarEndsScene();
         virtualKeysOffStock();
@@ -647,6 +648,13 @@ final class DevTest {
         SelfTest.load("enabled=true\n");
         SceneDriver.resetForTest();
         VirtualKeys.releaseAll();
+    }
+
+    // C-373: the drive scene's car must not land on a parked one
+    static void driveSpotKeepsClearOfCars() {
+        var cars = java.util.List.of(new float[] {13637.1f, 3070.4f});
+        assert !SceneDrive.clearOfCars(13634, 3070, cars) && !SceneDrive.clearOfCars(13637, 3077, cars);
+        assert SceneDrive.clearOfCars(13629, 3070, cars) && SceneDrive.clearOfCars(0, 0, java.util.List.of());
     }
 
     static void steerChoice() {

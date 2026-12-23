@@ -1,6 +1,6 @@
 -- PZ Butter fix for Evolving Traits World: the overridden files are copies of ETW BUILT_FOR. A warning cannot switch
 -- them off; it tells the player to disable PZButter_EvolvingTraitsWorld until it is rebuilt.
-local BUILT_FOR = "14.6.4"
+local BUILT_FOR = "14.6.5"
 do
     local m = getModInfoByID and getModInfoByID("EvolvingTraitsWorld")
     local v = m and m:getModVersion()

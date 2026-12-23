@@ -35,4 +35,15 @@ px = 11
 assert(run(cycle) == FLOORS * SQUARES, "after a step every floor is walked once more")
 now = now + 5001
 assert(run(cycle) == FLOORS * SQUARES, "after 5 s standing still every floor is walked again")
+
+-- 42.22 community patch installed: its faster clocks are kept; the original keeps its own pace
+local function constants(version)
+    getModInfoByID = function() return { getModVersion = function() return version end } end
+    local src = io.open(FILE):read("*a") .. "\nVLP_TEST = { MIN_MS, FAST_MS, COMMUNITY }"
+    assert(loadstring(src))()
+    return VLP_TEST
+end
+local own, community = constants("1.0.3"), constants("1.0.3-b42.22-communitypatch")
+assert(own[1] == 1500 and own[2] == 500 and not own[3], "original pace changed")
+assert(community[1] == 500 and community[2] == 250 and community[3], "community pace not used")
 print("vlp_clock_scan_test: ok")

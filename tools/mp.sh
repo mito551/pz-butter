@@ -437,6 +437,8 @@ done
 for f in ticks.out hitches.out; do
     [[ "$Z/pzbutter/$f" -nt "$RUN/run.opts" ]] && cp "$Z/pzbutter/$f" "$RUN/server/$f" 2>/dev/null || true
 done
+# client/console.txt holds only what the launcher printed; the game writes its own log here
+[[ "$Z/console.txt" -nt "$RUN/run.opts" ]] && cp "$Z/console.txt" "$RUN/client/game-console.txt" 2>/dev/null || true
 [[ -f "$Z/pzbutter/net.out" ]] && cp "$Z/pzbutter/net.out" "$RUN/client/net.out" 2>/dev/null || true
 [[ -f "$Z/pzbutter/net-server.out" ]] && cp "$Z/pzbutter/net-server.out" "$RUN/server/net.out" 2>/dev/null || true
 

@@ -9,7 +9,7 @@ if not (PZButter and PZButter.smooth and PZButter.smooth.projectfullhd) then ret
 --
 -- Way: wrap Policy.moveExtent2 (marks the call that follows as a move plan) and Policy.plan (when
 -- marked, drop every entry whose liveAt under the PREVIOUS plan's centres/radius/allowed is the same
--- as its own; remember every call's params as the previous). Radius 0 (unlimited) flips nothing -
+-- as its own, for the object radius and for the item radius; remember every call's params as the previous). Radius 0 (unlimited) flips nothing -
 -- liveAt is true before and after - so the move plan comes out empty on its own.
 pcall(require, "ProjectFullHD/ProjectFullHD_Policy")
 
@@ -22,13 +22,23 @@ if Policy.pzbDelta then return end
 Policy.pzbDelta = true
 
 local newarray = Policy.newarray or function() return {} end
-local moveCall = false
+local moveCall, itemRadius = false, nil
 local prevCentres, prevRadius, prevAllowed = nil, nil, nil
+-- The target replaces its queue with every plan, so a move may drop chunks an earlier plan still had to visit. The last plan's
+-- chunks stay in the next move plan until it had time to finish: it visits about one chunk a tick (WORK_PER_TICK).
+local MS_PER_CHUNK = 50
+local waiting, waitingUntil = {}, 0
+
+local function remember(plan)
+    waiting = {}
+    for i = 1, #plan do waiting[plan[i][1] * 65536 + plan[i][2]] = true end
+    waitingUntil = getTimestampMs() + #plan * MS_PER_CHUNK
+end
 
 local origMoveExtent2 = Policy.moveExtent2
-Policy.moveExtent2 = function(radius, itemRadius, near)
-    local r = origMoveExtent2(radius, itemRadius, near)
-    moveCall = true   -- consumed by the very next plan call: this is its argument
+Policy.moveExtent2 = function(radius, items, near)
+    local r = origMoveExtent2(radius, items, near)
+    moveCall, itemRadius = true, items   -- consumed by the very next plan call: this is its argument
     return r
 end
 
@@ -39,18 +49,24 @@ Policy.plan = function(centres, radius, allowed, extent)
         moveCall = false
         if prevCentres then
             local keep, n = newarray(), 0
+            local busy = getTimestampMs() < waitingUntil
+            local liveAt = Policy.liveAt
             for i = 1, #out do
                 local e = out[i]
-                if Policy.liveAt(Policy.distance(e[1], e[2], prevCentres), prevRadius, prevAllowed) ~= e[3] then
+                local was, is = Policy.distance(e[1], e[2], prevCentres), Policy.distance(e[1], e[2], centres)
+                -- objects and items have a radius each; a move changes neither (a changed slider makes a policy plan)
+                if liveAt(was, prevRadius, prevAllowed) ~= e[3]
+                        or liveAt(was, itemRadius, prevAllowed) ~= liveAt(is, itemRadius, allowed)
+                        or (busy and waiting[e[1] * 65536 + e[2]]) then
                     n = n + 1
                     keep[n] = e
                 end
             end
-            prevCentres, prevRadius, prevAllowed = centres, radius, allowed
-            return keep
+            out = keep
         end
     end
     prevCentres, prevRadius, prevAllowed = centres, radius, allowed
+    remember(out)
     return out
 end
 

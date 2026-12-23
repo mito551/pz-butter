@@ -1,4 +1,3 @@
-if not PZButter then return end
 -- PZB-XEG-Cadence (D-052): "XEG target fps" (Off / 10 / 30 / 60) is a budget for the
 -- always-open XEG panel cluster (MiniHealth, Compass, XpFeed, MiniMap). The ENGINE already
 -- renders the whole UI into an offscreen buffer at a configurable rate and composites it

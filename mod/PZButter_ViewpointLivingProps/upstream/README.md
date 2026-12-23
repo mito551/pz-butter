@@ -4,6 +4,10 @@ Upstream (workshop 3816442251, modversion 1.0.3): the reviewed original of an ov
 recorded in `upstream/client/<name>.lua.sha256` (the file itself is not kept; compare a new
 upstream copy against that checksum).
 
+The 42.22 community patch (workshop 3840916373, version 1.0.3-b42.22-communitypatch, same mod id) changes three of these
+files. Its behaviour is in the overrides too, switched by the installed version (`COMMUNITY`): clocks move at 0.5 s / 0.25 s
+and show the game time without power, a switch redraws at once. Its error prints are left out. Checksums hold both versions.
+
 Five files are overridden:
 
 - `ViewpointLivingPropsClocks.lua`: upstream plus a 250 ms per-clock cache of the Viewpoint

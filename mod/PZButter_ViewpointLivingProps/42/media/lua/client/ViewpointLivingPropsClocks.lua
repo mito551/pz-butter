@@ -1,9 +1,11 @@
--- VLP_Perf override of ViewpointLivingProps 1.0.3. A newer original is shadowed by this copy.
+-- VLP_Perf override of ViewpointLivingProps 1.0.3 and of its 42.22 community patch (COMMUNITY below: what that one changed). A newer original is shadowed by this copy.
 if not PZButter then return end
+local COMMUNITY = false
 do
     local m = getModInfoByID and getModInfoByID("ViewpointLivingProps")
     local v = m and m:getModVersion()
-    if v and v ~= "1.0.3" then
+    COMMUNITY = v == "1.0.3-b42.22-communitypatch"
+    if v and v ~= "1.0.3" and v ~= "1.0.3-b42.22-communitypatch" then
         print("[VLP_Perf] WARNING: ViewpointLivingProps is " .. tostring(v) .. ", this override was built from 1.0.3; disable VLP_Perf until it is rebuilt")
     end
 end
@@ -28,8 +30,8 @@ P.tag("Clocks")
 local RANGE = 12              -- tiles around the player where clocks are looked for / kept moving
 local FLOOR_RANGE = 8         -- include tower clocks above/below the player's floor
 local SCAN_TICKS = 12         -- one floor per step: spread the search over time
-local MIN_MS = 1500           -- a clock changes its picture at most this often (real time), so a fast game speed does not rebuild the map piece all the time
-local FAST_MS = 500           -- ... but when the game runs fast (the hands are FAST_GAP minutes or more behind) it may change this often, so the hands keep turning
+local MIN_MS = COMMUNITY and 500 or 1500           -- a clock changes its picture at most this often (real time), so a fast game speed does not rebuild the map piece all the time
+local FAST_MS = COMMUNITY and 250 or 500           -- ... but when the game runs fast (the hands are FAST_GAP minutes or more behind) it may change this often, so the hands keep turning
 local FAST_GAP = 3
 local ONSCREEN_ONLY = true    -- a clock the Viewpoint camera does not show keeps its last time until it is looked at again
 
@@ -181,6 +183,7 @@ end
 
 local function shownTime(o, tod)
     if STILL then return 10 + 10 / 60 end
+    if COMMUNITY then return tod end          -- it shows the game time without power too
     local md = o:getModData()
     if powered(o) then
         md.lpClkT = tod                       -- the time it stopped at if the power goes off (our own key: the game's "LastTimeofDay" must stay a Float)

@@ -56,6 +56,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `power` | `true` | unit switch for CPU & GPU power. false: every part of this unit acts as in the unmodded game. |
 | `memory` | `true` | unit switch for Memory & GC. false: every part of this unit acts as in the unmodded game. |
 | `logFileBuffer` | `false` | lines for the files in the Logs folder are collected and written about 13 times a second; after a crash the last moment can be missing. |
+| `soundStreamMb` | `0` | sound files of mods of this many MB and more play from disk instead of being loaded whole and kept in memory. The same file can play four times at once. 0 = off. |
 | `gcForced` | `false` | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
 | `launch` | `true` | unit switch for Launch flags. false: every part of this unit acts as in the unmodded game. |
 | `loadCache` | `true` | unit switch for Load from cache. false: every part of this unit acts as in the unmodded game. |
@@ -96,12 +97,14 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `luaBakeMaxMb` | `16` | luaBake stops once the classes it compiled this session pass this many megabytes (most entered functions first; a function the game never entered is left alone). Later sessions add more. Needs luaBake. |
 | `luaJitCachedThreshold` | `1000` | a Lua function whose compiled class is already in the luaJit cache installs it at this many entries instead of 1,000 (1 = at the first entry; costs one hash of the function). Lower values start fast code sooner and load more classes. Needs luaJit. |
 | `luaJit` | `false` | Lua functions the interpreter has entered 1,000 times are compiled to Java bytecode on a background thread; results, errors, error lines and coroutines stay the game's. Debug mode and luaLoadPrefilter tracing take the interpreter. Off while devLuaOpCensus counts. Off by default. |
+| `luaCompactTables` | `false` | Lua tables keep their contents in a store about a third the size of the game's, in the same order. Needs a restart. |
 | `fastDebugLua` | `false` | with -debug only. The Lua interpreter stops running the debugger's per-instruction work (line and local-variable tracking) until a breakpoint is set; mod Lua is much faster in debug. The cost: pause and step buttons do nothing until a breakpoint exists. Without -debug nothing changes. |
 | `luaTickHz` | `0` | handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz). |
 | `luaTickModsCapped` | `` | comma list of mod folders whose handlers are always spaced by luaTickHz, even when cheap or when luaTickScan would keep them. |
 | `luaMinuteSpread` | `false` | the mods' handlers that run every game minute or every ten run one after another over the next frames, 1.5 ms a frame, instead of all in one. They run in the same order, and before the game saves. |
 | `luaTickModsEveryFrame` | `` | comma list of mod folders whose handlers always run every frame. |
 | `hordePerf` | `true` | with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling. |
+| `hordePanelsCalm` | `false` | with hordePanels, a window whose picture has not changed for a while is redrawn five times a second instead of fifteen; a change in it can show up to 0.2 s late, and from then on it is redrawn as often as before. The window under the mouse, key presses and clicks are not affected. |
 | `hordePanels` | `true` | with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. Replaces uiRetained. |
 | `ui` | `true` | unit switch for UI, map included. false: every part of this unit acts as in the unmodded game. |
 | `uiRetained` | `false` | alias of hordePanels (the crowd engine's retained HUD panels). Set true to arm hordePanels instead of its default. Was: a window that read nothing new since its last frame is drawn from its recorded draw list. |
@@ -207,6 +210,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `vehicleParkedSyncSec` | `0` | seconds between passenger updates of an empty, unchanged parked vehicle, on a server and on its clients; 0 is stock (every vehicle every second). A vehicle with somebody in it, or whose occupants just changed, still updates every second, so entering and leaving a car is not delayed. |
 | `mpZeroDebugPing` | `false` | a multiplayer client no longer holds each received packet for 5 ms before processing it, so server answers (item moves, vehicle and zombie updates) show up a few milliseconds earlier. Packets are still handled in the order they arrived. |
 | `serverQuitFast` | `false` | serverQuitFast (server): a stopping server waits one second after telling the players to leave instead of five, and not at all when nobody is connected. |
+| `serverWarmCells` | `0` | serverWarmCells (server): this many of the 64x64 tile areas that players left last stay loaded for up to five minutes, so coming back does not load them again. Each costs memory and some server time. 0 = off. |
 | `serverSaveNoPause` | `false` | serverSaveNoPause (server): players are not frozen while the server saves for longer than 600 ms. |
 | `netSendNow` | `false` | a multiplayer client sends its normal packets at once instead of with the next network tick. |
 | `downloadDeflateFast` | `false` | downloadDeflateFast (server): map chunks sent to players are compressed at the fastest zlib level instead of the default one: less server CPU per chunk, somewhat more network traffic. Players receive the same data. |
@@ -242,6 +246,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `reflexBoost` | tradeoff | `false` | line | NVIDIA's prefer-maximum-performance while in a world. |
 | `reflexCapFps` | tradeoff | `0` | line | with vsync, the cap (0: auto, refresh - refresh^2/3600). |
 | `vblankLock` | tradeoff | `false` | line | with vsync, frames start a measured time before vblank (X11 + NVIDIA). |
+| `frameThreadsAuto` | speedup | `false` | overrides | for each kind of work given to the worker threads, the game measures now and then whether doing it alone would be faster, and does whichever is. |
 | `zoomEaseMs` | tradeoff | `150` | line | a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame). |
 | `zoomEase` | speedup | `0.25,0.1,0.25,1.0` | fixed | the zoom curve as a cubic Bezier x1,y1,x2,y2 (CSS "ease"); only with zoomEaseMs. |
 | `windowPump` | speedup | `false` | overrides | Windows only. While the game thread holds a frame for 300 ms during the join, a background thread pumps the window's message queue so the window does not turn 'Not Responding'; it ignores close requests during the hold and stops after 6 minutes. Windows untested. Linux and macOS do nothing. |
@@ -275,6 +280,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `nativeShaderLeakFix` | speedup | always on | fixed | a model shader property block keeps the buffer the allocator returns when it grows (the stock code drops it and uses freed memory), allocates instead of resizing nothing, and frees its native buffer when collected. Fixes a native leak and a possible crash; nothing changes in play. |
 | `worldExitCleanupFix` | speedup | always on | fixed | leaving a world empties the static lists and maps the game fills while playing (floor and shadow squares, bodies, fishing and trading state, zones, vehicle cache) so their contents can be freed; a second world starts from the same empty state a fresh launch has. |
 | `logFileBuffer` | tradeoff | `false` | line | lines for the files in the Logs folder are collected and written about 13 times a second; after a crash the last moment can be missing. |
+| `soundStreamMb` | tradeoff | `0` | line | sound files of mods of this many MB and more play from disk instead of being loaded whole and kept in memory. The same file can play four times at once. 0 = off. |
 | `luaGcNoop` | speedup | `false` | its unit | a mod's collectgarbage no longer forces a full collection. Off by default. |
 | `lightingSyncPark` | speedup | `false` | its unit | the lighting thread parks to its next update instead of yield-spinning. Off by default. |
 | `corePlacement` | speedup | `false` | its unit | latency threads on performance cores on hybrid CPUs. Off by default. |
@@ -290,6 +296,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `hostMemGovernor` | speedup | `true` | its unit | reads Linux/Proton /proc/meminfo and memory PSI every 500 ms; when host available RAM tightens, trims off-heap texture decode caps and direct buffer slabs without calling System.gc(). |
 | `zeroAllocArena` | speedup | `true` | its unit | thread-local frame-resetting scratch arena for short-lived per-frame temporary arrays to reduce young-generation GC churn. |
 | `gcForced` | tradeoff | `false` | line | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
+| `metaZoneShare` | speedup | `false` | overrides | parts of the world map with the same zones (forest, town, road) share one list instead of keeping a copy each; about 35 MB less memory on the game's own map. |
 | `nativeMemTrim` | speedup | `false` | overrides | nativeMemTrim (Linux): memory the game has freed outside the Java heap goes back to the system at the main menu and after a world load. |
 
 ### Game start and world load (switch: `bootFeatures`)
@@ -305,6 +312,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `scriptParserParallel` | speedup | `false` | its unit | with scriptParserFast, a few threads read the script files and strip and tokenize them ahead of the game's loading loop; a result is used only for text equal to what the game read. |
 | `demandPrio` | speedup | `true` | its unit | the engine queues every texture at priority 7 and inserts on a strict greater-than, so a menu request lands behind the whole boot backlog; at the menu band 7 becomes 9 (demand) and bulk slices mark it 3; other bands untouched. |
 | `vehicleWarm` | speedup | `true` | its unit | warms car textures at the menu a few cars at a time (32 scripts per 100 ms), so loading the world does not decode them behind the loading bar. It steps aside when the texture budget fills, when a menu click is waiting, and in the first seconds of the menu; cars it did not reach load the old way during the world load. |
+| `tileDepthCache` | speedup | `false` | overrides | the depth pictures of the map tiles are kept unpacked on disk (about 8 MB in Zomboid/pzbutter/cache/tiledepth) after the first start, which saves about seven seconds of processor time at every later one. |
 | `metaGridBounds` | speedup | `false` | overrides | while the world map loads, the 8 loader threads skip every cell outside the area the map folders cover instead of looking up a header name for each of the 250,000 cells of the widened grid; the same cells load. |
 | `basementsFast` | speedup | `false` | overrides | basement placement at world load checks each building against an index instead of the whole building list, the basement file is read and written through a buffer, and each streamed-in chunk checks only the basements that overlap it instead of all of them; same basements appear. |
 | `missingFileFast` | speedup | `false` | overrides | the boot reads optional files (fileGuidTable.xml, clothing decals, hair, beard and voice styles) once per mod and most mods have none, so hundreds of file-not-found errors were thrown and dropped; a missing file now raises the same error without the stack trace. |
@@ -443,6 +451,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `luaListenerGate` | speedup | `false` | its unit | a Lua event with no listener returns before its arguments are packed, and during parallel entity updates before it is recorded. Needs a restart. |
 | `luaFrameKeep` | speedup | `false` | fixed | when a Lua function returns, the interpreter no longer clears the finished call's slot; the slot is overwritten on the next call anyway. About 15 % less time per Lua-to-Lua call in the offline benchmark. Needs a restart. Off: 4 on/off pairs in a zombie scene showed no gain (F-015). |
 | `kahluaPoolDoublePut` | tradeoff | always on | fixed | a failed Lua-to-Java call no longer returns its arguments to the game's method-argument pool twice, which made two nested calls share one object and fail far from the real error. |
+| `luaCompactTables` | tradeoff | `false` | line | Lua tables keep their contents in a store about a third the size of the game's, in the same order. Needs a restart. |
 | `luaPairsEmpty` | speedup | `false` | overrides | looping over an empty Lua table creates no object. |
 | `luaBreakpointSkip` | speedup | `false` | its unit | the Lua debug-breakpoint checks answer at once while no breakpoint is set anywhere; the debugger keeps working once one is. |
 | `fastDebugLua` | tradeoff | `false` | line | with -debug only. The Lua interpreter stops running the debugger's per-instruction work (line and local-variable tracking) until a breakpoint is set; mod Lua is much faster in debug. The cost: pause and step buttons do nothing until a breakpoint exists. Without -debug nothing changes. |
@@ -476,6 +485,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `luaIndexCache` | speedup | `false` | its unit | a method call on an instance that is not in the instance's own table walks the __index chain through the class tables; the answer is kept on the instance's metatable and reused until a table in the chain changes. A write to a class table flushes only the entries of that key (1,024 buckets), setmetatable in a constructor flushes nothing, and a function __index, debug mode or any foreign object keeps the stock walk. Needs the table rewrite. Off by default. |
 | `luaTickSlack` | tradeoff | `false` | its unit | with luaTickHz and a frame cap (needs slackWork), the due handlers of an event are admitted cheapest first while their measured costs fit the time left before the cap; the rest wait a frame (never past luaTickMaxStaleMs or the stale frame bound). Light frames run every due handler, heavy frames only those that fit. Off by default. |
 | `hordePerf` | tradeoff | `true` | line | with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling. |
+| `hordePanelsCalm` | tradeoff | `false` | line | with hordePanels, a window whose picture has not changed for a while is redrawn five times a second instead of fifteen; a change in it can show up to 0.2 s late, and from then on it is redrawn as often as before. The window under the mouse, key presses and clicks are not affected. |
 | `hordePanels` | tradeoff | `true` | line | with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. Replaces uiRetained. |
 
 ### Windows and menus (switch: `uiFeatures`)
@@ -497,6 +507,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `queryCache` | speedup | `true` | its unit | the texture-compression capability question is answered once instead of one blocking render-thread trip per ask (the options screen asks several times per open), and an unchanged display-mode request is skipped the same way. |
 | `worldMapFilterReuse` | speedup | `false` | overrides | while the world map's visible cells, zoom, style and data are unchanged, the sorting of map features into style layers is reused from the previous frame, and redone at least ten times a second. |
 | `mapVisitedPartial` | speedup | `false` | overrides | when new parts of the map are uncovered, only the changed rows of the map's fog texture are uploaded to the graphics card instead of the whole texture. |
+| `uiUpdateOnce` | speedup | `false` | overrides | a window looks for its Lua update function once per tick instead of twice. Needs a restart. |
 | `vehicleChatSkip` | speedup | `false` | overrides | vehicles are not searched for radio text to draw while no text is showing anywhere. |
 | `uiTickStagger` | speedup | `true` | its unit | each window runs its 10-per-second Lua update in its own slot instead of all in one frame. |
 | `uiLuaFast` | speedup | `true` | its unit | the inventory item list skips its second drawing pass when nothing is dragged. |
@@ -532,6 +543,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `lightCheckFast` | speedup | `false` | overrides | the lighting update checks every light the lighting library knows against the list of lamp posts with a locked list scan each, which is slow in towns with many lights; the list is looked up through an identity set instead, with the same result. |
 | `texDeleteLater` | tradeoff | always on | fixed | a freed texture is deleted half a second later, so a frame that was already prepared cannot draw a deleted or reused one. |
 | `hiddenVehicleSkip` | speedup | `false` | overrides | a vehicle that has faded out completely because you cannot see it is no longer drawn. |
+| `tileVertexDepth` | speedup | `false` | overrides | each map tile's depth travels with its corners, so the tile shader is started once for a run of tiles instead of once per tile, and floor tiles from one picture sheet are drawn together. The picture is the same. Needs a restart. |
 | `renderJobPace` | speedup | `false` | overrides | while you play, queued texture uploads stop after 4 ms a frame instead of 10, later when many wait; a texture that is needed sooner is still uploaded at once. |
 | `occlusionSkipLightingOnly` | speedup | `false` | its unit | the wall occlusion grid is rebuilt only when something other than light changed, so light updates cost less. |
 | `lightInfoOncePerFrame` | speedup | `false` | its unit | a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less. |
@@ -666,6 +678,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `fakeDeadFirst` | speedup | `false` | overrides | a zombie that does not play dead answers that question at once instead of reading the sandbox options first. |
 | `applianceIdle` | speedup | `false` | overrides | washing machines, dryers and stoves that are off skip their update. |
 | `wornItemSlotGuard` | tradeoff | always on | fixed | clothing whose body slot no longer exists (a removed mod) is not put on, instead of causing an error. |
+| `carryWeightShare` | speedup | `false` | overrides | the heavy load moodle and the body temperature share one sum of everything you carry, renewed five times a second and when an item comes or goes, instead of adding it all up on every update each. |
 | `zoneOutfitFallback` | tradeoff | always on | fixed | a zombie from a map zone whose outfit does not exist gets a random outfit instead of none. |
 | `glRestoreBatch` | speedup | `false` | overrides | while a character is drawn, the graphics state is restored after the first piece and once at the end instead of after every piece of clothing and every attachment. |
 | `blendAttribCache` | speedup | `false` | overrides | the two bone attribute positions of a model's vertex format are remembered instead of searched after every skinned draw. |
@@ -696,6 +709,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `characterMaskLookup` | speedup | `false` | its unit | CharacterMask.Part count and fromInt answer from a table seeded once, instead of cloning the constants on every call. |
 | `bodyLocationOnce` | speedup | `false` | its unit | bodyLocationOnce (Lua): getAllItemsForBodyLocation resolves the body-location string once per call instead of once per clothing item it checks. |
 | `findItemOnce` | speedup | `true` | its unit | ScriptManager.FindItem returns after the lookup it makes before its module loop; the loop only repeats that same lookup (its bug), so a missing item no longer costs one lookup per module. |
+| `lootOddsFast` | speedup | `false` | overrides | filling a container looks each possible item up once instead of four times and keeps its loot category. The odds stay the game's own. |
 | `findItemKept` | speedup | `false` | its unit | keeps the item each FindItem name resolves to (an item, or nothing) until the game edits its script tables again (generation counter plus item/module counts). |
 | `knownRecipesIndex` | speedup | `false` | overrides | whether a character knows a recipe is answered from a name index instead of a search through all known recipes. |
 | `findItemMiss` | speedup | `false` | its unit | a name that has no item is answered from a small memory cleared whenever the game reloads its scripts. |
@@ -784,6 +798,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `sqliteWal` | tradeoff | `false` | line | the vehicle and player databases keep a write-ahead log instead of a journal that is truncated at every commit, so saving many vehicles syncs the disk less often; a committed vehicle still survives a crash. While a world is open there are two extra files (vehicles.db-wal and vehicles.db-shm) beside the database: back up the whole folder, not the .db file alone. |
 | `mpStreamWakeFast` | speedup | `false` | overrides | on a multiplayer client, chunk data that arrives from the server wakes the world streamer thread at once instead of waiting out its 20-140 ms sleep, and a received chunk is inflated through a 32 KB buffer instead of 1 KB. |
 | `entityTagRepair` | tradeoff | always on | fixed | an object such as a drying rack or a furnace that stopped working because a crash hit between two saves works again when its area loads; what was inside can be lost. |
+| `itemIdRange` | tradeoff | always on | fixed | a save that has used up its 32,767 item numbers (long mod lists that changed over time) loads and gives new items unused numbers instead of failing. |
 | `regionNullGuard` | tradeoff | always on | fixed | a building area that belongs to no region yet is skipped instead of causing an error. |
 | `modDataSaveGrow` | speedup | `false` | overrides | the buffer for saving the mods' world data grows by half its size instead of 512 KB at a time, so large data is not written over and over. |
 | `worldGenRegexCache` | speedup | `false` | overrides | generating a new chunk in a generated world (worldgen) reuses the compiled name patterns for protected and cleaned tiles instead of compiling them again for every tile; the same tiles are kept and removed. |
@@ -864,6 +879,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `mpZeroDebugPing` | tradeoff | `false` | line | a multiplayer client no longer holds each received packet for 5 ms before processing it, so server answers (item moves, vehicle and zombie updates) show up a few milliseconds earlier. Packets are still handled in the order they arrived. |
 | `playerSaveBuf` | speedup | `false` | overrides | playerSaveBuf (server): a player save starts with a buffer as large as the biggest save seen so far instead of 32 KB, so a heavily geared player is serialized once instead of up to eight times. The saved bytes are identical. |
 | `serverQuitFast` | tradeoff | `false` | line | serverQuitFast (server): a stopping server waits one second after telling the players to leave instead of five, and not at all when nobody is connected. |
+| `serverWarmCells` | tradeoff | `0` | line | serverWarmCells (server): this many of the 64x64 tile areas that players left last stay loaded for up to five minutes, so coming back does not load them again. Each costs memory and some server time. 0 = off. |
 | `serverSaveNoPause` | tradeoff | `false` | line | serverSaveNoPause (server): players are not frozen while the server saves for longer than 600 ms. |
 | `safehouseSecondMember` | tradeoff | always on | fixed | safehouseSecondMember (server): a player who belongs to two safehouses is no longer reported by the anti-cheat when using the second one. |
 | `zombieAuthGuard` | tradeoff | always on | fixed | zombieAuthGuard (server): an error in one zombie no longer stops the server from handing the other zombies to players. |
@@ -882,8 +898,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `serverClassPrewarm` | speedup | `false` | its unit | first server tick loads the game classes our patches target, so ZombieBuddy weaving happens before the first join. |
 | `hostZombieBuddy` | speedup | `false` | its unit | carry the client's ZombieBuddy agent into a game hosted from the menu, only when its agent arguments allow no prompt. |
 | `hostJvmArgs` | tradeoff | `false` | its unit | pass a small jvm.args file (<=4 KB, ASCII, <=16 lines) to the hosted server after the game's -Xms/-Xmx. |
-| `serverCellSpread` | speedup | `false` | its unit | serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player. |
-| `serverNioPool` | speedup | `false` | its unit | serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool of direct buffers instead of one allocation per packet; the game's own pool covers the common sizes already. |
+| `serverCellSpread` | speedup | `false` | overrides | serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player. |
+| `serverNioPool` | speedup | `false` | its unit | serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool instead of one allocation per packet; the game's own pool covers the common sizes already. |
 | `vehicleSendMs` | tradeoff | `150` | line | Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly. |
 
 ### Other mods (switch: `modsFeatures`)

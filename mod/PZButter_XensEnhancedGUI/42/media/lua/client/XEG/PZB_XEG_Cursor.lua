@@ -5,8 +5,8 @@ local C = XEG.Cursor
 if C.pzbDone then return end
 C.pzbDone = true
 
--- G4: XEG_QuickAccess.lua and XEG_Hud.lua of this mod are copies of XEG 1.1.2 files. A warning cannot undo them.
-local BUILT_FOR = "1.1.2"
+-- G4: XEG_QuickAccess.lua and XEG_Hud.lua of this mod are copies of XEG 1.1.3 files. A warning cannot undo them.
+local BUILT_FOR = "1.1.3"
 if XEG.version ~= BUILT_FOR then
     print("[PZButter_XensEnhancedGUI] WARNING: built for XEG " .. BUILT_FOR .. ", installed is " .. tostring(XEG.version)
         .. "; its file overrides replace newer XEG code. Disable PZButter_XensEnhancedGUI until it is rebuilt.")

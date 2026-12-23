@@ -185,17 +185,17 @@ final class DeliveryTest {
         boolean latchWas = FramePacer.latch, guardWas = FramePacer.inputGuard.on;
         FramePacer.latch = true; FramePacer.inputGuard.on = true;
         int[] servedCalls = {0};
-        Thread holder = new Thread(() -> FramePacer.waitPrecise(40_000_000L, () -> { servedCalls[0]++; FramePacer.markServed(); }));
+        Thread holder = new Thread(() -> FramePacer.waitPrecise(50_000_000L, () -> { servedCalls[0]++; FramePacer.markServed(); }));
         holder.start();
         SelfTest.sleep(5);
         FramePacer.requestPoll(Long.MAX_VALUE - 1);
         FramePacer.wakeSwapHold();
         long t0 = System.nanoTime();
-        FramePacer.awaitServed(10_000_000L);
+        FramePacer.awaitServed(60_000_000L);   // without the wake the hold (50 ms at most) answers only at its end, after about 45 ms
         long took = System.nanoTime() - t0;
         try { holder.join(); } catch (InterruptedException e) { throw new RuntimeException(e); }
         FramePacer.latch = latchWas; FramePacer.inputGuard.on = guardWas;
-        assert !FramePacer.pending() && servedCalls[0] == 1 && took < 5_000_000L : took + " calls=" + servedCalls[0];
+        assert !FramePacer.pending() && servedCalls[0] == 1 && took < 25_000_000L : took + " calls=" + servedCalls[0];
     }
 
     /** Fake DisplayPort for stateful behavioral testing of DisplayPolicy without GLFW/libdrm/X11. */

@@ -23,7 +23,7 @@
  
  local SPAWN_KEY = CD.MODULE .. "_StraySpawns"
  
-@@ -335,30 +352,40 @@
+@@ -334,30 +351,40 @@
  
  local function detectChunk(chunk)
      local buckets, pending, anyBuilding, seen, live = {}, nil, false, {}, 0
@@ -88,7 +88,7 @@
                  end
              end
          end
-@@ -506,6 +533,10 @@
+@@ -505,6 +532,10 @@
  end
  
  local function drainPendingChunks()

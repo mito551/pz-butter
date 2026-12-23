@@ -22,6 +22,14 @@ public final class HordePerfTest {
         luajitEventsSafe();
         guardTrips();
         swapsResolve();
+        calmPanels();
+    }
+
+    /** hordePanelsCalm: a picture that stays the same is kept longer, in two steps; without the setting always 66 ms. */
+    static void calmPanels() {
+        assert Panels.keep(0, true) == Panels.KEEP && Panels.keep(9, true) == Panels.KEEP : "just changed: as before";
+        assert Panels.keep(10, true) == 2 * Panels.KEEP && Panels.keep(20, true) == 3 * Panels.KEEP && Panels.keep(1000, true) == 3 * Panels.KEEP : "never over 0.2 s";
+        assert Panels.keep(1000, false) == Panels.KEEP;
     }
 
     /** The fingerprint -> filter-name table, spot checks. */

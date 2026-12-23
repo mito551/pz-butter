@@ -33,7 +33,7 @@ string.format = function(...) formats = formats + 1 return sf(...) end
 
 dofile(PATCH)
 local warned = false
-for _, l in ipairs(Stubs.prints) do if l:find("WARNING: built for XEG 1.1.2, installed is 9.9.9", 1, true) then warned = true end end
+for _, l in ipairs(Stubs.prints) do if l:find("WARNING: built for XEG 1.1.3, installed is 9.9.9", 1, true) then warned = true end end
 assert(warned, "G4 version warning")
 assert(C.hwSync ~= orig.hwSync, "patch not installed")
 local shows = 0

@@ -234,7 +234,19 @@ public final class FrameBatch {
     public static void run(int n, IntConsumer task) {
         reclaim();
         Thread[] p = pool;
-        if (n < 2 || p == null || !busy.compareAndSet(false, true)) { inline(n, task); return; }
+        if (n < 2 || p == null) { inline(n, task); return; }
+        BatchPay.Pay pay = BatchPay.guard.on ? BatchPay.of(task, n) : null;   // frameThreadsAuto
+        if (pay == null) { runWide(n, p, task); return; }
+        boolean workers = pay.workers();
+        long t0 = System.nanoTime();
+        if (workers) { if (!runWide(n, p, task)) return; }   // the pool was busy: no measurement
+        else inline(n, task);
+        pay.took(workers, System.nanoTime() - t0, n);
+    }
+
+    /** On the workers and this thread; false when the pool was busy and it ran here alone. */
+    private static boolean runWide(int n, Thread[] p, IntConsumer task) {
+        if (!busy.compareAndSet(false, true)) { inline(n, task); return false; }
         Throwable first;
         try {
             Batch b = shared;
@@ -248,6 +260,7 @@ public final class FrameBatch {
             suppressed.addAndGet(b.supp.get());
         } finally { busy.set(false); }
         if (first != null) rethrow(first);
+        return true;
     }
 
     /** A running ordered batch: await(k) returns once task k ended; finish() waits for the rest and frees the pool. */

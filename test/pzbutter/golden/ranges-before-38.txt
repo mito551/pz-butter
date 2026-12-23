@@ -84,3 +84,5 @@ luaBudgetFps 0 240
 luaTimingTop 1 2000
 lootDeferNear 1 400
 chunkEdgeSlack 0 4
+soundStreamMb 0 1000
+serverWarmCells 0 64

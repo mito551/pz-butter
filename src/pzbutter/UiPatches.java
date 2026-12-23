@@ -255,7 +255,7 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.ui.UIManager", methodName = "render")
-    @Uses({"uiTiming", "ui", "uiRetainCheck", "hordePanels", "hordePerf", "spikeSpans"})
+    @Uses({"uiTiming", "ui", "uiRetainCheck", "hordePanels", "hordePanelsCalm", "hordePerf", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class UiRender {
         @Patch.OnEnter

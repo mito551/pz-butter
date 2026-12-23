@@ -3,10 +3,12 @@
 -- isPowered and viewChanged probe without a per-call closure, and scanNear re-runs only when the player's square
 -- changed or 10 s passed (upstream rescans every 90 ticks regardless). Regenerate from upstream on a VLP update.
 if not PZButter then return end
+local COMMUNITY = false   -- the 42.22 community patch: it redraws at once when a switch changes
 do
     local m = getModInfoByID and getModInfoByID("ViewpointLivingProps")
     local v = m and m:getModVersion()
-    if v and v ~= "1.0.3" then
+    COMMUNITY = v == "1.0.3-b42.22-communitypatch"
+    if v and v ~= "1.0.3" and v ~= "1.0.3-b42.22-communitypatch" then
         print("[VLP_Perf] WARNING: ViewpointLivingProps is " .. tostring(v) .. ", this override was built from 1.0.3; disable VLP_Perf until it is rebuilt")
     end
 end
@@ -220,7 +222,11 @@ local function syncSwitch(o)
     local id = switchId(o)
     if not id then return end
     local want, led = overlayFor(o, id)
-    if nameOf(o:getOverlaySprite()) ~= want then P.count("overlay changes (switches)") o:setOverlaySprite(want, false) end
+    if nameOf(o:getOverlaySprite()) ~= want then
+        P.count("overlay changes (switches)")
+        o:setOverlaySprite(want, false)
+        if COMMUNITY then pcall(function() o:invalidateRenderChunkLevel(256) end) end
+    end
     glowing[o] = led and id or nil
     pcall(setLamp, o, led)
 end

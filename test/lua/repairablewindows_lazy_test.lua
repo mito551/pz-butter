@@ -30,6 +30,25 @@ assert(Window.brokenWindowMap.other == nil and Window.brokenWindowMap.broken == 
 
 local fn, why = Census.take("OnLoadedTileDefinitions", "nothing.lua")
 assert(fn == nil and why == "no load-phase match")
+-- the target's file ran before the census (its mod is above PZ Butter in the list): Java finds the handler in the event
+local early = function() end
+local bare = Events.OnLoadedTileDefinitions
+callbacks[#callbacks + 1] = early
+local SUFFIX = "media/lua/shared/repairablewindows/repairmoveablewindow.lua"
+PZButter.findCallback = function(event, suffix)
+    assert(event == "OnLoadedTileDefinitions" and suffix == SUFFIX)
+    for _, f in ipairs(callbacks) do if f == early then return f end end
+end
+local n = #callbacks
+assert(Census.take("OnLoadedTileDefinitions", SUFFIX) == early and #callbacks == n - 1, "early handler taken and removed")
+-- a Remove that does nothing must not leave the handler running twice
+callbacks[#callbacks + 1] = early
+local remove = bare.Remove
+bare.Remove = function() end
+fn, why = Census.take("OnLoadedTileDefinitions", SUFFIX)
+assert(fn == nil and why == "Remove failed")
+bare.Remove, PZButter.findCallback = remove, nil
+
 Census.finish()
 fn, why = Census.take("OnLoadedTileDefinitions", "nothing.lua")
 assert(fn == nil and why == "load phase is over")

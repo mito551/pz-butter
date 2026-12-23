@@ -6,6 +6,8 @@ local WORKSHOP = os.getenv("PZ_WORKSHOP") or ((os.getenv("HOME") or "") .. "/.st
 local POLICY = WORKSHOP .. "/3803108123/mods/ProjectFullHD/common/media/lua/shared/ProjectFullHD/ProjectFullHD_Policy.lua"
 local MINE = "mod/PZButter/42/media/lua/shared/PZButter/Mods/ProjectFullHD/PZB_ProjectFullHD_Delta.lua"
 
+local now = 0
+getTimestampMs = function() return now end
 table.newarray = function(...) return { ... } end
 
 local function loadPolicy()
@@ -32,8 +34,10 @@ dofile(MINE)
 print = realPrint
 assert(prints[1] == "[PZButter_ProjectFullHD] delta on", "install line")
 
-local function movePlan(P, centres, radius, allowed)
-    return P.plan(centres, radius, allowed, P.moveExtent2(radius, 1, 2))
+-- 60 s after the last plan: its sweep is done
+local function movePlan(P, centres, radius, allowed, items)
+    now = now + 60000
+    return P.plan(centres, radius, allowed, P.moveExtent2(radius, items or radius, 2))
 end
 local function key(e) return e[1] .. "," .. e[2] end
 local function keySet(plan)
@@ -91,6 +95,35 @@ assert(#pol == #polRef, "policy plan length equals the unpatched one")
 -- a periodic plan after a move is never filtered either (same path, direct plan call)
 local per = patched.plan({ { 30, 30 } }, 1, true, 2)
 assert(#per == #pristine.plan({ { 30, 30 } }, 1, true, 2), "periodic plan unfiltered")
+
+-- items have their own radius: a chunk where only that answer flips stays in the plan (2026-12-23)
+for _, r in ipairs({ { 1, 4 }, { 4, 1 }, { 0, 2 }, { 2, 0 } }) do
+    local from, to = { { 50, 50 } }, { { 51, 51 } }
+    patched.plan(from, r[1], true, 10)
+    local got = keySet(movePlan(patched, to, r[1], true, r[2]))
+    local all = pristine.plan(to, r[1], true, pristine.moveExtent2(r[1], r[2], 2))
+    local flips = 0
+    for i = 1, #all do
+        local was, is = pristine.distance(all[i][1], all[i][2], from), all[i][4]
+        local flip = pristine.liveAt(was, r[1], true) ~= pristine.liveAt(is, r[1], true)
+            or pristine.liveAt(was, r[2], true) ~= pristine.liveAt(is, r[2], true)
+        assert((got[key(all[i])] ~= nil) == flip, "radius " .. r[1] .. "/" .. r[2] .. " chunk " .. key(all[i]))
+        if flip then flips = flips + 1 end
+    end
+    assert(flips > 0 and flips < #all, "the case tests something")
+end
+
+-- a second move before the first one's sweep is done: its chunks stay in the plan, since the target drops the old queue
+patched.plan({ { 70, 70 } }, 2, true, 10)
+local first = movePlan(patched, { { 71, 70 } }, 2, true)
+now = now + 1
+local second = keySet(patched.plan({ { 72, 70 } }, 2, true, patched.moveExtent2(2, 2, 2)))
+local reach = pristine.moveExtent2(2, 2, 2)
+for i = 1, #first do
+    if pristine.distance(first[i][1], first[i][2], { { 72, 70 } }) <= reach then
+        assert(second[key(first[i])] ~= nil, "chunk of the unfinished move lost: " .. key(first[i]))
+    end
+end
 
 -- policy without a previous (fresh world): a move plan passes through unfiltered
 local fresh = loadPolicy()

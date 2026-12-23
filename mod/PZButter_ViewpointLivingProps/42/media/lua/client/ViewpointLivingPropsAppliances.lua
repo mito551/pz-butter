@@ -5,7 +5,7 @@ if not PZButter then return end
 do
     local m = getModInfoByID and getModInfoByID("ViewpointLivingProps")
     local v = m and m:getModVersion()
-    if v and v ~= "1.0.3" then
+    if v and v ~= "1.0.3" and v ~= "1.0.3-b42.22-communitypatch" then
         print("[VLP_Perf] WARNING: ViewpointLivingProps is " .. tostring(v) .. ", this override was built from 1.0.3; disable VLP_Perf until it is rebuilt")
     end
 end
