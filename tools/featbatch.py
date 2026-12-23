@@ -13,6 +13,7 @@ import math
 import os
 import re
 import shlex
+import signal
 import statistics
 import subprocess
 import sys
@@ -22,6 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ab
 import featmatrix
 import rundir
+import swap
+import zbprep
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -213,52 +216,32 @@ def xid_count(since):
 LAUNCHER = os.path.join(pzdir.game(), "ProjectZomboid64.json")
 
 
-def write_whole(path, text):
-    """All or nothing: a kill mid-write must not leave half a copy for the next start to restore."""
-    with open(path + ".pzb-tmp", "w") as out:
-        out.write(text)
-    os.replace(path + ".pzb-tmp", path)
-
-
-ZB_CFG = os.path.join(os.path.expanduser("~"), ".steam/steam/steamapps/compatdata/108600/pfx/drive_c/users/steamuser/.zombie_buddy/config.json")
-
-
 class zb_without_pzo:
-    """ZombieBuddy preloads every mod its config lists (PZOptPreloader, Lugli_*) whatever its config lists it, whatever the mod list says; a feature run must not
-    have it. The config is restored on exit, whatever happens. Task 9's PZO arm does not use featbatch."""
+    """ZombieBuddy preloads every mod its config lists (PZOptPreloader, Lugli_*), whatever the mod list says; a feature run must not
+    have it. Both files come back on exit, or at the next start of any script after a kill (tools/swap.py)."""
 
-    def __init__(self, path=ZB_CFG, launcher=LAUNCHER):
-        self.path, self.saved = path, None
-        self.jpath, self.jsaved = launcher, None
+    def __init__(self, path=zbprep.CFG, launcher=LAUNCHER):
+        self.path, self.jpath = path, launcher
 
     def __enter__(self):
-        # A killed earlier run (SIGKILL, power loss) leaves the stripped files behind; the originals sit in <file>.pzb-orig, put them back first.
-        for f in (self.jpath, self.path):
-            if os.path.exists(f + ".pzb-orig"):
-                os.replace(f + ".pzb-orig", f)
-                print(f"[featbatch] {os.path.basename(f)} restored from a killed run's copy")
         # SIGTERM/SIGHUP end the process without running __exit__ unless they raise.
-        import signal
         for sg in (signal.SIGTERM, signal.SIGHUP):
             signal.signal(sg, lambda n, fr: sys.exit(128 + n))
+        swap.begin("featbatch.py", [self.path, self.jpath])
         # PZOptPreloader leaves AOT record/cache args in the launcher json; without it they turn the run into a cache dump that quits at ~45 s.
         try:
-            self.jsaved = open(self.jpath).read()
-            write_whole(self.jpath + ".pzb-orig", self.jsaved)
-            j = json.loads(self.jsaved)
-            keep = [a for a in j.get("vmArgs", []) if "AOT" not in a and not a.startswith("-Dpzoptpreloader.")]
-            if len(keep) != len(j.get("vmArgs", [])):
-                j["vmArgs"] = keep
-                open(self.jpath, "w").write(json.dumps(j, indent=2))
-                print("[featbatch] AOT/pzoptpreloader args taken out of the launcher json (restored at exit)")
+            with open(self.jpath) as f:
+                j = json.load(f)
         except (OSError, ValueError):
-            self.jsaved = None
-        try:
-            self.saved = open(self.path).read()
-            write_whole(self.path + ".pzb-orig", self.saved)
-        except OSError:
+            j = {}
+        keep = [a for a in j.get("vmArgs", []) if "AOT" not in a and not a.startswith("-Dpzoptpreloader.")]
+        if len(keep) != len(j.get("vmArgs", [])):
+            zbprep.write_json(self.jpath, dict(j, vmArgs=keep))
+            print("[featbatch] AOT/pzoptpreloader args taken out of the launcher json (restored at exit)")
+        if not os.path.exists(self.path):
             return self
-        cfg = json.loads(self.saved)
+        with open(self.path) as f:
+            cfg = json.load(f)
         pre = cfg.get("preload_mods", {})
         drop = [k for k in pre if not k.startswith("PZButter")]
         for k in drop:
@@ -268,18 +251,13 @@ class zb_without_pzo:
             cfg["preload_mods"] = {"PZButter": pre["PZButter"], **{k: v for k, v in pre.items() if k != "PZButter"}}
             drop = drop or ["(reordered: PZButter first)"]
         if drop:
-            json.dump(cfg, open(self.path, "w"), indent=2)
+            zbprep.write_json(self.path, cfg)
             print(f"[featbatch] {drop} taken out of the ZombieBuddy preload list (restored at exit)")
         return self
 
     def __exit__(self, *exc):
-        if self.jsaved is not None:
-            open(self.jpath, "w").write(self.jsaved)
-            os.path.exists(self.jpath + ".pzb-orig") and os.remove(self.jpath + ".pzb-orig")
-        if self.saved is not None:
-            open(self.path, "w").write(self.saved)
-            os.path.exists(self.path + ".pzb-orig") and os.remove(self.path + ".pzb-orig")
-            print("[featbatch] ZombieBuddy config restored")
+        swap.end(by="featbatch.py", owner=os.getpid())
+        print("[featbatch] ZombieBuddy config and launcher json restored")
         return False
 
 

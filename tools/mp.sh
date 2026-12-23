@@ -11,7 +11,7 @@ TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
 
-PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py" root)}"
 GAME_DIR="$PZ_DIR"
 if [[ ! -f "$GAME_DIR/start-server.sh" && -f "$PZ_DIR/projectzomboid/start-server.sh" ]]; then
     GAME_DIR="$PZ_DIR/projectzomboid"
@@ -105,12 +105,11 @@ if [[ "$SCENE" == "M2" ]]; then
     echo "[mp] M2 is the in-game Host path; mp.sh launches only the client. Click Host in the menu." >&2
 fi
 
-# --- run folder and backups --------------------------------------------------
+# --- run folder and the user's files -----------------------------------------
 
 STAMP="$(run_stamp)"
 RUN="$OUT/${STAMP}-${SCENE}-${LIST}-mp"
-BAK="$RUN/.backup"
-mkdir -p "$RUN/client" "$RUN/server" "$BAK" || die "cannot create $RUN"
+mkdir -p "$RUN/client" "$RUN/server" || die "cannot create $RUN"
 
 SERVER_NAME="${SAVE_NAME}-pzbutter-bench-${STAMP}"
 export Z MP_BENCH_NAME="$SERVER_NAME" MP_BENCH_PORT="$PORT"   # for MP_SERVER_CMD wrappers
@@ -162,16 +161,14 @@ cleanup() {
     local rc=$?
     stop_server
     [[ -n "$FIFO" ]] && rm -f "$FIFO"
-    [[ -n "$BAK" ]] && restore_file "$CLIENT_MOD_LIST" "$BAK" default.txt
-    [[ -n "$BAK" ]] && restore_file "$Z/PZButter.properties" "$BAK" PZButter.properties
+    swap end --owner $$ || (( rc )) || rc=5   # 5: the run is good, but the user's files are not back (RESTORE FAILED says what to do)
     (( BENCH_CREATED )) && (( ! FRESH )) && rm -rf "$BENCH_SAVE"
     (( INI_CREATED )) && (( ! FRESH )) && rm -f "$BENCH_INI"
     exit "$rc"
 }
 trap cleanup EXIT INT TERM
 
-backup_file "$CLIENT_MOD_LIST" "$BAK" default.txt
-backup_file "$Z/PZButter.properties" "$BAK" PZButter.properties
+swap begin --by mp.sh --owner $$ "$CLIENT_MOD_LIST" "$Z/PZButter.properties" || die "the user's files are not saved; nothing was changed"
 
 # --- mod lists ---------------------------------------------------------------
 
@@ -442,8 +439,6 @@ done
 [[ -f "$Z/pzbutter/net.out" ]] && cp "$Z/pzbutter/net.out" "$RUN/client/net.out" 2>/dev/null || true
 [[ -f "$Z/pzbutter/net-server.out" ]] && cp "$Z/pzbutter/net-server.out" "$RUN/server/net.out" 2>/dev/null || true
 
-restore_file "$CLIENT_MOD_LIST" "$BAK" default.txt
-restore_file "$Z/PZButter.properties" "$BAK" PZButter.properties
 if (( BENCH_CREATED )) && (( ! FRESH )); then rm -rf "$BENCH_SAVE"; fi
 if (( INI_CREATED )) && (( ! FRESH )); then rm -f "$BENCH_INI"; fi
 BENCH_CREATED=0

@@ -1,9 +1,11 @@
 import importlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -21,6 +23,7 @@ def rig(tmp):
         os.makedirs(d)
         open(os.path.join(d, "x.jar"), "wb").write(mid.encode())
     os.environ["PZ_DIR"] = pz
+    os.environ["Z"] = os.path.join(user, "Zomboid")   # the swap records go here, not into the user's profile
     import zbprep
     importlib.reload(zbprep)
     return zbprep, zb
@@ -41,6 +44,7 @@ def rig_native(tmp):
     open(os.path.join(d, "x.jar"), "wb").write(b"PZButter")
     os.environ["PZ_DIR"] = pz
     os.environ["HOME"] = home
+    os.environ["Z"] = os.path.join(home, "Zomboid")
     import zbprep
     importlib.reload(zbprep)
     return zbprep, zb
@@ -48,10 +52,9 @@ def rig_native(tmp):
 
 class Zbprep(unittest.TestCase):
     def setUp(self):
-        self.home = os.environ.get("HOME")
-
-    def tearDown(self):
-        os.environ["HOME"] = self.home
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_native_layout_uses_home(self):
         with tempfile.TemporaryDirectory() as t:
@@ -86,7 +89,7 @@ class Zbprep(unittest.TestCase):
             mods = list(json.load(open(os.path.join(zb, "config.json")))["preload_mods"])
             self.assertEqual(mods, ["PZButter", "PZButter_ExpandedStorage"])
 
-    def test_off_restores_and_removes_the_backup(self):
+    def test_off_restores_and_ends_the_swap(self):
         with tempfile.TemporaryDirectory() as t:
             z, zb = rig(t)
             z.on(["PZButter"])
@@ -94,7 +97,34 @@ class Zbprep(unittest.TestCase):
             self.assertNotIn("PZOptPreloader", cfg["preload_mods"])
             z.off()
             self.assertIn("PZOptPreloader", json.load(open(os.path.join(zb, "config.json")))["preload_mods"])
-            self.assertFalse(os.path.exists(os.path.join(zb, "config.json.p30.bak")))
+            self.assertFalse(z.swap.open_swaps())
+
+    def test_on_from_a_subshell_lasts_until_its_script_ends(self):
+        with tempfile.TemporaryDirectory() as t:
+            z, zb = rig_native(t)
+            here = os.path.dirname(os.path.abspath(__file__))
+            script = os.path.join(t, "old-queue.sh")
+            open(script, "w").write('(cd /; python3 "%s/zbprep.py" drop Lugli_FastLoading; true)\npython3 "%s/swap.py" recover\ncat "%s"\n' % (here, here, z.CFG))
+            out = subprocess.run(["bash", script], capture_output=True, text=True).stdout
+            self.assertIn("nothing to restore", out)
+            self.assertNotIn("Lugli_FastLoading", out.split("nothing to restore")[1], "the run still has the config it was given")
+            self.assertIn("Lugli_FastLoading", open(z.CFG).read() if z.swap.recover() else "", "and it comes back afterwards")
+
+    def test_inside_a_queue_off_resets_and_the_queue_restores(self):
+        with tempfile.TemporaryDirectory() as t:
+            z, zb = rig_native(t)
+            before = open(os.path.join(zb, "config.json")).read()
+            z.swap.begin("queue.sh", [zb])
+            for _ in range(2):   # two rows
+                z.drop(["Lugli_FastLoading"])
+                self.assertNotIn("Lugli_FastLoading", json.load(open(z.CFG))["preload_mods"])
+                z.off()
+                self.assertEqual(open(z.CFG).read(), before)
+            z.on(["PZButter"])
+            self.assertEqual([r["by"] for r in z.swap.open_swaps()], ["queue.sh"], "it does not save a second time")
+            z.swap.end(by="queue.sh")
+            self.assertEqual(open(z.CFG).read(), before)
+            self.assertEqual(json.load(open(z.APPR))["mods"], [])
 
 
 if __name__ == "__main__":

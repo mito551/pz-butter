@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Prepare ZombieBuddy for a measured run of this checkout's build (user-approved 2026-11-20).
-  zbprep.py on ID...   back up config.json (and mod_approvals.json) once, drop PZOptPreloader from preload_mods, register PZButter there,
+  zbprep.py on ID...   save config.json (tools/swap.py), drop PZOptPreloader from preload_mods, register PZButter there,
                        and approve the installed jar of each mod ID (PZButter, PZButter_Viewpoint, ...) by its SHA-256
-  zbprep.py drop ID... back up config.json once, take those ids out of preload_mods (a stock arm: drop Lugli_FastLoading ...)
-  zbprep.py off        restore config.json from the backup (approvals stay: they are hashes of our own builds)
+  zbprep.py drop ID... save config.json, take those ids out of preload_mods (a stock arm: drop Lugli_FastLoading ...)
+  zbprep.py off        config.json as the user had it (approvals stay: they are hashes of our own builds)
 The Linux build (projectzomboid/ under the Steam root, 2026-12-14 on) keeps ZombieBuddy's files in ~/.zombie_buddy and the mods in
 ~/Zomboid/mods; the Windows build under Proton keeps both in the prefix's steamuser folder.
-Only mod ids starting with PZButter are approved. The backups are taken once and kept until `off`: after an interrupted run, run `off` first.
+Only mod ids starting with PZButter are approved. config.json is saved once per calling script and comes back at `off`, when that script ends its
+swaps, or at the next start of any script if it was killed. So `on`, the runs and `off` belong in one command. When a script that runs
+already has config.json swapped (tools/queue.sh), `off` only puts the user's version back.
 PZ_DIR defaults to the Steam library under ~/.steam."""
 import pzdir
-import hashlib, json, os, shutil, sys
+import swap
+import hashlib, json, os, sys
 
 PZ = os.environ.get("PZ_DIR") or pzdir.game()
 LINUX = os.path.basename(os.path.normpath(PZ)) == "projectzomboid" or os.path.isfile(os.path.join(PZ, "projectzomboid", "projectzomboid.jar"))
@@ -33,17 +36,30 @@ def write_json(path, obj):
     os.replace(tmp, path)   # a crash never leaves a half-written ZombieBuddy file
 
 
-def backup():
-    for p in (CFG, APPR):
-        if not os.path.exists(p + ".p30.bak"):
-            shutil.copy2(p, p + ".p30.bak")
+def caller():
+    """The script that called this. A subshell ( ... ) has its script's command line and is gone at once: take the script itself."""
+    def read(pid, name):
+        with open("/proc/%d/%s" % (pid, name)) as f:
+            return f.read()
+    pid = os.getppid()
+    while pid > 1:
+        parent = int(read(pid, "stat").rsplit(")", 1)[1].split()[1])
+        if parent <= 1 or read(parent, "cmdline") != read(pid, "cmdline"):
+            break
+        pid = parent
+    return pid
+
+
+def save():
+    if not swap.holder(CFG):
+        swap.begin("zbprep.py", [CFG], owner=caller())
 
 
 def on(ids):
     bad = [i for i in ids if not i.startswith("PZButter")]
     if bad:   # this approves jars by hash with the project author's id: our own builds only
         sys.exit("refused: only PZButter* mod ids are approved here, not " + ", ".join(bad))
-    backup()
+    save()
     c = json.load(open(CFG))
     c["preload_mods"].pop("PZOptPreloader", None)
     if "PZButter" in ids:   # a first registration only takes effect on the next start: write it so the first run already has PZ Butter
@@ -68,7 +84,7 @@ def on(ids):
 
 
 def drop(ids):
-    backup()
+    save()
     c = json.load(open(CFG))
     for i in ids:
         if c["preload_mods"].pop(i, None) is not None:
@@ -77,18 +93,21 @@ def drop(ids):
 
 
 def off():
-    if os.path.exists(CFG + ".p30.bak"):
-        shutil.copy2(CFG + ".p30.bak", CFG)
-        os.remove(CFG + ".p30.bak")
-        print("config restored")
+    swap.end(by="zbprep.py")
+    if swap.holder(CFG):
+        swap.reset([CFG])
+    print("config restored")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["on"] and len(sys.argv) > 2:
-        on(sys.argv[2:])
-    elif sys.argv[1:2] == ["drop"] and len(sys.argv) > 2:
-        drop(sys.argv[2:])
-    elif sys.argv[1:2] == ["off"]:
-        off()
-    else:
-        sys.exit(__doc__)
+    try:
+        if sys.argv[1:2] == ["on"] and len(sys.argv) > 2:
+            on(sys.argv[2:])
+        elif sys.argv[1:2] == ["drop"] and len(sys.argv) > 2:
+            drop(sys.argv[2:])
+        elif sys.argv[1:2] == ["off"]:
+            off()
+        else:
+            sys.exit(__doc__)
+    except swap.SwapError as e:
+        sys.exit("zbprep.py: %s" % e)

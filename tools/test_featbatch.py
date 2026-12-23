@@ -1,6 +1,9 @@
 import os
 import sys
+import json
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import featbatch as fb
@@ -91,38 +94,38 @@ class FeatBatch(unittest.TestCase):
 
 
 class ZbPzo(unittest.TestCase):
-    def test_pzo_removed_and_restored(self):
-        import json, tempfile
-        d = tempfile.mkdtemp()
-        p, launcher = os.path.join(d, "config.json"), os.path.join(d, "ProjectZomboid64.json")
-        orig = json.dumps({"preload_mods": {"PZOptPreloader": {"x": 1}, "PZButter": {"y": 2}}, "z": 3}, indent=2)
-        open(p, "w").write(orig)
-        with fb.zb_without_pzo(p, launcher):
-            cfg = json.load(open(p))
-            self.assertNotIn("PZOptPreloader", cfg["preload_mods"])
-            self.assertIn("PZButter", cfg["preload_mods"])
-        self.assertEqual(open(p).read(), orig)
-        with self.assertRaises(RuntimeError):
-            with fb.zb_without_pzo(p, launcher):
-                raise RuntimeError("boom")
-        self.assertEqual(open(p).read(), orig)
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        env = mock.patch.dict(os.environ, {"Z": os.path.join(t.name, "Zomboid")})   # the swap records go here, not into the user's profile
+        env.start()
+        self.addCleanup(env.stop)
+        self.cfg = json.dumps({"preload_mods": {"PZOptPreloader": {"x": 1}, "PZButter": {"y": 2}}, "z": 3}, indent=2)
+        self.args = json.dumps({"vmArgs": ["-Xmx8g", "-XX:AOTCache=x.aot", "-Dpzoptpreloader.a=1"]})
+        self.p, self.launcher = os.path.join(t.name, "config.json"), os.path.join(t.name, "ProjectZomboid64.json")
+        for path, text in ((self.p, self.cfg), (self.launcher, self.args)):
+            with open(path, "w") as f:
+                f.write(text)
 
-    def test_launcher_args_stripped_and_a_killed_run_is_recovered(self):
-        import json, tempfile
-        d = tempfile.mkdtemp()
-        p, launcher = os.path.join(d, "config.json"), os.path.join(d, "ProjectZomboid64.json")
-        cfg = json.dumps({"preload_mods": {"PZOptPreloader": {}, "PZButter": {}}})
-        orig = json.dumps({"vmArgs": ["-Xmx8g", "-XX:AOTCache=x.aot", "-Dpzoptpreloader.a=1"]})
-        open(p, "w").write(cfg)
-        open(launcher, "w").write(orig)
-        killed = fb.zb_without_pzo(p, launcher)
-        killed.__enter__()  # SIGKILL: __exit__ never runs
-        self.assertEqual(json.load(open(launcher))["vmArgs"], ["-Xmx8g"])
-        with fb.zb_without_pzo(p, launcher):
-            self.assertEqual(open(launcher + ".pzb-orig").read(), orig)
-            self.assertEqual(open(p + ".pzb-orig").read(), cfg)
-        self.assertEqual((open(launcher).read(), open(p).read()), (orig, cfg))
-        self.assertEqual(sorted(os.listdir(d)), ["ProjectZomboid64.json", "config.json"])
+    def files(self):
+        out = []
+        for path in (self.p, self.launcher):
+            with open(path) as f:
+                out.append(f.read())
+        return out
+
+    def test_both_files_are_stripped_and_restored(self):
+        with fb.zb_without_pzo(self.p, self.launcher):
+            cfg, launcher = map(json.loads, self.files())
+            self.assertEqual(list(cfg["preload_mods"]), ["PZButter"])
+            self.assertEqual(launcher["vmArgs"], ["-Xmx8g"])
+        self.assertEqual(self.files(), [self.cfg, self.args])
+
+    def test_restored_after_an_error(self):
+        with self.assertRaises(RuntimeError):
+            with fb.zb_without_pzo(self.p, self.launcher):
+                raise RuntimeError("boom")
+        self.assertEqual(self.files(), [self.cfg, self.args])
 
 
 if __name__ == "__main__":
