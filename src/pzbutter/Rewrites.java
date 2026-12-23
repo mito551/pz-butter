@@ -384,6 +384,7 @@ final class Rewrites {
         ALL.add(new R("chunkPreRead", ChunkPreRead.ISO_CHUNK, false, ChunkPreRead::rewrite));
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.CHUNK_MAP, false, DrivingJoinFast::rewriteChunkMap));
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.POLY_MAP, false, DrivingJoinFast::rewritePolyMap));
+        ALL.add(new R("modViewpoint", VpTableMiss.CLS, false, VpTableMiss::rewrite));   // F-028
         ALL.add(new R("modMegapack", ModMegapack.INDIE_LOADER, false, ModMegapack::rewrite));
         ALL.add(new R("mipTailStreaming", MipTailStreaming.TEXTURE_ID, false, MipTailStreaming::rewrite));
         ALL.add(new R("ghostChunk", GhostChunk.ISO_CHUNK, false, GhostChunk::rewrite));

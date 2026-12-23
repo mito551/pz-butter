@@ -650,6 +650,16 @@ final class ChunkTest {
 
         assert BakeHold.pricedUs(2000, 8, 8) == 2000 && BakeHold.pricedUs(2000, 4, 8) == 1000 && BakeHold.pricedUs(2000, 12, 8) == 3000;
         assert BakeHold.pricedUs(2000, 0, 8) == 0;
+
+        int[] free = new int[4];   // bakeBudgetSlack at a 60 fps cap: 15 ms may be used
+        double cap = 1000 / 60.0;
+        assert BakeHold.slackUs(cap, 10, 0, free, 0) == 500 : "three frames unknown: the least";
+        BakeHold.slackUs(cap, 10, 0, free, 1); BakeHold.slackUs(cap, 10, 0, free, 2);
+        assert Math.abs(BakeHold.slackUs(cap, 10, 0, free, 3) - 5000) <= 1 : "5 ms were free in each of the last four frames";
+        assert Math.abs(BakeHold.slackUs(cap, 12, 2000, free, 4) - 5000) <= 1 : "the redraws' own time does not count as load";
+        assert BakeHold.slackUs(cap, 20, 0, free, 5) == 500 && BakeHold.slackUs(cap, 10, 0, free, 6) == 500 : "one heavy frame closes it for four";
+        for (int f = 7; f < 11; f++) BakeHold.slackUs(cap, 1, 0, free, f);
+        assert BakeHold.slackUs(cap, 1, 0, free, 11) == (int) (cap * 500) : "at most half the cap";
         BakePrice.reset();
     }
 
