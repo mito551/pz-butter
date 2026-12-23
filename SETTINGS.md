@@ -627,6 +627,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `renderChunkTopUp` | speedup | `0` | fixed | keeps this many free render chunks of each of the two sizes the current zoom uses, made a few a frame ahead of need, so a burst of newly visible chunks (a fast drive into new ground) does not pay the texture creation in the frame. 0 = stock; 32 is the value to try. |
 | `translucentOrderCache` | speedup | `false` | its unit | the translucent pass of a chunk level builds its square order from a 64-bit mask of the three input lists instead of merging and sorting them; anything but plain squares of that chunk level runs the game's merge and sort. |
 | `chunkJobsOnce` | speedup | `false` | overrides | several bodies or items drawn into the same piece of the ground picture one after another share one pass, so the picture's smaller copies are made once instead of after each of them. The same picture. |
+| `itemTexKept` | speedup | `false` | overrides | the picture of a 3D item with blood, a liquid or a tint is kept and used again while nothing about it changes, instead of being put together each time the item is drawn. |
 | `treeRebakeLazy` | tradeoff | `false` | line | with treesInChunkTexture, a tree that turns see-through or fades only dirties its chunk texture when it leaves the bake; fade starts and ends that do not change whether the bake holds it are skipped, and a tree returning to the bake is drawn per frame until the next check, then the chunk is redrawn once. |
 | `treeCutawayReach` | tradeoff | `false` | line | with treeRebakeLazy and treesInChunkTexture, a tree the cutaway would make see-through stays in the chunk texture until its sprite box comes within 256 pixels of the cutaway mask's marked area; far trees are drawn as opaque ones. Off while wind sprite effects are on. |
 | `treeBakeDirect` | speedup | `false` | its unit | with treesInChunkTexture, a tree baked into a chunk texture is drawn through the plain sprite path instead of the game's tree batch, which drops JUMBO trees beside town buildings. |
@@ -869,6 +870,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `vboQueueFast` | speedup | `false` | overrides | the game's line and shape renderer takes its queued draws from the back of a reversed list instead of shifting the whole list for each one. Same draws in the same order. |
 | `shaderResetFast` | speedup | `false` | overrides | the game resets only the group of shader parameters it is about to set again, instead of all of them each time. |
 | `vboRunMerge` | speedup | `false` | overrides | shapes that the world map and other views draw one after another with the same settings go to the graphics card as one draw instead of one each. The same shapes in the same order. |
+| `uniformScratch` | speedup | `false` | overrides | lists of values sent to a shader go through one buffer that stays, instead of memory taken and given back for each of them. |
 
 ### Server and hosting (switch: `serverFeatures`)
 
