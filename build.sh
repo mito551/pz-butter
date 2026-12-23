@@ -143,6 +143,8 @@ fi
 echo "built $B/PZButter.jar"
 
 if (( INSTALL )); then
+    # a killed test's restore would put the old mods back over this build, and so would a running queue when it ends
+    python3 "$HERE/tools/swap.py" recover "$HOME/Zomboid/mods/PZButter" || { echo "not installed" >&2; exit 1; }
     DEST="$HOME/Zomboid/mods/PZButter"
     if [[ -e "$DEST" && ! -e "$DEST/.pzbutter-build" ]]; then
         echo "$DEST exists and was not installed by build.sh; not touching it" >&2; exit 1

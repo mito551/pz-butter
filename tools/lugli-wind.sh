@@ -8,15 +8,17 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:?out dir}"; RUNS="${RUNS:-5}"; SPOT="${SPOT:-13652,3136,0}"
-export PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+export PZ_DIR="${PZ_DIR:-$(python3 tools/pzdir.py root)}"
 source tools/runlib.sh
-Z="$(pz_prefix_z)"
+Z="${Z:-$HOME/Zomboid}"
 SAVE="${SAVE:?SAVE=Sandbox/<name> from tools/newsave.sh}"
 ADD="--add-mod PZButter --add-mod Lugli_Optimizations --add-mod Lugli_FastLoading"
 mkdir -p "$OUT"
-cp -a build/mod/PZButter/. "$Z/mods/PZButter/"
-tools/zbprep.py on PZButter
-trap 'tools/zbprep.py off' EXIT
+swap begin --by lugli-wind.sh --owner $$ "$Z/mods/PZButter" || die "the installed mod is not saved; nothing was changed"
+trap 'rc=$?; swap end --owner $$ || (( rc )) || rc=5; exit $rc' EXIT   # the installed mod and what zbprep.py changed
+trap 'exit 130' INT TERM
+cp -a build/mod/PZButter/. "$Z/mods/PZButter/" || die "install failed"
+tools/zbprep.py on PZButter || die "zbprep failed"
 for wind in calm 0.15; do
     block="wind-$wind"; mkdir -p "$OUT/$block"
     python3 tools/ab.py --scene S3 --list full --save "$SAVE" --runs "$RUNS" --order ABBA \
