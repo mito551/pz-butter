@@ -98,6 +98,8 @@ final class Rewrites {
         ALL.add(new R("uiUpdateOnce", FastTransform.UI_ELEMENT, false, UiUpdateOnce::rewrite));
         ALL.add(new R("itemIdRange", ItemIds.CLS, false, ItemIds::rewrite));
         ALL.add(new R("luaCompactTables", CompactTables.CLS, false, CompactTables::rewrite));
+        ALL.add(new R("lootOddsFast", LootOdds.ENTRY, true, LootOdds::entryField));
+        ALL.add(new R("lootOddsFast", LootOdds.PICKER, false, LootOdds::rolls));
         ALL.add(new R("flatPairFast", FlatPair.CLS, false, FlatPair::rewrite));
         ALL.add(new R("renderJobPace", RenderJobPace.CLS, false, RenderJobPace::rewrite));
         ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));
