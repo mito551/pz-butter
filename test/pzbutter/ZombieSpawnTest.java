@@ -190,8 +190,8 @@ final class ZombieSpawnTest {
         assert cap == 510 : "plenty of room: the game's own limit: " + cap;
 
         // Z-LOD Beat (C-109): keep() and the zombieLodBand key
-        assert ZombieLod.keep(true, 107, 100, 8) && !ZombieLod.keep(true, 108, 100, 8) : "cap 100, band 8: rank 107 stays modelled, 108 swaps";
-        assert ZombieLod.keep(false, 99, 100, 8) && !ZombieLod.keep(false, 100, 100, 8) : "an unmodelled zombie gets a model below the cap only";
+        assert ZombieLod.keep(true, 99, 100, 8) && !ZombieLod.keep(true, 100, 100, 8) : "never more models than the cap";
+        assert ZombieLod.keep(false, 91, 100, 8) && !ZombieLod.keep(false, 92, 100, 8) && ZombieLod.keep(false, 99, 100, 0) : "an unmodelled zombie gets a model below the band only";
         assert ZombieLod.bandFor(0, false, 100) == 0 : "no key, not priced: stock";
         assert ZombieLod.bandFor(0, true, 100) == 10 && ZombieLod.bandFor(0, true, 20) == 5 : "priced rule kept: a tenth of the cap, at least 5";
         assert ZombieLod.bandFor(8, true, 100) == 8 && ZombieLod.bandFor(8, false, 100) == 8 : "the key wins";

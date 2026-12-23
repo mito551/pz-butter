@@ -145,7 +145,7 @@ final class ZombieLod {
     }
 
     static boolean pricedOn;
-    static int band;   // a zombie that already has its model keeps it this many ranks past the cap
+    static int band;   // a zombie without a model gets one only this many ranks below the cap
     static int bandKey;   // zombieLodBand: the user's band; 0 = the priced rule (max(5, cap / 10)) when priced, else none
     static final Pricer pricer = new Pricer();
 
@@ -191,8 +191,11 @@ final class ZombieLod {
     /** The band for this cap: the key when set (it needs zombieLodDynamic, as dynTick only runs then), else the priced rule, else none. */
     static int bandFor(int key, boolean priced, int cap) { return key > 0 ? key : priced ? Math.max(5, cap / 10) : 0; }
 
-    /** Per-zombie hysteresis: a zombie that already has its model keeps it until its rank passes cap + band; one without gets it below cap. */
-    static boolean keep(boolean wasModelled, int rank, int cap, int band) { return rank < (wasModelled ? cap + band : cap); }
+    /**
+     * Per-zombie hysteresis: a zombie that has its model keeps it up to the cap; one without gets it only below cap - band. The band lies inside
+     * the cap: past it, up to a tenth more models were drawn, which cost about 3 % on S6 (F-025, nine pairs).
+     */
+    static boolean keep(boolean wasModelled, int rank, int cap, int band) { return rank < (wasModelled ? cap : Math.max(1, cap - band)); }
 
     static void init() {
         dynOn = Settings.enabled && Settings.flag("zombieLodDynamic");
