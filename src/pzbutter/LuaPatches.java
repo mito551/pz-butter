@@ -42,7 +42,7 @@ public final class LuaPatches {
         try {
             return LuaTiming.dispatch(event instanceof zombie.Lua.Event e ? e : null,
                 caller instanceof se.krka.kahlua.integration.LuaCaller c ? c : null, args instanceof Object[] a ? a : null);
-        } catch (Throwable t) { LuaTiming.guard.fail(t); return null; }
+        } catch (Throwable t) { LuaTiming.guard.fail(t); return Boolean.TRUE; }   // some handlers have run: never run the event again
     }
 
     public static void onTriggerExit() {
