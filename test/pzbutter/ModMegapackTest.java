@@ -48,6 +48,28 @@ final class ModMegapackTest {
             // Missing file returns null and increments misses
             assert ModMegapack.tryOpenReader(tmp.resolve("missing.lua").toString(), false) == null;
             assert ModMegapack.misses.sum() == 1;
+
+            // a mod update: the file on disk differs from the packed copy, by size or by date alone
+            var packed = Files.getLastModifiedTime(f1);
+            Files.writeString(f1, "local x = 43 -- new\n");
+            assert ModMegapack.tryOpenReader(f1.toString(), false) == null : "another size: the file on disk is read";
+            Files.writeString(f1, "local x = 43\nreturn x\n");
+            Files.setLastModifiedTime(f1, java.nio.file.attribute.FileTime.fromMillis(packed.toMillis() + 2000));
+            assert ModMegapack.tryOpenReader(f1.toString(), false) == null : "same size, another date: the file on disk is read";
+            Files.delete(f2);
+            assert ModMegapack.tryOpenReader(f2.toString(), false) == null : "a file that is gone is not served";
+            assert ModMegapack.guard.on : "and none of that counts as a failure";
+
+            // the next pack holds every file read this launch, served from the pack or not
+            Path f3 = tmp.resolve("c.lua");
+            Files.writeString(f2, "again\n");
+            Files.writeString(f3, "third\n");
+            ModMegapack.resetForTest();
+            assert ModMegapack.build(packFile, "local", Map.of(k2, f2)) == 1;
+            ModMegapack.packPath = packFile;
+            ModMegapack.setPackForTest(ModMegapack.open(packFile, "local"));
+            assert ModMegapack.tryOpenReader(f2.toString(), false) != null && ModMegapack.tryOpenReader(f3.toString(), false) == null;
+            assert ModMegapack.recorded() == 2 : "a hit is kept for the next pack too: " + ModMegapack.recorded();
         } finally {
             ModMegapack.guard.on = false;
             ModMegapack.resetForTest();

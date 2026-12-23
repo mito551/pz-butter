@@ -34,7 +34,8 @@ import java.util.concurrent.atomic.LongAdder;
  * modMegapack (0.1% tier): single-file mmap content-addressed archive (mods.pzbpack) with sorted UTF-8 key index.
  * Eliminates tens of thousands of Wine/Proton open/stat/read/close syscalls when loading mod .lua/.txt/.xml files
  * through IndieFileLoader.getStreamReader. Misses fall back cleanly to disk and enqueue files for atomic background
- * packing after boot. Validated on startup via fast fingerprint; any stale pack falls back to disk automatically.
+ * packing after boot. A file is served only while its size and date on disk are the packed ones: a mod can be updated without anything
+ * else changing (the fingerprint is the constant "local" when the Workshop's list is not known).
  */
 public final class ModMegapack {
     private ModMegapack() {}
@@ -43,7 +44,7 @@ public final class ModMegapack {
     static final Guard guard = new Guard("modMegapack");
 
     static final int MAGIC = 0x505A4250; // "PZBP"
-    static final int VERSION = 1;
+    static final int VERSION = 2;   // 2: each entry holds its file's date
     static final int MAX_ENTRY_BYTES = 2 << 20;      // 2 MiB per text/script/lua file
     static final long MAX_PACK_BYTES = 256L << 20;   // 256 MiB archive ceiling
 
@@ -53,9 +54,9 @@ public final class ModMegapack {
     private static final AtomicBoolean BUILD_SCHEDULED = new AtomicBoolean();
     static final LongAdder hits = new LongAdder(), misses = new LongAdder();
 
-    record Pack(String fingerprint, String[] keys, long[] offsets, int[] lengths, MappedByteBuffer mapped) {
-        /** Binary searches for exact normalized key; returns a read-only slice or null on miss. */
-        ByteBuffer slice(String normKey) {
+    record Pack(String fingerprint, String[] keys, long[] offsets, int[] lengths, long[] dates, MappedByteBuffer mapped) {
+        /** Binary searches for exact normalized key; a read-only slice, or null on a miss or when the file has changed since. */
+        ByteBuffer slice(String normKey, Path file) throws IOException {
             int lo = 0, hi = keys.length - 1;
             while (lo <= hi) {
                 int mid = (lo + hi) >>> 1;
@@ -66,6 +67,10 @@ public final class ModMegapack {
                     long off = offsets[mid];
                     int len = lengths[mid];
                     if (off < 0 || len < 0 || off + len > mapped.capacity()) return null;
+                    java.nio.file.attribute.BasicFileAttributes now;
+                    try { now = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class); }
+                    catch (java.nio.file.NoSuchFileException gone) { return null; }
+                    if (now.size() != len || now.lastModifiedTime().toMillis() != dates[mid]) return null;
                     return mapped.slice((int) off, len);
                 }
             }
@@ -117,7 +122,7 @@ public final class ModMegapack {
 
     /** Builds a sorted single-file pack atomically from normalizedKey -> sourcePath entries. */
     static int build(Path outFile, String fingerprint, Map<String, Path> files) throws IOException {
-        record Item(String key, byte[] bytes) {}
+        record Item(String key, byte[] bytes, long date) {}
         List<Item> items = new ArrayList<>(files.size());
         long totalPayload = 0L;
         for (var e : files.entrySet()) {
@@ -126,8 +131,9 @@ public final class ModMegapack {
             long sz = Files.size(src);
             if (sz <= 0 || sz > MAX_ENTRY_BYTES) continue;
             if (totalPayload + sz > MAX_PACK_BYTES) break;
+            long date = Files.getLastModifiedTime(src).toMillis();   // before the read: a file written meanwhile keeps the older date and is not served
             byte[] data = Files.readAllBytes(src);
-            items.add(new Item(e.getKey(), data));
+            items.add(new Item(e.getKey(), data, date));
             totalPayload += data.length;
         }
         if (items.isEmpty()) return 0;
@@ -139,7 +145,7 @@ public final class ModMegapack {
         long indexSize = 0L;
         for (int i = 0; i < items.size(); i++) {
             keyBytes[i] = items.get(i).key().getBytes(StandardCharsets.UTF_8);
-            indexSize += 4L + keyBytes[i].length + 8L + 4L;
+            indexSize += 4L + keyBytes[i].length + 8L + 4L + 8L;
         }
         long dataStart = 4L + 4L + 4L + fpBytes.length + 4L + indexSize;
         if (dataStart + totalPayload > Integer.MAX_VALUE - 16) return 0;
@@ -159,6 +165,7 @@ public final class ModMegapack {
                 out.writeLong(cursor);
                 int len = items.get(i).bytes().length;
                 out.writeInt(len);
+                out.writeLong(items.get(i).date());
                 cursor += len;
             }
             for (Item it : items) out.write(it.bytes());
@@ -186,6 +193,7 @@ public final class ModMegapack {
             String[] keys = new String[count];
             long[] offsets = new long[count];
             int[] lengths = new int[count];
+            long[] dates = new long[count];
             for (int i = 0; i < count; i++) {
                 int kl = map.getInt();
                 if (kl < 0 || kl > 8192) return null;
@@ -194,8 +202,9 @@ public final class ModMegapack {
                 keys[i] = new String(kb, StandardCharsets.UTF_8);
                 offsets[i] = map.getLong();
                 lengths[i] = map.getInt();
+                dates[i] = map.getLong();
             }
-            return new Pack(fp, keys, offsets, lengths, map);
+            return new Pack(fp, keys, offsets, lengths, dates, map);
         } catch (Throwable t) {
             return null;
         }
@@ -234,11 +243,13 @@ public final class ModMegapack {
             String norm = normalize(resolved);
             if (!eligible(norm)) return null;
             Pack p = activePack;
+            Path src = Path.of(resolved);
+            if (RECORDED.size() < 50_000) RECORDED.putIfAbsent(norm, src);   // hits too: the next pack replaces this one
             if (p != null) {
-                ByteBuffer slice = p.slice(norm);
+                ByteBuffer slice = p.slice(norm, src);
                 if (slice == null) {
                     String rawNorm = normalize(path);
-                    if (rawNorm != null && !rawNorm.equals(norm)) slice = p.slice(rawNorm);
+                    if (rawNorm != null && !rawNorm.equals(norm)) slice = p.slice(rawNorm, src);
                 }
                 if (slice != null) {
                     hits.increment();
@@ -246,10 +257,6 @@ public final class ModMegapack {
                 }
             }
             misses.increment();
-            if (RECORDED.size() < 50_000) {
-                Path src = Path.of(resolved);
-                RECORDED.putIfAbsent(norm, src);
-            }
             return null;
         } catch (Throwable t) {
             guard.fail(t);
@@ -257,9 +264,9 @@ public final class ModMegapack {
         }
     }
 
-    /** Called at menu/first frame to asynchronously build/refresh mods.pzbpack from missed mod files. */
+    /** Called at menu/first frame: when a file was missing from the pack or had changed, a new pack of every file read so far is built in the background. */
     static void scheduleBackgroundBuild() {
-        if (!guard.on || RECORDED.isEmpty() || !BUILD_SCHEDULED.compareAndSet(false, true)) return;
+        if (!guard.on || misses.sum() == 0 || RECORDED.isEmpty() || !BUILD_SCHEDULED.compareAndSet(false, true)) return;
         Threads.bootPool().execute(() -> {
             try {
                 Path out = defaultPath();
@@ -273,6 +280,8 @@ public final class ModMegapack {
     }
 
     static void setPackForTest(Pack p) { activePack = p; }
+
+    static int recorded() { return RECORDED.size(); }
 
     static void resetForTest() {
         activePack = null;
