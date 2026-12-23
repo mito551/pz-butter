@@ -17,6 +17,14 @@ public final class PlainMemBench {
         }
         static void bytes(long p, int n) { for (int i = 0; i < n; i++) org.lwjgl.system.MemoryUtil.memPutByte(p + i, (byte) (org.lwjgl.system.MemoryUtil.memGetByte(p + i) + 1)); }
 
+        static long sink;
+        static final long[] addr = new long[9];
+        static long addresses(java.nio.FloatBuffer[] f, java.nio.ByteBuffer[] b) {
+            long s = 0;
+            for (int k = 0; k < 100; k++) s += org.lwjgl.system.MemoryUtil.memAddress(f[k & 63]) + org.lwjgl.system.MemoryUtil.memAddress(b[k & 63]);
+            return s;
+        }
+
         public static void main(String[] x) {
             int n = 256 * 256;
             long p = org.lwjgl.system.MemoryUtil.nmemAlloc(4L * n);
@@ -31,6 +39,16 @@ public final class PlainMemBench {
             java.util.Arrays.sort(w);
             long h = 0;
             for (int i = 0; i < n; i++) h = h * 31 + org.lwjgl.system.MemoryUtil.memGetInt(p + 4L * i);
+            var f = new java.nio.FloatBuffer[64];
+            var b = new java.nio.ByteBuffer[64];
+            for (int i = 0; i < 64; i++) { f[i] = org.lwjgl.system.MemoryUtil.memAllocFloat(16).position(i & 7); b[i] = org.lwjgl.system.MemoryUtil.memAlloc(64).position(i & 7); }
+            t = System.nanoTime();
+            for (int r = 0; r < 2000; r++) sink += addresses(f, b);
+            long cold = System.nanoTime() - t;
+            for (int r = 0; r < 60000; r++) sink += addresses(f, b);
+            for (int k = 0; k < w.length; k++) { t = System.nanoTime(); for (int r = 0; r < 20000; r++) sink += addresses(f, b); addr[k] = System.nanoTime() - t; }
+            java.util.Arrays.sort(addr);
+            System.out.printf("%s: buffer address: first 400k calls %.1f ms, warm %.2f ns a call%n", x[0], cold / 1e6, addr[4] / 4e6);
             System.out.printf("%s: first %.1f ms, garbage %.2f MB, warm %.1f us a texture, hash %x%n", x[0], first / 1e6, garbage / 1e6, w[4] / 2e5, h);
         }
     }

@@ -32,12 +32,33 @@ public final class PlainMemTest {
         assert out != null : Miss.take("?");
         assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);
         assert PlainMem.rewriteBody(out, l) == null : "nothing left to rewrite";
+        byte[] both = PlainMem.rewriteBuffers(out, l);
+        assert both != null : Miss.take("?");
+        assert ClassFile.of().verify(both).isEmpty() : ClassFile.of().verify(both);
+        assert PlainMem.rewriteBuffers(both, l) == null : "nothing left to rewrite";
+        buffers();
         if (!PlainMem.exported(l)) assert PlainMem.rewrite(in, l) == null : "without the export the class stays stock";
         Process p = new ProcessBuilder(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java", "-Xmx256m", "-ea", "--enable-native-access=ALL-UNNAMED",
             "--add-exports=java.base/" + PlainMem.PKG + "=ALL-UNNAMED", "-cp", System.getProperty("java.class.path"), "pzbutter.PlainMemTest").redirectErrorStream(true).start();
         String said = new String(p.getInputStream().readAllBytes());
         assert p.waitFor() == 0 && said.contains("same memory") : said;
         System.out.println("PlainMemTest ok");
+    }
+
+    /** Every kind of buffer (native, view of an offset, slice, heap, read-only) at every position gives the address its segment gives. */
+    private static void buffers() {
+        for (boolean direct : new boolean[] {true, false}) for (int off = 0; off < 9; off++) for (var order : new java.nio.ByteOrder[] {java.nio.ByteOrder.BIG_ENDIAN, java.nio.ByteOrder.LITTLE_ENDIAN}) {
+            var b = (direct ? java.nio.ByteBuffer.allocateDirect(128) : java.nio.ByteBuffer.allocate(128)).order(order).position(off);
+            var s = b.slice().order(order);
+            java.nio.Buffer[] all = direct ? new java.nio.Buffer[] {b, s, b.asReadOnlyBuffer(), s.asShortBuffer(), s.asCharBuffer(), s.asIntBuffer(), s.asLongBuffer(), s.asFloatBuffer(), s.asDoubleBuffer()}
+                : new java.nio.Buffer[] {b, s, java.nio.ShortBuffer.allocate(20), java.nio.CharBuffer.allocate(20), java.nio.IntBuffer.allocate(20), java.nio.LongBuffer.allocate(20), java.nio.FloatBuffer.allocate(20), java.nio.DoubleBuffer.allocate(20)};
+            for (var q : all) for (int at = q.position(); at < Math.min(q.limit(), 14); at++) {
+                q.position(at);
+                long want = java.lang.foreign.MemorySegment.ofBuffer(q).address();
+                assert PlainMem.address(q) == want : q + " " + PlainMem.address(q) + " " + want;
+            }
+        }
+        try { PlainMem.address((java.nio.FloatBuffer) null); assert false : "null must throw"; } catch (NullPointerException expected) { }
     }
 
     public static void main(String[] x) throws Exception {
@@ -66,6 +87,13 @@ public final class PlainMemTest {
         assert (long) m.getMethod("memGetAddress", long.class).invoke(null, at) == 0x7f12_3456_789aL;
         m.getMethod("memPutAddress", long.class, long.class).invoke(null, at + 8, 0x1234_5678_9abcL);
         assert u.getLong(at + 8) == 0x1234_5678_9abcL;
+        var fb = java.nio.ByteBuffer.allocateDirect(64).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().position(3);
+        long want = java.lang.foreign.MemorySegment.ofBuffer(fb).address();
+        assert (long) m.getMethod("memAddress", java.nio.FloatBuffer.class).invoke(null, fb) == want;
+        assert (long) m.getMethod("memAddress0", java.nio.FloatBuffer.class).invoke(null, fb) == want - 12;
+        assert (long) m.getMethod("memAddress", java.nio.Buffer.class).invoke(null, fb) == want;
+        assert (long) m.getMethod("memAddress", java.nio.FloatBuffer.class, int.class).invoke(null, fb, 5) == want + 8;
+        assert (long) m.getMethod("memAddressSafe", java.nio.FloatBuffer.class).invoke(null, (Object) null) == 0;
         System.out.println("same memory");
     }
 

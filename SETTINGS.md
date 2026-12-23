@@ -382,7 +382,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `voronoiFast` | speedup | `false` | its unit | the zombie-density noise of a map cell is computed once per sector instead of re-drawn nine times per sample (same numbers). |
 | `depthMapFast` | speedup | `false` | its unit | a tile's depth values are read from the decoded page one row at a time instead of one pixel at a time. |
 | `pngPaethFast` | speedup | `false` | its unit | PNG decoding unfilters Paeth rows of four-byte pixels with the neighbours in locals, and copies palette images through a 256-entry table, one line at a time. |
-| `nativeMemPlain` | speedup | `false` | its unit | single values in native memory (each pixel of a texture that loads) are read and written directly instead of through a memory segment made per value. |
+| `nativeMemPlain` | speedup | `false` | its unit | single values in native memory (each pixel of a texture that loads) are read and written directly instead of through a memory segment made per value, and a buffer handed to the graphics driver gives its address the same way. |
 | `packIndex` | speedup | `false` | its unit | the end of each page of an old-format texture pack is remembered in a small file in the cache, so later boots seek to it instead of reading the page byte by byte. |
 | `noIntroWait` | tradeoff | `true` | line | the click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro (single player). |
 | `noClickToStart` | tradeoff | `false` | line | the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on). |
