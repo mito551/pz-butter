@@ -44,12 +44,11 @@ end
 local function nearestCritterIcon(player, zd, dx, dy, dz, prev)
     if not zd.forageIcons then return nil end
     local cell = getCell()
-    if not cell then return nil end
     local R2 = CD.HUNT_FORAGE_SCOUT_RADIUS ^ 2
-    local cats = CD.HUNT_FORAGE_SCOUT_CATEGORIES or {}
+    local cats = CD.HUNT_FORAGE_SCOUT_CATEGORIES
     local cand = {}
     for _, icon in pairs(zd.forageIcons) do
-        if icon and icon.x and icon.y and icon.itemType and cats[icon.catName] then
+        if icon.x and icon.y and icon.itemType and cats[icon.catName] then
             local ix, iy = math.floor(icon.x), math.floor(icon.y)
             local gx, gy = ix - dx, iy - dy
             local dd = gx * gx + gy * gy
@@ -93,7 +92,7 @@ end
 
 local function sniffOutCritter(player, dog, zd, dx, dy, dz)
     if (zd.itemsLeft or 0) < 1 then return nil end
-    local placeCats = CD.HUNT_FORAGE_SCOUT_PLACE_CATEGORIES or {}
+    local placeCats = CD.HUNT_FORAGE_SCOUT_PLACE_CATEGORIES
     local itemType, catName, itemDef
     for _ = 1, CD.HUNT_FORAGE_SCOUT_ROLLS do
         local it, cn = forageSystem.pickRandomItemType(zd.name)
@@ -109,12 +108,11 @@ local function sniffOutCritter(player, dog, zd, dx, dy, dz)
     local catDef = forageSystem.catDefs[catName]
     if not catDef then return nil end
     local cell = getCell()
-    if not cell then return nil end
 
     local occupied = {}
     if zd.forageIcons then
         for _, icon in pairs(zd.forageIcons) do
-            if icon and icon.x and icon.y then
+            if icon.x and icon.y then
                 occupied[math.floor(icon.x) .. "," .. math.floor(icon.y)] = true
             end
         end

@@ -12,6 +12,7 @@ local clock = 0
 function getTimestampMs() return clock end
 function isClient() return false end   -- Settings.lua calls it at load
 function getFileReader() return nil end -- no settings file in the test env
+function getModStorage() return { reader = function() return nil end } end   -- the mod storage of 42.23, empty
 local volCalls, vol = 0, 7
 local core = { getOptionSoundVolume = function() volCalls = volCalls + 1; return vol end }
 function getCore() return core end

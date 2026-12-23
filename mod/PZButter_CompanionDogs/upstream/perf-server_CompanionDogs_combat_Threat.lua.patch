@@ -42,12 +42,11 @@
  
  ---Threat zombies in the square window of radius R around a tile; reuses this tick's snapshot of the dog when a wider window already covers it.
  ---@param animal IsoAnimal
-@@ -85,25 +116,15 @@
+@@ -85,24 +116,15 @@
          return out
      end
  
 -    local cell = getCell()
--    if not cell then return {} end
 -    local list = {}
      local owner = CD.getOwnerPlayer(animal)
 -    CD.perfCount(perfKey or "sq.zombies", (2 * R + 1) * (2 * R + 1))

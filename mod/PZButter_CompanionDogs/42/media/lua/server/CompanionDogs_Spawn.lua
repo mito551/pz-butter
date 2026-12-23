@@ -124,7 +124,6 @@ end
 function CD.spawnStray(square, _, forceBreedKey)
     if not square then return nil end
     local kind = forceBreedKey and CD.makeStrayKind(forceBreedKey) or CD.chooseStrayKind()
-    if not kind then return nil end
     local a = CD.spawnDog(square:getX(), square:getY(), square:getZ(), kind.atype, kind.breed)
     if a then
         if kind.kind then

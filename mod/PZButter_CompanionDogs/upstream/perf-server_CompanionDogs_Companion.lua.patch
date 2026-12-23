@@ -1,6 +1,7 @@
 --- a/server/CompanionDogs_Companion.lua
 +++ b/server/CompanionDogs_Companion.lua
-@@ -1,5 +1,21 @@
+@@ -1,5 +1,22 @@
++-- TODO: Variant rounds (V-013)
 +--[[
 +    CD_Perf build of Companion Dogs. Same behaviour, much less work per tick.
 +    Regenerate with tools/build_cd.py after every update of Companion Dogs.
@@ -22,7 +23,7 @@
  
  local function worldMinutes()
      return getGameTime():getWorldAgeHours() * 60
-@@ -1114,10 +1130,53 @@
+@@ -1118,10 +1135,53 @@
      end
  end
  
@@ -76,7 +77,7 @@
      CD.zseq = (CD.zseq or 0) + 1
      CD._regCounter = (CD._regCounter or 0) + 1
      if CD._regCounter >= CD.DOG_REG_TICKS then
-@@ -1125,19 +1184,30 @@
+@@ -1129,19 +1189,30 @@
          CD._regTickDriven = true
          CD.pz("srv.dogreg", CD.rebuildDogRegIfChanged)
      end
@@ -119,7 +120,7 @@
      followCounter = followCounter + 1
      if followCounter >= CD.FOLLOW_TICK_INTERVAL then
          followCounter = 0
-@@ -1145,11 +1215,20 @@
+@@ -1149,11 +1220,20 @@
          CD.pz("srv.combatmaint", CD.maintainCombat)
          CD.pz("srv.carriedguard", CD.tickCarriedGuard)
      end
@@ -145,7 +146,7 @@
      CD.pz("srv.companion", CD.eachPlayerSlice, CD.processNearbyDogs, CD.reapPhantomCompanions)
      counter = counter + 1
      if counter < CD.COMPANION_TICK_INTERVAL then
-@@ -1180,6 +1259,11 @@
+@@ -1184,6 +1264,11 @@
      CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes())
      CD.perfSample(t0)
  end

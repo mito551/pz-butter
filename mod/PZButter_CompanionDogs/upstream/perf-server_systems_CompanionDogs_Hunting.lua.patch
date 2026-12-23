@@ -16,7 +16,7 @@
  CompanionDogs = CompanionDogs or {}
  local CD = CompanionDogs
  
-@@ -36,25 +48,15 @@
+@@ -35,25 +47,15 @@
      local ax, ay, az = math.floor(animal:getX()), math.floor(animal:getY()), math.floor(animal:getZ())
      local R = math.ceil(radius)
      local best, bestDist, count = nil, radius, 0

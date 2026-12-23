@@ -79,14 +79,15 @@ local function eachOnlinePlayer(fn)
 end
 CD.eachOnlinePlayer = eachOnlinePlayer
 
-local function applyOfflineDebt(owner, elapsed)
+-- O token vem por ultimo porque addons embrulham esta funcao como function(owner, elapsed): sem ele,
+-- a conta cai no foco.
+local function applyOfflineDebt(owner, elapsed, tok)
     if not owner or elapsed <= 0 then return elapsed end
     local pd = CD.playerData(owner)
-    local debt = pd.offlineDebtMin or 0
-    if debt <= 0 then return elapsed end
-    local use = debt < elapsed and debt or elapsed
-    pd.offlineDebtMin = debt - use
-    return elapsed - use
+    if tok == nil then
+        tok = pd.token
+    end
+    return CD.takeOfflineDebt(pd, tok, elapsed)
 end
 CD.applyOfflineDebt = applyOfflineDebt
 
@@ -183,13 +184,11 @@ local function moveTo(animal, running, speed, x, y, z, why, reason, system)
         running = false
         speed = CD.walkAnimSpeed()
     end
-    if animal then
-        animal:setVariable("animalRunning", running)
-        animal:setVariable("animalSpeed", speed)
-        CD.applyGaitScale(animal)
-        CD.pathStatEmit(animal, system or "moveTo")
-        animal:pathToLocation(x, y, z)
-    end
+    animal:setVariable("animalRunning", running)
+    animal:setVariable("animalSpeed", speed)
+    CD.applyGaitScale(animal)
+    CD.pathStatEmit(animal, system or "moveTo")
+    animal:pathToLocation(x, y, z)
     forcePathfind(animal)
     if CD.DEBUG_PATH then
         CD.logPath(animal, why or "moveTo", x, y, reason)
@@ -324,19 +323,6 @@ local function bumpCanonical(owner, dog)
     CD.transmit(dog)
 end
 CD.bumpCanonical = bumpCanonical
-
----Keeps the state saved in the player's active dog snapshot in step with the live dog.
----@param player IsoPlayer|nil
----@param animal IsoAnimal|nil
----@param state string CD.STATE_FOLLOW, CD.STATE_STAY or CD.STATE_GUARD
-function CD.stampActiveSnapshotState(player, animal, state)
-    if not player or not animal then return end
-    if CD.data(animal).companionToken ~= CD.playerData(player).token then return end
-    local snap = activeDogSnapshot[CD.playerKey(player)]
-    if snap and snap.data then
-        snap.data.state = state
-    end
-end
 
 -- Quem conduz o cao: posse do client, glide, manutencao de follow e combate, alvo. E o que precisa
 -- sair quando o cao troca de dono; as pendencias de animacao ficam, senao a variavel de comer ligada
@@ -521,6 +507,12 @@ end
 
 local function companionMountedStash(animal, owner, d, mounted)
     if mounted and CD.getState(animal) == CD.STATE_FOLLOW then
+        if not d.mounted and not CD.packSeatFor(animal, owner) then
+            CD.setState(animal, CD.STATE_STAY)
+            CD.transmit(animal)
+            CD.notifyOwner(owner, "packnoseat", { name = d.name, breed = CD.getBreed(animal) })
+            return false
+        end
         if d.autoFeeding then
             CD.setAutoFeedTag(animal, d, nil)
         end
@@ -532,7 +524,7 @@ local function companionMountedStash(animal, owner, d, mounted)
             CD.transmit(animal)
         end
         mountedDogs[CD.animKey(animal)] = animal
-        if owner and not CD.playerData(owner).stash then
+        if owner and not CD.stashOf(CD.playerData(owner), d.companionToken) then
             CD.writeStashRecord(animal, owner)
         end
         CD.branch(animal, d, "dono em veiculo (guardado)")
@@ -661,21 +653,19 @@ local function combatEngage(animal, owner, d, id, engageZ, commanded, guarding)
             d.cstall = nil
         end
         if CD.DMG_DEBUG and engageZ then
-            if animal then
-                local strike = not (gap > CD.STRIKE_DIST or blocked)
-                local nowMs = getTimestampMs()
-                if d.dmgBeatStrike ~= strike or not d.dmgBeatMs or (nowMs - d.dmgBeatMs) >= CD.DMG_BEAT_MS then
-                    d.dmgBeatMs, d.dmgBeatStrike = nowMs, strike
-                    local ex, ey = -1, -1
-                    local b = animal:getPathFindBehavior2()
-                    if b then
-                        ex, ey = b:getTargetX(), b:getTargetY()
-                    end
-                    CD.log(string.format("[CD-DMG] pass cao=%s gap=%.2f golpe=%s bloq=%s modo=%s seq=%d eng=(%.1f,%.1f) pos=(%.1f,%.1f) z=(%.1f,%.1f)",
-                        tostring(id), gap, strike and "SIM" or "NAO", blocked and "S" or "N",
-                        tostring(d.combatMode or "-"), d.combatHijacks or 0, ex, ey,
-                        animal:getX(), animal:getY(), engageZ:getX(), engageZ:getY()))
+            local strike = not (gap > CD.STRIKE_DIST or blocked)
+            local nowMs = getTimestampMs()
+            if d.dmgBeatStrike ~= strike or not d.dmgBeatMs or (nowMs - d.dmgBeatMs) >= CD.DMG_BEAT_MS then
+                d.dmgBeatMs, d.dmgBeatStrike = nowMs, strike
+                local ex, ey = -1, -1
+                local b = animal:getPathFindBehavior2()
+                if b then
+                    ex, ey = b:getTargetX(), b:getTargetY()
                 end
+                CD.log(string.format("[CD-DMG] pass cao=%s gap=%.2f golpe=%s bloq=%s modo=%s seq=%d eng=(%.1f,%.1f) pos=(%.1f,%.1f) z=(%.1f,%.1f)",
+                    tostring(id), gap, strike and "SIM" or "NAO", blocked and "S" or "N",
+                    tostring(d.combatMode or "-"), d.combatHijacks or 0, ex, ey,
+                    animal:getX(), animal:getY(), engageZ:getX(), engageZ:getY()))
             end
         end
         if engageZ then
@@ -716,7 +706,7 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
         end
         local nearest, count, threatensUs = nil, 0, false
         if not CD.scanQuietSkip(d) then
-            nearest, count, threatensUs = CD.scanZombies(animal, engageRadius, owner, engageRef, not guarding, true)
+            nearest, count, threatensUs = CD.packScan(animal, engageRadius, owner, engageRef, not guarding)
             CD.scanQuietResult(d, nearest ~= nil or count > 0)
         end
         local commanded = d.attackUntilMin and worldMinutes() < d.attackUntilMin
@@ -767,13 +757,9 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
             elseif not commanded and nearest and not CD.vetLame(d)
                 and (guarding or defend or (not d.standDown and CD.combatInitiative())) then
                 if realGuard then
-                    local inPost = false
-                    if animal and nearest then
-                        local gx, gy = d.guardX or animal:getX(), d.guardY or animal:getY()
-                        local zx, zy = nearest:getX(), nearest:getY()
-                        inPost = ((zx - gx) * (zx - gx) + (zy - gy) * (zy - gy)) <= (CD.GUARD_RADIUS * CD.GUARD_RADIUS)
-                    end
-                    if inPost then
+                    local gx, gy = d.guardX or animal:getX(), d.guardY or animal:getY()
+                    local zx, zy = nearest:getX(), nearest:getY()
+                    if ((zx - gx) * (zx - gx) + (zy - gy) * (zy - gy)) <= (CD.GUARD_RADIUS * CD.GUARD_RADIUS) then
                         engageZ = nearest
                     end
                 elseif guarding then
@@ -795,12 +781,36 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
             end
         end
 
+        -- Pack: cada membro morde o zumbi mais perto dele; o vigia de posto briga sozinho, como sempre.
+        if engageZ and not realGuard then
+            local role, other = CD.packCombatRole(animal, owner, d, engageZ, commanded,
+                guarding and engageRadius or CD.FOLLOW_DEFEND_RADIUS)
+            if other then
+                engageZ = other
+                combatTarget[id] = other
+                d.cstall = nil
+                d.combatPathTile = nil
+            end
+            if role == "bay" then
+                d.combatMode = "bay"
+                combatMaintainDogs[id] = animal
+                CD.branch(animal, d, "acuar")
+                return true
+            elseif role == "skip" then
+                engageZ = nil
+                if commanded then
+                    CD.clearAttack(animal, d)
+                end
+            end
+        end
         if combatEngage(animal, owner, d, id, engageZ, commanded, guarding) then return true end
         combatTarget[id] = nil
         CD.setInCombat(animal, d, false)
         d.combatHold = nil
         d.retreating = false
         d.cstall = nil
+    elseif not guarding and CD.packAvoidFight(animal, owner, d) then
+        return true
     elseif combatTarget[id] or d.inCombat or d.retreating then
         combatTarget[id] = nil
         CD.setInCombat(animal, d, false)
@@ -868,15 +878,9 @@ local function updateCompanion(animal, owner)
 
     if not mounted then
         CD.ensureUidData(d)
-        activeDogSnapshot[CD.playerKey(owner)] = {
-            type = animal:getAnimalType(),
-            female = animal:isFemale(),
-            age = animal:getAge(),
-            hp = animal:getHealth(),
-            hunger = CD.getHunger(animal),
-            thirst = animal:getThirst(),
-            data = cdDeepCopy(d),
-        }
+        if CD.packSnapshotDue(owner, d.companionToken) then
+            CD.refreshDogSnapshot(owner, animal)
+        end
     end
 
     animal:setAttackedBy(nil)
@@ -939,7 +943,7 @@ local function updateCompanion(animal, owner)
     end
 
     local inRecall = d.recallUntilMin and worldMinutes() < d.recallUntilMin
-    if CD.sentinelEnabled() and CD.breedCanSense(animal) and not inRecall then
+    if CD.sentinelEnabled() and CD.breedCanSense(animal) and not inRecall and CD.packIsSentinel(animal, owner) then
         CD.pzd("dog.sentinel", CD.updateSentinel, animal, owner, d)
     else
         if d.alertTier ~= nil then
@@ -1070,7 +1074,7 @@ function CD.eachPlayerSlice(fn, fn2)
     if N < 1 then
         N = 1
     end
-    local k = (CD._sliceK or 0) % N
+    local k = CD._sliceK % N
     CD._sliceK = (k + 1) % N
     if not isServer() then
         if k ~= 0 then return 0 end
@@ -1101,7 +1105,7 @@ function CD.eachPlayerSlice(fn, fn2)
     if n <= 0 then return 0 end
     CD._sniffTickCap = CD.TRICK_SNIFF_TICK_QUOTA * n / P
     CD._sniffTickSquares = 0
-    local c = CD._sliceCursor or 0
+    local c = CD._sliceCursor
     for _ = 1, n do
         local p = players:get(c % P)
         c = c + 1
