@@ -469,14 +469,13 @@ public final class OwnCostBench {
     static final class Skully implements Target {
         static final String[] STATES = { "walktoward", "walktoward", "lunge", "attack", "staggerback", "falldown", "onground", "thump" };
         final ArrayList<zombie.characters.IsoZombie> horde = new ArrayList<>();
-        final zombie.characters.action.ActionState[] states = new zombie.characters.action.ActionState[STATES.length];
         final double[] clock = new double[1];
+        final java.util.IdentityHashMap<Object, Object> contexts = new java.util.IdentityHashMap<>();
         IsoPlayer p;
         Object fire;
 
         public void start(String arm) throws Exception {
             world();
-            for (int i = 0; i < STATES.length; i++) states[i] = new zombie.characters.action.ActionState(STATES[i]);
             p = player();
             set(p, "x", 100f);
             set(p, "y", 100f);
@@ -489,9 +488,13 @@ public final class OwnCostBench {
             Random r = new Random(3);
             for (int i = 0; i < 120; i++) horde.add(zombie(r));
             LuaManager.env.rawset("getTimeInMillis", (JavaFunction) (f, n) -> { f.push(clock[0]); return 1; });
+            // the state's name comes from a component a bare zombie lacks: one map lookup stands in for the game's
+            lua("local z, name = ... getmetatable(z).__index.getActionStateName = name", horde.get(0),
+                (JavaFunction) (f, n) -> { f.push(contexts.get(f.get(0))); return 1; });
             lua("local seed = 7 ZombRand = function(n) seed = (seed * 16807) % 2147483647 return seed % n end SandboxVars.ZCollision = {}");
             run(WORKSHOP.resolve("3778511497/mods/SkullysZombieCollision/42/media/lua/shared/ZombieHitboxCollision.lua"));
             if (arm.equals("new")) {
+                Settings.enabled = true;   // its keys at their defaults
                 expose(SkullyNear.class);
                 run(REPO.resolve("mod/PZButter/42/media/lua/client/PZButter/Mods/Skully/PZB_SkullyNear.lua"));
             }
@@ -508,9 +511,7 @@ public final class OwnCostBench {
             set(z, "x", 100 + (r.nextFloat() - 0.5f) * wide);
             set(z, "y", 100 + (r.nextFloat() - 0.5f) * wide);
             set(z, "health", 1f);
-            var context = (zombie.characters.action.ActionContext) U.allocateInstance(zombie.characters.action.ActionContext.class);
-            set(context, "currentState", states[r.nextInt(states.length)]);
-            set(z, "actionContext", context);
+            contexts.put(z, STATES[r.nextInt(STATES.length)]);
             if (r.nextInt(5) > 0) z.target = p;
             return z;
         }
@@ -519,7 +520,7 @@ public final class OwnCostBench {
             var z = horde.get(r.nextInt(horde.size()));
             switch (r.nextInt(5)) {
                 case 0 -> horde.set(r.nextInt(horde.size()), zombie(r));
-                case 1 -> set(z.getActionContext(), "currentState", states[r.nextInt(states.length)]);
+                case 1 -> contexts.put(z, STATES[r.nextInt(STATES.length)]);
                 case 2 -> z.target = r.nextBoolean() ? p : null;
                 case 3 -> set(z, "knockedDown", r.nextBoolean());
                 default -> set(p, "x", p.getX() + (r.nextFloat() - 0.5f));
