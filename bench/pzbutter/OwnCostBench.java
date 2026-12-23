@@ -436,7 +436,13 @@ public final class OwnCostBench {
 
         public void event(Random r) throws Exception {
             Stats s = p.getStats();
-            switch (r.nextInt(6)) {
+            switch (r.nextInt(8)) {
+                case 6 -> p.getBodyDamage().setOverallBodyHealth(r.nextBoolean() ? 100 : 20 + r.nextInt(30));   // Indefatigable looks at it only while it can act
+                case 7 -> {
+                    KahluaTable etw = (KahluaTable) p.getModData().rawget("EvolvingTraitsWorld");
+                    etw.rawset("IndefatigableUses", (double) r.nextInt(2));
+                    etw.rawset("IndefatigableCooldownUntilHours", r.nextInt(3) * 1e6);
+                }
                 case 0 -> s.set(CharacterStat.PAIN, r.nextFloat() * 100);
                 case 1 -> s.set(CharacterStat.ENDURANCE, r.nextFloat());
                 case 2, 3 -> p.getBodyDamage().getBodyParts().get(r.nextInt(17)).setFractureTime(r.nextInt(3) == 0 ? 0 : r.nextFloat() * 50);

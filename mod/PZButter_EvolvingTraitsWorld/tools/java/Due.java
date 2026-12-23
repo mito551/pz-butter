@@ -67,7 +67,7 @@ public final class Due {
         if (p.hasTrait(glass)) due |= GLASS;
         if (p.hasTrait(bouncer) && bouncerDue(p, etw)) due |= BOUNCER;
         // the function can only act on low health (the trigger setting is clamped to at most 40) or four zombies at hand
-        if (p.hasTrait(indefatigable) && (!(p.getBodyDamage().getHealth() > 40) || Nearby.scan(p, 1.5, null) >= 4)) return ALL;
+        if (p.hasTrait(indefatigable) && !spent(etw) && (!(p.getBodyDamage().getHealth() > 40) || Nearby.scan(p, 1.5, null) >= 4)) return ALL;
         if (truthy(etw.rawget("AntiGunAimingXPCheckPending"))) due |= ANTIGUN;
         if (p.hasTrait(rest) && !same(etw.rawget("QuickRestLastEndurance"), stats.get(CharacterStat.ENDURANCE))) due |= REST;
         return due;
@@ -85,6 +85,14 @@ public final class Due {
             if (!same(snaps.rawget(BodyPartType.ToString(part.getType())), part.getFractureTime())) return false;
         }
         return true;
+    }
+
+    /** Indefatigable is used up or on cooldown: its function returns before it looks at health or zombies, however many crowd the player. */
+    static boolean spent(KahluaTable etw) {
+        Object max = sandbox.rawget("IndefatigableUses");
+        double uses = max == null ? 1 : max instanceof Double m ? Math.floor(m) : Double.NaN;
+        if (uses > 0 && etw.rawget("IndefatigableUses") instanceof Double u && Math.floor(u) >= uses) return true;
+        return etw.rawget("IndefatigableCooldownUntilHours") instanceof Double until && zombie.GameTime.getInstance().getWorldAgeHours() < until;
     }
 
     private static boolean bouncerDue(IsoPlayer p, KahluaTable etw) {
