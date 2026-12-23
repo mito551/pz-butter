@@ -54,7 +54,7 @@ local function onPlayerUpdate(player)
             pendingFetch[idx] = nil
         elseif getTimestampMs() >= pendingFetch[idx] then
             pendingFetch[idx] = nil
-            if CD.tricksEnabled() and CD.getCompanionAnimal then
+            if CD.tricksEnabled() then
                 local dog = CD.findNearbyCompanion(player, CD.sleepNearRadius())
                 if dog and CD.trickUnlocked(dog, "fetch") and CD.hasBag(dog) and CD.fetchedScent(dog) then
                     CD.request("trickfetch", dog, { slept = true }, player)

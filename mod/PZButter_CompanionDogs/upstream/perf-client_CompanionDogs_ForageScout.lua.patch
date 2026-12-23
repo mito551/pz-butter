@@ -23,7 +23,7 @@
  
  local lastRunMin = {}
  local lastTarget = {}
-@@ -199,6 +216,10 @@
+@@ -197,6 +214,10 @@
  
  local function onForageScout(player)
      if not player or player:isNpc() then return end

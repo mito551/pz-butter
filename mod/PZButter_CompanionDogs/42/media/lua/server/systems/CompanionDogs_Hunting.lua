@@ -44,7 +44,6 @@ end
 
 local function scanWildAnimals(animal, radius, classes)
     local cell = getCell()
-    if not cell then return nil, 0 end
     local ax, ay, az = math.floor(animal:getX()), math.floor(animal:getY()), math.floor(animal:getZ())
     local R = math.ceil(radius)
     local best, bestDist, count = nil, radius, 0
@@ -97,7 +96,7 @@ local function bumpHuntHunger(animal)
 end
 
 local function dropHuntTarget(animal, d)
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     local held = huntWoundedRef[id]
     if held then
         local b = held:getBehavior()
@@ -123,7 +122,6 @@ end
 -- coordenada do abate e nao desenha em canto nenhum.
 local function relocateCorpseToOwner(kx, ky, kz, owner)
     local cell = getCell()
-    if not cell or not owner then return end
     local ksq = cell:getGridSquare(kx, ky, kz)
     if not ksq then return end
     local osq = owner:getCurrentSquare()
@@ -132,7 +130,6 @@ local function relocateCorpseToOwner(kx, ky, kz, owner)
     local bodies = ksq:getDeadBodys()
 
     local function placeOn(body, sq)
-        if not body or not sq then return end
         -- So removeCorpse emite RemoveCorpseFromMap: sem ele o client fica com duas carcacas no mesmo ObjectID.
         local old = body:getSquare()
         if old then
@@ -154,8 +151,7 @@ local function relocateCorpseToOwner(kx, ky, kz, owner)
     end
 
     local function isOn(body, sq)
-        local list = sq and sq:getDeadBodys()
-        if not list then return false end
+        local list = sq:getDeadBodys()
         for i = 0, list:size() - 1 do
             if list:get(i) == body then return true end
         end
@@ -164,8 +160,7 @@ local function relocateCorpseToOwner(kx, ky, kz, owner)
 
     for i = bodies:size() - 1, 0, -1 do
         local body = bodies:get(i)
-        local isAnimalCorpse = body:getModData() and body:getModData()["AnimalType"] ~= nil
-        if isAnimalCorpse then
+        if body:getModData()["AnimalType"] ~= nil then
             placeOn(body, osq)
             if not isOn(body, osq) then
                 CD.log("entrega de caca: addCorpse no square do dono nao pegou; carcaca devolvida ao local do abate")
@@ -216,7 +211,7 @@ local function huntStrike(animal, owner, prey, d, cls, huntLevel)
         addHuntXP(animal, CD.HUNT_XP_PER_LARGE_HIT)
         bumpHuntHunger(animal)
         d.woundedPrey = { id = prey:getOnlineID(), untilMin = now + CD.HUNT_DEER_HOLD_MIN + CD.HUNT_GOING_TIMEOUT_MIN }
-        huntWoundedRef[animal:getOnlineID()] = prey
+        huntWoundedRef[CD.animKey(animal)] = prey
         if CD.huntDeerCanHurtDog() and ZombRand(0, 1000) < CD.HUNT_DEER_DOG_HURT_CHANCE * 1000 then
             CD.addCombatStress(animal, CD.huntDeerDogStress())
             animal:setIsInvincible(false)
@@ -477,7 +472,7 @@ CD.driveMemos = CD.driveMemos or {}
 ---@param reset boolean|nil forgets the issued path and the stall probe
 ---@return table memo { pathMs, probeMs, probeX, probeY }
 CD.driveMemo = function(animal, kind, reset)
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     local key = tostring(id) .. ":" .. tostring(kind)
     local m = CD.driveMemos[key]
     if not m then
@@ -637,14 +632,14 @@ end
 CD.scanSniffTarget = function(animal, ftype, radius)
     CD.sniffScanRan = false
     local cell = getCell()
-    if not cell or not ftype then return nil end
+    if not ftype then return nil end
     local perfT = CD.perfIn2()
     local ax, ay, az = math.floor(animal:getX()), math.floor(animal:getY()), math.floor(animal:getZ())
     local R = math.ceil(radius or CD.TRICK_SNIFF_RADIUS)
     local budget = CD.TRICK_SNIFF_CONTAINER_BUDGET
     local id = CD.animKey(animal)
 
-    local slack = (CD._sniffTickCap or CD.TRICK_SNIFF_TICK_QUOTA) - (CD._sniffTickSquares or 0)
+    local slack = (CD._sniffTickCap or CD.TRICK_SNIFF_TICK_QUOTA) - CD._sniffTickSquares
     if slack <= 0 then
         if CD.DEBUG_TRICK_SNIFF then
             CD.log("[CD-SNIFF] cota do tick cheia, adiando (cao " .. tostring(id) .. ")")
@@ -731,7 +726,7 @@ CD.scanSniffTarget = function(animal, ftype, radius)
     end
 
     CD.sniffScanRan = true
-    CD._sniffTickSquares = (CD._sniffTickSquares or 0) + squares
+    CD._sniffTickSquares = CD._sniffTickSquares + squares
     CD.perfOut2("dog.sniffscan", perfT)
     CD.perfCount("sniff.sq", squares)
 
@@ -761,7 +756,6 @@ end
 ---@nodiscard
 CD.approachTile = function(x, y, z, fromX, fromY)
     local cell = getCell()
-    if not cell then return x, y end
     local target = cell:getGridSquare(x, y, z)
     local function walkable(s)
         return s ~= nil and not s:isSolid() and not s:isSolidTrans() and CD.squareHasFloor(s)
@@ -1186,7 +1180,6 @@ end
 ---@param classes table set of the prey classes accepted, such as { tiny = true }
 CD.debugDumpNearby = function(animal, radius, classes)
     local cell = getCell()
-    if not cell then return end
     local ax, ay, az = math.floor(animal:getX()), math.floor(animal:getY()), math.floor(animal:getZ())
     local R = math.ceil(radius)
     local n = 0
@@ -1218,7 +1211,7 @@ CD.debugDumpNearby = function(animal, radius, classes)
 end
 
 local function preyClasses(cfg)
-    return (cfg and cfg.classes) or CD.DISTRACT_PREY_CLASSES or { tiny = true }
+    return cfg.classes or CD.DISTRACT_PREY_CLASSES
 end
 
 CD.registerDistraction("prey", {
@@ -1331,7 +1324,7 @@ function CD.tryHunt(animal, owner, d, viaDistract)
     local prey, preyCls
     if d.woundedPrey then
         if now < (d.woundedPrey.untilMin or 0) then
-            local wp = huntWoundedRef[animal:getOnlineID()]
+            local wp = huntWoundedRef[CD.animKey(animal)]
             local alive = wp ~= nil and not wp:isDead()
             if alive then
                 prey, preyCls = wp, "large"
@@ -1344,7 +1337,7 @@ function CD.tryHunt(animal, owner, d, viaDistract)
             d.huntDeerHeldNotified = nil
         end
     end
-    local dogId = animal:getOnlineID()
+    local dogId = CD.animKey(animal)
     if not prey and huntPreyRef[dogId] then
         local t = huntPreyRef[dogId]
         local ok = isHuntablePrey(animal, t, dclasses) and CD.dist2D(animal, t) <= leash
@@ -1357,7 +1350,7 @@ function CD.tryHunt(animal, owner, d, viaDistract)
         end
     end
     if not prey then
-        if owner and CD.dist2D(animal, owner) > leash then
+        if CD.dist2D(animal, owner) > leash then
             if d.hunting then
                 dropHuntTarget(animal, d)
             end
@@ -1402,7 +1395,7 @@ function CD.tryHunt(animal, owner, d, viaDistract)
     end
     d.lastPreySeenMin = now
 
-    if owner and CD.dist2D(animal, owner) > leash then
+    if CD.dist2D(animal, owner) > leash then
         d.huntTargetId = nil
         d.woundedPrey = nil
         if not distracting then

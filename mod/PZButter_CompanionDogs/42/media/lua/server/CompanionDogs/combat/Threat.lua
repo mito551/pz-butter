@@ -187,7 +187,8 @@ local function regionReach(region, tx, ty, straight)
     return depth <= straight * CD.COMBAT_DETOUR_FACTOR + CD.COMBAT_DETOUR_ADD + (region.drift or 0)
 end
 
-local function scanZombies(animal, radius, owner, ref, allowNil, stairs)
+-- out (opcional) recebe ate outMax zumbis com caminho livre, na mesma ordem de prioridade do retorno.
+local function scanZombies(animal, radius, owner, ref, allowNil, stairs, out, outMax)
     local ax = math.floor(animal:getX())
     local ay = math.floor(animal:getY())
     local az = math.floor(animal:getZ())
@@ -295,11 +296,16 @@ local function scanZombies(animal, radius, owner, ref, allowNil, stairs)
             end
             if tested < SCAN_LOS_CAP then
                 tested = tested + 1
-                if not pathBlocked(animal, c.o) then return c.o, count, threatensUs end
+                if not pathBlocked(animal, c.o) then
+                    if not out then return c.o, count, threatensUs end
+                    out[#out + 1] = c.o
+                    if #out >= outMax then break end
+                end
             end
         end
     end
 
+    if out and out[1] then return out[1], count, threatensUs end
     if fallback then return fallback, count, threatensUs end
     if allowNil then return nil, count, threatensUs end
     return cands[1].o, count, threatensUs
