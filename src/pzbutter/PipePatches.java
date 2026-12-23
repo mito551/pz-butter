@@ -8,7 +8,7 @@ public final class PipePatches {
 
     /** MovingObjectUpdateScheduler.update(): entityUpdatePipeline latches the frame combined at the entry and flies the queue at the exit. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update", strictMatch = true)
-    @Uses({"entity"})
+    @Uses({"entity", "frameThreadsAuto"})
     @On(Threads.Kind.MAIN)
     public static class Scheduler {
         @Patch.OnEnter

@@ -297,7 +297,7 @@ public final class KahluaRuntime {
 
     /** The pre-sized answer for the table constructor; iteration order stays the stock LinkedHashMap's. */
     public static KahluaTable newTablePresized() {
-        return new KahluaTableImpl(new LinkedHashMap<>(32));
+        return new KahluaTableImpl(CompactTables.guard.on ? new LuaTableMap() : new LinkedHashMap<>(32));
     }
 
     // ---- luaRequireIndex ----

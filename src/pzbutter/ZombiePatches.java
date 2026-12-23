@@ -288,7 +288,7 @@ public final class ZombiePatches {
 
     /** IsoAnimal declares its own updateLOS, so only IsoPlayer's body is instrumented. */
     @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
-    @Uses({"visibility", "entityTiming", "devLosCheck", "hordeSched", "spikeSpans"})
+    @Uses({"visibility", "entityTiming", "devLosCheck", "hordeSched", "spikeSpans", "frameThreadsAuto"})
     @On(Threads.Kind.MAIN)
     public static class UpdateLos {
         @Patch.OnEnter(skipOn = true)
@@ -439,7 +439,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTab", "hordeTouch", "hordeTune", "spikeSpans"})
+    @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTab", "hordeTouch", "hordeTune", "spikeSpans", "frameThreadsAuto"})
     @On(Threads.Kind.MAIN)
     public static class SchedStart {
         /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */
@@ -464,7 +464,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "postupdate")
-    @Uses({"entityTiming", "characters", "frameThreads", "spikeSpans"})
+    @Uses({"entityTiming", "characters", "frameThreads", "spikeSpans", "frameThreadsAuto"})
     @On(Threads.Kind.MAIN)
     public static class SchedPost {
         @Patch.OnEnter

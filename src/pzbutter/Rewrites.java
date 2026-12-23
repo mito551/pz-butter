@@ -95,6 +95,8 @@ final class Rewrites {
         ALL.add(new R("tileVertexDepth", TileVertexDepth.CLS, false, TileVertexDepth::rewrite));
         for (String c : new String[] {CarryWeight.MOODLE, CarryWeight.WARMTH}) ALL.add(new R("carryWeightShare", c, false, (b, l) -> CarryWeight.rewrite(b, l, c)));
         ALL.add(new R("uiUpdateOnce", FastTransform.UI_ELEMENT, false, UiUpdateOnce::rewrite));
+        ALL.add(new R("itemIdRange", ItemIds.CLS, false, ItemIds::rewrite));
+        ALL.add(new R("luaCompactTables", CompactTables.CLS, false, CompactTables::rewrite));
         ALL.add(new R("renderJobPace", RenderJobPace.CLS, false, RenderJobPace::rewrite));
         ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));
         ALL.add(new R("texDeleteLater", TexDeleteLater.TEXTURE, false, TexDeleteLater::rewriteTexture));

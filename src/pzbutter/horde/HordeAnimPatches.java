@@ -11,7 +11,7 @@ import zombie.core.skinnedmodel.animation.AnimationPlayer;
  * below). Every "ensure" hook only needs the player, so one holder per game method answers for all of its overloads. A holder
  * whose answer is false lets the game's own body run unchanged; each shim catches its own Throwable into Bones.guard.
  */
-@pzbutter.Uses({"hordeAnim"})
+@pzbutter.Uses({"hordeAnim", "frameThreadsAuto"})
 @pzbutter.On(pzbutter.Threads.Kind.ANY)
 public final class HordeAnimPatches {
     private HordeAnimPatches() {}

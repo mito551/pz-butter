@@ -49,10 +49,13 @@ public final class ServerPatches {
     }
 
     @Patch(className = "zombie.network.ServerMap", methodName = "preupdate")
-    @Uses({"serverTickLog", "serverLuaSample"})
+    @Uses({"serverTickLog", "serverLuaSample", "serverWarmCells"})
     public static class NetDone {
         @Patch.OnEnter
         public static void enter() { ServerTick.netDone(); }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object map) { WarmCells.wanted(map); }
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisitedServer", methodName = "update")

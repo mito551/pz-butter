@@ -37,7 +37,7 @@ public final class LuajitCoord {
     static final List<String> YIELD = List.of("luaJit", "luaPrecompile", "luaInternConstants", "luaSkipEmpty", "luaPatternFast",
         "luaPatternNoPool", "luaPatternSingle", "luaStringFast", "luaJavaFast", "luaJavaFastNumbers", "luaJavaFastStubs",
         "luaIndexCache", "kahluaTableAlloc", "luaPairsEmpty", "luaBreakpointSkip", "fastDebugLua", "luaFrameKeep", "hordeTab",
-        "luaRequireIndex", "uiUpdateOnce", "luaStringPool", "luaFastGlobals", "luaLoadPrefilter", "devLuaLoadCheck", "uiLuaFast");
+        "luaRequireIndex", "uiUpdateOnce", "luaCompactTables", "luaStringPool", "luaFastGlobals", "luaLoadPrefilter", "devLuaLoadCheck", "uiLuaFast");
 
     /** modsFeatures=false reads luajitCoord as stock (it is filed under the mod patches), but staying off pz-luajit's classes is no patch. */
     static boolean coordOn() {
