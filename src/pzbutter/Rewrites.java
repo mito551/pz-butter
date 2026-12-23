@@ -92,6 +92,9 @@ final class Rewrites {
         for (String c : ZombieParseFast.CLASSES) ALL.add(new R("mpZombieParseFast", c, false, (b, l) -> ZombieParseFast.rewrite(b, l, c)));
         for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
         ALL.add(new R("emptyActionTick", EmptyTick.TX, false, EmptyTick::rewrite));
+        ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));
+        ALL.add(new R("texDeleteLater", TexDeleteLater.TEXTURE, false, TexDeleteLater::rewriteTexture));
+        ALL.add(new R("hiddenVehicleSkip", HiddenVehicle.CLS, false, HiddenVehicle::rewrite));
         ALL.add(new R("logFileBuffer", LogBuffer.CLS, false, LogBuffer::rewrite));
         ALL.add(new R("netSendNow", NetSendNow.CLS, false, NetSendNow::rewrite));
         ALL.add(new R("luaPairsEmpty", EmptyPairs.CLS, false, EmptyPairs::rewrite));
