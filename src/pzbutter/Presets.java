@@ -18,13 +18,21 @@ final class Presets {
 
     static String classify(long ramMb, int threads) { return ramMb <= 8192 || threads <= 4 ? "low" : "balanced"; }
 
+    private static volatile boolean said;
+
     static Map<String, String> bundle(String preset) {
+        Map<String, String> b = fills(preset);
+        if (!said && !b.isEmpty()) { said = true; Log.say("preset " + preset.trim() + " fills what is at its default: " + b); }
+        return b;
+    }
+
+    private static Map<String, String> fills(String preset) {
         if (preset == null) return Map.of();
         return switch (preset.trim().toLowerCase(Locale.ROOT)) {
             case "low" -> LOW;
             case "balanced" -> BALANCED;
             case "fps" -> FPS;
-            case "auto" -> bundle(Auto.NAME);
+            case "auto" -> fills(Auto.NAME);
             default -> Map.of();
         };
     }

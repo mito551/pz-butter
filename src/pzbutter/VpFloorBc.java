@@ -122,7 +122,7 @@ public final class VpFloorBc {
 
   private static boolean bound;
   private static VarHandle sizeVH, mipsVH, surfacesVH, perArrayVH;
-  private static MethodHandle clearMH, texStorage3D, glBindImageTexture, memoryBarrier, dispatchCompute,
+  private static MethodHandle texStorage3D, glBindImageTexture, memoryBarrier, dispatchCompute,
       compressedTexSubImage3D, glGenTextures, glGenBuffers, glBindTexture, glTexParameteri, glTexParameterf, glGetFloat,
       glCreateShader, glShaderSource, glCompileShader, glGetShaderi, glCreateProgram, glAttachShader, glLinkProgram,
       glDeleteShader, glGetProgrami, glUseProgram, glGetUniformLocation, glUniform2i, glBindBuffer, glBufferData,
@@ -147,7 +147,6 @@ public final class VpFloorBc {
     mipsVH = priv.findVarHandle(slices, "mips", int.class);
     surfacesVH = priv.findVarHandle(slices, "surfaces", boolean.class);
     perArrayVH = priv.findVarHandle(slices, "perArray", int.class);
-    clearMH = priv.findVirtual(slices, "clear", MethodType.methodType(void.class));
 
     Class<?> gl11 = AddonGate.cls("org.lwjgl.opengl.GL11");
     Class<?> gl13 = AddonGate.cls("org.lwjgl.opengl.GL13");
@@ -205,6 +204,11 @@ public final class VpFloorBc {
       boolean surfaces = (boolean) surfacesVH.get(s);
       // surfaces are only eligible in BC7 and the GPU encoder is BC3: they stay stock
       if (!eligible(size, size, surfaces, 1) || surfaces) return null;
+      // probe before allocating: once an array is BC3 nothing else can fill it, and emptying the list under a bake crashes Viewpoint
+      if (!initEncoder()) {
+        gate.off("floorBc off: the GPU encoder is not available");
+        return null;
+      }
       int prev = (int) glGetInteger.invoke(GL_TEXTURE_BINDING_2D_ARRAY);
       int tex = (int) glGenTextures.invoke();
       glBindTexture.invoke(GL_TEXTURE_2D_ARRAY, tex);
@@ -248,11 +252,7 @@ public final class VpFloorBc {
       ensureBound();
       int size = (int) sizeVH.get(s), mips = (int) mipsVH.get(s);
       if (!eligible(size, size, (boolean) surfacesVH.get(s), 1) || (boolean) surfacesVH.get(s)) return false;
-      if (!initEncoder()) {
-        gate.off("floorBc off: the GPU encoder is not available");
-        clearMH.invoke(s);
-        return true;
-      }
+      if (!initEncoder()) return false;
       int perArray = (int) perArrayVH.get(s);
       int layer = index % (perArray > 0 ? perArray : 32);
       int prevProgram = GlShadow.readProgram();
@@ -288,12 +288,8 @@ public final class VpFloorBc {
         }
       }
     } catch (Throwable t) {
-      // first failed bake compression: off for the session, every array rebuilds in stock format
+      // first failed bake compression: off for the session. The arrays keep their slots (Viewpoint holds the indices).
       gate.off("floorBc off: " + t);
-      try {
-        clearMH.invoke(s);
-      } catch (Throwable ignored) {
-      }
       return true;
     }
   }

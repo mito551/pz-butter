@@ -38,6 +38,7 @@ public final class ChunkPacer {
             divisor = Settings.num("chunkHandoffDivisor");
             budgetNs = (long) Settings.num("chunkHandoffFrameBudgetUs") * 1000L;
             backlogLimit = Settings.num("chunkHandoffBacklogLimit");
+            if (backlogLimit > 0) Log.say("chunkHandoffBacklogLimit: joins paced while at most " + backlogLimit + " chunks wait");
             // chunkHandoffSlackMaxWait not built: the first join of each frame already guarantees progress.
             guard.on = Settings.enabled && (divisor > 0 || budgetNs > 0);
         } catch (Throwable t) {

@@ -25,6 +25,7 @@ function M.install()
     if not init then return end
     if init.Radio == nil then init.Radio = M.radio end
     if init.Default == nil then init.Default = M.default end
+    print("[PZButter] radioInitCallbacks: radio and default init functions in place")
 end
 
 PZButter.RadioInit = M

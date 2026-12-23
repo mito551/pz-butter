@@ -12,8 +12,12 @@ final class TexQuality {
     /** After {@link #LATCH} poor textures the session compresses no more. */
     static boolean latched() { return guard.on && rejected.get() >= LATCH; }
 
+    private static volatile boolean said;
+
     static boolean accept(byte[] rgba, byte[] bc3, int w, int h) {
-        if (!guard.on || psnrDb(rgba, bc3, w, h) >= MIN_DB) return true;
+        if (!guard.on) return true;
+        if (!said) { said = true; Log.say("texCompressQualityGate: checking compressed textures"); }
+        if (psnrDb(rgba, bc3, w, h) >= MIN_DB) return true;
         if (rejected.incrementAndGet() == LATCH) Log.say("texCompressQualityGate: " + LATCH + " textures below " + MIN_DB + " dB, no more compression this session");
         return false;
     }

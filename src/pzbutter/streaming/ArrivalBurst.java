@@ -24,6 +24,7 @@ final class ArrivalBurst {
     static void sample(float x, float y, boolean busy, int queued, long nowMs) {
         if (!seen || Math.abs(x - lastX) >= JUMP_TILES || Math.abs(y - lastY) >= JUMP_TILES) {
             active = true;
+            Log.say("arrivalCatchupBurst: unpaced joins after an arrival or a jump");
             startMs = pollMs = nowMs;
             quiet = 0;
         }

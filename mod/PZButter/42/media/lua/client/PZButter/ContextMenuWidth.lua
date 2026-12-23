@@ -38,6 +38,7 @@ end
 function M.calcWidth(menu)
     if disabled or not PZButter.setting("contextMenuWidthCache") then return orig(menu) end
     calls = calls + 1
+    if calls == 1 then print("[PZButter] contextMenuWidthCache: measuring menus from the cache") end
     local mine = cachedWidth(menu)
     if calls > M.checkFirst and calls % M.checkEvery ~= 0 then return mine end
     checked = checked + 1
