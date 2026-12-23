@@ -196,18 +196,18 @@ final class ZombieSpawnTest {
         assert ZombieLod.bandFor(0, true, 100) == 10 && ZombieLod.bandFor(0, true, 20) == 5 : "priced rule kept: a tenth of the cap, at least 5";
         assert ZombieLod.bandFor(8, true, 100) == 8 && ZombieLod.bandFor(8, false, 100) == 8 : "the key wins";
         assert Keys.BY_NAME.get("zombieLodBand").dflt().equals("0");
-        // per-zombie hysteresis: a zombie that has its model keeps it a little past the cap
+        // per-zombie hysteresis: a zombie that has its model keeps it up to the cap, a new one needs a better rank
         ZombieLod.resetForTest();
         try {
             ZombieLod.capGuard.on = true;
             ZombieLod.cap = 40;
             ZombieLod.band = 5;
             ZombieLod.beginCull(0);
-            for (int i = 0; i < 40; i++) assert !ZombieLod.decide(false, false);
-            assert !ZombieLod.decide(false, true) : "rank 40, has its model: keeps it";
-            assert ZombieLod.decide(false, false) : "rank 41, new: culled";
-            for (int i = 42; i < 45; i++) ZombieLod.decide(false, true);
-            assert ZombieLod.decide(false, true) : "past the band: culled";
+            for (int i = 0; i < 35; i++) assert !ZombieLod.decide(false, false);
+            assert !ZombieLod.decide(false, true) : "rank 35, has its model: keeps it";
+            assert ZombieLod.decide(false, false) : "rank 36, new: culled";
+            for (int i = 37; i < 40; i++) assert !ZombieLod.decide(false, true) : "up to the cap";
+            assert ZombieLod.decide(false, true) : "at the cap: culled";
         } finally { ZombieLod.resetForTest(); }
     }
 
