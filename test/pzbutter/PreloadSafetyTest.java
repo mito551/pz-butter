@@ -58,7 +58,7 @@ final class PreloadSafetyTest {
         assert annotatedPacketSetting(Class.forName("zombie.network.packets.vehicle.VehicleFullUpdatePacket", false,
             PreloadSafetyTest.class.getClassLoader())) : "check must see the annotation";
         Path root = Path.of(PreloadSafetyTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        List<String> bad = new ArrayList<>();
+        List<String> bad = new ArrayList<>(), arrays = new ArrayList<>();
         List<Path> files;
         try (var s = Files.walk(root.resolve("pzbutter"))) { files = s.filter(f -> f.toString().endsWith(".class")).toList(); }
         for (Path p : files) {
@@ -67,10 +67,16 @@ final class PreloadSafetyTest {
             Class<?> c = Class.forName(name, false, PreloadSafetyTest.class.getClassLoader());
             Set<Class<?>> types = new HashSet<>();
             for (var m : c.getDeclaredMethods()) { types.add(m.getReturnType()); types.addAll(List.of(m.getParameterTypes())); }
+            if (c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))
+                for (var m : c.getDeclaredMethods())
+                    for (var q : m.getParameters())
+                        if (q.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.Argument.class) && q.getType().isArray() && q.getType().getComponentType().isPrimitive())
+                            arrays.add(name + "." + m.getName());
             for (var k : c.getDeclaredConstructors()) types.addAll(List.of(k.getParameterTypes()));
             for (var f : c.getDeclaredFields()) types.add(f.getType());
             for (Class<?> t : types) if (annotatedPacketSetting(t)) bad.add(name + " names " + t.getName());
         }
+        assert arrays.isEmpty() : "ZombieBuddy looks for the element type of an array argument, so the patch never attaches; declare it Object: " + arrays;
         assert bad.isEmpty() : "signatures that load @PacketSetting classes at preload: " + bad;
     }
 

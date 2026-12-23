@@ -107,8 +107,8 @@ public final class KjewPatches {
     @Patch(className = "vptw.Reveals", methodName = "close")
     public static class Close {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) boolean[] grid, @Patch.Argument(1) int r, @Patch.Local("f") Object f) {
-            f = KjewPatches.enter(grid, r);
+        public static boolean enter(@Patch.Argument(0) Object grid, @Patch.Argument(1) int r, @Patch.Local("f") Object f) {
+            f = KjewPatches.enter((boolean[]) grid, r);
             return f instanceof boolean[];
         }
 
