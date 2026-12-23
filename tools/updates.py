@@ -16,20 +16,20 @@ DEFAULT = pzdir.workshop()
 
 def rows(root):
     held = fixmods.unshipped(os.path.join(HERE, "mod", "UNSHIPPED"))
-    for mod, files in sorted(fixmods.OVERRIDES.items()):
-        for rel, target in sorted(files.items()):
-            installed = fixmods.installed_target_files(root, target, rel)
-            sums = os.path.join(HERE, "mod", mod, "upstream", *rel.split("/")) + ".sha256"
-            if installed is None:
+    for d in fixmods.fix_mod_dirs(os.path.join(HERE, "mod")):
+        mod = os.path.basename(d)
+        for rel, installed in fixmods.overrides(d, root).items():
+            sums = os.path.join(d, "upstream", *rel.split("/")) + ".sha256"
+            if not installed:
                 status = "not installed"
             elif not os.path.isfile(sums):
                 status = "STALE (no reviewed checksum)"
             else:
                 with open(sums, encoding="ascii") as f:
                     ok = {l.split()[0] for l in f if l.strip()}
-                same = all(hashlib.sha256(open(p, "rb").read()).hexdigest() in ok for p in installed)
-                status = "current" if same else "STALE"
-            yield "%s | %s | %s | %s%s" % (mod, target, rel, status, " (unshipped)" if mod in held else "")
+                bad = [p for p in installed if hashlib.sha256(open(p, "rb").read()).hexdigest() not in ok]
+                status = "STALE: " + ", ".join(os.path.relpath(p, root).split(os.sep)[0] for p in bad) if bad else "current"
+            yield "%s | %s | %s%s" % (mod, rel, status, " (unshipped)" if mod in held else "")
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ check(mod_dir, packaged=False) -> list of problems (empty: the mod passes).
 CLI: fixmods.py [--install ROOT] [--packaged] MOD_DIR...  (prints problems, exit 1 if any)
      fixmods.py --shipped MOD_ROOT        (prints the PZButter_* folders not in MOD_ROOT/UNSHIPPED)
 """
+import functools
+import glob
 import hashlib
 import os
 import re
@@ -29,7 +31,7 @@ GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 # reverts those changes. With --install, check() compares every installed
 # file with upstream/<override>.sha256 so deletions and reordering are visible too. A target that
 # is not installed under --install is simply unchecked today.
-# Full-file overrides. CompanionDogs is not listed: modopt-07 was rebuilt for 0.9.1, its upstream checksums are stale (TODO 4.4b).
+# With --install the overrides are found by themselves (overrides()); this list also makes a missing file or version check a problem.
 OVERRIDES = {
     "PZButter_AuthenticZ": {r: "Authentic Z - Current" for r in (
         "client/AuthenticZ_GlowstickGround.lua", "client/AuthenticZ_GroundItemSpawner.lua",
@@ -63,32 +65,66 @@ _ids = modinfo.split_ids
 read_info = modinfo.read_info
 
 
+@functools.lru_cache(maxsize=None)
+def installed_folders(install_root):
+    """{mod id or folder name: [mod folders]} of a Workshop folder (<root>/<item>/mods/<folder>).
+
+    By id too: a mod's folder can have any name (the Living Props community patch ships as "YOUR_MOD_HERE").
+    """
+    out = {}
+    for folder in sorted(glob.glob(os.path.join(glob.escape(install_root), "*", "mods", "*"))):
+        names = {os.path.basename(folder)}
+        for d in modinfo.version_dirs(folder):
+            names.add(modinfo.read_dir(d).get("id", "").lstrip("\\"))
+        for n in names - {""}:
+            out.setdefault(n, []).append(folder)
+    return out
+
+
 def installed_target_files(install_root, target, rel):
-    """Paths of the installed target's copies of the override file; None when not installed.
+    """Paths of the installed target's copies of the override file; None when not installed. target: mod id or folder name.
 
     A copy lives at <target>/{42,42.*,common,}/media/lua/<rel>; the target folder name may hold spaces.
     """
-    name, rdir = os.path.basename(rel), os.path.dirname(rel)
-    tail = re.compile(r"(?:^|/)%s/(?:(?:42[^/]*|common)/)?media/lua%s$"
-                      % (re.escape(target), "/" + re.escape(rdir) if rdir else ""))
     found = []
-    for dirpath, dirs, files in os.walk(install_root):
-        if name in files and "PZButter" not in dirpath and tail.search(dirpath.replace(os.sep, "/")):
-            found.append(os.path.join(dirpath, name))
+    for folder in installed_folders(install_root).get(target, ()):
+        for v in [""] + sorted(os.listdir(folder)):
+            p = os.path.join(folder, v, "media", "lua", *rel.split("/"))
+            if (v in ("", "common") or v.startswith("42")) and os.path.isfile(p):
+                found.append(p)
     return found or None
 
 
+def overrides(mod_dir, install_root):
+    """{override path under media/lua: [installed target files]}: the declared ones and every other Lua file that has the path of a
+    file of a required mod (the game then loads only one of the two)."""
+    mod_id = os.path.basename(os.path.normpath(mod_dir))
+    declared = OVERRIDES.get(mod_id, {})
+    targets = [t for t in _ids(modinfo.read_dir(os.path.join(mod_dir, "42")).get("require", "")) if t not in NOT_TARGETS]
+    lua = os.path.join(mod_dir, "42", "media", "lua")
+    rels = set(declared)
+    for base, _, files in os.walk(lua):
+        rels |= {os.path.relpath(os.path.join(base, f), lua).replace(os.sep, "/") for f in files if f.endswith(".lua")}
+    out = {}
+    for rel in sorted(rels):
+        found = set()
+        for t in targets + ([declared[rel]] if rel in declared else []):
+            found |= set(installed_target_files(install_root, t, rel) or ())
+        if found or rel in declared:
+            out[rel] = sorted(found)
+    return out
+
+
 def override_problems(mod_dir, mod_id, install_root):
-    if not install_root or mod_id not in OVERRIDES:
+    if not install_root:
         return []
     problems = []
-    for rel, target in OVERRIDES[mod_id].items():
+    for rel, installed in overrides(mod_dir, install_root).items():
         override = os.path.join(mod_dir, "42", "media", "lua", *rel.split("/"))
         if not os.path.isfile(override):
             problems.append("override %s is missing (declared in OVERRIDES)" % rel)
             continue
-        installed = installed_target_files(install_root, target, rel)
-        if installed is None:
+        if not installed:
             continue
         checksum_path = os.path.join(mod_dir, "upstream", *rel.split("/")) + ".sha256"
         if not os.path.isfile(checksum_path):
@@ -98,13 +134,11 @@ def override_problems(mod_dir, mod_id, install_root):
         # line that upstream has and the copy lacks is no drift. Any installed copy that differs from a reviewed one is.
         with open(checksum_path, encoding="ascii") as f:   # one reviewed hash per line: a target may ship one copy per version folder
             expected = {l.split()[0] for l in f if l.strip()}
-        changed = False
         for p in installed:
             with open(p, "rb") as f:
-                changed |= hashlib.sha256(f.read()).hexdigest() not in expected
-        if changed:
-            problems.append("override %s is stale: installed %s differs from the reviewed upstream "
-                            "(rebase the copy and checksum)" % (rel, target))
+                if hashlib.sha256(f.read()).hexdigest() not in expected:
+                    problems.append("override %s is stale: installed %s differs from the reviewed upstream "
+                                    "(rebase the copy and checksum)" % (rel, os.path.relpath(p, install_root)))
     return problems
 
 

@@ -1,6 +1,6 @@
 -- Viewpoint Wind Sway: options to the Java side, and the wind sound.
 --
--- PZ Butter perf patch (VWS_Perf), built from upstream ViewpointWindSway 1.3.0, with:
+-- PZ Butter perf patch (VWS_Perf), built from upstream ViewpointWindSway 1.3.1, with:
 --  - scanOpenings skipped while its answer is discarded (option off or player not indoor)
 --  - a fresh leaf-scan cycle only starts when the player's square, the loaded-chunk count
 --    (via WSPerf.jar) or the 30 s sentinel changed (upstream rescans every 3 s standing still)
@@ -8,7 +8,7 @@
 --    loaded, with the upstream per-square loops as fallback
 if not PZButter then return end
 do local m = getModInfoByID and getModInfoByID("ViewpointWindSway"); local v = m and m:getModVersion()
-   if v and v ~= "1.3.0" then print("[VWS_Perf] WARNING: ViewpointWindSway is " .. tostring(v) .. ", this override was built from 1.3.0; disable VWS_Perf until it is rebuilt") end end
+   if v and v ~= "1.3.1" then print("[VWS_Perf] WARNING: ViewpointWindSway is " .. tostring(v) .. ", this override was built from 1.3.1; disable VWS_Perf until it is rebuilt") end end
 --
 -- The sway itself is drawn by the Java bridge (WindSway), which reads the
 -- game's wind every frame. This file hands it the options and mixes the wind
@@ -102,7 +102,7 @@ local function pushOptions(b)
     if now < state.nextOptions then return end
     state.nextOptions = now + OPTIONS_EVERY
     options.sound = opt("sound", true)
-    options.volume = opt("volume", 70) / 100
+    options.volume = opt("volume", 15) / 100
     options.noShrill = opt("noShrill", false)
     options.openings = opt("openings", true)
     options.leaves = opt("leaves", true)

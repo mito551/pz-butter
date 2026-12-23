@@ -6,7 +6,7 @@ Generates the CD_Perf overrides from the installed Companion Dogs files.
 
 Every replacement is asserted to match exactly once, so a changed original fails loudly.
 """
-import sys, os, difflib
+import sys, os, difflib, hashlib
 
 SRC, DST = sys.argv[1], sys.argv[2]
 
@@ -50,6 +50,9 @@ def write_upstream_patch(orig_path, rel, new_text):
                                 "a/" + rel, "b/" + rel)
     name = "perf-" + rel.replace("/", "_") + ".patch"
     os.makedirs(UPSTREAM, exist_ok=True)
+    sums = os.path.join(UPSTREAM, rel + ".sha256")   # tools/fixmods.py stops a build when the installed file is not this one
+    os.makedirs(os.path.dirname(sums), exist_ok=True)
+    open(sums, "w", encoding="ascii").write(hashlib.sha256(open(orig_path, "rb").read()).hexdigest() + "\n")
     open(os.path.join(UPSTREAM, name), "w", encoding="utf-8", newline="").write("".join(diff))
 
 

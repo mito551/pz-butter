@@ -198,6 +198,20 @@ class OverrideFreshnessTest(unittest.TestCase):
         self._installed("WindSwayExtra", "42")
         self.assertIsNone(fixmods.installed_target_files(self.install, "WindSway", "client/X.lua"))
 
+    def test_targetFoundByModId(self):
+        # the Living Props community patch: right mod id, folder "YOUR_MOD_HERE" (2026-12-23)
+        self._installed("YOUR_MOD_HERE", "42")
+        with open(os.path.join(self.install, "1/mods/YOUR_MOD_HERE/42/mod.info"), "w") as f:
+            f.write("id=WindSway\n")
+        self.assertIsNotNone(fixmods.installed_target_files(self.install, "WindSway", "client/X.lua"))
+
+    def test_undeclaredOverrideNeedsChecksum(self):
+        # a file with the target's path that nobody listed in OVERRIDES (Project Cook, 2026-12-23)
+        self._installed("WindSway", "42")
+        d = make_mod(self.root, "PZButter_WindSway", "require=\\WindSway\nloadModAfter=WindSway\n", {"client/X.lua": "ours\n", "client/PZB_New.lua": "new\n"})
+        self.assertIn("override client/X.lua has no reviewed upstream checksum", fixmods.override_problems(d, "PZButter_WindSway", self.install))
+        self.assertEqual([p for p in fixmods.override_problems(d, "PZButter_WindSway", self.install) if "PZB_New" in p], [])
+
     def test_oneChecksumPerVersionFolder(self):
         a = self.target("lineA\n")
         b = os.path.join(self.install, "123/mods/XensEnhancedGUI", "42.20", "media", "lua", "client", "XEG")
