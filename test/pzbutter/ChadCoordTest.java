@@ -114,7 +114,9 @@ final class ChadCoordTest {
 
     static void holderDroppedOnlyWhenEveryPartIsChadWon() {
         Map<String, String[]> hp = Map.of("A.B", new String[] {"lightmemo", "lightstamp"}, "C.D", new String[] {"lightmemo"});
-        check(ChadCoord.droppedHolders(ALL_ON, NONE, hp).isEmpty(), "lightmemo is not watched: nothing dropped");
+        check(ChadCoord.droppedHolders(ALL_ON, NONE, hp).equals(Set.of("C.D")), "lightmemo alone drops; with lightstamp, which is ours, it stays");
+        check(ChadCoord.droppedHolders(ALL_ON, NONE, ChadCoord.HOLDER_PARTS).equals(Set.of("LightingPatches.VisionMemo", "LightingPatches.VisionOnce")),
+            "the real table: " + ChadCoord.droppedHolders(ALL_ON, NONE, ChadCoord.HOLDER_PARTS));
         Map<String, String[]> w = Map.of("X.Y", new String[] {"hordebatch"}, "X.Z", new String[] {"hordebatch", "lightstamp"});
         Set<String> d = ChadCoord.droppedHolders(ALL_ON, NONE, w);
         check(d.equals(Set.of("X.Y")), "only the all-Chad holder drops: " + d);
