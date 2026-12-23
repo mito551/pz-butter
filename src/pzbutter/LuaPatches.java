@@ -37,6 +37,14 @@ public final class LuaPatches {
         if (LuaZombie.on) try { LuaZombie.eventEnter(event); } catch (Throwable t) { LuaZombie.on = false; }
     }
 
+    /** luaTiming with pz-luajit: the handlers one by one (LuaTiming.dispatch); null leaves the event alone. */
+    public static Boolean timed(Object event, Object caller, Object args) {
+        try {
+            return LuaTiming.dispatch(event instanceof zombie.Lua.Event e ? e : null,
+                caller instanceof se.krka.kahlua.integration.LuaCaller c ? c : null, args instanceof Object[] a ? a : null);
+        } catch (Throwable t) { LuaTiming.guard.fail(t); return null; }
+    }
+
     public static void onTriggerExit() {
         LuaBudget.eventExit();
         if (LuaTiming.on()) LuaTiming.eventExit();
@@ -348,6 +356,8 @@ public final class LuaPatches {
             Boolean done = pzbutter.horde.Events.stock(event, env, caller, args);
             if (done != null) { r = done; return true; }
             if (MinuteSpread.take(event)) { r = true; return true; }
+            done = timed(event, caller, args);
+            if (done != null) { r = done; return true; }
             return false;   // the stock body runs, the budget's timing keeps counting
         }
 
