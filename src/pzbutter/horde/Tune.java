@@ -24,7 +24,7 @@ public final class Tune {
     static float hold, calm, max = 130;
 
     static void frame(float frameMs) {
-        float w = SpriteRenderer.getWaitTime() / 1e6f, g = GameWindow.updateTime / 1e6f - w;
+        float w = SpriteRenderer.getWaitTime() / 1e6f, g = GameWindow.getUpdateTime() / 1e6f - w;
         if (g > 0 && g < 500) work += (g - work) * 0.08f;
         wait += (w - wait) * 0.08f;
         boolean tune = pzbutter.Settings.hordeArmed("hordeTune");
