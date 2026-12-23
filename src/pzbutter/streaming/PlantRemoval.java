@@ -81,15 +81,32 @@ public final class PlantRemoval {
         if (before == null) return;
         try {
             checked.increment();
-            if (!Arrays.deepEquals(before, around(square))) {
-                differ.increment();
-                if (differ.sum() <= 10) Log.say("devPlantRemovalCheck: the game changed something around " + square.x + "," + square.y + "," + square.z);
-            }
-            if (minute.ready(System.currentTimeMillis()) >= 0) Log.say(line());
+            Object[][] after = around(square);
+            if (!Arrays.deepEquals(before, after)) { differ.increment(); describe(square, before, after); }
+            if (checked.sum() % 2000 == 0 || minute.ready(System.currentTimeMillis()) > 0) { Log.say(line()); minute.restart(System.currentTimeMillis()); }
         } catch (Throwable t) { check.fail(t); }
     }
 
-    static String line() { return "devPlantRemovalCheck: " + checked.sum() + " plants checked, " + differ.sum() + " where the game's way changed something, " + stock.sum() + " others"; }
+    private static final String[] LINKS = {"n", "nw", "w", "sw", "s", "se", "e", "ne", "u", "d"};   // RecalcDefer.links' order
+    static final java.util.TreeMap<String, Integer> kinds = new java.util.TreeMap<>();
+
+    /** Which of the 27 squares and which value changed, counted by place: on the edge of its map chunk, or inside. */
+    private static void describe(IsoGridSquare s, Object[][] before, Object[][] after) {
+        int cx = s.x & 7, cy = s.y & 7;
+        String where = (cx == 0 || cx == 7 || cy == 0 || cy == 7 ? "edge" : "inside") + ((s.x & 63) % 63 == 0 || (s.y & 63) % 63 == 0 ? " of cell" : "");
+        java.util.TreeSet<String> seen = new java.util.TreeSet<>();
+        for (int i = 0; i < 27; i++) {
+            if (before[i] == null || after[i] == null) { if (before[i] != after[i]) seen.add("square appeared"); continue; }
+            for (int k = 0; k < before[i].length; k++) if (!before[i][k].equals(after[i][k])) {
+                int m = before[i].length - 3;
+                String what = k < 10 ? "link " + LINKS[k] : k < m ? "nav" : k == m ? "collide" : k == m + 1 ? "path" : "sight";
+                seen.add((i == 13 ? "own " : i / 9 == 1 ? "side " : "above/below ") + what + (k < m && before[i][k].equals(0) ? " was empty" : ""));
+            }
+        }
+        synchronized (kinds) { for (String x : seen) kinds.merge(where + ": " + x, 1, Integer::sum); }
+    }
+
+    static String line() { return "devPlantRemovalCheck: " + checked.sum() + " plants checked, " + differ.sum() + " where the game's way changed something, " + stock.sum() + " others; " + kinds; }
 
     /** Everything the game's recalculation writes on the 27 squares: three matrices, ten links, eight neighbours. */
     private static Object[][] around(IsoGridSquare s) {

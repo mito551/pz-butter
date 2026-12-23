@@ -16,6 +16,8 @@ public final class MatchesCacheTest {
             for (int i = r.nextInt(14); i > 0; i--) sb.append(alpha.charAt(r.nextInt(alpha.length())));
             for (String g : globs) assert MatchesCache.matches(sb.toString(), g) == sb.toString().matches(g) : g + " / " + sb;
         }
+        for (int n = 0; n < 2; n++) for (String g : globs) for (String[] c : new String[][] {{".", "\\."}, {"*", ".*"}, {"?", ".?"}, {"a", "b"}})
+            assert MatchesCache.replace(g, c[0], c[1]).equals(g.replace(c[0], c[1])) : g + " " + c[0];   // asked twice: kept, then answered
         assert MatchesCache.compiled.get() - before == globs.length : "one compile per pattern";
         try { MatchesCache.matches("x", "("); assert false; } catch (java.util.regex.PatternSyntaxException expected) { }
         for (String cls : MatchesCache.CLASSES) {
@@ -26,7 +28,7 @@ public final class MatchesCacheTest {
             int stock = 0, mine = 0;
             for (var mm : ClassFile.of().parse(out).methods()) if (mm.code().isPresent())
                 for (var e : mm.code().get().elementList()) if (e instanceof InvokeInstruction i) {
-                    if (i.owner().asInternalName().equals("java/lang/String") && i.name().equalsString("matches")) stock++;
+                    if (i.owner().asInternalName().equals("java/lang/String") && (i.name().equalsString("matches") || i.name().equalsString("replace") && i.type().stringValue().contains("CharSequence"))) stock++;
                     if (i.owner().asInternalName().equals("pzbutter/MatchesCache")) mine++;
                 }
             assert stock == 0 && mine >= 1 : stock + "/" + mine;   // WorldGenUtils has one call
