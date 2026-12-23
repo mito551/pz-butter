@@ -144,7 +144,10 @@ public final class DevAutoBoot {
             Object tf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoinTick");
             boolean say = ++joinTicks % 600 == 0;
             if (tf == null) {   // the connect is reloading Lua: DevJoin.lua is not back yet
-                if (say) Log.say("devJoin: tick " + joinTicks + ", no tick function");
+                if (say) Log.say("devJoin: tick " + joinTicks + ", no tick function; PZButter " + (zombie.Lua.LuaManager.env.rawget("PZButter") != null)
+                    + ", MainScreen " + (zombie.Lua.LuaManager.env.rawget("MainScreen") != null)
+                    + ", ISContextMenu " + (zombie.Lua.LuaManager.env.rawget("ISContextMenu") != null)
+                    + ", mods " + zombie.ZomboidFileSystem.instance.getModIDs());
                 return;
             }
             Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, tf, Boolean.TRUE);
