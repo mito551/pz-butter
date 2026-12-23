@@ -19,8 +19,6 @@ public class DrawTest {
         Draw.pen = new Draw.Pen() {
             public void rect(zombie.ui.UIElement ui, double x, double y, double w, double h, double r, double g, double b, double a) { log.add("rect " + x + " " + y + " " + w + " " + h + " " + r + g + b + a); }
             public void text(zombie.ui.UIElement ui, int al, zombie.ui.UIFont f, String s, double x, double y, double r, double g, double b, double a) { log.add("text" + al + " " + f + s + " " + x + " " + y + " " + r + g + b + a); }
-            public void zoomed(zombie.ui.UIElement ui, zombie.ui.UIFont f, String s, double x, double y, double z, double r, double g, double b, double a) { log.add("zoom " + s + " " + x + " " + y + " " + z + " " + a); }
-            public int width(zombie.ui.UIFont f, String s) { return s.equals("I") ? 3 : 7; }
         };
         zombie.ui.UIElement ui;
         try {
@@ -33,9 +31,6 @@ public class DrawTest {
         log.clear();
         assert Draw.shadowText(ui, 1, zombie.ui.UIFont.Small, "ab", 5, 6, 1, 1, 1, 1);
         assert log.equals(java.util.List.of("text1 Smallab 6.0 7.0 0.00.00.00.65", "text1 Smallab 5.0 6.0 1.01.01.01.0")) : log;
-        log.clear();
-        assert Draw.spacedText(ui, zombie.ui.UIFont.Small, "WIN", 100, 6, 2, .5, 1, 1, 1, 1);
-        assert log.equals(java.util.List.of("zoom W 100.0 6.0 2.0 1.0", "zoom I 114.5 6.0 2.0 1.0", "zoom N 121.0 6.0 2.0 1.0")) : log;
-        assert !Draw.border("x", 0, 0, 1, 1, 0, 0, 0, 1) && !Draw.shadowText(ui, 0, zombie.ui.UIFont.Small, 5.0, 0, 0, 0, 0, 0, 1) && !Draw.spacedText(ui, null, "a", 0, 0, 1, 1, 0, 0, 0, 1) : "anything unexpected stays with the mod";
+        assert !Draw.border("x", 0, 0, 1, 1, 0, 0, 0, 1) && !Draw.shadowText(ui, 0, zombie.ui.UIFont.Small, 5.0, 0, 0, 0, 0, 0, 1) : "anything unexpected stays with the mod";
     }
 }

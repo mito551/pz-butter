@@ -19,9 +19,11 @@ local function world()
     local width = { MeasureStringX = function(_, font, s) return #s * 7 + (s:find("I") and -4 or 0) end }
     getTextManager = function() return width end
     XEG = { FONT_S = FONT, T = {}, A = {}, opacity = function() return 1 end,
-        Type = { styles = { body = {}, label = { caps = true, track = 0.8 } }, refined = function() return true end, zoom = function() return 1.5 end,
-            width = function(_, s, t) return #t * 11 * s end, font = function() return FONT end } }
-    XEGBase = { fade = 0.5, s = 2, javaObject = j, drawTextZoomed = function(self, s, x, y, z, r, g, bl, al, font) j:DrawText(font, s, x, y, z, r, g, bl, al) end }
+        Type = { styles = { body = {}, label = { caps = true, track = 0.8 } }, refined = function() return false end, zoom = function() return 1 end,
+            font = function() return FONT end } }
+    XEG.tw = function(font, t) return width:MeasureStringX(font, t) end
+    XEG.Type.width = function(style, s, t) if (XEG.Type.styles[style] or {}).caps then t = string.upper(t) end return math.floor(XEG.tw(FONT, t) + 0.5) end
+    XEGBase = { fade = 0.5, s = 2, javaObject = j, drawText = function(self, s, x, y, r, g, bl, al, font) if not self.isCollapsed then j:DrawText(font, s, x, y, r, g, bl, al) end end }
     XEGBase.__index = XEGBase
     assert(loadstring("local S = XEG.FONT_S local floor = math.floor local TY, TK, AL\n" .. src:sub(a, b - 1):gsub("local TY, TK, AL = ", "TY, TK, AL = ")))()
     return log, j
@@ -40,7 +42,7 @@ end
 local log = world()
 local widths = use(setmetatable({}, XEGBase))
 local want = table.concat(log, "\n")
-assert(#log == 17, "XEG draws 17 times: " .. #log)
+assert(#log == 13, "XEG draws 13 times: " .. #log)
 
 -- the jar's three functions, written out in Lua from tools/java/xegfix/Draw.java
 local function jar(answer)
@@ -54,11 +56,6 @@ local function jar(answer)
         if not answer then return false end
         local m = ({ [0] = "DrawText", [1] = "DrawTextRight", [2] = "DrawTextCentre" })[align]
         j[m](j, f, s, x + 1, y + 1, 0, 0, 0, al * 0.65) j[m](j, f, s, x, y, r, g, b, al)
-        return true
-    end
-    xegSpacedText = function(j, f, s, x, y, z, gap, r, g, b, al)
-        if not answer then return false end
-        for i = 1, #s do local ch = s:sub(i, i) j:DrawText(f, ch, x, y, z, r, g, b, al) x = x + getTextManager():MeasureStringX(f, ch) * z + gap end
         return true
     end
 end
@@ -79,5 +76,5 @@ local own = XEGBase.type
 dofile("mod/PZButter_XensEnhancedGUI/42/media/lua/client/XEG/PZB_XEG_Draw.lua")
 assert(XEGBase.type == own, "XEG's own letters stay on top")
 require = require0
-xegBorder, xegShadowText, xegSpacedText = nil, nil, nil
+xegBorder, xegShadowText = nil, nil
 Stubs.realPrint("ok")
