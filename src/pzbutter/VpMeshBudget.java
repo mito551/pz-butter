@@ -46,7 +46,7 @@ public final class VpMeshBudget {
         Object o;
         while ((o = q.poll()) != null) held.add(o);
         int size = held.size();
-        int n = all ? size : (int) Math.max(1, Math.min(size, (size >= BIG_AT ? BIG_NS : SMALL_NS) / Math.max(avg, 1)));
+        int n = all ? size : (int) Math.min(size, Math.max(1, (size >= BIG_AT ? BIG_NS : SMALL_NS) / Math.max(avg, 1)));   // 0 when nothing waits
         for (int i = 0; i < n; i++) q.add(held.poll());
         return n;
     }
