@@ -35,7 +35,7 @@ local BEDS = {
 }
 local TAKE_MIN, TAKE_MAX = 25, 55  -- seconds a take plays before the next fades in
 local CROSSFADE = 8                -- seconds
-local MIX_EVERY_MS = 30          -- ms between sound mixes (C-370)
+local MIX_EVERY_MS = 50          -- ms between sound mixes (C-370); 30 was every tick at 30 updates a second
 local OPTIONS_EVERY = 500          -- ms between option reads
 local TREE_SOUNDS = { "VWS_TreeA", "VWS_TreeB" }
 local FADE_SECONDS = 0.4      -- volume glide, also the step from outside to inside
@@ -552,7 +552,7 @@ local function onTick()
         stopAll()
         return
     end
-    -- PZ Butter C-370: the volume glide and the per-slot calls into Java run about 30 times a second, not once per tick
+    -- PZ Butter C-370: the volume glide and the per-slot calls into Java run at most 20 times a second, not once per tick
     -- (the glide is time based, so the sound is the same; the profile had this handler at 0.11 ms a tick).
     if state.lastMs and now - state.lastMs < MIX_EVERY_MS then return end
     local dt = state.lastMs and clamp((now - state.lastMs) / 1000, 0, 0.25) or 0
