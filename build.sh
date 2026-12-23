@@ -120,6 +120,7 @@ if (( ! DEV )); then
     JARCLASSES="$B/lean-classes"
     echo "[build] lean tree compile and guard weave: $((SECONDS - t))s"
 fi
+(( ! DEV )) || python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src" "$B/keys.tsv"   # a DEV key missing in the manifest fails here too, not first in the release build
 echo "$( ((DEV)) && echo dev || echo lean )" > "$B/build-kind"
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$JARCLASSES" .
