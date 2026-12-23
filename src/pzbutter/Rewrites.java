@@ -105,6 +105,7 @@ final class Rewrites {
         ALL.add(new R("downloadNoWait", DownloadDestroy.CLS, false, DownloadDestroy::rewrite));
         ALL.add(new R("playerDbBatch", PlayerDbBatch.CLS, false, PlayerDbBatch::rewrite));
         ALL.add(new R("serverLosFast", LosColumns.CLS, false, LosColumns::rewrite));
+        for (String c : JobBracket.CLASSES) ALL.add(new R("chunkJobsOnce", c, false, (b, l) -> JobBracket.rewrite(b, l, c)));
         ALL.add(new R("flatPairFast", FlatPair.CLS, false, FlatPair::rewrite));
         ALL.add(new R("renderJobPace", RenderJobPace.CLS, false, RenderJobPace::rewrite));
         ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));

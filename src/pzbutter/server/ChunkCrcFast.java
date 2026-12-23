@@ -58,6 +58,7 @@ public final class ChunkCrcFast {
     private static final java.util.concurrent.atomic.AtomicLong written = new java.util.concurrent.atomic.AtomicLong();   // setChecksum and Reset calls
 
     /** A checksum was set or all were dropped: a file read before that may not be stored any more. */
+    @Guarded("guard")
     public static void changed() { written.incrementAndGet(); }
 
     /** The checksum in a one-element array, or null to let the stock method run. */

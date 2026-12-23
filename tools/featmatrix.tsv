@@ -178,6 +178,8 @@ findItemKept	perf	findItemKept=true		Lua runtime / general game thread	S3,S6	bar
 lootOddsFast	perf	lootOddsFast=true		Lua runtime / general game thread	S4	full	Sandbox/2026-12-16_15-21-56	none	devLootTiming=true, a town never visited: ms per roll	lookups
 flatPairFast	perf	flatPairFast=true		world streaming, new and known areas (server and client)	S4	full	Sandbox/2026-12-16_15-21-56	none	devFlatPairCheck=true: 0 differ; RecalcAll thread and Load2 time	streaming
 vboQueueFast	perf	vboQueueFast=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-424	gpu
+chunkJobsOnce	perf	chunkJobsOnce=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal with bodies and items on the ground (devSceneShotFrame); C-427	bakes
+vboRunMerge	perf	vboRunMerge=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal with the world map open (devSceneShotFrame); C-425	gpu
 shaderResetFast	perf	shaderResetFast=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-428	gpu
 downloadNoWait	perf	downloadNoWait=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	a player leaves during a download: no pause; C-432	server
 playerDbBatch	perf	playerDbBatch=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	eight players saved in one pass; C-433	server

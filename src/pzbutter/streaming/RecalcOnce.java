@@ -33,6 +33,7 @@ public final class RecalcOnce {
     private static final IsoGridSquare[] read = new IsoGridSquare[27];
 
     /** RecalcAllWithNeighbours starts for this square. True: exit has to follow. */
+    @Guarded(value = "guard", orElse = "false")
     public static boolean enter(IsoGridSquare s) {
         if (!guard.on && !check.on) return false;
         Thread t = Thread.currentThread();
@@ -43,6 +44,7 @@ public final class RecalcOnce {
         return true;
     }
 
+    @Guarded("guard")
     public static void exit(boolean entered) {
         if (!entered) return;
         Arrays.fill(read, null);
