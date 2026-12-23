@@ -21,7 +21,8 @@ import zombie.ui.UIManager;
  * another element), inclusive and self, with the sprites queued while it drew. Once a minute the total, the rest and
  * the 15 slowest windows go to the console and, with frameLog, to Zomboid/pzbutter/ui.out. The rest is the total
  * minus every window: OnPreUIDraw / OnPostUIDraw, fades, tooltips and modals, and Java windows whose render() never
- * calls super.render(). With uiCensus, the census lines follow the window lines.
+ * calls super.render(). The 15 elements inside windows with the most time of their own follow as "ui part" lines (their
+ * renders are counted over all windows). With uiCensus, the census lines follow the window lines.
  */
 final class UiTiming {
     static final Guard guard = new Guard("uiTiming");
@@ -37,6 +38,8 @@ final class UiTiming {
     }
 
     private static final Map<String, Stat> stats = new HashMap<>();
+    /** Elements inside a window, by name. inclNs counts an element nested in one of its own kind twice; selfNs does not. */
+    private static final Map<String, Stat> parts = new HashMap<>();
     private static final Map<Object, String> names = new WeakHashMap<>();
     private static final long[] starts = new long[MAX_DEPTH];
     private static final long[] childNs = new long[MAX_DEPTH];
@@ -70,14 +73,14 @@ final class UiTiming {
 
     static void elementEnter(Object element, int draws) {
         if (!Threads.main()) return;
-        push(depth == 0 ? nameOf(element) : null, draws);
+        push(depth == 0 || guard.on ? nameOf(element) : null, draws);
     }
 
-    /** The name given by the caller (tests); a child's name is ignored, it counts only inside its window. */
+    /** The name given by the caller (tests). */
     static void elementEnterNamed(Object element, String name, int draws) {
         if (!Threads.main()) return;
         if (depth == 0) names.put(element, name);
-        push(depth == 0 ? name : null, draws);
+        push(name, draws);
     }
 
     static void elementExit(int draws) {
@@ -99,12 +102,12 @@ final class UiTiming {
     }
 
     /** A render starts; a deeper one is pushed too (without timing), so every exit pops one. */
-    private static void push(String window, int draws) {
+    private static void push(String name, int draws) {
         if (depth < MAX_DEPTH) {
             starts[depth] = clock.getAsLong();
             childNs[depth] = 0;
             drawsAt[depth] = draws;
-            wins[depth] = window == null ? null : stats.computeIfAbsent(window, Stat::new);
+            wins[depth] = name == null ? null : (depth == 0 ? stats : parts).computeIfAbsent(name, Stat::new);
         }
         depth++;
     }
@@ -151,6 +154,7 @@ final class UiTiming {
 
     private static void report(long elapsedNs) {
         List<String> lines = reportLines(stats.values(), elapsedNs, uiNs, frames);
+        lines.addAll(partLines(parts.values(), elapsedNs));
         if (UiCensus.guard.on) lines.addAll(UiCensus.report(stats, elapsedNs));
         for (String l : lines) System.out.println(l);
         if (Settings.frameLog) {
@@ -158,8 +162,21 @@ final class UiTiming {
             catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
+        parts.clear();
         uiNs = 0;
         frames = 0;
+    }
+
+    /** The 15 elements inside windows with the most time of their own, slowest first. */
+    static List<String> partLines(Collection<Stat> all, long elapsedNs) {
+        List<Stat> sorted = new ArrayList<>(all);
+        sorted.sort((a, b) -> Long.compare(b.selfNs, a.selfNs));
+        List<String> out = new ArrayList<>();
+        double seconds = Math.max(1e-9, elapsedNs / 1e9);
+        for (Stat s : sorted.subList(0, Math.min(15, sorted.size())))
+            out.add(String.format(Locale.ROOT, Log.PREFIX + "ui part: self %7.3f ms/s  %6.1f us/render  %6d renders  %4d draws/render  %s",
+                s.selfNs / 1e6 / seconds, s.selfNs / 1e3 / Math.max(1, s.renders), s.renders, s.draws / Math.max(1, s.renders), s.name));
+        return out;
     }
 
     /** The UI total, then the 15 windows with the most inclusive time, slowest first. */
@@ -188,6 +205,7 @@ final class UiTiming {
     static void resetForTest() {
         FrameClock.mainThread = Thread.currentThread();
         stats.clear();
+        parts.clear();
         names.clear();
         depth = 0;
         uiNs = frames = 0;
@@ -196,6 +214,8 @@ final class UiTiming {
     }
 
     static Stat statForTest(String name) { return stats.get(name); }
+
+    static Stat partForTest(String name) { return parts.get(name); }
 
     static int depthForTest() { return depth; }
 

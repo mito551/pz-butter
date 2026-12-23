@@ -323,6 +323,10 @@ final class LuaUiTest {
         UiTiming.Stat s = UiTiming.statForTest("W");
         assert s.inclNs == 50 && s.selfNs == 30 && s.renders == 1 && s.draws == 20 : s.inclNs + " " + s.selfNs;
         assert UiTiming.statForTest("C") == null;
+        UiTiming.Stat c = UiTiming.partForTest("C");
+        assert c.selfNs == 20 && c.renders == 1 && c.draws == 6 && UiTiming.partForTest("W") == null;
+        var lines = UiTiming.partLines(java.util.List.of(c), 1_000_000_000L);
+        assert lines.size() == 1 && lines.get(0).contains("ui part:") && lines.get(0).endsWith("C") : lines;
     }
 
     // an exception unwinding through render runs the exit advice; the stack is balanced afterwards

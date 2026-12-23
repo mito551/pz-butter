@@ -13,7 +13,11 @@ local function press(internal)
     equipped():onOptionMouseDown({ internal = internal }, 0, 0)
 end
 
+-- Xen's Enhanced GUI answers the same buttons with its own screens; XEG.dock is the open one
+local function xegOpen() return XEG ~= nil and XEG.dock ~= nil end
+
 local function closeUi()
+    if xegOpen() and XEG.close then XEG.close(true) end
     local m = MainScreen and MainScreen.instance
     if m and m.mainOptions and m.mainOptions:isVisible() then
         m.mainOptions:setVisible(false)
@@ -70,13 +74,13 @@ local function openView(view)
         press("INVENTORY")
         local pd = getPlayerData(0)
         if pd and pd.lootInventory then pd.lootInventory:refreshBackpacks() end
-        return equipped().inventory:getIsVisible()
+        return xegOpen() or equipped().inventory:getIsVisible()
     elseif view == "crafting" then
         press("CRAFTING")
-        return ISEntityUI.IsWindowOpen(0, "HandcraftWindow")
+        return xegOpen() or ISEntityUI.IsWindowOpen(0, "HandcraftWindow")
     elseif view == "character" then
         press("HEALTH")
-        return equipped().infopanel:isVisible()
+        return xegOpen() or equipped().infopanel:isVisible()
     elseif view == "menu" then
         local sq = p:getSquare()
         if not sq then error("no square") end
