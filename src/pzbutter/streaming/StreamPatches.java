@@ -106,18 +106,29 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "RecalcProperties")
-    @Uses({"streaming"})
+    @Uses({"streaming", "recalcOnce", "devRecalcOnceCheck"})
     public static class RecalcProperties {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
-            if (!RecalcMemo.guard.on) return false;
+            if (!RecalcMemo.guard.on && !RecalcOnce.guard.on && !RecalcOnce.check.on) return false;
             try {
                 if (self instanceof zombie.iso.IsoGridSquare sq) {
-                    return RecalcMemo.skip(self, sq.getRoomID());
+                    return RecalcMemo.skip(self, sq.getRoomID()) || RecalcOnce.skip(sq);
                 }
-            } catch (Throwable t) { RecalcMemo.guard.fail(t); }
+            } catch (Throwable t) { (RecalcOnce.guard.on ? RecalcOnce.guard : RecalcMemo.guard).fail(t); }
             return false;
         }
+    }
+
+    @Patch(className = "zombie.iso.IsoGridSquare", methodName = "RecalcAllWithNeighbours", strictMatch = true)
+    @Uses({"recalcOnce", "devRecalcOnceCheck"})
+    public static class RecalcAround {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self, @Patch.Argument(0) boolean reverse, @Patch.Argument(1) zombie.iso.IsoGridSquare.GetSquare getter,
+                                 @Patch.Local("in") boolean in) { in = RecalcOnce.enter((zombie.iso.IsoGridSquare) self); }
+
+        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit(@Patch.Local("in") boolean in) { RecalcOnce.exit(in); }
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")
