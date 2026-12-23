@@ -147,7 +147,7 @@ final class TranslucentBake {
 
     private static boolean hasCurtain(IsoGridSquare sq) {
         if (sq == null) return false;
-        var objects = sq.getObjects();
+        var objects = GridObjects.list(sq);
         for (int i = 0; i < objects.size(); i++) if (objects.get(i) instanceof IsoCurtain) return true;
         return false;
     }

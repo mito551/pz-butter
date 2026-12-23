@@ -30,7 +30,11 @@ public final class XmlDirect {
     });
 
     @Guarded("guard")
-    public static void init() { guard.arm(); }
+    public static void init() {
+        try { PZXmlUtil.class.getMethod("unmarshal", Class.class, InputStream.class); }
+        catch (NoSuchMethodException before4223) { return; }   // the guard stays off: the game reads its files itself
+        guard.arm();
+    }
 
     /** True when the root element carries neither attribute that makes stock merge another file in. */
     static boolean standalone(InputStream in) throws XMLStreamException {

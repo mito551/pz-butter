@@ -68,7 +68,7 @@ final class PipeRewrites {
 
     /** entityUpdateParallel, PathfindNative: the path requests (see {@link #PATH_REQUESTS}). Null unless both were found. */
     static byte[] nativeRequestLock(byte[] cf, ClassLoader loader) {
-        return synchronize(cf, loader, NATIVE, NATIVE_REQUESTS);
+        return synchronize(cf, loader, NATIVE, NATIVE_REQUESTS);   // 42.21 has another addRequest and unaudited shared fields (PipeTest): no fit there, so the workers stay off
     }
 
     /**

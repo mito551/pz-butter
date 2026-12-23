@@ -88,7 +88,7 @@ public final class MapGate {
         try {
             bind();
             refresh();
-            var objects = square.getObjects();
+            var objects = GridObjects.list(square);
             for (int i = 0, n = objects.size(); i < n; i++) {
                 IsoObject o = (IsoObject) objects.get(i);
                 if ((of(o.sprite, o.spriteName) & which) != 0) return false;

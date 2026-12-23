@@ -68,7 +68,7 @@ public final class ChunkCrcFast {
         for (int tries = 0; tries < 3; tries++) {
             long before = written.get();
             synchronized (H.CACHE) { if (H.CACHE.containsKey(key)) return new long[] {H.CACHE.get(key)}; }
-            long[] read = compute(zombie.ZomboidFileSystem.instance.getGameModeCacheDir() + File.separator + zombie.core.Core.gameSaveWorld() + File.separator + "map"
+            long[] read = compute(zombie.ZomboidFileSystem.instance.getGameModeCacheDir() + File.separator + GameCompat.saveWorld() + File.separator + "map"
                 + File.separator + wx + File.separator + wy + ".bin");
             if (read == null) return null;
             synchronized (H.CACHE) {

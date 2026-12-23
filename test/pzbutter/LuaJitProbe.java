@@ -19,7 +19,7 @@ public final class LuaJitProbe {
         se.krka.kahlua.stdlib.CoroutineLib.register(platform, env);
         se.krka.kahlua.stdlib.StringLib.register(platform, env);
         java.io.Reader r = new java.io.StringReader("local function main(...)\n" + source + "\nend\nreturn main()");
-        Prototype p = org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "t", "t", se.krka.kahlua.vm.ChunkOrigin.NONE);
+        Prototype p = GameCompat.compile(r, "t", "t", null);
         LuaJit.testSync = jit;
         LuaJit.threshold = threshold;
         LuaJit.guard.on = jit;
@@ -74,7 +74,7 @@ public final class LuaJitProbe {
 
     private static Prototype chunk(String source) throws Exception {
         java.io.Reader r = new java.io.StringReader("local function main(...)\n" + source + "\nend\nreturn main()");
-        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "t", "t", se.krka.kahlua.vm.ChunkOrigin.NONE);
+        return GameCompat.compile(r, "t", "t", null);
     }
 
     /** mode "debug" or "tracing": the observer is on, the JIT is armed with threshold 1; returns the result and leaves compiled() at 0 when nothing ran compiled. */

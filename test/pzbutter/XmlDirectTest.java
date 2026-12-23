@@ -16,6 +16,8 @@ import zombie.util.PZXmlUtil;
 /** xmlDirectUnmarshal: the peek refuses merged files, and every standalone AnimSets file gives the object the DOM path gives. */
 public final class XmlDirectTest {
     public static void run() throws Exception {
+        try { zombie.util.PZXmlUtil.class.getMethod("unmarshal", Class.class, java.io.InputStream.class); }
+        catch (NoSuchMethodException before4223) { XmlDirect.init(); assert !XmlDirect.guard.on : "off without the game's reader"; return; }
         assert XmlDirect.standalone(bytes("<?xml version=\"1.0\"?><!-- c --><a x_extends=\"  \"/>"));
         assert !XmlDirect.standalone(bytes("<a x_extends=\"b.xml\"/>")) && !XmlDirect.standalone(bytes("<a x_include=\"b.xml\"><c/></a>"));
 

@@ -69,6 +69,10 @@ final class GridObjects {
         try { return (Object) OF.invokeExact(square); } catch (Throwable t) { throw GridObjects.<RuntimeException>sneaky(t); }
     }
 
+    /** The square's objects as a List: both return types are one. */
+    @SuppressWarnings("unchecked")
+    static java.util.List<zombie.iso.IsoObject> list(zombie.iso.IsoGridSquare square) { return (java.util.List<zombie.iso.IsoObject>) of(square); }
+
     static int size(Object list) {
         try { return (int) SIZE.invokeExact(list); } catch (Throwable t) { throw GridObjects.<RuntimeException>sneaky(t); }
     }

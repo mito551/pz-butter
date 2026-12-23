@@ -36,7 +36,7 @@ public final class LuaBudgetTest {
     // nothing there, so every rule matched no handler on 42.23 (LBPROBE: 930,846 of 931,015 calls "no rule")
     static void realPathReads() {
         se.krka.kahlua.vm.Prototype p = new se.krka.kahlua.vm.Prototype();
-        p.origin = new se.krka.kahlua.vm.ChunkOrigin("TrippingZombies.lua", "/m/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua", "PZButter_TrippingZombies");
+        Protos.name(p, "TrippingZombies.lua", "/m/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua", "PZButter_TrippingZombies");
         String path = LuaBudget.reflectedPath(new se.krka.kahlua.vm.LuaClosure(p, null));
         assert path != null && path.toLowerCase(java.util.Locale.ROOT).contains("trippingzombies/trippingzombies.lua") : path;
         assert LuaBudget.reflectedPath("not a closure") == null;

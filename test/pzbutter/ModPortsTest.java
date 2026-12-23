@@ -11,6 +11,7 @@ final class ModPortsTest {
     private ModPortsTest() {}
 
     static void run() throws Exception {
+        if (!GameCompat.HAS_ORIGIN) { assert !ModPorts.fileRule : "nothing to map before 42.23"; return; }
         assert ModPorts.fileRule : "the 42.23 jar keeps the file name in Prototype.origin";
         assert ModPorts.playersRule : "the 42.23 jar has no IsoPlayer.getPlayers() returning ArrayList";
         assert ModPorts.has(ModPorts.PLAYER, "getPlayers", "()Ljava/util/List;", true) : "42.23 kept the name with a List return";

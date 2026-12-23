@@ -312,7 +312,7 @@ public final class LuaLoadGate {
             ArrayList<Object> s = new ArrayList<>(16);
             s.add(sq.getZ());
             s.add(sq.isOutside());
-            add(s, sq.getObjects());
+            add(s, GridObjects.list(sq));
             add(s, sq.getWorldObjects());
             add(s, sq.getStaticMovingObjects());
             return s;
