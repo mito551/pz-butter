@@ -340,7 +340,7 @@ public final class FastTransform implements ClassFileTransformer {
     static void predefine(Set<String> loaded) {
         for (Rewrites.R r : Rewrites.ALL) {
             String dotted = r.cls().replace('/', '.');
-            if (!r.enabled() || loaded.contains(dotted)) continue;
+            if (!r.enabled() || loaded.contains(dotted) || r.cls().equals(VpTableMiss.CLS)) continue;   // a mod's class: its jar is not there yet
             try { Class.forName(dotted, false, ClassLoader.getSystemClassLoader()); }
             catch (Throwable t) { Log.say("fastTransform " + r.key() + " " + r.cls() + " predefine: " + t); }
         }
