@@ -16,31 +16,9 @@ public final class ModFilterTest {
     private static final String[][] MODS = {
         {"2286124931/mods/CombatText/42/media/lua/client/CombatText/CombatText.lua", "CombatText"},
         {"3775936786/mods/RagdollsInMP/42/media/lua/client/RagdollsInMP_DeathRagdoll.lua", "Ragdoll"},
-        {"3778861193/mods/VisualSoundsKA/42/media/lua/client/SoundDirectionIndicatorMain.lua", "SoundIndicator"},
     };
 
-    /** VisualSoundsKA: the roll made in Java hits as often as the mod's own, and the mod's roll after a hit is a 1. */
-    private static void soundRoll() throws Exception {
-        LuaClosure c = LuaCompiler.loadstring("local on, x, y, r2, rnd = true, 0, 0, 225, ... return function(z) return on, x, y, r2, rnd end", "sound", J2SEPlatform.getInstance().newTable());
-        var env = J2SEPlatform.getInstance().newEnvironment();
-        var kt = new se.krka.kahlua.vm.KahluaThread(J2SEPlatform.getInstance(), env);
-        kt.debugOwnerThread = Thread.currentThread();
-        LuaClosure h = (LuaClosure) kt.call(c, new java.util.Random(), null, null);
-        var f = new Filter.Sound(h);
-        assert f.rolls && Filter.up(h, 4) == f.roll : "the handler rolls on the filter's random object";
-        for (double d2 : new double[] {0, 4, 100, 224}) {
-            int sides = (int) (25 + Math.sqrt(d2) * 10) + 1, n = 400_000, hits = 0;
-            for (int i = 0; i < n; i++) if (f.hit(f.seeds.nextLong(), d2)) {
-                hits++;
-                assert f.roll.nextInt(sides) == 1 : "the handler's own roll repeats the hit";
-            }
-            double want = n / (double) sides;
-            assert Math.abs(hits - want) < 6 * Math.sqrt(want) : "one in " + sides + ": " + hits + " hits, expected about " + want;
-        }
-    }
-
     public static void run() throws Exception {
-        soundRoll();
         Path workshop = Path.of(System.getProperty("pzb.workshop", System.getenv("HOME") + "/Samsung/SteamLibrary/steamapps/workshop/content/108600"));
         for (String[] m : MODS) {
             Path f = workshop.resolve(m[0]);

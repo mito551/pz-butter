@@ -41,6 +41,7 @@ public final class Events {
     public static Boolean trigger(Event e, KahluaTable env, LuaCaller caller, Object[] a) {
         boolean on = Sched.perfOn;
         if ((Blood.waiting > 0 || Blood.drawn > 0) && "OnTick".equals(e.name)) try { Blood.flush(!pzbutter.Settings.flag("hordeBlood")); } catch (Throwable t) { Blood.clear(); guard.fail(t); }
+        if (pzbutter.SoundCue.marker != null && "OnZombieUpdate".equals(e.name)) pzbutter.SoundCue.zombie(caller, a);
         if (!on && !(mods() && "OnZombieUpdate".equals(e.name))) return null;
         ArrayList<LuaClosure> cb = e.callbacks;
         if (cb.isEmpty()) return Boolean.FALSE;   // nothing to call, the stock answer
@@ -64,6 +65,7 @@ public final class Events {
         Object p0 = s == null ? null : a[0], p1 = s == CC ? a[1] : null;
         for (int n = 0; n < cb.size(); n++) {
             LuaClosure c = cb.get(n);
+            if (c == pzbutter.SoundCue.marker) continue;   // does nothing; it keeps the event alive
             if (s != null) {
                 Filter f = s.c.length > n && s.c[n] == c ? s.f[n] : bind(s, n, c);
                 boolean need = true;

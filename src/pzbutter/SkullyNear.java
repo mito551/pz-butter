@@ -2,7 +2,6 @@ package pzbutter;
 
 import java.util.ArrayList;
 import se.krka.kahlua.integration.annotations.LuaMethod;
-import se.krka.kahlua.vm.LuaClosure;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 
@@ -23,7 +22,7 @@ public final class SkullyNear {
     @LuaMethod(name = "pzbSkullyKnown", global = true)
     public static boolean known(Object handler) {
         try {
-            return guard.arm() && handler instanceof LuaClosure c && READ.equals(Callbacks.sha256(GameCompat.fullName(c.prototype)));
+            return guard.arm() && Callbacks.from(handler, READ);
         } catch (Throwable t) { guard.fail(t); return false; }
     }
 

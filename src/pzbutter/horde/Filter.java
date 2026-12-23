@@ -30,7 +30,7 @@ abstract class Filter {
 
     static Filter make(String h, LuaClosure c) {
         Filter f = switch (Known.kind(h)) {
-            case "CombatText" -> new Combat(); case "Ragdoll" -> new Ragdoll(); case "SoundIndicator" -> new Sound(c);
+            case "CombatText" -> new Combat(); case "Ragdoll" -> new Ragdoll();
             case "TchernoLib" -> new Tcherno(); case "BHZ" -> new Bhz(tab(c, 0));
             case "Cheval" -> new Cheval(); case "Marz" -> new Marz(); case "Fire" -> new Fire(c);
             case "Boss" -> tab(c, 0).rawget("isBossZombie") instanceof LuaClosure i && Long.toHexString(Events.hash(i.prototype)).equals(Known.BOSS_ID) ? new Boss() : null;
@@ -42,7 +42,7 @@ abstract class Filter {
             case "Alien" -> new Alien(tab(c, 0)); case "ZomVis" -> new Vis(c, tab(c, 5)); case "PZMCollide" -> new Mutant();
             default -> null;
         };
-        if (f != null) { f.name = Known.kind(h); f.exact = f instanceof Combat || f instanceof Ragdoll || f instanceof Sound; }
+        if (f != null) { f.name = Known.kind(h); f.exact = f instanceof Combat || f instanceof Ragdoll; }
         return f;
     }
 
@@ -51,36 +51,6 @@ abstract class Filter {
 
     /** RagdollsInMP: the handler acts on dead zombies only. */
     static final class Ragdoll extends Filter { boolean need(Object a, Object b) { return ((IsoZombie) a).isDead(); } }
-
-    /**
-     * VisualSoundsKA SDI.ZUpdate: up-values 0 enabled, 1 and 2 the player's position, 3 the squared range, 4 its own random
-     * object. Inside the range it rolls random(0, 25 + 10 * distance) and acts on a 1 alone. The random object is replaced by one
-     * whose seed is drawn here for every roll: the roll is made here, and on a 1 the seed is set back, so the handler rolls the same 1.
-     */
-    static final class Sound extends Filter {
-        final LuaClosure c;
-        final java.util.Random seeds = new java.util.Random(), roll = new java.util.Random();
-        final boolean rolls;
-        Sound(LuaClosure c) {
-            this.c = c;
-            rolls = c.upvalues.length > 4 && up(c, 4) instanceof java.util.Random;
-            if (rolls) c.upvalues[4].setValue(roll);
-        }
-        boolean need(Object a, Object b) {
-            if (!yes(up(c, 0))) return false;
-            IsoZombie z = (IsoZombie) a;
-            double dx = (Double) up(c, 1) - z.getX(), dy = (Double) up(c, 2) - z.getY();
-            double d2 = dx * dx + dy * dy;
-            return d2 < (Double) up(c, 3) && (!rolls || hit(seeds.nextLong(), d2));
-        }
-        /** The handler's roll for this squared distance comes out as 1; the random object is then left ready to repeat it. */
-        boolean hit(long seed, double d2) {
-            roll.setSeed(seed);
-            if (roll.nextInt((int) (25 + Math.pow(d2, 0.5) * 10) + 1) != 1) return false;
-            roll.setSeed(seed);
-            return true;
-        }
-    }
 
     static final class Combat extends Filter {
         boolean need(Object a, Object b) {
