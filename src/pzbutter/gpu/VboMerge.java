@@ -10,8 +10,8 @@ import zombie.core.opengl.VBORendererCommands;
 /**
  * vboRunMerge (audit R-04, the batching half, for every user of VBORenderer): the world map fills each polygon as a run of its own, and
  * each run is a full set of GL state plus a draw call. A run that ends with the same state as the one before it, whose vertices follow
- * directly on that one's, and with no other command between the two, is added to it: one draw call for both, the same triangles or
- * lines in the same order.
+ * directly on that one's, and with no other command between the two, is added to it: one draw call for both, the same triangles,
+ * quads or lines in the same order.
  */
 @On(Threads.Kind.ANY)
 public final class VboMerge {
@@ -39,7 +39,7 @@ public final class VboMerge {
     }
 
     static Runs runs = new GameRuns();
-    private static final int LINES = 1, TRIANGLES = 4, START_RUN_BYTES = 2;
+    private static final int LINES = 1, TRIANGLES = 4, QUADS = 7, START_RUN_BYTES = 2;
 
     // the renderer that ended a run last, that run, and how long its finished commands were then
     private static Object lastRenderer, lastRun;
@@ -54,7 +54,7 @@ public final class VboMerge {
         ArrayList<Object> done = runs.done(renderer);
         if (run == null || done.isEmpty() || done.getLast() != lastRun) return false;
         int mode = runs.mode(run), n = runs.count(run);
-        if (n == 0 || mode != TRIANGLES && mode != LINES) return false;   // strips and fans would connect
+        if (n == 0 || mode != TRIANGLES && mode != QUADS && mode != LINES) return false;   // strips and fans would connect
         int before = runs.count(lastRun);
         if (before == 0 || runs.vertex(lastRun) + before != runs.vertex(run) || runs.index(lastRun) + before != runs.index(run)) return false;
         if (runs.queued(renderer) != START_RUN_BYTES || runs.finished(renderer) != lastFinished || !runs.sameState(lastRun, run)) return false;

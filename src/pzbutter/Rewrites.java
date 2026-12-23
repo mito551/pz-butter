@@ -108,6 +108,7 @@ final class Rewrites {
         for (String c : JobBracket.CLASSES) ALL.add(new R("chunkJobsOnce", c, false, (b, l) -> JobBracket.rewrite(b, l, c)));
         ALL.add(new R("itemTexKept", ItemTexCache.CLS, false, ItemTexCache::rewrite));
         ALL.add(new R("uniformScratch", UniformScratch.CLS, false, UniformScratch::rewrite));
+        ALL.add(new R("shadowBatch", ShadowBatch.CLS, false, ShadowBatch::rewrite));
         ALL.add(new R("flatPairFast", FlatPair.CLS, false, FlatPair::rewrite));
         ALL.add(new R("renderJobPace", RenderJobPace.CLS, false, RenderJobPace::rewrite));
         ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));
