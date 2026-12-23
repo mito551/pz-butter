@@ -14,6 +14,7 @@ final class CellSpreadTest {
         budgetFloor();
         safetyNetNearPlayer();
         cellReArrives();
+        resumeFinishesTheCells();
         chunkCostIsMeasured();
     }
 
@@ -137,6 +138,30 @@ final class CellSpreadTest {
         CellSpread.spread(again.host, cell, 128, 64, Long.MAX_VALUE);   // same cell object, re-used for new data
         assert stripLoadedFlags(again.log).equals(stripLoadedFlags(first.log))
                 : "re-arrival must repeat every step:\nfirst " + first.log + "\nagain " + again.log;
+    }
+
+    // ---- 4b. C-463: the game calls Load2 once per cell; resume() must finish what one slice did not ----
+
+    private static void resumeFinishesTheCells() {
+        CellSpread.resetForTest();
+        Fake stock = new Fake();
+        CellSpread.spread(stock.host, null, 128, 64, Long.MAX_VALUE);
+        CellSpread.resetForTest();
+        Object far = new Object(), close = new Object();
+        Fake a = new Fake(), b = new Fake();
+        CellSpread.spread(a.host, far, 128, 64, 20);
+        CellSpread.spread(b.host, close, 128, 64, 20);
+        assert !a.loaded && !b.loaded && CellSpread.unfinishedCells() == 2 : "both need more slices";
+        int ticks = 0, closeDone = 0;
+        while (CellSpread.unfinishedCells() > 0 && ++ticks < 500) {
+            int before = a.log.size();
+            CellSpread.resume(c -> c == close, c -> 20);
+            if (!b.loaded) assert a.log.size() == before : "the cell near a player goes first, one cell's budget a tick";
+            else if (closeDone == 0) closeDone = ticks;
+        }
+        assert a.loaded && b.loaded && closeDone < ticks : "finished after " + ticks;
+        assert stripLoadedFlags(a.log).equals(stripLoadedFlags(stock.log)) && stripLoadedFlags(b.log).equals(stripLoadedFlags(stock.log)) : "same steps as stock";
+        CellSpread.resume(c -> true, c -> 20);   // nothing left: no work, no error
     }
 
     // ---- 5. the budget floor follows the measured time of a chunk ----

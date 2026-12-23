@@ -34,7 +34,7 @@ public final class ServerPatches {
 
     /** serverCellSpread: Load2's RecalcAll2 body runs budgeted per tick (state lives in CellSpread). */
     @Patch(className = "zombie.network.ServerMap$ServerCell", methodName = "Load2")
-    @Uses({"server"})
+    @Uses({"serverCellSpread"})
     public static class Load2Spread {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This zombie.network.ServerMap.ServerCell cell) { return CellSpread.onLoad2Enter(cell); }
@@ -42,20 +42,20 @@ public final class ServerPatches {
 
     /** serverCellSpread: while a cell is mid-spread, a direct RecalcAll2 call waits for the slices. */
     @Patch(className = "zombie.network.ServerMap$ServerCell", methodName = "RecalcAll2")
-    @Uses({"server"})
+    @Uses({"serverCellSpread"})
     public static class RecalcAll2Spread {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This zombie.network.ServerMap.ServerCell cell) { return CellSpread.onRecalcAll2Enter(cell); }
     }
 
     @Patch(className = "zombie.network.ServerMap", methodName = "preupdate")
-    @Uses({"serverTickLog", "serverLuaSample", "serverWarmCells"})
+    @Uses({"serverTickLog", "serverLuaSample", "serverWarmCells", "serverCellSpread"})
     public static class NetDone {
         @Patch.OnEnter
         public static void enter() { ServerTick.netDone(); }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object map) { WarmCells.wanted(map); }
+        public static void exit(@Patch.This Object map) { CellSpread.tick(); WarmCells.wanted(map); }
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisitedServer", methodName = "update")

@@ -1,7 +1,6 @@
 package pzbutter;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -10,7 +9,12 @@ import java.util.Map;
  * budgeted per tick. Pure logic lives here; the game seam is Host, implemented by the patch holder.
  * Stock step order (bytecode of zombie.network.ServerMap$ServerCell.RecalcAll2): roomDec(A), min/max scan,
  * ensure-surround windows (D), border recalc loop (E), chunk flags+rooms (F), doLoadGridsquare (G),
- * roomInc(+indoor spawn)(H). isLoaded differs from stock: false between slices, true only at the end.
+ * roomInc(+indoor spawn)(H). isLoaded is true while a slice works, as in stock (the border steps look the cell's own squares
+ * up through ServerMap, which answers null for a cell that is not loaded), and false between slices.
+ *
+ * <p>ServerMap.preupdate calls Load2 once per cell and forgets it. The unfinished cells are kept here and {@link #resume}
+ * goes on with them every tick; until 2026-12-23 nothing did, and a server that needed more than one slice never finished the
+ * cell: its chunks were "not generated" and joining players waited forever (C-463).
  */
 public final class CellSpread {
     private CellSpread() {}
@@ -90,7 +94,13 @@ public final class CellSpread {
         boolean done() { return phase > PH_TAIL; }
     }
 
-    private static final Map<Long, Slice> slices = new HashMap<>();
+    private static final Map<Object, Slice> slices = new java.util.IdentityHashMap<>();
+
+    private record Work(Host host, int wxTiles, int wyTiles) {}
+    /** Cells whose spread has not finished, oldest first. */
+    private static final Map<Object, Work> unfinished = new java.util.LinkedHashMap<>();   // ServerCell has no equals: identity
+
+    static int unfinishedCells() { return unfinished.size(); }
     private static final Slice ANON = new Slice();   // cell == null (tests)
 
     public static void spread(Host host, Object cell, int wxTiles, int wyTiles, long budgetMs) {
@@ -99,13 +109,18 @@ public final class CellSpread {
             if (s.done()) resetSlice(s);
             long startNs = host.nanoTime();
             long limitNs = budgetMs <= 0 || budgetMs >= Long.MAX_VALUE / 1_000_000 ? Long.MAX_VALUE : startNs + budgetMs * 1_000_000L;
+            host.setLoaded(true);
             do {
                 step(host, s, wxTiles, wyTiles);
             } while (!s.done() && host.nanoTime() <= limitNs);   // floor: at least one unit per slice
-            if (s.done()) finishSlice(host);
-            else if (limitNs != Long.MAX_VALUE) host.setLoaded(false);   // nobody sees a half-spread cell
+            if (s.done()) { forget(cell); finishSlice(host); }
+            else {
+                host.setLoaded(false);   // nobody sees a half-spread cell
+                if (cell != null) unfinished.putIfAbsent(cell, new Work(host, wxTiles, wyTiles));
+            }
         } catch (Throwable t) {
             guard.fail(t);
+            forget(cell);
             try { host.setLoaded(true); host.loadVehicles(); } catch (Throwable ignored) {}
         }
     }
@@ -113,18 +128,34 @@ public final class CellSpread {
     private static void finishSlice(Host host) {
         host.setLoaded(true);
         host.loadVehicles();
-        // GameHost holds only a VarHandle per cell; drop the entry once its slice
-        // has been drained so a re-arrived cell re-creates it instead of keeping
-        // (potentially stale) state forever.
-        if (host instanceof GameHost) hosts.remove(keyOf(((GameHost) host).cell));
+    }
+
+    private static void forget(Object cell) {
+        slices.remove(cell);
+        unfinished.remove(cell);
     }
 
     private static Slice sliceState(Object cell) {
-        if (cell == null) return ANON;
-        return slices.computeIfAbsent(keyOf(cell), k -> new Slice());
+        return cell == null ? ANON : slices.computeIfAbsent(cell, k -> new Slice());
     }
 
-    private static long keyOf(Object o) { return (long) (System.identityHashCode(o) & 0x7fffffff); }
+    /**
+     * Once a tick: goes on with the unfinished cells, one near a player first, else the oldest. Another cell follows only when
+     * one is finished and its budget is not used up, so a tick never holds more than one cell's budget.
+     */
+    static void resume(java.util.function.Predicate<Object> near, java.util.function.ToLongFunction<Object> budgetMs) {
+        while (!unfinished.isEmpty()) {
+            Object cell = null;
+            for (Object c : unfinished.keySet()) {
+                if (cell == null) cell = c;
+                if (near.test(c)) { cell = c; break; }
+            }
+            Work w = unfinished.get(cell);
+            long budget = budgetMs.applyAsLong(cell), start = w.host.nanoTime();
+            spread(w.host, cell, w.wxTiles, w.wyTiles, budget);
+            if (unfinished.containsKey(cell) || w.host.nanoTime() - start >= budget * 1_000_000L / 2) return;
+        }
+    }
 
     /** One unit of work, in the stock order. */
     private static void step(Host host, Slice s, int wx, int wy) {
@@ -229,7 +260,7 @@ public final class CellSpread {
         chunkCostMs = 10.0;
         restEstimateMs = 0;
         slices.clear();
-        hosts.clear();
+        unfinished.clear();
         ANON.phase = PH_A_ROOMS;
         ANON.phaseStarted = false;
         armed = false;
@@ -253,7 +284,10 @@ public final class CellSpread {
         try {
             if (!(cellObj instanceof zombie.network.ServerMap.ServerCell)) return false;
             zombie.network.ServerMap.ServerCell cell = (zombie.network.ServerMap.ServerCell) cellObj;
-            spread(hostFor(cell), cell, cell.getWX() * 64, cell.getWY() * 64, budgetNow(cell));
+            int wx = cell.getWX() * 64, wy = cell.getWY() * 64;
+            // one cell at a time: with others unfinished it waits for its turn in resume()
+            if (unfinished.isEmpty()) spread(new GameHost(cell), cell, wx, wy, budgetNow(cell));
+            else { slices.remove(cell); unfinished.put(cell, new Work(new GameHost(cell), wx, wy)); }
             return true;
         } catch (Throwable t) { guard.fail(t); return false; }
     }
@@ -262,10 +296,16 @@ public final class CellSpread {
     public static boolean onRecalcAll2Enter(Object cellObj) {
         if (!armed) return false;
         try {
-            Slice s = slices.get(keyOf(cellObj));
-            if (s != null && !s.done()) return true;
+            if (unfinished.containsKey(cellObj)) return true;
         } catch (Throwable t) { guard.fail(t); }
         return false;
+    }
+
+    /** ServerMap.preupdate exit (patch holder): the slices of this tick. */
+    @Guarded("guard")
+    public static void tick() {
+        if (!armed || unfinished.isEmpty()) return;
+        resume(c -> near((zombie.network.ServerMap.ServerCell) c), c -> budgetNow((zombie.network.ServerMap.ServerCell) c));
     }
 
     static final int SPREAD_MARGIN_MS = 15;
@@ -274,19 +314,14 @@ public final class CellSpread {
         long target = Math.max(ServerTick.lastIntervalMs(), 33);
         long used = Math.max(0, (System.nanoTime() - ServerTick.tickStartNs) / 1_000_000L);
         long budget = budgetMs(target, SPREAD_MARGIN_MS, restOfTickMs(), used);
-        float cx = cell.getWX() * 64f + 32f, cy = cell.getWY() * 64f + 32f;
-        boolean near = false;
-        for (zombie.core.raknet.UdpConnection conn : zombie.network.GameServer.SlotToConnection)
-            if (conn != null && conn.isRelevantTo(cx, cy)) { near = true; break; }
-        return safetyNet(budget, near);
+        return safetyNet(budget, near(cell));
     }
 
-    private static final Map<Long, GameHost> hosts = new HashMap<>();
-
-    private static GameHost hostFor(zombie.network.ServerMap.ServerCell cell) {
-        GameHost h = hosts.get(keyOf(cell));
-        if (h == null) { h = new GameHost(cell); hosts.put(keyOf(cell), h); }
-        return h;
+    private static boolean near(zombie.network.ServerMap.ServerCell cell) {
+        float cx = cell.getWX() * 64f + 32f, cy = cell.getWY() * 64f + 32f;
+        for (zombie.core.raknet.UdpConnection conn : zombie.network.GameServer.SlotToConnection)
+            if (conn != null && conn.isRelevantTo(cx, cy)) return true;
+        return false;
     }
 
     private static void resetSlice(Slice s) {
