@@ -27,6 +27,8 @@ final class VpMeshBudgetTest {
         // switched off: all back
         q.clear(); held.clear(); for (int i = 0; i < 30; i++) held.add(i);
         check(VpMeshBudget.shape(q, held, 1_000_000, true) == 30 && held.isEmpty() && (int) q.peek() == 0, "all back");
+        check(VpMeshBudget.line(0, 0, 0, 0) == null, "nothing installed: no line");
+        check("mesh drain jobs=12 deferred_frames=3 max_ms=4.5 max_pending=50".equals(VpMeshBudget.line(12, 3, 4_500_000, 50)), "the line");
         System.out.println("ok vpMeshBudget");
     }
 
