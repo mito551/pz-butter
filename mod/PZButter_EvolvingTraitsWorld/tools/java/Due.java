@@ -17,7 +17,7 @@ import zombie.scripting.objects.CharacterTrait;
  * mod's own function (ETW_HealthTraits, ETW_CombatTraits, 14.6.4); whatever it cannot rule out counts as due, and the
  * mod's function decides. ETW_EventsOrchestrator.lua runs the branches named in the table it gets, or all for nil.
  */
-final class Due {
+public final class Due {
     private Due() {}
 
     static final int PAIN = 1, NOODLE = 2, BONES = 4, GLASS = 8, BOUNCER = 16, INDEFATIGABLE = 32, ANTIGUN = 64, REST = 128, ALL = -1;

@@ -88,8 +88,14 @@ public final class OwnCostBench {
 
     static Object run(Path p) throws Exception {
         String text = Files.readString(p).replace("\r", "");
-        Object[] r = call(LuaCompiler.loadis(new StringReader(text), p.toString().replace('\\', '/'), LuaManager.env));
+        Object[] r = call(load(text, p));
         return r.length > 1 ? r[1] : null;
+    }
+
+    /** Compiled as coming from that file, which is what getFilenameOfClosure answers. */
+    static Object load(String text, Path p) throws Exception {
+        String name = p.toString().replace('\\', '/');
+        return LuaCompiler.loadis(new StringReader(text), name, LuaManager.env, new se.krka.kahlua.vm.ChunkOrigin(p.getFileName().toString(), name, "bench"));
     }
 
     static void world() throws Exception {
@@ -214,7 +220,7 @@ public final class OwnCostBench {
             String s = Files.readString(f).replace("\r", "");
             int a = s.indexOf("local function alcoholicWithdrawalFloor"), b = s.indexOf("\nend", a) + 4;
             String text = s.substring(a, b) + "\nreturn function(player) return alcoholicWithdrawalFloor({ getAlcoholicTraitStage = function() return 1 end }, player) end";
-            return call(LuaCompiler.loadis(new StringReader(text), f.toString().replace('\\', '/'), LuaManager.env))[1];
+            return call(load(text, f))[1];
         }
 
         public void event(Random r) throws Exception {
@@ -265,6 +271,7 @@ public final class OwnCostBench {
             v = (BaseVehicle) U.allocateInstance(BaseVehicle.class);
             VehicleParts all = new VehicleParts();
             set(v, "parts", all);
+            set(v, "passengers", new BaseVehicle.Passenger[1]);
             Path car = WORKSHOP.resolve(CAR[0]);
             lua("DAMN = { Parts = {}, log = function() end, arrayIsEmpty = function(self, t) for _ in pairs(t) do return false end return true end }\nSENT = 0\nfunction DAMN:sendLibCommand() SENT = SENT + 1 end\nlocal seed = 7 ZombRandBetween = function(a, b) seed = (seed * 16807) % 2147483647 return a + seed % (b - a) end ZombRand = function(n) return ZombRandBetween(0, n) end");
             run(mod.resolve("shared/DAMN_Armor_Shared.lua"));
