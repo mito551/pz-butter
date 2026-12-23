@@ -352,6 +352,7 @@ mpZeroDebugPing	perf	mpZeroDebugPing=true		server	S12	bare	Sandbox/pzb-test-bare
 playerSaveBuf	perf	playerSaveBuf=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 downloadDeflateFast	perf	downloadDeflateFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 mapVisitedPartial	perf	mapVisitedPartial=true		ui	S6	bare	Sandbox/pzb-test-bare	none		ui
+tileVertexDepth	perf	tileVertexDepth=true		gpu	S4	bare	Sandbox/pzb-test-bare	none		gpu
 renderJobPace	perf	renderJobPace=true		gpu	S6	bare	Sandbox/pzb-test-bare	none		gpu
 texDeleteLater	perf	texDeleteLater=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 hiddenVehicleSkip	perf	hiddenVehicleSkip=true		gpu	S6	bare	Sandbox/pzb-test-bare	none		gpu
