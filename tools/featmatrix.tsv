@@ -359,6 +359,7 @@ hiddenVehicleSkip	perf	hiddenVehicleSkip=true		gpu	S6	bare	Sandbox/pzb-test-bare
 luaMinuteSpread	perf	luaMinuteSpread=true		luabudget	S6	bare	Sandbox/pzb-test-bare	none		luabudget
 regionNullGuard	perf	regionNullGuard=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 entityTagRepair	perf	entityTagRepair=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
+metaZoneShare	perf	metaZoneShare=true		memory	S6	bare	Sandbox/pzb-test-bare	none		memory
 poolReturnGuard	perf	poolReturnGuard=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 logFileBuffer	perf	logFileBuffer=true		logs	S6	bare	Sandbox/pzb-test-bare	none		logs
 vehicleAskOnce	perf	vehicleAskOnce=true		server	S6	bare	Sandbox/pzb-test-bare	none		server

@@ -290,6 +290,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `hostMemGovernor` | speedup | `true` | its unit | reads Linux/Proton /proc/meminfo and memory PSI every 500 ms; when host available RAM tightens, trims off-heap texture decode caps and direct buffer slabs without calling System.gc(). |
 | `zeroAllocArena` | speedup | `true` | its unit | thread-local frame-resetting scratch arena for short-lived per-frame temporary arrays to reduce young-generation GC churn. |
 | `gcForced` | tradeoff | `false` | line | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
+| `metaZoneShare` | speedup | `false` | overrides | parts of the world map with the same zones (forest, town, road) share one list instead of keeping a copy each; about 35 MB less memory on the game's own map. |
 | `nativeMemTrim` | speedup | `false` | overrides | nativeMemTrim (Linux): memory the game has freed outside the Java heap goes back to the system at the main menu and after a world load. |
 
 ### Game start and world load (switch: `bootFeatures`)
