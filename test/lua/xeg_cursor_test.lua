@@ -38,6 +38,12 @@ assert(warned, "G4 version warning")
 assert(C.hwSync ~= orig.hwSync, "patch not installed")
 local shows = 0
 local J = { show = function() shows = shows + 1 end }
+local tick = C.tick   -- counts frames
+local hwSync = C.hwSync
+local ENABLED = C.enabled
+C.enabled = function() return false end
+local function frames(k) local on = C.hwOn C.hwOn = false for _ = 1, k do tick(false) end C.hwOn = on end
+function C.hwSync(...) frames(16) return hwSync(...) end   -- Task 1 asks on frames 16 apart
 
 -- Task 1
 C.hwSync(J, false); assert(shows == 1)
@@ -50,6 +56,21 @@ XEG.T.accent.r = 0.9; C.hwSync(J, false); assert(shows == 2, "colourChangeShows"
 XEG.T.accent.r = 0.9001; C.hwSync(J, false); assert(shows == 2, "tinyChangeLikeOriginal")
 clock = clock + 2001; C.hwSync(J, false); assert(shows == 3, "refreshAfter2s")
 C.hwReset(); C.hwSync(J, false); assert(shows == 4, "resetClears")
+
+-- between those frames nothing but the busy animation is looked at
+C.hwSync = hwSync
+local sized = 0
+C.size = function() sized = sized + 1 return 32 end
+hwSync(J, false) for _ = 1, 15 do frames(1) hwSync(J, false) end
+assert(sized == 0, "size read between the 16th frames: " .. sized)
+frames(1) hwSync(J, false) assert(sized == 1, "size read on the 16th")
+C.playerBusy = function() return true end
+hwSync(J, true) assert(shows == 5, "the busy cursor comes at once")
+clock = clock + 200 hwSync(J, true) assert(shows == 6, "its animation moves at once")
+C.playerBusy = function() return false end
+hwSync(J, true) assert(shows == 7, "and it goes at once")
+hwSync(J, false) C.hwReset() hwSync(J, false) assert(shows == 8, "a reset is answered at once")
+C.enabled = ENABLED
 
 
 -- Task 2: memoized slow checks

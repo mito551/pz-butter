@@ -12,11 +12,25 @@ if XEG.version ~= BUILT_FOR then
         .. "; its file overrides replace newer XEG code. Disable PZButter_XensEnhancedGUI until it is rebuilt.")
 end
 
+-- XEG-8: the slow checks answer from a 16-frame memo; fixed bail-outs stay immediate.
+-- ponytail: option/gamepad/theme changes show up to 16 frames late; shorten STRIDE if that is noticed.
+local STRIDE = 16
+local n = 0
+local tick0 = C.tick
+function C.tick(inGame)
+    n = n + 1
+    return tick0(inGame)
+end
+
 -- XEG-7: hwSync keeps the raw numbers of the last key and skips string.format when all 11 are equal.
+-- Size, colours and the 2 s refresh are looked at every 16th frame, or when the busy animation moves on.
+local syncAt, syncFrame
 function C.hwSync(J, inGame)
     local busy = inGame and C.playerBusy() or false
     C.advance(busy)
     local frame = busy and (math.floor(C.phase) % 6 + 1) or 0
+    if syncAt and n - syncAt < STRIDE and frame == syncFrame and C.hwKey then return end
+    syncAt, syncFrame = n, frame
     local s = C.size()
     local fill, tick, base = C.colours()
     local now = getTimestampMs()
@@ -40,16 +54,6 @@ function C.hwSync(J, inGame)
         C.hwBroken = true
         print("[XEG] Cursor: hardware cursor call failed, drawing it instead: " .. tostring(err))
     end
-end
-
--- XEG-8: enabled/hardware/drawnOk answer from a 16-frame memo; fixed bail-outs stay immediate.
--- ponytail: option/gamepad changes show up to 16 frames late; shorten STRIDE if that is noticed.
-local STRIDE = 16
-local n = 0
-local tick0 = C.tick
-function C.tick(inGame)
-    n = n + 1
-    return tick0(inGame)
 end
 
 local enabled0, hardware0, drawnOk0 = C.enabled, C.hardware, C.drawnOk
