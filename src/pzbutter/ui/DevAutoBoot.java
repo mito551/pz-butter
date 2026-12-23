@@ -140,7 +140,7 @@ public final class DevAutoBoot {
         if (!Threads.main()) return;
         try {
             Object tf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoinTick");
-            if (tf == null) { joinDone = true; return; }
+            if (tf == null) return;   // the connect is reloading Lua: DevJoin.lua is not back yet
             Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, tf);
             if (r != null && r.length > 1 && Boolean.TRUE.equals(r[0]) && Boolean.TRUE.equals(r[1])) joinDone = true;
         } catch (Throwable t) { guard.fail(t); joinDone = true; }
