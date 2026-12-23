@@ -102,6 +102,7 @@ final class Rewrites {
         ALL.add(new R("checksumReadOnce", ChecksumFiles.CLS, false, ChecksumFiles::rewrite));
         ALL.add(new R("zombieAuthGuard", ZombieAuthGuard.MANAGER, false, ZombieAuthGuard::rewriteManager));
         ALL.add(new R("zombieAuthGuard", ZombieAuthGuard.PACKER, false, ZombieAuthGuard::rewritePacker));
+        ALL.add(new R("zoneOutfitFallback", ZoneOutfit.CLS, false, ZoneOutfit::rewrite));
         ALL.add(new R("modDataSaveGrow", ModDataGrow.CLS, false, ModDataGrow::rewrite));
         ALL.add(new R("safehouseSecondMember", SafehouseMember.CLS, false, SafehouseMember::rewrite));
         ALL.add(new R("serverQuitFast", ServerQuitFast.CLS, false, ServerQuitFast::rewrite));
