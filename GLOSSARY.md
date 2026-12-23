@@ -60,6 +60,10 @@ _Avoid_: benchmark route, demo
 A self-contained output folder from one scripted game launch holding its frame timings, marks, console log, GC log, system monitor samples, and launch options.
 _Avoid_: run folder, capture dir
 
+**Test Setup**:
+The files a script puts in place of the user's game files for a test (mod list, settings, launcher options, installed mods), together with the record of how to put the user's files back. Test Setups nest: a queue has one, and each run inside it has its own.
+_Avoid_: profile swap, game file swap, pending restore
+
 **Variant Round**:
 A controlled A/B microbenchmark where independent low-probability implementations of a hot-path unit compete against the baseline before the winner is kept.
 _Avoid_: optimization bake-off

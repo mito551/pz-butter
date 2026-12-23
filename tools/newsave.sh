@@ -11,7 +11,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
-PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py" root)}"
 WORKSHOP="${WORKSHOP:-$(dirname "$(dirname "$PZ_DIR")")/workshop/content/108600}"
 PROTON=0
 if pz_detect_proton; then PROTON=1; Z="${Z:-$(pz_prefix_z)}"; fi
@@ -85,15 +85,10 @@ if (( DRY )); then
     exit 0
 fi
 
-mkdir -p "$DIR/.backup" || die "cannot create $DIR"
-for f in PZButter.properties latestSave.ini; do backup_file "$Z/$f" "$DIR/.backup" "$f"; done
-restore() {
-    for f in PZButter.properties latestSave.ini; do
-        if [[ -f "$DIR/.backup/$f" ]]; then cp -p "$DIR/.backup/$f" "$Z/$f"; elif [[ -f "$DIR/.backup/.absent.$f" ]]; then rm -f "$Z/$f"; fi
-    done
-    echo "[newsave] restored PZButter.properties and latestSave.ini"
-}
-trap restore EXIT
+mkdir -p "$DIR" || die "cannot create $DIR"
+swap begin --by newsave.sh --owner $$ "$Z/PZButter.properties" "$Z/latestSave.ini" || die "the user's files are not saved; nothing was changed"
+trap 'rc=$?; swap end --owner $$ || (( rc )) || rc=5; exit $rc' EXIT
+trap 'exit 130' INT TERM
 echo "$PROPS" > "$Z/PZButter.properties" || die "properties write failed"
 
 echo "[newsave] launching for Sandbox/$NAME at $AT"

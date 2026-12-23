@@ -7,17 +7,19 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:?out dir}"
-export PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+export PZ_DIR="${PZ_DIR:-$(python3 tools/pzdir.py root)}"
 source tools/runlib.sh
-Z="$(pz_prefix_z)"
+Z="${Z:-$HOME/Zomboid}"
 SAVE="${SAVE:?SAVE=Sandbox/<name> from tools/newsave.sh}"
 EXTRA="${EXTRA:-}"
 GROUPS_OFF="frameFeatures=false systemFeatures=false bootFeatures=false luaFeatures=false uiFeatures=false renderFeatures=false entitiesFeatures=false soundFeatures=false worldFeatures=false engineFeatures=false serverFeatures=false modsFeatures=false"
 ADD="--add-mod PZButter --add-mod Lugli_Optimizations --add-mod Lugli_FastLoading $EXTRA"
 mkdir -p "$OUT"
-cp -a build/mod/PZButter/. "$Z/mods/PZButter/"
-tools/zbprep.py on PZButter
-trap 'tools/zbprep.py off' EXIT
+swap begin --by compat-check.sh --owner $$ "$Z/mods/PZButter" || die "the installed mod is not saved; nothing was changed"
+trap 'rc=$?; swap end --owner $$ || (( rc )) || rc=5; exit $rc' EXIT   # the installed mod and what zbprep.py changed
+trap 'exit 130' INT TERM
+cp -a build/mod/PZButter/. "$Z/mods/PZButter/" || die "install failed"
+tools/zbprep.py on PZButter || die "zbprep failed"
 one() {   # arm props
     local arm="$1" props="$2"
     echo "[compat] $(date +%T) start $arm"
