@@ -21,7 +21,7 @@ public class BenchKi5 {
             "function isServer() return false end\n" +
             "calls = 0\n" +
             "local function handler(p) calls = calls + 1 end\n" +
-            "PZButter = { Census = { finish = function() end, list = function() return {} end,\n" +
+            "PZButter = { smooth = { ki5 = true }, Census = { finish = function() end, list = function() return {} end,\n" +
             "    route = function() return handler end } }\n" +
             "local start\n" +
             "Events = { OnGameStart = { Add = function(fn) start = fn end }, OnPlayerUpdate = { Add = function() end } }\n" +

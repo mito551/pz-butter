@@ -32,6 +32,7 @@ CD.COMPANION_TICK_INTERVAL = 5      -- slow lane on ticks 5, 10, 15, ...
 CD.hdSet = {}
 CD.hdDownCount = 1                   -- a downed dog: the srv.hd.down gate passes
 CD.TELEPORT_BRING_TRIES = 4         -- short mirror window so the stride resurfaces in-test
+CD.TELEPORT_JUMP_MIN, CD.RV_INTERIOR_MIN_X, CD.RV_INTERIOR_MIN_Y = 6, 22500, 12000
 CD.ownerKey = function() return "k" end
 CD.kennelGlobalGet = function() return nil end
 CD.playerData = function() return {} end
@@ -93,7 +94,7 @@ CD.calls["srv.hd.tick"] = nil
 run(10)
 assert(calls("srv.hd.tick") == 10, "hd.tick runs every tick while a record is active: got " .. calls("srv.hd.tick"))
 
--- (C) bring: static player runs every 4th tick; a tile change passes through and arms
+-- (C) bring: static player runs every 4th tick; a jump passes through and arms
 -- the pending window (TELEPORT_BRING_TRIES = 4 calls), then the stride resumes
 local p1 = mkPlayer("p1")
 run(6)                                -- burn in: first-seen arm + pending window
@@ -102,11 +103,11 @@ run(12)
 assert(CD.bringCalls.p1 == 3, "idle bring every 4th tick: got " .. tostring(CD.bringCalls.p1))
 -- any 12 consecutive ticks hold exactly three n % 4 == 1
 
-p1.x = 130.9   -- tile change on the next tick
+p1.x = 130.9   -- a jump on the next tick
 CD.calls, CD.bringCalls = {}, {}
 run(6)
 assert(CD.bringCalls.p1 == 1 + 4,
-    "tile change passes through, then the pending window runs every tick: got " .. tostring(CD.bringCalls.p1))
+    "a jump passes through, then the pending window runs every tick: got " .. tostring(CD.bringCalls.p1))
 -- change tick (1) + four pending ticks
 
 CD.calls, CD.bringCalls = {}, {}
@@ -114,15 +115,15 @@ run(8)
 assert(CD.bringCalls.p1 == 2, "stride resumes after the window: got " .. tostring(CD.bringCalls.p1))
 -- any 8 consecutive ticks hold exactly two n % 4 == 1
 
--- (D) a moving player runs every tick; a second static player keeps its own phase
+-- (D) a step to the next tile passes through once and keeps the stride; a second static player keeps its own phase
 local p2 = mkPlayer("p2")
 CD.calls, CD.bringCalls = {}, {}
 run(8)
 assert(CD.bringCalls.p1 == 2, "p1 still strides: got " .. tostring(CD.bringCalls.p1))
 p2.x = p2.x + 2
 CD.calls, CD.bringCalls = {}, {}
-run(4)
-assert(CD.bringCalls.p2 == 4, "moving player passes through every tick: got " .. tostring(CD.bringCalls.p2))
+run(8)
+assert(CD.bringCalls.p2 >= 2 and CD.bringCalls.p2 <= 3, "one call for the step, the rest strided: got " .. tostring(CD.bringCalls.p2))
 
 -- (E) the kill switch restores the unstrided behaviour
 CompanionDogs = nil

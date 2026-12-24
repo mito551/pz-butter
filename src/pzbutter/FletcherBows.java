@@ -1,0 +1,43 @@
+package pzbutter;
+
+import java.util.List;
+
+import se.krka.kahlua.integration.annotations.LuaMethod;
+import se.krka.kahlua.vm.KahluaTable;
+import zombie.characters.AttachedItems.AttachedItems;
+import zombie.characters.IsoZombie;
+import zombie.iso.IsoCell;
+import zombie.iso.IsoWorld;
+
+/**
+ * modFletcher: Fletcher's F.zombieBowsStep asks a few zombies every tick, through Lua, for a bow on their back. This looks
+ * at the same zombies; only a tick with one that carries a listed item goes on to the mod's own step.
+ */
+public final class FletcherBows {
+    private FletcherBows() {}
+
+    /** The mod's own count: math.ceil(zombies * 17 / the milliseconds for one round). */
+    static int slice(int zombies, double ms) { return (int) Math.ceil(zombies * 17 / ms); }
+
+    /** Zombies looked at this tick, none of them with an item of the table; -1 where the mod's own step has to run. */
+    @LuaMethod(name = "pzbFletcherSlice", global = true)
+    public static double sliceWithout(double cursor, double ms, Object backSprites) {
+        try {
+            IsoCell cell = IsoWorld.instance.currentCell;
+            if (cell == null || !(backSprites instanceof KahluaTable types) || !(ms > 0) || !(cursor >= 0)) return -1;
+            List<IsoZombie> zombies = cell.getZombieList();
+            int n = zombies == null ? 0 : zombies.size();
+            if (n == 0) return 0;
+            int per = slice(n, ms);
+            long at = (long) cursor;
+            for (int i = 0; i < per; i++) {
+                AttachedItems items = zombies.get((int) ((at + i) % n)).getAttachedItems();
+                for (int k = 0, m = items == null ? 0 : items.size(); k < m; k++) {
+                    var item = items.get(k).getItem();
+                    if (item != null && types.rawget(item.getFullType()) != null) return -1;
+                }
+            }
+            return per;
+        } catch (Throwable t) { return -1; }
+    }
+}

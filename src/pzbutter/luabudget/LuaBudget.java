@@ -588,6 +588,20 @@ public final class LuaBudget {
         return null;
     }
 
+    /** The rules that may skip a handler of this event. */
+    static List<Rule> rulesFor(zombie.Lua.Event e) {
+        if (!enabled) return List.of();
+        Set<Rule> out = new java.util.LinkedHashSet<>();
+        for (Object fn : e.callbacks) {
+            Rule r = lookup(fn);
+            if (r != null && r.allows(e.name)) out.add(r);
+            else if (quietRule != null && quietRule.allows(e.name) && lookupQuiet(fn) != null) out.add(quietRule);
+        }
+        // an always rule without a stride only knows how to skip a collision
+        out.removeIf(r -> r.always && !r.stride && !"OnCharacterCollide".equals(e.name));
+        return new ArrayList<>(out);
+    }
+
     private static Rule lookupQuiet(Object fn) {
         try { String raw = pathOf.apply(fn); return raw != null && raw.replace('\\', '/').toLowerCase(Locale.ROOT).contains(quietRule.needle) ? quietRule : null; }
         catch (Throwable t) { return null; }

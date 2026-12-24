@@ -154,4 +154,11 @@ local silent = 0
 for slot, n in pairs(sent) do silent = silent + 1; assert(n == 1, "slot " .. tostring(slot) .. " told " .. n .. " times") end
 assert(silent > 0, "some layer was silent")
 
+-- at 30 updates a second the sound is mixed on every second one
+local mixes = 0
+WindSound.tick = function() mixes = mixes + 1 end
+local tick4 = load()
+for _ = 1, 30 do now = now + 33; tick4(1) end
+assert(mixes == 15, "15 mixes in a second, got " .. mixes)
+
 Stubs.realPrint("ok")

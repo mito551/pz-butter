@@ -41,18 +41,31 @@ public final class Events {
     public static Boolean trigger(Event e, KahluaTable env, LuaCaller caller, Object[] a) {
         boolean on = Sched.perfOn;
         if ((Blood.waiting > 0 || Blood.drawn > 0) && "OnTick".equals(e.name)) try { Blood.flush(!pzbutter.Settings.flag("hordeBlood")); } catch (Throwable t) { Blood.clear(); guard.fail(t); }
+        if (pzbutter.SoundCue.marker != null && "OnZombieUpdate".equals(e.name)) pzbutter.SoundCue.zombie(caller, a);
         if (!on && !(mods() && "OnZombieUpdate".equals(e.name))) return null;
         ArrayList<LuaClosure> cb = e.callbacks;
         if (cb.isEmpty()) return Boolean.FALSE;   // nothing to call, the stock answer
-        // pz-luajit closures have no Kahlua bytecode (Prototype.code == null), so bytecode filters cannot match;
-        // return null so pz-luajit's native EventFastPath.tryTrigger (pz_trigger_batch) dispatches in C.
+        // pz-luajit runs all handlers in one native call; whether one by one with the filters is faster there is measured by LuaSplit.
         if (pzbutter.LuajitCoord.active()) return null;
-        Slot s = a == null ? null : a.length == 1 ? ("OnZombieUpdate".equals(e.name) ? ZU : "OnClothingUpdated".equals(e.name) ? CU : null)
+        if (slot(e, a) == null) return null;
+        each(e, caller, a);
+        return Boolean.TRUE;
+    }
+
+    private static Slot slot(Event e, Object[] a) {
+        return a == null ? null : a.length == 1 ? ("OnZombieUpdate".equals(e.name) ? ZU : "OnClothingUpdated".equals(e.name) ? CU : null)
             : a.length == 2 && "OnCharacterCollide".equals(e.name) ? CC : null;
-        if (s == null) return null;
-        Object p0 = a[0], p1 = s == CC ? a[1] : null;
+    }
+
+    /** Event.trigger's loop: every handler in order, one by one, except those whose filter says they would do nothing. */
+    public static void each(Event e, LuaCaller caller, Object[] a) {
+        boolean on = Sched.perfOn;
+        ArrayList<LuaClosure> cb = e.callbacks;
+        Slot s = on || mods() ? slot(e, a) : null;
+        Object p0 = s == null ? null : a[0], p1 = s == CC ? a[1] : null;
         for (int n = 0; n < cb.size(); n++) {
             LuaClosure c = cb.get(n);
+            if (c == pzbutter.SoundCue.marker) continue;   // does nothing; it keeps the event alive
             if (s != null) {
                 Filter f = s.c.length > n && s.c[n] == c ? s.f[n] : bind(s, n, c);
                 boolean need = true;
@@ -63,7 +76,17 @@ public final class Events {
             call(caller, c, a);
             if (n >= cb.size() || cb.get(n) != c) { if (!cb.contains(c)) n--; }
         }
-        return Boolean.TRUE;
+    }
+
+    /** pz-luajit: a handler of this event has a filter that may be used. */
+    public static boolean filtered(Event e) {
+        if (!mods() || !"OnZombieUpdate".equals(e.name)) return false;
+        for (int n = 0; n < e.callbacks.size(); n++) {
+            LuaClosure c = e.callbacks.get(n);
+            Filter f = ZU.c.length > n && ZU.c[n] == c ? ZU.f[n] : bind(ZU, n, c);
+            if (f != null && f.exact) return true;
+        }
+        return false;
     }
 
     private static Boolean modOn;
@@ -81,7 +104,11 @@ public final class Events {
     static Filter bind(Slot s, int n, LuaClosure c) {
         if (s.c.length <= n) { s.c = Arrays.copyOf(s.c, n + 8); s.f = Arrays.copyOf(s.f, n + 8); }
         Filter f = null; String h = "?";
-        try { h = Long.toHexString(hash(c.prototype)); f = Filter.make(h, c); } catch (Throwable t) { guard.fail(t); }
+        try {
+            // pz-luajit's functions carry no Kahlua bytecode to fingerprint: the mod's file and the function's line name them instead
+            h = pzbutter.LuajitCoord.active() ? Known.byFile(c.prototype) : Long.toHexString(hash(c.prototype));
+            f = Filter.make(h, c);
+        } catch (Throwable t) { guard.fail(t); }
         s.c[n] = c; s.f[n] = f;
         pzbutter.Log.say("horde perf: " + src(c) + " " + h + (f == null ? " - no filter" : " - filter " + f.name));
         return f;

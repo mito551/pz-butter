@@ -71,6 +71,15 @@ def early_vehicle_return(body):
     return False
 
 
+GUARD = re.compile(r"\([^)]*\)\s*if\s+\w+:getVehicle\(\)\s+then\b")
+
+
+def only_in_vehicle(body):
+    """True when the whole body is one `if player:getVehicle() then ... end` without an else."""
+    m = GUARD.match(body)
+    return bool(m) and not re.search(r"\belse(if)?\b", body) and body[block_end(body, m.end()):].strip() == "end"
+
+
 def classify(body):
     if "getvehicle" not in body.lower():
         return "unchecked", []
@@ -122,7 +131,7 @@ def scan(root, active):
                 if body is None:
                     continue
                 kind, types = classify(body)
-                on_foot = "none" if kind == "sync" else "unchecked"
+                on_foot = "none" if kind == "sync" or only_in_vehicle(body) else "unchecked"
                 rows.append({"id": "%s:%s:%d" % (mid, rel, line),
                              "name": name, "kind": kind, "types": types,
                              "onFoot": on_foot, "last": last})

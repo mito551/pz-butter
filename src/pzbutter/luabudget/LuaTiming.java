@@ -74,7 +74,6 @@ final class LuaTiming {
         curFrame = 1;
     }
 
-
     static void eventEnter(Object event) {
         if (!Threads.main()) return;
         noteFrame();

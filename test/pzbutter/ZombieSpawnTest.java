@@ -190,24 +190,28 @@ final class ZombieSpawnTest {
         assert cap == 510 : "plenty of room: the game's own limit: " + cap;
 
         // Z-LOD Beat (C-109): keep() and the zombieLodBand key
-        assert ZombieLod.keep(true, 107, 100, 8) && !ZombieLod.keep(true, 108, 100, 8) : "cap 100, band 8: rank 107 stays modelled, 108 swaps";
-        assert ZombieLod.keep(false, 99, 100, 8) && !ZombieLod.keep(false, 100, 100, 8) : "an unmodelled zombie gets a model below the cap only";
+        assert ZombieLod.keep(true, 99, 100, 8) && !ZombieLod.keep(true, 100, 100, 8) : "never more models than the cap";
+        assert ZombieLod.keep(false, 91, 100, 8) && !ZombieLod.keep(false, 92, 100, 8) && ZombieLod.keep(false, 99, 100, 0) : "an unmodelled zombie gets a model below the band only";
         assert ZombieLod.bandFor(0, false, 100) == 0 : "no key, not priced: stock";
+        ZombieLod.resetForTest();   // F-025: ten ended culls of 60 grants, 8 of them capped and 2 deferred, then the cull that logs
+        ZombieLod.culls = 11; ZombieLod.grantsTotal = 600; ZombieLod.capped = 80; ZombieLod.deferred = 20;
+        assert ZombieLod.block(true).equals("zombieLod: priced on for 10 frames, 50 zombie models a frame, cap 0") : ZombieLod.block(true);
+        ZombieLod.resetForTest();
         assert ZombieLod.bandFor(0, true, 100) == 10 && ZombieLod.bandFor(0, true, 20) == 5 : "priced rule kept: a tenth of the cap, at least 5";
         assert ZombieLod.bandFor(8, true, 100) == 8 && ZombieLod.bandFor(8, false, 100) == 8 : "the key wins";
         assert Keys.BY_NAME.get("zombieLodBand").dflt().equals("0");
-        // per-zombie hysteresis: a zombie that has its model keeps it a little past the cap
+        // per-zombie hysteresis: a zombie that has its model keeps it up to the cap, a new one needs a better rank
         ZombieLod.resetForTest();
         try {
             ZombieLod.capGuard.on = true;
             ZombieLod.cap = 40;
             ZombieLod.band = 5;
             ZombieLod.beginCull(0);
-            for (int i = 0; i < 40; i++) assert !ZombieLod.decide(false, false);
-            assert !ZombieLod.decide(false, true) : "rank 40, has its model: keeps it";
-            assert ZombieLod.decide(false, false) : "rank 41, new: culled";
-            for (int i = 42; i < 45; i++) ZombieLod.decide(false, true);
-            assert ZombieLod.decide(false, true) : "past the band: culled";
+            for (int i = 0; i < 35; i++) assert !ZombieLod.decide(false, false);
+            assert !ZombieLod.decide(false, true) : "rank 35, has its model: keeps it";
+            assert ZombieLod.decide(false, false) : "rank 36, new: culled";
+            for (int i = 37; i < 40; i++) assert !ZombieLod.decide(false, true) : "up to the cap";
+            assert ZombieLod.decide(false, true) : "at the cap: culled";
         } finally { ZombieLod.resetForTest(); }
     }
 

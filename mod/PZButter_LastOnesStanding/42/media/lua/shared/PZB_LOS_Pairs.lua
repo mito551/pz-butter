@@ -10,6 +10,13 @@ if not (LOS and type(LOS.walker) == "function" and setfenv) then
 end
 
 local realPairs = pairs
+-- The game's own iterator answers a call by hand and copies the keys as well; ours is Lua and only makes Records.sweep, the mod's
+-- dearest part, dearer. So it is taken only where the call fails.
+local works, first = pcall(function() local it = realPairs({ true }) return (it()) end)
+if works and first == 1 then
+    print("[PZButter_LastOnesStanding] iterator fix not needed")
+    return
+end
 -- the keys are copied first: Kahlua has no next(), and a walk spans ticks while records come and go
 local function selfPairs(t)
     local keys, n, i = {}, 0, 0

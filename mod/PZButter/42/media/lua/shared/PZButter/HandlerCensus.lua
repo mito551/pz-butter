@@ -276,13 +276,10 @@ local function take_recorded(event, want)
 end
 
 -- A mod above PZ Butter in the mod list loads its shared files first, so the census never saw its Add
--- (Repairable Windows, 2026-12-23). Java then finds the handler in the event itself.
-function Census.take(event, fileSuffix)
-    local want = normalize(fileSuffix)
-    if finished then return nil, "load phase is over" end
-    if not want then return nil, "no file given" end
-    local fn, why = take_recorded(event, want)
-    if fn or why:find("^no ") == nil then return fn, why end
+-- (Repairable Windows 2026-12-23, Legendary Utility Loot 2026-12-24). Java then finds the handler in the event itself:
+-- removes and returns it, or nil and why.
+local function take_early(event, want, why)
+    want = want:gsub("^/+", "")   -- the Java side puts its own "/" in front
     local find, ev = PZButter.findCallback, Events and Events[event]
     local ok, early = pcall(function() return find and find(event, want) end)
     if not (ok and early and ev and ev.Remove) then return nil, why end
@@ -290,15 +287,30 @@ function Census.take(event, fileSuffix)
     return early
 end
 
+function Census.take(event, fileSuffix)
+    local want = normalize(fileSuffix)
+    if finished then return nil, "load phase is over" end
+    if not want then return nil, "no file given" end
+    local fn, why = take_recorded(event, want)
+    if fn or why:find("^no ") == nil then return fn, why end
+    return take_early(event, want, why)
+end
+
 -- route() by source file alone: the one load-phase handler whose file ends with
 -- fileSuffix (normalised, "/" separators, lower case). Same "exactly one" rule as route.
 function Census.routeByFile(event, fileSuffix)
     local want = normalize(fileSuffix)
     if not want then return nil end
-    return Census.route(event, function(entry)
+    local seen = false
+    local fn, why = Census.route(event, function(entry)
         local f = normalize(entry.file)
-        return f ~= nil and f:sub(-#want) == want
+        local hit = f ~= nil and f:sub(-#want) == want
+        seen = seen or hit
+        return hit
     end)
+    -- not when handlers came at run time: the one found could be one of those, and its mod may take it out again
+    if fn or seen or not finished or Census.runtime(event) > 0 then return fn, why end
+    return take_early(event, want, why)
 end
 
 -- The load phase ends when the game starts: client OnGameStart, dedicated

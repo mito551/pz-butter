@@ -36,6 +36,11 @@ public final class Callbacks {
         } catch (Throwable t) { return null; }
     }
 
+    /** True when the function was compiled from a file with these bytes. */
+    static boolean from(Object fn, String sha) {
+        return fn instanceof se.krka.kahlua.vm.LuaClosure c && c.prototype != null && sha.equals(sha256(GameCompat.fullName(c.prototype)));
+    }
+
     /** The only callback of the event whose prototype filename ends with "/" + suffix, or null. */
     public static se.krka.kahlua.vm.LuaClosure find(String event, String suffix) {
         try {

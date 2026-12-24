@@ -1,39 +1,37 @@
 package pzbutter;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import se.krka.kahlua.integration.LuaCaller;
-import se.krka.kahlua.converter.KahluaConverterManager;
-import se.krka.kahlua.j2se.J2SEPlatform;
-import se.krka.kahlua.luaj.compiler.LuaCompiler;
-import se.krka.kahlua.vm.KahluaTable;
-import se.krka.kahlua.vm.KahluaThread;
-import se.krka.kahlua.vm.LuaClosure;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import zombie.characters.IsoPlayer;
+import zombie.characters.IsoZombie;
 
-/** The swap finds the state reader in the installed SkullysZombieCollision file (skipped where it is not installed). */
+/** The near list holds the zombies Skully's scan would keep for target and distance, in the cell's order. test/lua/skully_near_test.lua runs the mod. */
 final class SkullyNearTest {
     private SkullyNearTest() {}
 
     static void run() throws Exception {
-        Path f = Path.of(System.getProperty("user.home"), "Samsung/SteamLibrary/steamapps/workshop/content/108600",
-            "3778511497/mods/SkullysZombieCollision/42/media/lua/shared/ZombieHitboxCollision.lua");
-        if (!Files.isRegularFile(f)) return;
-        J2SEPlatform platform = J2SEPlatform.getInstance();
-        KahluaTable env = platform.newEnvironment();
-        KahluaThread thread = new KahluaThread(platform, env);
-        LuaCaller caller = new LuaCaller(new KahluaConverterManager());
-        String stubs = "local n = { Add = function(f) CAPTURED = f end } "
-            + "Events = { OnPlayerUpdate = n, OnInitGlobalModData = { Add = function() end } } SandboxVars = {} ZombRand = function() end getTimeInMillis = function() end ";
-        Object[] r = caller.pcall(thread, LuaCompiler.loadstring(stubs + Files.readString(f), "ZombieHitboxCollision.lua", env), new Object[0]);
-        assert Boolean.TRUE.equals(r[0]) : java.util.Arrays.toString(r);
-        assert env.rawget("CAPTURED") instanceof LuaClosure : "no OnPlayerUpdate handler";
-        LuaClosure handler = (LuaClosure) env.rawget("CAPTURED");
-        Object min = ((KahluaTable) env.rawget("math")).rawget("min");
-        assert SkullyNear.swap(handler) : "shape changed: read the new file";
-        boolean kept = false;
-        for (var a : handler.upvalues) if (a.getValue() instanceof LuaClosure separation)
-            for (var b : separation.upvalues) if (b.getValue() instanceof LuaClosure scan)
-                for (var c : scan.upvalues) kept |= c.getValue() == min;
-        assert min == null || kept : "the swap replaced math.min, not the state reader";
+        var u = ModScanTest.unsafe();
+        IsoPlayer me = (IsoPlayer) u.allocateInstance(IsoPlayer.class);
+        IsoZombie[] z = new IsoZombie[5];
+        for (int i = 0; i < z.length; i++) z[i] = (IsoZombie) u.allocateInstance(IsoZombie.class);
+        var x = zombie.iso.IsoMovingObject.class.getDeclaredField("x");
+        float[] at = {13f, 13.01f, 10f, 7f, 10f};
+        for (int i = 0; i < z.length; i++) { u.putFloat(z[i], u.objectFieldOffset(x), at[i]); z[i].target = me; }
+        z[2].target = null;
+        z[4].target = z[0];   // hunts something else
+        ArrayList<IsoZombie> all = new ArrayList<>(Arrays.asList(z));
+        all.add(1, null);
+        assert SkullyNear.near(all, 10, 0, 9, 6).equals(List.of(z[0], z[3])) : "the edge counts as near, a zombie without a player target does not";
+        // more than it keeps: nearest first, and it ends once enough are in that are sure to count
+        SkullyNear.stateName = s -> s == z[2] ? "ZombieOnGround" : "walktoward";
+        try {
+            for (IsoZombie one : z) one.target = me;   // away from 10: z0 3, z1 3.01, z2 0, z3 3, z4 0
+            u.putFloat(z[4], u.objectFieldOffset(x), 11f);
+            u.putFloat(z[3], u.objectFieldOffset(x), 8f);
+            assert SkullyNear.near(all, 10, 0, 100, 2).equals(List.of(z[2], z[4], z[3])) : "one on the ground goes in uncounted, the rest ends at two";
+            assert SkullyNear.near(all, 10, 0, 100, 5).size() == 5 : "no more than it keeps: all of them";
+        } finally { SkullyNear.stateName = IsoZombie::getActionStateName; }
+        assert !Callbacks.from("x", SkullyNear.READ) : "not a function of the mod";
     }
 }

@@ -144,8 +144,8 @@ final class ZombieLod {
         }
     }
 
-    static boolean pricedOn;
-    static int band;   // a zombie that already has its model keeps it this many ranks past the cap
+    static boolean pricedOn, pricedWanted;   // wanted: at start; on: now, so devToggle can switch it inside a scene
+    static int band;   // a zombie without a model gets one only this many ranks below the cap
     static int bandKey;   // zombieLodBand: the user's band; 0 = the priced rule (max(5, cap / 10)) when priced, else none
     static final Pricer pricer = new Pricer();
 
@@ -171,6 +171,11 @@ final class ZombieLod {
         }
         if (nowNs - lastDecideNs >= (pricedOn ? 1_000_000_000L : 500_000_000L)) {
             lastDecideNs = nowNs;
+            if (pricedWanted) {
+                boolean was = pricedOn;
+                pricedOn = Settings.flag("zombieLodPriced");
+                if (was != pricedOn) { Log.say(block(was)); blockCulls = culls - 1; blockModels = modelsTotal(); }
+            }
             double b = budgetMs.getAsDouble();
             if (b <= 0) gov.level = 1;   // no target: stock detail
             else {
@@ -186,20 +191,34 @@ final class ZombieLod {
         if (bandLogged == -1 || (bandKey > 0 && band != bandLogged)) { bandLogged = band; Log.say("zombieLod: band kept " + band + (bandKey > 0 ? " (zombieLodBand)" : " (priced rule)")); }
     }
 
+    private static long blockCulls, blockModels;   // the totals when zombieLodPriced last switched
+
+    /** Zombies that kept or got their model, all culls together. */
+    private static long modelsTotal() { return grantsTotal - capped - deferred; }
+
+    /** F-025: the block that just ended when devToggle switches zombieLodPriced: its zombie models a frame, to set beside its frame times. */
+    static String block(boolean priced) {
+        long n = culls - 1 - blockCulls;   // the running cull has not ended
+        return "zombieLod: priced " + (priced ? "on" : "off") + " for " + n + " frames, " + (n > 0 ? (modelsTotal() - blockModels) / n : 0) + " zombie models a frame, cap " + cap;
+    }
+
     private static int bandLogged = -1;   // the last band written to the log: one line per change, not per frame
 
     /** The band for this cap: the key when set (it needs zombieLodDynamic, as dynTick only runs then), else the priced rule, else none. */
     static int bandFor(int key, boolean priced, int cap) { return key > 0 ? key : priced ? Math.max(5, cap / 10) : 0; }
 
-    /** Per-zombie hysteresis: a zombie that already has its model keeps it until its rank passes cap + band; one without gets it below cap. */
-    static boolean keep(boolean wasModelled, int rank, int cap, int band) { return rank < (wasModelled ? cap + band : cap); }
+    /**
+     * Per-zombie hysteresis: a zombie that has its model keeps it up to the cap; one without gets it only below cap - band. The band lies inside
+     * the cap: past it, up to a tenth more models were drawn, which cost about 3 % on S6 (F-025, nine pairs).
+     */
+    static boolean keep(boolean wasModelled, int rank, int cap, int band) { return rank < (wasModelled ? cap : Math.max(1, cap - band)); }
 
     static void init() {
         dynOn = Settings.enabled && Settings.flag("zombieLodDynamic");
         dynMin3d = 100;
         dynMinBlend = 4;
         gov.level = 1;
-        pricedOn = dynOn && Settings.flag("zombieLodPriced");
+        pricedOn = pricedWanted = dynOn && Settings.flag("zombieLodPriced");
         bandKey = dynOn ? Settings.num("zombieLodBand") : 0;
         band = 0;
         blended = Settings.enabled ? Settings.num("numberZombiesBlended") : 0;
@@ -332,7 +351,7 @@ final class ZombieLod {
         return false;
     }
 
-    private static final java.util.concurrent.atomic.LongAdder PAIRS = Work.counter("devZombieLodPricedPairs");   // nanoTime pairs taken for the model-add price
+    private static final java.util.concurrent.atomic.LongAdder PAIRS = Work.counter("devZombieLodPricedPairs");   // first-time model adds timed for zombieModelAddBudgetUs; not zombieLodPriced's readings
 
     /** After a grant that was not rewritten: a first-time add costs its time against the cull's budget. */
     static void granted(boolean added, long ns) {
@@ -348,12 +367,12 @@ final class ZombieLod {
         simSteps = 1;
         inCull = false;
         cullThread = null;
-        pricedOn = false;
+        pricedOn = pricedWanted = false;
         band = 0;
         grants = adds = effCap = depth = 0;
         addNs = 0;
         inflightRewrite = false;
         inflightT0 = 0;
-        capped = deferred = culls = grantsTotal = 0;
+        capped = deferred = culls = grantsTotal = blockCulls = blockModels = 0;
     }
 }

@@ -99,6 +99,14 @@ class Ki5ScanTest(unittest.TestCase):
         self.assertEqual(row["id"], "ModA:media/lua/client/sync.lua:3")  # the function line, not the blank line 2
         self.assertEqual(row["last"], 7)
 
+    def test_bodyInsideAVehicleGuardDoesNothingOnFoot(self):
+        guarded = "(player)\n  if player:getVehicle() then\n    if a then Q[player] = true end\n  end\nend"
+        self.assertTrue(ki5scan.only_in_vehicle(guarded))
+        self.assertFalse(ki5scan.only_in_vehicle(guarded[:-3] + "  tick(player)\nend"))   # work after the guard
+        self.assertFalse(ki5scan.only_in_vehicle("(player)\n  tick(player)\n  if player:getVehicle() then q() end\nend"))
+        self.assertFalse(ki5scan.only_in_vehicle("(player)\n  if player:getVehicle() then q() else walk() end\nend"))
+        self.assertFalse(ki5scan.only_in_vehicle("(player)\n  if player:getVehicle() or x then q() end\nend"))
+
     def test_tableIsData(self):
         rows = [{"id": "M:a.lua:2", "name": "M.F", "kind": "sync",
                  "types": ["x", "y"], "onFoot": "none"}]

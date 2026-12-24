@@ -27,12 +27,22 @@ public final class LuaPatches {
 
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
+        try { LuaSplit.push(); } catch (Throwable t) { LuaSplit.guard.fail(t); }
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
         if (LuaZombie.on) try { LuaZombie.eventEnter(event); } catch (Throwable t) { LuaZombie.on = false; }
     }
 
+    /** pz-luajit: the handlers one by one where that is the faster way (LuaSplit); null leaves the event alone. */
+    public static Boolean split(Object event, Object caller, Object args) {
+        try {
+            return LuaSplit.enter(event instanceof zombie.Lua.Event e ? e : null,
+                caller instanceof se.krka.kahlua.integration.LuaCaller c ? c : null, args instanceof Object[] a ? a : null);
+        } catch (Throwable t) { LuaSplit.guard.fail(t); return null; }   // before any handler ran: enter keeps what a handler throws
+    }
+
     public static void onTriggerExit() {
+        LuaSplit.pop();
         LuaBudget.eventExit();
         if (LuaTiming.on()) LuaTiming.eventExit();
         if (LuaZombie.on) try { LuaZombie.eventExit(); } catch (Throwable t) { LuaZombie.on = false; }
@@ -324,7 +334,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaMinuteSpread", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans", "modEventFilters"})
+    @Uses({"luaBudget", "luaMinuteSpread", "luaTiming", "luaAdvise", "hordeBlood", "hordePerf", "spikeSpans", "modEventFilters", "luajitCoord"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter(skipOn = true)
@@ -336,6 +346,8 @@ public final class LuaPatches {
             Boolean done = pzbutter.horde.Events.stock(event, env, caller, args);
             if (done != null) { r = done; return true; }
             if (MinuteSpread.take(event)) { r = true; return true; }
+            done = split(event, caller, args);
+            if (done != null) { r = done; return true; }
             return false;   // the stock body runs, the budget's timing keeps counting
         }
 

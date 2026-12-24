@@ -141,10 +141,9 @@ COMPANION_TICK = '''-- Idle gate: with no dog loaded (CD.dogReg.dogs empty) thes
 -- CD-11 tick stride (CD_PerfPatchConfig.tickStride = false switches it off):
 --   bringActiveOnTeleport runs every 4th tick per player, and passes through when the
 --   player's tile changed or a bring can be pending. TELEPORT_BRING_TRIES counts calls,
---   not time (Presence.lua), so the pending window is mirrored here: armed by any tile
---   change, one tick per pass-through, CD.TELEPORT_BRING_TRIES long. The real window
---   always ends first, so a pending bring is never strided; a dog left behind by a
---   teleport starts its catch-up up to 3 ticks later (accepted by the plan).
+--   not time (Presence.lua), so the pending window is mirrored here, armed by what arms the
+--   mod's own (a jump, leaving an RV interior, rvexit, rventer), CD.TELEPORT_BRING_TRIES long.
+--   Until 2026-12-24 any tile change armed it, so a walking player was never strided.
 --   tickHostile runs every 2nd tick while no hostile record is active; an engaged dog
 --   must step every tick, so skip-candidate ticks scan hdSet (early break) and pass
 --   through as soon as one record is not dormant.
@@ -155,12 +154,33 @@ local counter = 0
 local followCounter = 0
 local strideN = 0                       -- one tick counter shared by all three strides
 local brTX, brTY, brPend = {}, {}, {}   -- per player: last tile, mirrored pending window
+local armedCmd = {}
+-- the two commands that make a bring wait without a jump
+local function armOnCommand(name)
+    local fn = CD.Server and CD.Server[name]
+    if not fn or armedCmd[name] == fn then return end
+    armedCmd[name] = function(p, ...)
+        if p then brPend[p] = CD.TELEPORT_BRING_TRIES end
+        return fn(p, ...)
+    end
+    CD.Server[name] = armedCmd[name]
+end
 local function bringStrided(p)
     local px, py = math.floor(p:getX()), math.floor(p:getY())
-    if brTX[p] ~= px or brTY[p] ~= py then
+    local ox, oy = brTX[p], brTY[p]
+    if ox ~= px or oy ~= py then
         brTX[p], brTY[p] = px, py
-        brPend[p] = CD.TELEPORT_BRING_TRIES
-        return CD.bringActiveOnTeleport(p)
+        if ox == nil then
+            armOnCommand("rvexit")
+            armOnCommand("rventer")
+        else
+            local dx, dy, jump = px - ox, py - oy, CD.TELEPORT_JUMP_MIN
+            local minx, miny = CD.RV_INTERIOR_MIN_X, CD.RV_INTERIOR_MIN_Y
+            if dx * dx + dy * dy > jump * jump or (ox > minx and oy > miny and not (px > minx and py > miny)) then
+                brPend[p] = CD.TELEPORT_BRING_TRIES
+            end
+        end
+        return CD.bringActiveOnTeleport(p)   -- every tile change, so the mod measures the same distance
     end
     local pend = brPend[p]
     if pend then
@@ -354,3 +374,24 @@ def spawn(rep, between):
 
 edit("server/CompanionDogs_Spawn.lua", spawn)
 
+
+
+# Every zombie state change asked for the zombie's target and whether that is a dog before looking at the state's name.
+# The states are single objects: one whose name is not the thrown-out one is remembered, and answers with one lookup.
+def climb_guard(rep, between):
+    rep("local thrownOut = nil\n", "local thrownOut = nil\nlocal other = {}  -- CD_Perf: states seen that are none of the three\n")
+    rep("    if not known and thrownOut ~= nil then return end\n", """    if not known then
+        if thrownOut ~= nil or other[cur] then return end
+        if not string.find(tostring(cur), "GrappledThrownOutWindowState", 1, true) then
+            other[cur] = true
+            return
+        end
+    end
+""")
+    rep("""        if not string.find(tostring(cur), "GrappledThrownOutWindowState", 1, true) then return end
+        thrownOut = cur
+""", "        thrownOut = cur\n")
+    return HOOK_HEADER.replace("@VERSION@", built_version())
+
+
+edit("shared/CompanionDogs/ZombieClimbGuard.lua", climb_guard)

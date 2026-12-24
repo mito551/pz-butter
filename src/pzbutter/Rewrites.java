@@ -324,6 +324,7 @@ final class Rewrites {
         ALL.add(new R("stencilMaskProgram", LightRewrites.CELL, false, BakeRewrites::stencilProgram));
         ALL.add(new R("weatherNoGlGet", "zombie/iso/weather/fx/WeatherParticleDrawer", false, BakeRewrites::weatherProgram));
         ALL.add(new R("depthMapFast", DepthDecode.TDT, false, DepthDecode::depthLoad));
+        ALL.add(new R("nativeMemPlain", PlainMem.CLS, false, PlainMem::rewrite));
         ALL.add(new R("pngPaethFast", PngDecode.PNG, false, Rewrites.both(PngDecode::paeth, PngDecode::palette)));
         ALL.add(new R("packIndex", PackIndex.TPD, false, PackIndex::packIndex));
         ALL.add(new R("tileDefPreload", Rewrites.ISOWORLD, false, TileDefs::tileWorld));

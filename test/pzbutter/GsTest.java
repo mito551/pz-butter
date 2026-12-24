@@ -7,7 +7,36 @@ final class GsTest {
         assert Double.doubleToLongBits(got) == Double.doubleToLongBits(want) : what + ": got " + got + " want " + want;
     }
 
+    /** GS-3: the quiet check may only say yes where the mod's own handler would change nothing. */
+    static void quiet() {
+        assert GsStress.unmoved(0.5, 0.5, 1) && GsStress.unmoved(0.5, 0.500009, 1) : "within the mod's epsilon";
+        assert !GsStress.unmoved(0.5, 0.50002, 1) && !GsStress.unmoved(null, 0.5, 1) && !GsStress.unmoved(Double.NaN, 0.5, 1) : "moved, or nothing to compare with";
+        assert GsStress.unmoved(0.5, 0.9, 0.5) && GsStress.unmoved(0.0, -3, 1) && GsStress.unmoved(0.0, Double.NaN, 1) : "clamped as the mod reads it";
+        assert GsStress.sameMinute(10.0, 10.0) && GsStress.sameMinute(10.0, 10.99) : "inside the minute";
+        assert !GsStress.sameMinute(10.0, 11.0) && !GsStress.sameMinute(10.0, 9.9) && !GsStress.sameMinute(null, 10) : "a minute passed, or time ran back";
+
+        var platform = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
+        var state = platform.newTable(); var floors = platform.newTable(); var data = platform.newTable();
+        Object etw = new Object();
+        assert !GsStress.floorZero(state, floors, etw, data) : "no floor read yet";
+        state.rawset("_externalBaseFloor", 0.0);
+        assert GsStress.floorZero(state, floors, null, data) : "no provider";
+        floors.rawset("ETW_Alcoholic.withdrawal", etw);
+        assert GsStress.floorZero(state, floors, etw, data) && !GsStress.floorZero(state, floors, null, data) : "only the known provider";
+        var traits = platform.newTable(); var alcohol = platform.newTable();
+        traits.rawset("AlcoholicSystem", alcohol); data.rawset("EvolvingTraitsWorld", traits);
+        alcohol.rawset("WithdrawalSeverity", 0.0);
+        assert GsStress.floorZero(state, floors, etw, data) : "no withdrawal";
+        alcohol.rawset("WithdrawalSeverity", 5.0);
+        assert !GsStress.floorZero(state, floors, etw, data) : "withdrawal running";
+        alcohol.rawset("WithdrawalSeverity", 0.0); floors.rawset("another", new Object());
+        assert !GsStress.floorZero(state, floors, etw, data) : "a second provider";
+        floors.rawset("another", null); state.rawset("_externalBaseFloor", 0.2);
+        assert !GsStress.floorZero(state, floors, etw, data) : "a floor to take back";
+    }
+
     static void run() {
+        quiet();
         // soundPart: 0.5 * 0.25 * 2 = 0.25
         eq(GsStress.soundPart(0.5, 0.25, 2), 0.25, "sound");
         // bloodPart: 2 * 0.5 * (1.6 / 0.8 = 2) * 0.25 * 4 = 2

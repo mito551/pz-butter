@@ -34,4 +34,19 @@ has(why("twice.lua"), "registered 2 times")
 has(why("orphan.lua"), "no owner for /elsewhere/orphan.lua")
 local fn, reason = Census.routeByFile("OnTick", "once.lua")
 assert(fn == once and reason == nil, "success has no reason")
+
+-- a handler added before the census was there: Java finds it in the event itself, but not once handlers came at run time
+local early, there, removed = handler("/mods/modA/shared/early.lua", 7), true, nil
+PZButter.findCallback = function(event, suffix)
+    if there and (event == "LoadGridsquare" or event == "OnTick") and suffix == "shared/early.lua" then return early end
+end
+has(why("shared/early.lua"), "1 added at run time")
+has(why("/shared/other.lua", "LoadGridsquare"), "no handler registered")
+local remove = Events.LoadGridsquare.Remove
+Events.LoadGridsquare.Remove = function(f) removed = f end
+has(why("/shared/early.lua", "LoadGridsquare"), "Remove failed")
+Events.LoadGridsquare.Remove = function(f) removed, there = f, false end
+fn, reason = Census.routeByFile("LoadGridsquare", "/shared/early.lua")
+assert(fn == early and removed == early and reason == nil, "the early handler is taken: " .. tostring(reason))
+Events.LoadGridsquare.Remove, PZButter.findCallback = remove, nil
 print("census_route_test ok")

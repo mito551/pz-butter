@@ -30,7 +30,7 @@ abstract class Filter {
 
     static Filter make(String h, LuaClosure c) {
         Filter f = switch (Known.kind(h)) {
-            case "CombatText" -> new Combat(); case "Ragdoll" -> new Ragdoll(); case "SoundIndicator" -> new Sound(c);
+            case "CombatText" -> new Combat(); case "Ragdoll" -> new Ragdoll();
             case "TchernoLib" -> new Tcherno(); case "BHZ" -> new Bhz(tab(c, 0));
             case "Cheval" -> new Cheval(); case "Marz" -> new Marz(); case "Fire" -> new Fire(c);
             case "Boss" -> tab(c, 0).rawget("isBossZombie") instanceof LuaClosure i && Long.toHexString(Events.hash(i.prototype)).equals(Known.BOSS_ID) ? new Boss() : null;
@@ -42,7 +42,7 @@ abstract class Filter {
             case "Alien" -> new Alien(tab(c, 0)); case "ZomVis" -> new Vis(c, tab(c, 5)); case "PZMCollide" -> new Mutant();
             default -> null;
         };
-        if (f != null) { f.name = Known.kind(h); f.exact = f instanceof Combat || f instanceof Ragdoll || f instanceof Sound; }
+        if (f != null) { f.name = Known.kind(h); f.exact = f instanceof Combat || f instanceof Ragdoll; }
         return f;
     }
 
@@ -51,17 +51,6 @@ abstract class Filter {
 
     /** RagdollsInMP: the handler acts on dead zombies only. */
     static final class Ragdoll extends Filter { boolean need(Object a, Object b) { return ((IsoZombie) a).isDead(); } }
-
-    /** VisualSoundsKA SDI.ZUpdate: up-values 0 enabled, 1 and 2 the player's position, 3 the squared range; it rolls only inside the range. */
-    static final class Sound extends Filter {
-        final LuaClosure c; Sound(LuaClosure c) { this.c = c; }
-        boolean need(Object a, Object b) {
-            if (!yes(up(c, 0))) return false;
-            IsoZombie z = (IsoZombie) a;
-            double dx = (Double) up(c, 1) - z.getX(), dy = (Double) up(c, 2) - z.getY();
-            return dx * dx + dy * dy < (Double) up(c, 3);
-        }
-    }
 
     static final class Combat extends Filter {
         boolean need(Object a, Object b) {

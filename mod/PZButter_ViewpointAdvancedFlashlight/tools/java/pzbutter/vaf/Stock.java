@@ -15,7 +15,7 @@ final class Stock {
     static final String CLASS = "com.viewpointadvancedflashlight.AdvancedFlashlight";
 
     private static boolean tried, ok;
-    private static Field mode, battery, gunHeld;
+    private static Field mode, battery, gunHeld, shaderHasDrag;
     private static Method effFor, bcfg, modeCount, frameProbe, applyConfig, ensureLua;
 
     private static Method method(Class<?> c, String name, Class<?>... args) throws Exception {
@@ -48,6 +48,15 @@ final class Stock {
     static int mode() throws Exception { return mode.getInt(null); }
     static float battery() throws Exception { return battery.getFloat(null); }
     static boolean gunHeld() throws Exception { return gunHeld.getBoolean(null); }
+    /** Whether the stock shader edit is in, the only thing that makes the stock mod read the look direction. */
+    static boolean shaderHasDrag() throws Exception {
+        if (shaderHasDrag == null) {
+            Field f = mode.getDeclaringClass().getDeclaredField("shaderHasDrag");
+            f.setAccessible(true);
+            shaderHasDrag = f;
+        }
+        return shaderHasDrag.getBoolean(null);
+    }
     static int modeCount() throws Exception { return (Integer) modeCount.invoke(null); }
     static float bcfg(String key, float def) throws Exception { return (Float) bcfg.invoke(null, key, def); }
 

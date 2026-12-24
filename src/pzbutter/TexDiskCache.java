@@ -105,7 +105,8 @@ public final class TexDiskCache {
         }
 
         String fileName() {
-            return String.format("%08x%016x-%dx%d-%d" + SUFFIX, crc32c, hash64, w, h, level);
+            var hex = java.util.HexFormat.of();   // String.format was a third of this cache's own render-thread time while filling
+            return hex.toHexDigits(crc32c) + hex.toHexDigits(hash64) + "-" + w + "x" + h + "-" + level + SUFFIX;
         }
     }
 
