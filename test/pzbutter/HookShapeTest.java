@@ -43,6 +43,44 @@ final class HookShapeTest {
         hookShapes();
         everyHolderDeclaresThread();
         threadDeclarationsHold();
+        writableResultsAreWritten();
+    }
+
+    /**
+     * An advice that takes the game's result as writable writes it. lightVisionOnce skipped the game's method on a known answer and never handed the answer
+     * on, so the caller got null (2026-11-10 to 2026-12-24).
+     */
+    static void writableResultsAreWritten() throws Exception {
+        List<String> bad = new ArrayList<>();
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses())
+                if (c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class)) bad.addAll(unwritten(c));
+        if (!bad.isEmpty()) throw new AssertionError("a writable result that is never written: " + bad);
+        assert unwritten(Forgets.class).size() == 1 && unwritten(Hands.class).isEmpty() : "the rule itself";
+    }
+
+    static final class Forgets { public static void exit(@me.zed_0xff.zombie_buddy.Patch.Return(readOnly = false) Object ret, Object v) { if (v != null) return; } }
+    static final class Hands { public static void exit(long wide, @me.zed_0xff.zombie_buddy.Patch.Return(readOnly = false) Object ret, Object v) { if (v != null) ret = v; } }
+
+    private static List<String> unwritten(Class<?> holder) {
+        List<String> out = new ArrayList<>();
+        for (java.lang.reflect.Method m : holder.getDeclaredMethods()) {
+            int slot = 0;
+            for (java.lang.reflect.Parameter p : m.getParameters()) {
+                var r = p.getAnnotation(me.zed_0xff.zombie_buddy.Patch.Return.class);
+                int at = slot;
+                slot += p.getType() == long.class || p.getType() == double.class ? 2 : 1;
+                if (r == null || r.readOnly()) continue;
+                String desc = java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes()).descriptorString();
+                boolean written = ClassFile.of().parse(bytesOf(holder.getName().replace('.', '/'))).methods().stream()
+                    .filter(x -> x.methodName().equalsString(m.getName()) && x.methodType().equalsString(desc))
+                    .flatMap(x -> x.code().orElseThrow().elementStream())
+                    .anyMatch(e -> e instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == at
+                        || e instanceof java.lang.classfile.instruction.IncrementInstruction inc && inc.slot() == at);
+                if (!written) out.add(holder.getName() + "." + m.getName());
+            }
+        }
+        return out;
     }
 
     static void everyHolderDeclaresThread() {

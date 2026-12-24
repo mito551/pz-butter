@@ -1,7 +1,7 @@
 # Classes with static fields that can reach game objects but do not call WorldExit.join, and why nothing of an old world stays in them.
 # WorldExitHoldersTest fails for a class that does neither, and for a name that needs no reason (any more). One reason a line: "reason: Class Class ...".
 
-emptied at the end of every use: ActionBatch AnimBatch DrivingJoinFast JobBracket LightingPatches LightRead LuaReplay LuaZombie MapCells PairMemo RainInstanced RecalcDefer RecalcMemo RecalcOnce RecipeItems SkinPre SoundFixes StreamFast ThirdPartyPatches TileValues TranslucentOrder TreeDirect UiPatches WalkScratch ZeroAllocArena horde/Atlas horde/Lazy
+emptied at the end of every use: ActionBatch AnimBatch DrivingJoinFast JobBracket LightRead LuaReplay LuaZombie MapCells PairMemo RainInstanced RecalcDefer RecalcMemo RecalcOnce RecipeItems SkinPre SoundFixes StreamFast ThirdPartyPatches TileValues TranslucentOrder TreeDirect UiPatches WalkScratch ZeroAllocArena horde/Atlas horde/Lazy
 a chunk leaves it when its worker is done: RecalcPool
 the drawer takes its entry out when it is drawn: RainTiles
 another class empties it at the World Exit: PuddleVbo horde/CrowdDrawer horde/Fast

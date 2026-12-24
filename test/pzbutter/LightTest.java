@@ -1,15 +1,20 @@
 package pzbutter;
 
+import zombie.iso.IsoGridSquare;
 import zombie.iso.LosUtil.TestResults;
 
-/** lightVisionOnce (SPEC 1118): the memo keyed by square identity + the full
- * (dx, dy, dz, edge, diag) argument tuple, alive only inside one updateChunk
- * window. Core-only tests (stock testVisionAdjacent needs a live IsoCell). */
+/** lightVisionOnce (SPEC 1118): the kept answers live only inside one updateChunk, and the ten questions of a square end as without them. */
 final class LightTest {
 
     static void run() throws Exception {
-        keyPacking();
-        windowGating();
+        boolean wasOn = LightingPatches.guard.on;
+        LightingPatches.guard.on = true;
+        try {
+            onlyInsideTheUpdate();
+            sameAnswersAsTheGame();
+        } finally {
+            LightingPatches.guard.on = wasOn;
+        }
         guardBypass();
         settingsTemplate();
     }
@@ -20,86 +25,103 @@ final class LightTest {
         }
     }
 
-    // ---- key(): every distinct argument combo maps to a distinct key; out-of-range args map to 0 ----
-    private static void keyPacking() {
-        java.util.HashSet<Long> seen = new java.util.HashSet<Long>();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    for (int e = 0; e <= 1; e++) {
-                        for (int d = 0; d <= 1; d++) {
-                            long k = LightingPatches.key(dx, dy, dz, e == 1, d == 1);
-                            ok("key in range nonzero dx=" + dx + " dy=" + dy + " dz=" + dz, k != 0L);
-                            ok("distinct key dx=" + dx + " dy=" + dy + " dz=" + dz + " e=" + e + " d=" + d,
-                                    seen.add(k));
-                        }
-                    }
-                }
-            }
-        }
-        ok("range violation dx rejected", LightingPatches.key(10001, 0, 0, true, false) == 0L);
-        ok("range violation dy rejected", LightingPatches.key(0, -10001, 0, true, false) == 0L);
-        ok("range violation dz rejected", LightingPatches.key(0, 0, 128, true, false) == 0L);
-        ok("large but legal dx kept", LightingPatches.key(10000, 0, 0, false, true) != 0L);
-        ok("large but legal dy kept", LightingPatches.key(0, 10000, 0, true, true) != 0L);
+    private static IsoGridSquare square(int x, int y, int z) throws Exception {
+        IsoGridSquare s = (IsoGridSquare) ModScanTest.unsafe().allocateInstance(IsoGridSquare.class);
+        s.x = x; s.y = y; s.z = z;
+        return s;
     }
 
-    // ---- the memo only answers inside a window; the window wipes on begin and end ----
-    private static void windowGating() {
-        boolean wasOn = LightingPatches.guard.on;
-        LightingPatches.guard.on = true;
-        try {
-            windowGatingInner();
-        } finally {
-            LightingPatches.guard.on = wasOn;
-        }
+    private static TestResults get(IsoGridSquare s, int dx, int dy) { return LightingPatches.memoGet(s, dx, dy, 0, false, false); }
+
+    private static void put(IsoGridSquare s, int dx, int dy, TestResults r) { LightingPatches.memoStore(s, dx, dy, 0, false, false, r); }
+
+    private static void onlyInsideTheUpdate() throws Exception {
+        IsoGridSquare a = square(-24, 16, 0), b = square(-25, 15, 0), out = square(-26, 16, 0), up = square(-24, 16, 1);   // chunk -3, 2
+        put(a, 1, 0, TestResults.Blocked);
+        ok("nothing kept outside", get(a, 1, 0) == null);
+        LightingPatches.windowBegin(-3, 2);
+        ok("starts empty", get(a, 1, 0) == null);
+        for (TestResults r : TestResults.values()) { put(a, 1, 0, r); ok("each answer comes back: " + r, get(a, 1, 0) == r); }
+        put(b, 1, 0, TestResults.Clear);
+        ok("a square around the chunk has its own", get(b, 1, 0) == TestResults.Clear && get(a, 1, 0) == TestResults.ClearThroughClosedDoor);
+        ok("so has each direction", get(a, -1, 0) == null && get(a, 1, 1) == null);
+        put(a, 0, 1, null);
+        ok("no answer, nothing kept", get(a, 0, 1) == null);
+        put(out, 1, 0, TestResults.Blocked);
+        ok("two squares away: the game's", get(out, 1, 0) == null);
+        put(a, 2, 0, TestResults.Blocked);
+        ok("two steps: the game's", get(a, 2, 0) == null && get(a, -1, 1) == null);
+        LightingPatches.memoStore(a, 1, -1, 0, true, false, TestResults.Blocked);
+        LightingPatches.memoStore(a, 0, -1, 0, false, true, TestResults.Blocked);
+        LightingPatches.memoStore(a, 0, 0, 1, true, false, TestResults.Blocked);
+        ok("corner, open-door and height questions are the game's", get(a, 1, -1) == null && get(a, 0, -1) == null && get(a, 0, 0) == null);
+        TestResults[] other = {TestResults.Blocked};
+        Thread t = new Thread(() -> { other[0] = get(a, 1, 0); LightingPatches.windowBegin(5, 5); put(a, 0, 1, TestResults.Blocked); LightingPatches.windowEnd(); });
+        t.start(); t.join();
+        ok("another thread neither reads, writes nor ends it", other[0] == null && get(a, 0, 1) == null && get(a, 1, 0) == TestResults.ClearThroughClosedDoor);
+        ok("the next level starts empty", get(up, 1, 0) == null && get(a, 1, 0) == null);
+        put(a, 1, 0, TestResults.Blocked);
+        LightingPatches.windowEnd();
+        ok("the end closes it", get(a, 1, 0) == null);
+        LightingPatches.windowBegin(-3, 2);
+        ok("and the next update starts empty", get(a, 1, 0) == null);
+        LightingPatches.windowEnd();
+        LightingPatches.windowEnd();
     }
 
-    private static void windowGatingInner() {
-        Object sqA = new Object();
-        Object sqB = new Object();
-        LightingPatches.windowEnd();
+    /** The game's order of questions (testVisionAdjacent, DoDiagnalCheck) over random plain answers. */
+    private static final int W = 10;
+    private static TestResults[] plain;
+    private static IsoGridSquare[] grid;
+    private static int asked;
 
-        ok("inactive get declines", LightingPatches.memoGet(sqA, 1, 0, 0, true, false) == null);
-        LightingPatches.memoStore(sqA, 1, 0, 0, true, false, TestResults.Blocked);
-        ok("inactive store declined", LightingPatches.memoGet(sqA, 1, 0, 0, true, false) == null);
+    private static TestResults vision(int i, int dx, int dy, boolean corners) {
+        TestResults known = LightingPatches.memoGet(grid[i], dx, dy, 0, corners, false);
+        if (known != null) return known;
+        TestResults r;
+        if (corners && dx != 0 && dy != 0) {
+            r = diagonal(i, dx, dy);
+            int x = i % W + dx, y = i / W + dy;
+            if (r != TestResults.Blocked && x >= 0 && y >= 0 && x < W && y < W) r = diagonal(y * W + x, -dx, -dy);
+        } else { asked++; r = plain[i * 9 + dy * 3 + dx + 4]; }
+        LightingPatches.memoStore(grid[i], dx, dy, 0, corners, false, r);
+        return r;
+    }
 
-        LightingPatches.windowBegin();
-        ok("active miss", LightingPatches.memoGet(sqA, 1, 0, 0, true, false) == null);
-        LightingPatches.memoStore(sqA, 1, 0, 0, true, false, TestResults.Blocked);
-        ok("active hit same answer",
-                LightingPatches.memoGet(sqA, 1, 0, 0, true, false) == TestResults.Blocked);
+    private static TestResults diagonal(int i, int dx, int dy) {
+        TestResults a = vision(i, dx, 0, false);
+        if (a == TestResults.Blocked) return a;
+        TestResults b = vision(i, 0, dy, false);
+        if (b == TestResults.Blocked) return b;
+        return a != TestResults.ClearThroughWindow && b != TestResults.ClearThroughWindow ? vision(i, dx, dy, false) : TestResults.ClearThroughWindow;
+    }
 
-        // a kept answer is valid only for the square object it was asked of
-        LightingPatches.memoStore(sqB, 1, 0, 0, true, false, TestResults.Clear);
-        ok("other square miss", LightingPatches.memoGet(sqA, 1, 0, 0, true, false) == TestResults.Blocked);
-        ok("other square hit", LightingPatches.memoGet(sqB, 1, 0, 0, true, false) == TestResults.Clear);
+    private static TestResults[] chunk() {
+        TestResults[] out = new TestResults[64 * 8];
+        int n = 0;
+        for (int y = 1; y <= 8; y++) for (int x = 1; x <= 8; x++)
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if (dx != 0 || dy != 0) out[n++] = vision(y * W + x, dx, dy, true);
+        return out;
+    }
 
-        // different argument combo on the same square is its own slot
-        LightingPatches.memoStore(sqB, 0, 0, 1, true, false, TestResults.ClearThroughWindow);
-        ok("other combo miss", LightingPatches.memoGet(sqB, 1, 0, 0, true, false) == TestResults.Clear);
-        ok("other combo hit",
-                LightingPatches.memoGet(sqB, 0, 0, 1, true, false) == TestResults.ClearThroughWindow);
-
-        LightingPatches.memoStore(sqB, 0, 0, 1, true, false, null);
-        ok("null store leaves the slot",
-                LightingPatches.memoGet(sqB, 0, 0, 1, true, false) == TestResults.ClearThroughWindow);
-
-        // window end wipes; window begin starts clean
-        LightingPatches.windowEnd();
-        ok("end wipes", LightingPatches.memoGet(sqB, 0, 0, 1, true, false) == null);
-
-        LightingPatches.memoStore(sqA, 2, 0, 0, true, false, TestResults.Clear);
-        LightingPatches.windowBegin();
-        ok("begin wipes stale", LightingPatches.memoGet(sqA, 2, 0, 0, true, false) == null);
-
-        // key 0 never memoizes even inside a window
-        LightingPatches.memoStore(sqA, 10001, 0, 0, true, false, TestResults.Blocked);
-        ok("key0 store declined", LightingPatches.memoGet(sqA, 10001, 0, 0, true, false) == null);
-
-        LightingPatches.windowEnd();
-        LightingPatches.windowEnd();
-        ok("double windowEnd stays clean", LightingPatches.memoGet(sqA, 1, 0, 0, true, false) == null);
+    private static void sameAnswersAsTheGame() throws Exception {
+        java.util.Random r = new java.util.Random(7);
+        plain = new TestResults[W * W * 9];
+        grid = new IsoGridSquare[W * W];
+        for (int i = 0; i < grid.length; i++) grid[i] = square(8 * 1700 - 1 + i % W, 8 * 390 - 1 + i / W, 0);
+        for (int round = 0; round < 200; round++) {
+            int walls = r.nextInt(12);
+            for (int i = 0; i < plain.length; i++) plain[i] = r.nextInt(12) < walls ? TestResults.values()[r.nextInt(5)] : TestResults.Clear;
+            asked = 0;
+            TestResults[] game = chunk();
+            int alone = asked;
+            asked = 0;
+            LightingPatches.windowBegin(1700, 390);
+            TestResults[] ours = chunk();
+            LightingPatches.windowEnd();
+            ok("same answers in round " + round, java.util.Arrays.equals(game, ours));
+            ok("each question once: " + asked + " of " + alone, asked <= W * W * 8 && (walls > 0 || alone > 3 * asked / 2));
+        }
     }
 
     // ---- guard off (template default): the windows do not open ----
@@ -108,10 +130,11 @@ final class LightTest {
         LightingPatches.guard.arm();
         ok("template default off", !LightingPatches.guard.on);
 
-        LightingPatches.windowBegin();
-        LightingPatches.memoStore(LightingPatches.class, 0, 0, 0, true, true, TestResults.Clear);
+        IsoGridSquare a = square(0, 0, 0);
+        LightingPatches.windowBegin(0, 0);
+        put(a, 1, 0, TestResults.Clear);
+        ok("switched off: nothing kept", get(a, 1, 0) == null);
         LightingPatches.windowEnd();
-        ok("guard off windowBegin fell back to active path", true);
     }
 
     private static void settingsTemplate() throws Exception {
