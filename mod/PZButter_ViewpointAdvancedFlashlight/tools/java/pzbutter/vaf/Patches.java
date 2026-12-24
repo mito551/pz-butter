@@ -48,6 +48,7 @@ public final class Patches {
         } catch (Throwable t) {
             Log.once("prelude", "stock lights prelude failed: " + t);
         }
+        Look.frame();
         return true;
     }
 
