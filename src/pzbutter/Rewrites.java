@@ -54,7 +54,6 @@ final class Rewrites {
             if ("fileInflight".equals(key))
                 return Settings.enabled && (Settings.flag("bootPump")
                     || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0);
-            if (GlPops.MORE && "glCounters".equals(key)) return Settings.enabled;   // vp.glStateShadow must hear of every pop
             boolean own = on(key);
             if (own) return true;
             for (String k : alsoBy) if (on(k)) return true;
