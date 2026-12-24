@@ -16,16 +16,13 @@ public final class HordeHooks {
     /** MovingObjectUpdateScheduler.startFrame: the module gates, the scheduler's frame start, the core frame counter. */
     public static void startFrame(Object self) {
         try {
-            if (pzbutter.Settings.hordeArmed("horde") || pzbutter.Settings.hordeArmed("hordeSched")) {
-                try { Sched.gates(); } catch (Throwable t) { HordeCore.guard.fail(t); }
-            }
-            if (pzbutter.Settings.hordeArmed("hordeSched")) {
-                try { Sched.start(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
-            }
-            if (pzbutter.Settings.hordeArmed("horde")) {
-                try { HordeCore.startFrame(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
+            if (HordeCore.guard.on && pzbutter.Settings.hordeArmed("horde")) {
+                if (pzbutter.Settings.hordeArmed("hordeSched")) Sched.start(self); else Sched.gates();   // start reads the gates itself
+                HordeCore.startFrame(self);
+                return;
             }
         } catch (Throwable t) { HordeCore.guard.fail(t); }
+        try { Sched.off(); } catch (Throwable t) { HordeCore.guard.fail(t); }   // off, tripped or half started: the game's own paths run
     }
 
     /** getUpdateSchedulerSimulationLevelForObject: the level the horde scheduler gives the object, or null. */
@@ -34,16 +31,16 @@ public final class HordeHooks {
         try { return Sched.level(self, o, fps); } catch (Throwable t) { Sched.guard.fail(t); return null; }
     }
 
-    /** UpdateBucket.update(int): true when the horde scheduler ran the bucket's frame. */
-    public static boolean update(Object self, int frame) {
-        if (!Sched.on) return false;
-        try { return Sched.update(self, frame); } catch (Throwable t) { Sched.guard.fail(t); return false; }
+    /** UpdateBucket.update(int): the horde scheduler's due zombies, before the bucket's own objects (its zombies are never in a bucket). */
+    public static void update(Object self, int frame) {
+        if (!Sched.on) return;
+        try { Sched.update(self, frame); } catch (Throwable t) { Sched.guard.fail(t); }
     }
 
-    /** UpdateBucket.postupdate(int): true when the horde scheduler did the post-update. */
-    public static boolean postupdate(Object self, int frame) {
-        if (!Sched.on) return false;
-        try { return Sched.postupdate(self, frame); } catch (Throwable t) { Sched.guard.fail(t); return false; }
+    /** UpdateBucket.postupdate(int): the due zombies' post-update, before the bucket's own. */
+    public static void postupdate(Object self, int frame) {
+        if (!Sched.on) return;
+        try { Sched.postupdate(self, frame); } catch (Throwable t) { Sched.guard.fail(t); }
     }
 
     /** IsoWorld.sceneCullZombies: true when the horde scheduler culled. */

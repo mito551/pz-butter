@@ -104,6 +104,7 @@ public final class Crowd {
     }
 
     public static void init() {
+        guard.on = pzbutter.Settings.hordeArmed("hordeRender");
         pzbutter.WorldExit.join("hordeRender", () -> {
             if (!pages.isEmpty()) free();
             cur = null; world = null; starved = false;

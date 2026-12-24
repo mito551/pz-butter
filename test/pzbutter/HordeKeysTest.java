@@ -10,6 +10,7 @@ public final class HordeKeysTest {
         defaults();
         masterSwitch();
         aliasResolution();
+        wiring();
         templateLines();
         rewriteEntries();
     }
@@ -54,6 +55,38 @@ public final class HordeKeysTest {
         assert Settings.hordeArmed("hordeSched") : "no explicit module key: the module default (on under the master)";
         load("enabled=true\ndefaultsRev=2\n");
         assert !Settings.hordeArmed("hordeSched") : "master off by default: nothing armed";
+    }
+
+    /** Every part's guard is armed with horde, the sorter leaves the start of frame to the scheduler, and a tripped horde is off. */
+    private static void wiring() throws Exception {
+        load("enabled=true\ndefaultsRev=2\nhorde=true\n");
+        Guard[] parts = {pzbutter.horde.HordeCore.guard, pzbutter.horde.Sched.guard, pzbutter.horde.Bones.guard,
+            pzbutter.horde.Crowd.guard, pzbutter.horde.Events.guard};
+        Thread was = FrameClock.mainThread;
+        boolean classify = PipeBatch.classifyGuard.on;
+        try {
+            WorldExit.only(() -> {
+                pzbutter.horde.Sched.init(); pzbutter.horde.Bones.init(); pzbutter.horde.Crowd.init(); pzbutter.horde.HordePerfPatches.init();
+            });
+            parts[0].arm();
+            for (Guard g : parts) assert g.on : g.name + ": an unarmed guard hides every failure";
+            FrameClock.mainThread = Thread.currentThread();
+            PipeBatch.classifyGuard.on = true;
+            FrameBatch.start(2);
+            assert PipeBatch.enabled() : "without the scheduler the sorter does the start of frame";
+            pzbutter.horde.Sched.on = pzbutter.horde.Sched.scan = true;
+            assert !PipeBatch.enabled() : "the scheduler takes its zombies at UpdateBucket.add, which the sorter passes by";
+            for (int i = 0; i < Guard.TRIP_FAILS; i++) parts[0].fail(new RuntimeException("test"));
+            pzbutter.horde.HordeHooks.startFrame(null);
+            assert !pzbutter.horde.Sched.on && !pzbutter.horde.Sched.scan : "a tripped horde is off, not only in the log";
+        } finally {
+            FrameBatch.stopForTest();
+            pzbutter.horde.Sched.on = pzbutter.horde.Sched.scan = false;
+            for (Guard g : parts) { g.on = false; g.rearm(); }
+            PipeBatch.classifyGuard.on = classify;
+            FrameClock.mainThread = was;
+            load("enabled=true\ndefaultsRev=2\n");
+        }
     }
 
     private static void templateLines() {

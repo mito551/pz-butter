@@ -76,9 +76,9 @@ public final class PipeBatch {
     private static int[] lv = new int[1024], sl = new int[1024];
     private static boolean[] miss = new boolean[1024];
 
-    /** Whether the start of frame is ours this frame. */
+    /** Whether the start of frame is ours this frame; the horde scheduler takes its zombies at UpdateBucket.add, which the fill passes by. */
     static boolean enabled() {
-        return classifyGuard.on && FrameBatch.width() > 1 && Threads.main() && !ZombieLod.simGuard.on;
+        return classifyGuard.on && !pzbutter.horde.Sched.scan && FrameBatch.width() > 1 && Threads.main() && !ZombieLod.simGuard.on;
     }
 
     /**
