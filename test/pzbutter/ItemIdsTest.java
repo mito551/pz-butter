@@ -23,5 +23,9 @@ public final class ItemIdsTest {
         ClassLoader cl = ClassLoader.getSystemClassLoader();
         byte[] out = ItemIds.rewrite(FastTest.bytes(ItemIds.CLS + ".class"), cl);
         assert out != null && FastTransform.verifyError(out, cl) == null : "the rewrite fits the game class";
+        for (var m : java.lang.classfile.ClassFile.of().parse(FastTest.bytes("pzbutter/ItemIds.class")).methods())
+            if (m.methodName().equalsString("<clinit>"))
+                for (var e : m.code().orElseThrow())
+                    assert !(e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof java.lang.constant.ClassDesc) : "starting ItemIds loads a class, and it starts inside that class's own rewrite: " + e;
     }
 }
