@@ -27,7 +27,9 @@ public final class SelfTest {
         if (!ea) throw new IllegalStateException("run with -ea");
         if (args.length == 1 && args[0].equals("--heavy")) { System.out.println(String.join(" ", HEAVY)); return; }
 
-        if (args.length == 1 && !args[0].startsWith("--")) {   // one heavy class on its own
+        var flags = java.util.List.of(args);
+        lean = flags.contains("--lean");
+        if (args.length > 0 && !args[0].startsWith("--")) {   // one heavy class on its own
             if (!java.util.Arrays.asList(HEAVY).contains(args[0])) throw new IllegalArgumentException("not a heavy test: " + args[0]);
             var m = Class.forName("pzbutter." + args[0]).getDeclaredMethod("run");
             m.setAccessible(true);
@@ -35,16 +37,17 @@ public final class SelfTest {
             System.out.println("[SelfTest] " + args[0] + " ok");
             return;
         }
-        var flags = java.util.List.of(args);
         boolean skipHeavy = flags.contains("--skip-heavy"), keepGoing = flags.contains("--keep-going");
-        lean = flags.contains("--lean");
         int failed = 0;
         for (String check : new String[] {"settingsDefaultsWritten", "settingsRead", "settingsGarbage", "revisionGatesOnKnownRevisions", "setFromUiValid", "setFromUiRejects", "setFromUiUnknownKey", "setValueFromUiNumber", "setValueFromUiMode", "rangesMatchSource", "settingsCache", "settingsMemoSeesPageWrite", "settingsEntry", "frameEnd", "frameInterval", "frameEnterTwice", "exitAdviceSuppresses", "openLogUnwritable", "frameLogRotates", "frameFailureDisables"}) {   // order matters: the last one switches the clock off
             var m = SelfTest.class.getDeclaredMethod(check);
             m.setAccessible(true);
             failed += step(check, m, keepGoing);
         }
+        var manifest = new java.util.HashSet<String>();   // "class NetStats.java", without its folder
+        if (lean) for (String l : Files.readAllLines(java.nio.file.Path.of("tools/dev-manifest.txt"))) manifest.add(l.strip().replaceAll("^class .*/", "class "));
         for (Class<?> test : testClasses()) {
+            if (developerOnly(test, manifest)) { System.out.println("[SelfTest] " + test.getSimpleName() + ": developer code, not in this version"); continue; }
             if (skipHeavy && java.util.Arrays.asList(HEAVY).contains(test.getSimpleName())) continue;
             var m = test.getDeclaredMethod("run");
             m.setAccessible(true);
@@ -63,18 +66,15 @@ public final class SelfTest {
         return java.util.Arrays.stream(names).filter(n -> !lean || Keys.BY_NAME.containsKey(n.replaceAll("=.*", ""))).toArray(String[]::new);
     }
 
-    /** A test, not the mod's code, asked for a class or method that only the developer version has. */
-    private static boolean developerOnly(Throwable t) {
-        if (!lean || !(t instanceof NoClassDefFoundError || t instanceof NoSuchMethodError || t instanceof NoSuchFieldError)) return false;
-        for (var f : t.getStackTrace()) if (f.getClassName().startsWith("pzbutter.")) return f.getClassName().replaceAll("\\$.*", "").endsWith("Test");
-        return false;
+    /** The class this test is named after is developer code (tools/dev-manifest.txt): the lean tree has nothing to test. */
+    private static boolean developerOnly(Class<?> test, java.util.Set<String> manifest) {
+        return manifest.contains("class " + test.getSimpleName().replaceAll("Test$", ".java"));
     }
 
     private static int step(String name, java.lang.reflect.Method m, boolean keepGoing) throws Exception {
         try { m.invoke(null); return 0; }
         catch (java.lang.reflect.InvocationTargetException e) {
             Throwable t = e.getCause();
-            if (developerOnly(t)) { System.out.println("[SelfTest] " + name + ": stops at developer code: " + t.getMessage()); return 0; }
             if (!keepGoing) {
                 if (t instanceof Error x) throw x;
                 throw (Exception) t;

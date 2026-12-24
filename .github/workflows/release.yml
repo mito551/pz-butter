@@ -83,7 +83,7 @@ jobs:
 
       - name: Build and test
         run: |
-          JDK="$JAVA_HOME" PZ_GAME="$RUNNER_TEMP/pz" ZB_JAR="$RUNNER_TEMP/pz/ZombieBuddy.jar" ./build.sh || {
+          JDK="$JAVA_HOME" PZ_GAME="$RUNNER_TEMP/pz" ZB_JAR="$RUNNER_TEMP/pz/ZombieBuddy.jar" ./build.sh --both || {
             echo "::error::build failed: if javac reports missing game classes, the dedicated server lacks them; build releases locally"
             exit 1; }
 
