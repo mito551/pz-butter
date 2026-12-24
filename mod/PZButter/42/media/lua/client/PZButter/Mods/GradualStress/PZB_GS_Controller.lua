@@ -23,11 +23,14 @@ Events.OnGameStart.Add(function()
     local stock, why = C.routeByFile("OnPlayerUpdate", "media/lua/client/GradualStress_Controller.lua")
     if not stock then return off("handler not found: " .. tostring(why)) end
 
-    local seen, seenFor   -- the ledger the mod's own handler last worked on, and its player
+    local seen = {}       -- per player: the ledger the mod's own handler last worked on
     local asked, known    -- the withdrawal floor registered now, and the same when it is the mod's own
     Events.OnPlayerUpdate.Add(function(player)
-        local opts = GS.Options
-        if seen and player == seenFor and opts and opts.Enabled then
+        local opts, ledger = GS.Options, seen[player]
+        -- Survivors of other mods are IsoPlayers whose player number is 0 as well. The mod took each one for the player and rebuilt
+        -- the player's stress record at every switch, several times a tick. Only somebody's player goes on.
+        if not ledger and player and getSpecificPlayer(player:getPlayerNum()) ~= player then return end
+        if ledger and opts and opts.Enabled then
             local floors = GS.BaseFloorProviders
             local etw = floors["ETW_Alcoholic.withdrawal"]
             if etw ~= asked then
@@ -35,11 +38,11 @@ Events.OnGameStart.Add(function()
                 local file = etw and PZButter.Fix.origin(etw)
                 known = file and file:find("gradualstress_compatetw.lua", 1, true) and etw or nil
             end
-            if quiet(player, seen, floors, known, opts.SmoothNicotine and true or false, GS.NicotineMaximum or 0) then return end
+            if quiet(player, ledger, floors, known, opts.SmoothNicotine and true or false, GS.NicotineMaximum or 0) then return end
         end
         stock(player)
         local context = player and GS.ClientContexts[player]
-        seen, seenFor = context and context.state, player
+        if player then seen[player] = context and context.state end
     end)
     print("[PZButter_GradualStress] quiet updates on")
 end)

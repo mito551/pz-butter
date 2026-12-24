@@ -3,6 +3,9 @@ dofile("test/lua/stubs.lua")
 local F = "mod/PZButter/42/media/lua/client/PZButter/Mods/GradualStress/PZB_GS_Controller.lua"
 local start, handler, stock, asked, answer
 local P, LEDGER = {}, {}
+local slots = { [0] = P }
+P.getPlayerNum = function() return 0 end
+getSpecificPlayer = function(i) return slots[i] end
 isClient, isServer = function() return false end, function() return false end
 local function setup(change)
     stock, asked, answer, handler = 0, nil, true, nil
@@ -23,7 +26,15 @@ end
 setup(); handler(P); assert(stock == 1 and asked == nil, "the first update is the mod's")
 handler(P); assert(stock == 1 and asked[1] == P and asked[2] == LEDGER and asked[5] == true and asked[6] == 0.5, "quiet")
 answer = false; handler(P); assert(stock == 2, "not quiet: the mod's handler")
-answer = true; handler({}); assert(stock == 3, "another player")
+answer = true
+-- a survivor of another mod is an IsoPlayer whose player number is 0 too: the mod took it for the player and reset the player's record
+local survivor = { getPlayerNum = function() return 0 end }
+handler(survivor); assert(stock == 2, "a character that is nobody's player never reaches the mod")
+handler(P); assert(stock == 2, "and the player is still quiet after it")
+local second = { getPlayerNum = function() return 1 end }
+slots[1] = second
+handler(second); assert(stock == 3, "a second player on the same screen is the mod's")
+handler(P); handler(second); handler(P); assert(stock == 3, "both stay quiet in turn")
 GradualStress.Options.Enabled = false; handler(P); assert(stock == 4, "switched off in the sandbox options")
 setup(); handler(P); P.floor = function() end; GradualStress.BaseFloorProviders["ETW_Alcoholic.withdrawal"] = P.floor
 handler(P); assert(asked[4] == P.floor, "the mod's own floor is named")
