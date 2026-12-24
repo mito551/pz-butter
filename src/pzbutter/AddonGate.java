@@ -80,6 +80,12 @@ public final class AddonGate {
         return new AddonGate(cfg, name, shippedOn(cfg.prefix, name));
     }
 
+    /** The add-on's item of this name, or null while nothing has asked for it yet. */
+    static AddonGate find(Cfg cfg, String name) {
+        for (AddonGate g : cfg.gates) if (g.name.equals(name)) return g;
+        return null;
+    }
+
     public static boolean shippedOn(String prefix, String name) {
         if ("false".equalsIgnoreCase(System.getProperty("pzbutter." + prefix + "." + name))) return false;
         try { return !"false".equals(Settings.overrideValue(prefix + "." + name)); }

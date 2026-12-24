@@ -392,9 +392,11 @@ public final class GlPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glBlendFunc", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck"})
     public static class BlendFunc {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
+            if (GlPops.MORE) VpGlShadow.blend(a0, a1, a0, a1);
             if (GlCounts.guard.on) GlPatches.onBlendFunc(a0, a1);
         }
     }

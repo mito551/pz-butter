@@ -143,7 +143,7 @@ final class GlTest {
             String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"gpu", "glCounters"}
                     : c == GlPatches.ShaderCompile.class ? new String[] {"spikeSpans"}
                     : c == GlPatches.ActiveTexture.class || c == GlPatches.BindTexture.class ? new String[] {"glCounters", "gpu", "bakes", "bakeNoSyncCheck"}
-                    : c == GlPatches.BindBuffer.class || c == GlPatches.Scissor.class || c == GlPatches.DepthFunc.class || c == GlPatches.DepthMask.class ? new String[] {"glCounters", "bakes", "bakeNoSyncCheck"}   // vp.glStateShadow asks bakeNoSyncState
+                    : c == GlPatches.BindBuffer.class || c == GlPatches.BlendFunc.class || c == GlPatches.Scissor.class || c == GlPatches.DepthFunc.class || c == GlPatches.DepthMask.class ? new String[] {"glCounters", "bakes", "bakeNoSyncCheck"}   // vp.glStateShadow asks bakeNoSyncState
                     : c == GlPatches.BindFramebuffer.class || c == GlPatches.Viewport.class || c == GlPatches.LinkProgram.class ? new String[] {"glCounters", "bakes", "bakeNoSyncCheck", "gpuStats"}
                     : c == GlPatches.UseProgram.class ? new String[] {"glCounters", "gpu", "bakes", "bakeNoSyncCheck", "gpuStats"}
                     : new String[] {"glCounters"};

@@ -69,6 +69,18 @@ final class DevToggleTest {
         t.tick(1000);
         t.restore();
         check(!VpGlShadow.mute, "also at the scene's end");
+        boolean was = VpUniformsKept.gate.on;
+        VpUniformsKept.gate.on = true;
+        t = new DevToggle(List.of("vp.uniformsKept+" + DevToggle.GL_STATE), 1000, null);
+        t.tick(1000);
+        check(!VpUniformsKept.gate.on && VpGlShadow.mute, "another switch of the add-on, in a group");
+        t.tick(3000);
+        check(VpUniformsKept.gate.on && !VpGlShadow.mute, "both back");
+        VpUniformsKept.gate.on = false;
+        t.tick(1000);
+        t.tick(3000);
+        check(!VpUniformsKept.gate.on, "one that was off stays off");
+        VpUniformsKept.gate.on = was;
     }
 
     private static void check(boolean ok, String what) { if (!ok) throw new AssertionError("devToggle: " + what); }

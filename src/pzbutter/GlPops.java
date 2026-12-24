@@ -64,7 +64,8 @@ public final class GlPops {
 
     private static final java.util.Set<String> SEEN = java.util.Set.of("glEnable", "glDisable", "glIsEnabled", "glEnablei", "glDisablei", "glActiveTexture", "glBindTexture", "glBindTextureUnit",
         "glBindTextures", "glDeleteTextures", "glBindBuffer", "glDeleteBuffers", "glBindVertexArray", "glDeleteVertexArrays", "glDepthMask", "glDepthFunc", "glScissor", "glViewport", "glUseProgram",
-        "glBindFramebuffer", "glGetInteger", "glGetIntegerv", "glGetBoolean");
+        "glBindFramebuffer", "glGetInteger", "glGetIntegerv", "glGetBoolean", "glGetIntegeri", "glBindBufferBase", "glBindBufferRange", "glBindBuffersBase", "glBindBuffersRange", "glBindSampler", "glBindSamplers",
+        "glDeleteSamplers", "glBlendFunc", "glBlendFuncSeparate", "glBlendEquation", "glBlendEquationSeparate", "glBlendFunci", "glBlendFuncSeparatei", "glBlendEquationi", "glBlendEquationSeparatei");
 
     /** vp.glStateShadow: a mod that calls LWJGL's inner classes (GL11C) goes through the wrappers (GL11) our hooks sit on; those call the inner class themselves. */
     static final ModPremain.Rule WRAPPERS = new ModPremain.Rule() {

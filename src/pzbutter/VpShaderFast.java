@@ -58,7 +58,7 @@ public final class VpShaderFast {
         File f = path == null || text == null ? null : FILES.get(path);
         if (f == null || !f.gate.on || text.endsWith(f.mark())) return text;
         String out = edited(f, text);
-        if (out == null && said.add(path + text.length())) Log.say("PZ Butter Viewpoint: " + path + " is not the text vp." + f.id + " knows, left as it is");
+        if (said.add(path + text.length())) Log.say("PZ Butter Viewpoint: " + path + " (" + text.length() + " characters) " + (out == null ? "is not the text vp." + f.id + " knows, left as it is" : "changed by vp." + f.id));
         return out == null ? text : out;
     }
 

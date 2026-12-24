@@ -314,6 +314,120 @@ public final class GpuPatches {
         public static void enter(@Patch.AllArguments Object[] args) { if (GlPops.MORE) VpGlShadow.deletedAll(args[0]); }
     }
 
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glBindBufferBase")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindBufferBase {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int target, @Patch.Argument(1) int place, @Patch.Argument(2) int id) { if (GlPops.MORE) VpGlShadow.bufferAt(target, place, id); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glBindBufferRange")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindBufferRange {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int target, @Patch.Argument(1) int place, @Patch.Argument(2) int id) { if (GlPops.MORE) VpGlShadow.bufferAt(target, place, id); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL44", methodName = "glBindBuffersBase")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindBuffersBase {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.storageUnknown(); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL44", methodName = "glBindBuffersRange")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindBuffersRange {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.storageUnknown(); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL33", methodName = "glBindSampler")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindSampler {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int unit, @Patch.Argument(1) int id) { if (GlPops.MORE) VpGlShadow.sampler(unit, id); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL44", methodName = "glBindSamplers")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindSamplers {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.samplersUnknown(); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL33", methodName = "glDeleteSamplers")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class DeleteSamplers {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.samplersUnknown(); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL14", methodName = "glBlendFuncSeparate")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BlendFuncSeparate {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int from, @Patch.Argument(1) int to, @Patch.Argument(2) int alphaFrom, @Patch.Argument(3) int alphaTo) { if (GlPops.MORE) VpGlShadow.blend(from, to, alphaFrom, alphaTo); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL14", methodName = "glBlendEquation")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BlendEquation {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int mode) { if (GlPops.MORE) VpGlShadow.equation(mode, mode); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glBlendEquationSeparate")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BlendEquationSeparate {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int colour, @Patch.Argument(1) int alpha) { if (GlPops.MORE) VpGlShadow.equation(colour, alpha); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL40", methodName = "glBlendFunci")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BlendFuncOne {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.blend(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL40", methodName = "glBlendFuncSeparatei")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BlendFuncSeparateOne {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.blend(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL40", methodName = "glBlendEquationi")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BlendEquationOne {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.equation(Integer.MIN_VALUE, Integer.MIN_VALUE); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL40", methodName = "glBlendEquationSeparatei")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BlendEquationSeparateOne {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.equation(Integer.MIN_VALUE, Integer.MIN_VALUE); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glGetIntegeri")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class GetIntegerAt {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int name, @Patch.Argument(1) int place, @Patch.Local("known") int known) {
+            known = GlPops.MORE ? VpGlShadow.integerAt(name, place) : Integer.MIN_VALUE;
+            return known != Integer.MIN_VALUE;
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int name, @Patch.Argument(1) int place, @Patch.Local("known") int known, @Patch.Return(readOnly = false) int ret) {
+            if (known != Integer.MIN_VALUE) ret = known;
+            else if (GlPops.MORE) VpGlShadow.learnAt(name, place, ret);
+        }
+    }
+
     // ---- uniformCache / texParamCache (state in GlShadow; bind/use hooks live in GlPatches) ----
 
     @Patch(className = "zombie.core.opengl.ShaderUniformSetter", methodName = "invoke")

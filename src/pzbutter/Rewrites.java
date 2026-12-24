@@ -409,7 +409,12 @@ final class Rewrites {
         vp("entitiesFast", VpEntitiesFast.CORPSES, VpEntitiesFast::rewriteCorpses);
         vp("entitiesFast", VpEntitiesFast.SOUND, VpEntitiesFast::rewriteSound);
         vp("meshesFast", VpMeshesFast.CLS, VpMeshesFast::rewrite);
-        vp("glProgramFast", VpGlProgramFast.CLS, VpGlProgramFast::rewrite);
+        if (AddonGate.shippedOn("vp", "glProgramFast")) ALL.add(new R("modViewpoint", VpGlProgramFast.CLS, false, VpGlProgramFast::rewrite));
+        if (AddonGate.shippedOn("vp", "readbacksMapped")) {
+            for (String c : VpReadbacks.READERS) ALL.add(new R("modViewpoint", c, false, (b, l) -> VpReadbacks.rewriteReader(b, l, c)));
+            ALL.add(new R("modViewpoint", VpReadbacks.FLASH, false, VpReadbacks::rewriteFlash));
+        }
+        if (AddonGate.shippedOn("vp", "uniformsKept")) ALL.add(new R("modViewpoint", VpUniformsKept.CLS, false, VpUniformsKept::rewrite));
         vp("modelPassFast", VpModelPassFast.PASS, VpModelPassFast::rewritePass);
         vp("modelPassFast", VpModelPassFast.BATCHES, VpModelPassFast::rewriteBatches);
         if (GlPops.MORE) ALL.add(new R("modViewpoint", "viewpoint/render/SnowLayer", false, (b, l) -> Edit.in(b, l, "viewpoint/render/SnowLayer", "laysReliefFlat", Edit.at(1, Edit.call("org/lwjgl/opengl/GL30", "glGetFragDataLocation", "(ILjava/lang/CharSequence;)I"),

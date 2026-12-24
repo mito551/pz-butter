@@ -19,19 +19,23 @@ public final class VpGlShadow {
     public static final AddonGate gate = AddonGate.shipped(Addons.VP, "glStateShadow");
     public static final int UNKNOWN = NoSync.UniformCache.MISS;
 
-    private static final int TEXTURE0 = 0x84C0, UNITS = 192, TEXTURE_2D = 0x0DE1, ARRAY = 0x8892, UNPACK = 0x88EC;
+    private static final int TEXTURE0 = 0x84C0, UNITS = 192, TEXTURE_2D = 0x0DE1, TEXTURE_LAYERS = 0x8C1A, ARRAY = 0x8892, UNPACK = 0x88EC, INDIRECT = 0x8F3F, STORAGE = 0x90D2;
     private static final int P_UNIT = 0x84E0, P_TEXTURE = 0x8069, P_VAO = 0x85B5, P_ARRAY = 0x8894, P_UNPACK = 0x88EF, P_DEPTH_FUNC = 0x0B74, P_DEPTH_MASK = 0x0B72,
-        P_STORAGE_ALIGN = 0x90DF, P_TEXTURE_ALIGN = 0x919F, P_SCISSOR = 0x0C10;
+        P_STORAGE_ALIGN = 0x90DF, P_TEXTURE_ALIGN = 0x919F, P_SCISSOR = 0x0C10, P_LAYERS = 0x8C1D, P_SAMPLER = 0x8919, P_STORAGE = 0x90D3;
     /** glPushAttrib groups. */
-    private static final int B_ENABLE = 0x2000, B_DEPTH = 0x100, B_VIEWPORT = 0x800, B_SCISSOR = 0x80000, B_TEXTURE = 0x40000;
+    private static final int B_ENABLE = 0x2000, B_DEPTH = 0x100, B_VIEWPORT = 0x800, B_SCISSOR = 0x80000, B_TEXTURE = 0x40000, B_COLOUR = 0x4000;
     /** Cull face, depth, stencil, blend, scissor; and the group each belongs to besides B_ENABLE. */
     private static final int[] CAPS = {0x0B44, 0x0B71, 0x0B90, 0x0BE2, 0x0C11}, GROUP = {0x8, B_DEPTH, 0x400, 0x4000, B_SCISSOR};
 
     private static int unit, vao, array, unpack, depthFunc, depthMask, storageAlign = UNKNOWN, textureAlign = UNKNOWN;
+    private static final int[] layers = new int[UNITS], sampler = new int[UNITS], storageAt = new int[8];
+    /** Single numbers by {@link #at}: the indirect and the storage buffer, then blending: source and destination of colour and of alpha, both equations. */
+    private static final int BLEND = 2, NUMBERS = 8;
+    private static final int[] number = new int[NUMBERS];
     private static final int[] texture = new int[UNITS], cap = new int[CAPS.length], scissor = new int[4];
 
-    /** What a glPushAttrib saved: its groups, then unit, the texture of unit 0, depth function and mask, the scissor box, the switches. */
-    private static final int DEEPEST = 16, S_MASK = 0, S_UNIT = 1, S_TEXTURE = 2, S_FUNC = 3, S_WRITE = 4, S_SCISSOR = 5, S_CAPS = 9, SAVED = S_CAPS + 5;
+    /** What a glPushAttrib saved: its groups, then unit, the texture of unit 0, depth function and mask, the scissor box, the switches, the viewport and whether it was known, how to blend. */
+    private static final int DEEPEST = 16, S_MASK = 0, S_UNIT = 1, S_TEXTURE = 2, S_FUNC = 3, S_WRITE = 4, S_SCISSOR = 5, S_CAPS = 9, S_VIEW = S_CAPS + 5, S_BLEND = S_VIEW + 5, SAVED = S_BLEND + NUMBERS - BLEND;
     private static final int[][] pushed = new int[DEEPEST][SAVED];
     private static int depth;
 
@@ -47,7 +51,7 @@ public final class VpGlShadow {
 
     static void forget() {
         unit = vao = array = unpack = depthFunc = depthMask = UNKNOWN;
-        Arrays.fill(texture, UNKNOWN);
+        for (int[] a : new int[][] {texture, layers, sampler, storageAt, number}) Arrays.fill(a, UNKNOWN);
         Arrays.fill(cap, UNKNOWN);
         Arrays.fill(scissor, UNKNOWN);
     }
@@ -58,19 +62,23 @@ public final class VpGlShadow {
 
     public static void bound(int target, int id) {
         try {
-            if (target != TEXTURE_2D || !listens()) return;
-            if (unit != UNKNOWN) texture[unit] = id;
-            else Arrays.fill(texture, UNKNOWN);   // one of them changed
+            if (target != TEXTURE_2D && target != TEXTURE_LAYERS || !listens()) return;
+            int[] of = target == TEXTURE_2D ? texture : layers;
+            if (unit != UNKNOWN) of[unit] = id;
+            else Arrays.fill(of, UNKNOWN);   // one of them changed
         } catch (Throwable t) { gate.fail(t); }
     }
 
     /** glBindTextureUnit, glBindTextures: the call does not say what kind of texture it is. */
-    public static void unitsBound(int first, int count) { try { if (listens()) for (int u = Math.max(first, 0); u < Math.min(first + count, UNITS); u++) texture[u] = UNKNOWN; } catch (Throwable t) { gate.fail(t); } }
+    public static void unitsBound(int first, int count) { try { if (listens()) for (int u = Math.max(first, 0); u < Math.min(first + count, UNITS); u++) texture[u] = layers[u] = UNKNOWN; } catch (Throwable t) { gate.fail(t); } }
 
     /** A deleted texture leaves 0 behind where it was bound. */
     public static void deleted(int id) {
         if (id == 0 || !listens()) return;
-        for (int u = 0; u < UNITS; u++) if (texture[u] == id) texture[u] = 0;
+        for (int u = 0; u < UNITS; u++) {
+            if (texture[u] == id) texture[u] = 0;
+            if (layers[u] == id) layers[u] = 0;
+        }
         for (int i = 0; i < Math.min(depth, DEEPEST); i++) if (pushed[i][S_TEXTURE] == id) pushed[i][S_TEXTURE] = UNKNOWN;
     }
 
@@ -83,11 +91,46 @@ public final class VpGlShadow {
     }
 
     public static void buffer(int target, int id) {
-        if (target != ARRAY && target != UNPACK || !listens()) return;
-        if (target == ARRAY) array = id; else unpack = id;
+        if (target != ARRAY && target != UNPACK && target != INDIRECT && target != STORAGE || !listens()) return;
+        if (target == ARRAY) array = id;
+        else if (target == UNPACK) unpack = id;
+        else number[target == INDIRECT ? 0 : 1] = id;
     }
 
-    public static void buffersDeleted() { if (listens()) array = unpack = UNKNOWN; }
+    /** glBindBufferBase, glBindBufferRange: the numbered place and the plain one. */
+    public static void bufferAt(int target, int place, int id) {
+        if (target != STORAGE || !listens()) return;
+        number[1] = id;
+        if (place >= 0 && place < storageAt.length) storageAt[place] = id;
+    }
+
+    public static void storageUnknown() { try { if (listens()) { number[1] = UNKNOWN; Arrays.fill(storageAt, UNKNOWN); } } catch (Throwable t) { gate.fail(t); } }
+
+    public static void buffersDeleted() { if (listens()) { array = unpack = number[0] = UNKNOWN; storageUnknown(); } }
+
+    public static void sampler(int place, int id) { if (place >= 0 && place < UNITS && listens()) sampler[place] = id; }
+
+    /** Several at once, or deleted ones. */
+    public static void samplersUnknown() { try { if (listens()) Arrays.fill(sampler, UNKNOWN); } catch (Throwable t) { gate.fail(t); } }
+
+    /** UNKNOWN for one draw buffer of many. */
+    public static void blend(int from, int to, int alphaFrom, int alphaTo) { if (listens()) { number[2] = from; number[3] = to; number[4] = alphaFrom; number[5] = alphaTo; } }
+
+    public static void equation(int colour, int alpha) { if (listens()) { number[6] = colour; number[7] = alpha; } }
+
+    private static int at(int name) {
+        return switch (name) {
+            case 0x8F43 -> 0;
+            case P_STORAGE -> 1;
+            case 0x80C9 -> 2;
+            case 0x80C8 -> 3;
+            case 0x80CB -> 4;
+            case 0x80CA -> 5;
+            case 0x8009 -> 6;
+            case 0x883D -> 7;
+            default -> -1;
+        };
+    }
 
     public static void vertexArray(int id) { if (listens()) vao = id; }
 
@@ -108,11 +151,14 @@ public final class VpGlShadow {
             s[S_MASK] = mask; s[S_UNIT] = unit; s[S_TEXTURE] = texture[0]; s[S_FUNC] = depthFunc; s[S_WRITE] = depthMask;
             System.arraycopy(scissor, 0, s, S_SCISSOR, 4);
             System.arraycopy(cap, 0, s, S_CAPS, cap.length);
+            System.arraycopy(NoSync.state.viewport, 0, s, S_VIEW, 4);
+            s[S_VIEW + 4] = NoSync.state.viewportKnown ? 1 : 0;
+            System.arraycopy(number, BLEND, s, S_BLEND, NUMBERS - BLEND);
         }
         depth++;
     }
 
-    /** True when the viewport may have changed too: bakeNoSyncState then forgets it. */
+    /** True when nothing is known any more: bakeNoSyncState then forgets the viewport and the framebuffers. No attribute group holds the framebuffers. */
     static boolean popped(boolean client) {
         if (!listens()) return true;
         if (client) { vao = array = unpack = UNKNOWN; return false; }
@@ -122,8 +168,13 @@ public final class VpGlShadow {
         for (int i = 0; i < cap.length; i++) if ((mask & (B_ENABLE | GROUP[i])) != 0) cap[i] = s[S_CAPS + i];
         if ((mask & B_DEPTH) != 0) { depthFunc = s[S_FUNC]; depthMask = s[S_WRITE]; }
         if ((mask & B_SCISSOR) != 0) System.arraycopy(s, S_SCISSOR, scissor, 0, 4);
-        if ((mask & B_TEXTURE) != 0) { Arrays.fill(texture, UNKNOWN); texture[0] = s[S_TEXTURE]; unit = s[S_UNIT]; }
-        return (mask & B_VIEWPORT) != 0;
+        if ((mask & B_COLOUR) != 0) System.arraycopy(s, S_BLEND, number, BLEND, NUMBERS - BLEND);
+        if ((mask & B_TEXTURE) != 0) { Arrays.fill(texture, UNKNOWN); Arrays.fill(layers, UNKNOWN); Arrays.fill(sampler, UNKNOWN); texture[0] = s[S_TEXTURE]; unit = s[S_UNIT]; }
+        if ((mask & B_VIEWPORT) != 0) {
+            if (s[S_VIEW + 4] == 1) NoSync.state.viewport(s[S_VIEW], s[S_VIEW + 1], s[S_VIEW + 2], s[S_VIEW + 3]);
+            else NoSync.state.viewportKnown = false;
+        }
+        return false;
     }
 
     // ---- what is asked ----
@@ -140,9 +191,22 @@ public final class VpGlShadow {
             case P_DEPTH_FUNC -> depthFunc;
             case P_STORAGE_ALIGN -> storageAlign;
             case P_TEXTURE_ALIGN -> textureAlign;
-            default -> UNKNOWN;
+            case P_LAYERS -> unit == UNKNOWN ? UNKNOWN : layers[unit];
+            case P_SAMPLER -> unit == UNKNOWN ? UNKNOWN : sampler[unit];
+            default -> { int i = at(name); yield i < 0 ? UNKNOWN : number[i]; }
         };
     }
+
+    /** glGetIntegeri: the answer, or UNKNOWN. */
+    public static int integerAt(int name, int place) {
+        try {
+            if (name != P_STORAGE || place < 0 || place >= storageAt.length || !live() || storageAt[place] == UNKNOWN) return UNKNOWN;
+            NoSync.stateAnswered++;
+            return storageAt[place];
+        } catch (Throwable t) { gate.fail(t); return UNKNOWN; }
+    }
+
+    public static void learnAt(int name, int place, int v) { if (name == P_STORAGE && place >= 0 && place < storageAt.length && live()) storageAt[place] = v; }
 
     /** The driver's answer to a glGetInteger. */
     static void learn(int name, int v) {
@@ -158,7 +222,9 @@ public final class VpGlShadow {
             case P_TEXTURE_ALIGN -> textureAlign = v;
             case NoSync.StateRecord.DRAW_BINDING -> NoSync.state.draw = v;
             case NoSync.StateRecord.READ_BINDING -> NoSync.state.read = v;
-            default -> { }
+            case P_LAYERS -> { if (unit != UNKNOWN) layers[unit] = v; }
+            case P_SAMPLER -> { if (unit != UNKNOWN) sampler[unit] = v; }
+            default -> { int i = at(name); if (i >= 0) number[i] = v; }
         }
     }
 

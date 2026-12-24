@@ -49,6 +49,7 @@ public final class VpGlShadowTest {
             neverWrong();
             knownWithoutAsking();
             onlyWhatThePopTouches();
+            whatAddonsAskFor();
             otherThreadsAndOff();
             checkedAgainstTheDriver();
             throughTheExistingHook();
@@ -68,6 +69,7 @@ public final class VpGlShadowTest {
             VpGlShadow.resetForTest();
             NoSync.state.forget();
             Model gl = new Model();
+            int fbo = 0;
             for (int u = 0; u < 5; u++) gl.texture[u] = r.nextInt(6);   // whatever happened before we listened
             gl.cap[r.nextInt(7)] = true;
             var stack = new ArrayDeque<Object[]>();
@@ -91,8 +93,9 @@ public final class VpGlShadowTest {
                     case 16 -> { if (id != 0) { for (int i = 0; i < 192; i++) if (gl.texture[i] == id) gl.texture[i] = 0; if (r.nextBoolean()) VpGlShadow.deleted(id); else VpGlShadow.deletedAll(r.nextBoolean() ? new int[] {id} : IntBuffer.wrap(new int[] {9, id, 9}, 1, 1)); for (var s : stack) for (int i = 0; i < 192; i++) if (((Model) s[0]).texture[i] == id) ((Model) s[0]).texture[i] = 0; } }
                     case 17 -> { gl.texture[u] = id; VpGlShadow.unitsBound(u, 1); }
                     case 18 -> { gl.cap[3] = r.nextBoolean(); VpGlShadow.enabled(3042, VpGlShadow.UNKNOWN); }   // glEnablei
-                    default -> { }
+                    default -> { fbo = id; NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, id); }
                 }
+                assert NoSync.state.draw < 0 || NoSync.state.draw == fbo : "no push or pop holds the framebuffer";
                 for (int q = 0; q < 3; q++) {
                     int name = NAMES[r.nextInt(NAMES.length)], v = VpGlShadow.integer(name);
                     if (v != VpGlShadow.UNKNOWN) { known++; assert v == gl.integer(name) : round + "/" + step + " " + name + ": " + v + " not " + gl.integer(name); }
@@ -140,7 +143,49 @@ public final class VpGlShadowTest {
         VpGlShadow.enabled(2929, 0); VpGlShadow.bound(3553, 43);
         assert !VpGlShadow.popped(false) : "no viewport among them";
         assert VpGlShadow.on(2929) == 1 && VpGlShadow.integer(32873) == 43 && VpGlShadow.integer(34229) == 5 && NoSync.state.draw == 9 && NoSync.state.viewportKnown;
+        VpGlShadow.pushed(0x800);
+        NoSync.onViewport(5, 6, 7, 8);
+        assert !VpGlShadow.popped(false) && NoSync.state.viewport[0] == 1 && NoSync.state.viewport[3] == 4 && NoSync.state.draw == 9 : "the viewport comes back, the framebuffer was never away";
+        NoSync.state.viewportKnown = false;
+        VpGlShadow.pushed(0x800);
+        NoSync.onViewport(5, 6, 7, 8);
+        assert !VpGlShadow.popped(false) && !NoSync.state.viewportKnown : "unknown before, unknown again";
         assert VpGlShadow.popped(false) && VpGlShadow.on(2929) == VpGlShadow.UNKNOWN : "a pop whose push nobody saw";
+    }
+
+    /** Grassier Grass and Wind Sway: array textures, samplers, the numbered buffers, how to blend. */
+    static void whatAddonsAskFor() {
+        VpGlShadow.resetForTest();
+        for (int name : new int[] {35869, 35097, 36675, 37075, 32969, 32968, 32971, 32970, 32777, 34877}) assert VpGlShadow.integer(name) == VpGlShadow.UNKNOWN : name;
+        VpGlShadow.active(34044);   // unit 60
+        VpGlShadow.bound(35866, 7); VpGlShadow.bound(3553, 8); VpGlShadow.sampler(60, 9); VpGlShadow.sampler(61, 10);
+        assert VpGlShadow.integer(35869) == 7 && VpGlShadow.integer(32873) == 8 && VpGlShadow.integer(35097) == 9 : "each kind of its own";
+        VpGlShadow.deleted(7);
+        assert VpGlShadow.integer(35869) == 0 && VpGlShadow.integer(32873) == 8;
+        VpGlShadow.samplersUnknown();
+        assert VpGlShadow.integer(35097) == VpGlShadow.UNKNOWN;
+        VpGlShadow.learn(35097, 4);
+        assert VpGlShadow.integer(35097) == 4;
+        VpGlShadow.buffer(36671, 3); VpGlShadow.buffer(37074, 5);
+        VpGlShadow.bufferAt(37074, 1, 6); VpGlShadow.bufferAt(35345, 0, 99);
+        assert VpGlShadow.integer(36675) == 3 && VpGlShadow.integer(37075) == 6 && VpGlShadow.integerAt(37075, 1) == 6 && VpGlShadow.integerAt(37075, 0) == VpGlShadow.UNKNOWN && VpGlShadow.integerAt(35368, 1) == VpGlShadow.UNKNOWN : "a numbered place is the plain one too";
+        VpGlShadow.learnAt(37075, 0, 2); VpGlShadow.learnAt(37075, 8, 2);
+        assert VpGlShadow.integerAt(37075, 0) == 2 && VpGlShadow.integerAt(37075, 8) == VpGlShadow.UNKNOWN;
+        VpGlShadow.buffersDeleted();
+        assert VpGlShadow.integer(36675) == VpGlShadow.UNKNOWN && VpGlShadow.integer(37075) == VpGlShadow.UNKNOWN && VpGlShadow.integerAt(37075, 1) == VpGlShadow.UNKNOWN;
+        VpGlShadow.blend(770, 771, 1, 0); VpGlShadow.equation(32774, 32775);
+        VpGlShadow.pushed(0x4000);
+        VpGlShadow.blend(1, 1, 1, 1); VpGlShadow.equation(1, 1);
+        VpGlShadow.pushed(0x100);
+        VpGlShadow.popped(false);
+        assert VpGlShadow.integer(32969) == 1 : "depth holds no blending";
+        VpGlShadow.popped(false);
+        assert VpGlShadow.integer(32969) == 770 && VpGlShadow.integer(32968) == 771 && VpGlShadow.integer(32971) == 1 && VpGlShadow.integer(32970) == 0 && VpGlShadow.integer(32777) == 32774 && VpGlShadow.integer(34877) == 32775 : "colour does";
+        VpGlShadow.blend(VpGlShadow.UNKNOWN, VpGlShadow.UNKNOWN, VpGlShadow.UNKNOWN, VpGlShadow.UNKNOWN);
+        assert VpGlShadow.integer(32969) == VpGlShadow.UNKNOWN;
+        VpGlShadow.pushed(0x40000);
+        VpGlShadow.popped(false);
+        assert VpGlShadow.integer(35869) == VpGlShadow.UNKNOWN && VpGlShadow.integer(35097) == VpGlShadow.UNKNOWN : "textures: asked again";
     }
 
     static void otherThreadsAndOff() throws Exception {
@@ -153,7 +198,7 @@ public final class VpGlShadowTest {
         NoSync.stateGuard.on = false;
         assert VpGlShadow.integer(32873) == VpGlShadow.UNKNOWN : "no answers without bakeNoSyncState";
         VpGlShadow.pushed(0xFFFFF); VpGlShadow.bound(3553, 7); VpGlShadow.enabled(3042, 1);
-        assert VpGlShadow.popped(false);
+        assert !VpGlShadow.popped(false);
         VpGlShadow.bound(3553, 8);
         NoSync.stateGuard.on = true;
         assert VpGlShadow.integer(32873) == 8 : "but it kept listening";
