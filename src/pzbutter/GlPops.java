@@ -26,7 +26,7 @@ public final class GlPops {
     private GlPops() {}
 
     /** vp.glStateShadow is switched on ({@link VpGlShadow}): pushes are reported too. Read here because the premain asks: VpGlShadow would load the add-ons. */
-    public static final boolean MORE = AddonGate.heldOn("vp", "glStateShadow");
+    public static final boolean MORE = AddonGate.shippedOn("vp", "glStateShadow");
 
     public static void pushAttrib(int mask) {
         org.lwjgl.opengl.GL11.glPushAttrib(mask);

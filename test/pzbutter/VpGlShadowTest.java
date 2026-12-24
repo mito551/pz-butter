@@ -38,7 +38,10 @@ public final class VpGlShadowTest {
     }
 
     public static void run() throws Exception {
-        assert !GlPops.MORE && !VpGlShadow.gate.on : "held without its property";
+        assert GlPops.MORE && VpGlShadow.gate.on : "on by default";
+        System.setProperty("pzbutter.vp.glStateShadow", "false");
+        try { assert !AddonGate.shippedOn("vp", "glStateShadow") : "and off by its property"; }
+        finally { System.clearProperty("pzbutter.vp.glStateShadow"); }
         Thread was = PresentLog.renderThread;
         try {
             PresentLog.renderThread = Thread.currentThread();
@@ -51,7 +54,7 @@ public final class VpGlShadowTest {
             throughTheExistingHook();
         } finally {
             PresentLog.renderThread = was;
-            VpGlShadow.gate.on = false;
+            VpGlShadow.gate.on = true;
             VpGlShadow.resetForTest();
             NoSync.resetForTest();
         }
@@ -168,10 +171,12 @@ public final class VpGlShadowTest {
         NoSync.check = false;
     }
 
-    /** glGetInteger's hook asks NoSync, which asks this record: only with the switch on (GlPops.MORE is final, so off here). */
+    /** glGetInteger's hook asks NoSync, which asks this record. */
     static void throughTheExistingHook() {
         VpGlShadow.resetForTest();
         VpGlShadow.vertexArray(5);
-        assert !NoSync.onGetInteger(34229) && NoSync.onGetIntegerExit(34229, 8) == 8 && VpGlShadow.integer(34229) == 5 : "switched off: untouched";
+        assert NoSync.onGetInteger(34229) && NoSync.onGetIntegerExit(34229, 0) == 5 : "known: answered";
+        VpGlShadow.vertexArray(VpGlShadow.UNKNOWN);
+        assert !NoSync.onGetInteger(34229) && NoSync.onGetIntegerExit(34229, 8) == 8 && VpGlShadow.integer(34229) == 8 : "unknown: the driver is asked once";
     }
 }

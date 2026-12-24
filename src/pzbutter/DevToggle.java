@@ -11,7 +11,7 @@ import java.util.Map;
  * keys without launch-to-launch noise. Per key four segments of -Dpzbutter.devTogglePeriodSec (default 20): on, off, off, on;
  * then the next key, round and round until the scene ends. A switch flips the guards named after the key and makes Settings
  * read the key as off; every switch writes a "toggle" mark, so the frame log can be split. Only features that check a guard or
- * Settings at run time follow; a class rewritten at load does not (it logs once). vp.glStateShadow works too: launch with it on. Never throws into the
+ * Settings at run time follow; a class rewritten at load does not (it logs once). vp.glStateShadow works too. Never throws into the
  * scene driver.
  */
 public final class DevToggle {

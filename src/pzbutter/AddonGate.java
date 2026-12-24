@@ -75,6 +75,17 @@ public final class AddonGate {
         return new AddonGate(cfg, name, heldOn(cfg.prefix, name));
     }
 
+    /** An item that is on unless the JVM property pzbutter.&lt;prefix&gt;.&lt;name&gt;=false, or the overrides line holds -&lt;prefix&gt;.&lt;name&gt;. */
+    public static AddonGate shipped(Cfg cfg, String name) {
+        return new AddonGate(cfg, name, shippedOn(cfg.prefix, name));
+    }
+
+    public static boolean shippedOn(String prefix, String name) {
+        if ("false".equalsIgnoreCase(System.getProperty("pzbutter." + prefix + "." + name))) return false;
+        try { return !"false".equals(Settings.overrideValue(prefix + "." + name)); }
+        catch (Throwable t) { return true; }
+    }
+
     public static boolean heldOn(String prefix, String name) {
         return Boolean.getBoolean("pzbutter." + prefix + "." + name) || overrideOn(prefix + "." + name);
     }

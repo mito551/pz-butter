@@ -413,8 +413,8 @@ final class Rewrites {
         vp("glProgramFast", VpGlProgramFast.CLS, VpGlProgramFast::rewrite);
         vp("modelPassFast", VpModelPassFast.PASS, VpModelPassFast::rewritePass);
         vp("modelPassFast", VpModelPassFast.BATCHES, VpModelPassFast::rewriteBatches);
-        vp("glStateShadow", "viewpoint/render/SnowLayer", (b, l) -> Edit.in(b, l, "viewpoint/render/SnowLayer", "laysReliefFlat", Edit.at(1, Edit.call("org/lwjgl/opengl/GL30", "glGetFragDataLocation", "(ILjava/lang/CharSequence;)I"),
-            (cb, e, n) -> cb.invokestatic(java.lang.constant.ClassDesc.of("pzbutter.VpGlShadow"), "output", ((java.lang.classfile.instruction.InvokeInstruction) e).typeSymbol()))));
+        if (GlPops.MORE) ALL.add(new R("modViewpoint", "viewpoint/render/SnowLayer", false, (b, l) -> Edit.in(b, l, "viewpoint/render/SnowLayer", "laysReliefFlat", Edit.at(1, Edit.call("org/lwjgl/opengl/GL30", "glGetFragDataLocation", "(ILjava/lang/CharSequence;)I"),
+            (cb, e, n) -> cb.invokestatic(java.lang.constant.ClassDesc.of("pzbutter.VpGlShadow"), "output", ((java.lang.classfile.instruction.InvokeInstruction) e).typeSymbol())))));
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.CONTACTS, false, VhContacts::contacts));   // C-372
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.SURFACE, false, VhContacts::surface));
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.WORLD, false, VhContacts::world));

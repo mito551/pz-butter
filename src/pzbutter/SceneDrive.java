@@ -30,25 +30,6 @@ public final class SceneDrive implements SceneDriver.Action {
         void holdLeft(boolean on);
         void holdRight(boolean on);
         boolean dead(Object player);
-        /** Room for a car around this square. */
-        default boolean free(int x, int y) { return false; }
-        /** Sets the car down there, standing, its nose at this iso angle. */
-        default void put(Object vehicle, int x, int y, double deg) {}
-    }
-
-    /**
-     * F-040: the car ended against a wreck or beside the road in every launch of 2026-12-24, each time elsewhere, and stood there for the rest of the scene.
-     * The first free spot on the line from one way point to the next, at least 12 tiles past the place nearest to the car; null when there is none.
-     */
-    static int[] ahead(double x, double y, int[] from, int[] to, java.util.function.BiPredicate<Integer, Integer> free) {
-        double dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx, dy);
-        if (length == 0) return null;
-        dx /= length; dy /= length;
-        for (double d = Math.max(0, (x - from[0]) * dx + (y - from[1]) * dy) + 12; d < length; d += 3) {
-            int px = (int) Math.round(from[0] + d * dx), py = (int) Math.round(from[1] + d * dy);
-            if (free.test(px, py)) return new int[] {px, py};
-        }
-        return null;
     }
 
     /**
@@ -103,9 +84,6 @@ public final class SceneDrive implements SceneDriver.Action {
     private int[][] route;
     private int originX, originY, originZ;
     private int index;
-    private int[] left = {0, 0};   // the way point (or start) the car comes from
-    private long stuckMs;
-    private int lifts;
     private boolean hasRoute;
     private static int[] toward;   // the first way point in world squares, null without a route
     private Object player;
@@ -287,19 +265,7 @@ public final class SceneDrive implements SceneDriver.Action {
                 double ddx = wx - (p == null ? 0 : p.x);
                 double ddy = wy - (p == null ? 0 : p.y);
                 if (Math.sqrt(ddx * ddx + ddy * ddy) <= 4) {
-                    left = route[index];
                     index = SceneWalk.next(index, route.length);
-                }
-                if (!windowChecked || p == null || driver.speed(vehicle) >= 1f) stuckMs = nowMs;
-                else if (nowMs - stuckMs >= 3000L) {
-                    stuckMs = nowMs;
-                    int[] at = ahead(p.x - originX, p.y - originY, left, route[index], (x, y) -> driver.free(originX + x, originY + y));
-                    if (at == null) { left = route[index]; index = SceneWalk.next(index, route.length); }   // nothing free up to there: the next stretch, in 3 s
-                    else {
-                        Log.say("devScene drive: stuck at " + (int) p.x + "," + (int) p.y + ", set down at " + (originX + at[0]) + "," + (originY + at[1]) + " (" + ++lifts + ")");
-                        driver.put(vehicle, originX + at[0], originY + at[1], Math.toDegrees(Math.atan2(wy - originY - at[1], wx - originX - at[0])));
-                        return;
-                    }
                 }
                 // target degrees from vehicle heading to waypoint
                 double targetDeg = 0;
@@ -469,20 +435,6 @@ public final class SceneDrive implements SceneDriver.Action {
                 // map the forward vector's world X/Z plane to iso X/Y: isoX = X, isoY = Z; heading = atan2(isoY, isoX)
                 return (float) Math.toDegrees(Math.atan2(v.z, v.x));
             } catch (Throwable t) { SceneDriver.guard.fail(t); return 0; }
-        }
-        public boolean free(int x, int y) {
-            zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.getCell();
-            java.util.List<float[]> cars = new java.util.ArrayList<>();
-            for (zombie.vehicles.BaseVehicle o : cell.getVehicles()) if (o != null) cars.add(new float[] {o.getX(), o.getY()});
-            return clearOfCars(x, y, cars) && clearOutdoors(cell, x, y, 0);
-        }
-        public void put(Object vehicle, int x, int y, double deg) {
-            zombie.vehicles.BaseVehicle v = (zombie.vehicles.BaseVehicle) vehicle;
-            zombie.core.physics.Transform t = v.getWorldTransform(new zombie.core.physics.Transform());
-            t.origin.x += x + 0.5f - v.getX();
-            t.origin.z += y + 0.5f - v.getY();
-            t.setRotation(new org.joml.Quaternionf().rotationY((float) Math.toRadians(90 - deg)));   // heading() reads the forward vector, +z at no rotation
-            v.setWorldTransform(t);
         }
         public boolean alive(Object vehicle) {
             try {
