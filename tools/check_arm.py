@@ -15,9 +15,9 @@ ARM_ONLY_OK = {
     "ShaderEdits.init": "their trip action takes the edited shader back, and the shader cache sets them too",
 }
 # they count failures only: the code asks the settings (or the active mod) itself and never reads their switch
-COUNT_ONLY = {"Events.guard", "HostLaunch.guard", "MpClient.guard", "MpClient.refillGuard", "NetStats.guard", "ServerFixes.sendGuard",
+COUNT_ONLY = {"HostLaunch.guard", "MpClient.guard", "MpClient.refillGuard", "NetStats.guard", "ServerFixes.sendGuard",
               "Targets.guard", "ThirdPartyPatches.guard"}
-DECL = re.compile(r'\bGuard\s+(\w+)\s*=\s*(new Guard|Guard\.auto)\(\s*("([^"]+)")?')
+DECL = re.compile(r'\bGuard\s+(\w+)\s*=\s*(new (?:pzbutter\.)?Guard|(?:pzbutter\.)?Guard\.auto)\(\s*("([^"]+)")?')
 SET = re.compile(r'(?:\b(\w+)\.)?\b(\w+)\.(?:arm\(\)|on\s*=(?!=)(?!\s*false\b))')
 FLAG = re.compile(r'\b((?:\w+\.)?)(\w+)\.on *= *Settings\.flag\("(\w+)"\)')
 INIT = re.compile(r'\bstatic (?:synchronized )?void (init\w*)\(\)\s*\{\s*((?:(?:\w+\.)*\w+\.arm\(\);\s*)+)\}')
@@ -26,7 +26,7 @@ INIT = re.compile(r'\bstatic (?:synchronized )?void (init\w*)\(\)\s*\{\s*((?:(?:
 def check(texts):
     """texts: class name -> source. Returns (problems, kept `.on = Settings.flag` lines)."""
     code = {c: re.sub(r'(?m)//.*$|^\s*/?\*.*$', '', t) for c, t in texts.items()}
-    decl = {(c, m[1]): (m[2], m[4]) for c, t in code.items() for m in DECL.finditer(t)}
+    decl = {(c, m[1]): (m[2].replace("pzbutter.", ""), m[4]) for c, t in code.items() for m in DECL.finditer(t)}
     bad, kept, on = [], 0, set()
     for c, t in code.items():
         for m in SET.finditer(t):
@@ -52,6 +52,7 @@ def selftest():
     def n(**t): return len(check(t)[0])
     assert n(A='Guard g = Guard.auto("k");') == 0
     assert n(A='Guard g = new Guard("k");') == 1
+    assert n(A='pzbutter.Guard g = new pzbutter.Guard("k");') == 1
     assert n(A='Guard g = new Guard("k"); void x() { g.on = false; }') == 1
     assert n(A='Guard g = new Guard("k");', B='void x() { A.g.on = ready(); }') == 0
     assert n(A='Guard g = Guard.auto("k"); void x() { g.arm(); }') == 1

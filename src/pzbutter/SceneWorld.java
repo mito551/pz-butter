@@ -39,6 +39,8 @@ public interface SceneWorld {
     default Object protectPlayer() { return null; }
     /** Sets the game speed to 1 when the game is paused. */
     default void unpause(String when) {}
+    /** {@link SceneDriver#watchLine} for the zombies in the cell now, or null when there is no player. */
+    default String zombieWatch() { return null; }
     /** The camera's {min, max} zoom, or null when there is no camera. */
     default float[] zoomRange() { return null; }
     default void setZoom(int playerIndex, float zoom) {}
@@ -65,6 +67,17 @@ public interface SceneWorld {
                 Log.say("devPopulation: spawned " + n + " at " + x + "," + y + "," + z);
                 return true;
             } catch (Throwable t) { SceneDriver.guard.fail(t); return false; }
+        }
+
+        @Override public String zombieWatch() {
+            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
+            zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
+            if (p == null || cell == null) return null;
+            var l = cell.getZombieList();
+            float[] d = new float[l.size()];
+            int targets = 0;
+            for (int i = 0; i < d.length; i++) { var z = l.get(i); d[i] = z.DistTo(p); if (z.getTarget() != null) targets++; }
+            return SceneDriver.watchLine(d, targets);
         }
 
         @Override public int keyBinding(String name) {
