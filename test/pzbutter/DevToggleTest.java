@@ -7,6 +7,7 @@ final class DevToggleTest {
     static void run() {
         schedule();
         flips();
+        glState();
         System.out.println("ok devToggle");
     }
 
@@ -57,6 +58,17 @@ final class DevToggleTest {
         Guard.ALL.remove(u);
         Guard.ALL.remove(g);
         Guard.ALL.remove(tripped);
+    }
+
+    private static void glState() {
+        DevToggle t = new DevToggle(List.of(DevToggle.GL_STATE), 1000, null);
+        t.tick(1000);
+        check(VpGlShadow.mute, "the state record answers nothing");
+        t.tick(3000);
+        check(!VpGlShadow.mute, "and answers again");
+        t.tick(1000);
+        t.restore();
+        check(!VpGlShadow.mute, "also at the scene's end");
     }
 
     private static void check(boolean ok, String what) { if (!ok) throw new AssertionError("devToggle: " + what); }

@@ -39,7 +39,10 @@ public final class VpGlShadow {
     /** Listens for as long as it may ever answer: NoSync's switches can go off and on again. */
     private static boolean listens() { return gate.on && GpuPatches.glThread(); }
 
-    private static boolean live() { return listens() && NoSync.guard.on && NoSync.stateGuard.on; }
+    private static boolean live() { return !mute && listens() && NoSync.guard.on && NoSync.stateGuard.on; }
+
+    /** DevToggle's entry vp.glStateShadow: keeps listening, answers nothing. */
+    static boolean mute;
 
     static void forget() {
         unit = vao = array = unpack = depthFunc = depthMask = UNKNOWN;

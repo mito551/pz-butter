@@ -668,6 +668,10 @@ final class DevTest {
         assert SceneDrive.cap(0, 0, road, 0, 120) < 100 && SceneDrive.cap(0, 0, road, 0, 120) > 80 : "a turn is 284 tiles ahead";
         assert SceneDrive.cap(0, 280, road, 1, 120) < 35 : "at the turn";
         assert SceneDrive.cap(60, 319, road, 3, 120) == 120 : "a straight road";
+        int[] a = {0, 100}, b = {200, 100};
+        assert java.util.Arrays.equals(SceneDrive.ahead(50, 125, a, b, (x, y) -> true), new int[] {62, 100}) : "a stuck car goes back on the road, 12 tiles on";
+        assert java.util.Arrays.equals(SceneDrive.ahead(-30, 100, a, b, (x, y) -> x > 40), new int[] {42, 100}) : "past what stands there";
+        assert SceneDrive.ahead(50, 100, a, b, (x, y) -> false) == null && SceneDrive.ahead(195, 100, a, b, (x, y) -> true) == null && SceneDrive.ahead(0, 0, a, a, (x, y) -> true) == null : "no spot before the way point";
     }
 
     static void driveNoCarEndsScene() throws Exception {

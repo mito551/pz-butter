@@ -11,7 +11,8 @@ import java.util.Map;
  * keys without launch-to-launch noise. Per key four segments of -Dpzbutter.devTogglePeriodSec (default 20): on, off, off, on;
  * then the next key, round and round until the scene ends. A switch flips the guards named after the key and makes Settings
  * read the key as off; every switch writes a "toggle" mark, so the frame log can be split. Only features that check a guard or
- * Settings at run time follow; a class rewritten at load does not (it logs once). Never throws into the scene driver.
+ * Settings at run time follow; a class rewritten at load does not (it logs once). vp.glStateShadow works too: launch with it on. Never throws into the
+ * scene driver.
  */
 public final class DevToggle {
     private static DevToggle live;
@@ -20,6 +21,7 @@ public final class DevToggle {
     private final List<String> keys;
     private final long periodMs;
     private final Path marks;
+    static final String GL_STATE = "vp.glStateShadow";
     private String off;                                          // the key switched off now, or null
     private final Map<Guard, Boolean> was = new IdentityHashMap<>();
 
@@ -51,7 +53,8 @@ public final class DevToggle {
                 if (k.isEmpty()) return;
                 live = new DevToggle(k, Integer.getInteger("pzbutter.devTogglePeriodSec", 20) * 1000L, marks);
                 for (String entry : k) for (String key : entry.split("\\+")) {
-                    if (!Keys.BY_NAME.containsKey(key)) Log.say("devToggle: " + key + " is not a settings key; ignored");
+                    if (key.equals(GL_STATE)) { if (!VpGlShadow.gate.on) Log.say("devToggle: " + key + " is not on in this launch"); }
+                    else if (!Keys.BY_NAME.containsKey(key)) Log.say("devToggle: " + key + " is not a settings key; ignored");
                     else if (Guard.ALL.stream().noneMatch(g -> g.name.equals(key))) Log.say("devToggle: " + key + " has no guard, or its class is not loaded yet; its Settings reads follow");
                 }
                 Log.say("devToggle: " + k + ", " + live.periodMs / 1000 + " s per segment (on, off, off, on)");
@@ -85,6 +88,7 @@ public final class DevToggle {
         java.util.Set<String> group = java.util.Set.of(entry.split("\\+"));
         for (Guard g : Guard.ALL) if (group.contains(g.name)) { was.put(g, g.on); g.on = false; }
         Settings.liveOff(group);
+        if (group.contains(GL_STATE)) VpGlShadow.mute = true;
         mark(entry + ".off", nowMs);
     }
 
@@ -96,6 +100,7 @@ public final class DevToggle {
         java.util.Set<String> group = java.util.Set.of(key.split("\\+"));
         for (Guard g : Guard.ALL) if (g.auto && group.contains(g.name) && !was.containsKey(g)) g.arm();   // its class loaded while the key was off
         was.clear();
+        if (group.contains(GL_STATE)) VpGlShadow.mute = false;
         mark(key + ".on", nowMs);
     }
 
