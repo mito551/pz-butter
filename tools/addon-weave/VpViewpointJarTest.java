@@ -12,13 +12,14 @@ import me.zed_0xff.zombie_buddy.Patch;
  */
 final class VpViewpointJarTest {
     /** vp.perf unit classes with a bind(); every bind resolves its members against the installed jar. */
-    static String[] UNITS = {"pzbutter.VpFboRelease", "pzbutter.VpPacing", "pzbutter.VpOutlines", "pzbutter.VpPackChoice", "pzbutter.VpDds", "pzbutter.VpPackPump", "pzbutter.VpPoolCaps", "pzbutter.VpShellPack", "pzbutter.VpDynRes", "pzbutter.VpGpuCull", "pzbutter.VpModelCache", "pzbutter.VpFloorBc", "pzbutter.VpTelemetryGate"};
+    static String[] UNITS = {"pzbutter.VpFboRelease", "pzbutter.VpPacing", "pzbutter.VpOutlines", "pzbutter.VpPackChoice", "pzbutter.VpDds", "pzbutter.VpPackPump", "pzbutter.VpPoolCaps", "pzbutter.VpShellPack", "pzbutter.VpDynRes", "pzbutter.VpGpuCull", "pzbutter.VpModelCache", "pzbutter.VpFloorBc", "pzbutter.VpTelemetryGate", "pzbutter.VpIrisExprFast"};
 
     public static void main(String[] args) throws Throwable {
         knobsBind();
         weave();
         units();
         telemetry();
+        shaders();
         System.out.println("ViewpointJarTest ok");
     }
 
@@ -50,6 +51,21 @@ final class VpViewpointJarTest {
         assert (int) AddonGate.staticField(lua, "eventDepth", int.class).get() == 0;
         VpTelemetryGate.gate.on = false;
         VpTelemetryGate.frame();
+    }
+
+    /** Viewpoint's own reading, whole programs with everything they include: files of the mod and of a pack come through the hook, once each. */
+    static void shaders() throws Throwable {
+        ClassLoader l = VpViewpointJarTest.class.getClassLoader();
+        Class<?> shaders = Class.forName("viewpoint.platform.Shaders", true, l), packs = Class.forName("viewpoint.platform.ShaderPacks", true, l);
+        Object active = call(packs, "atDefaults", call(packs, "builtIn", "default"), 0);
+        for (var f : VpShaderFast.FILES.values()) f.gate().on = true;
+        for (String[] want : new String[][] {{"gtao.frag", "shaderGtaoFast"}, {"light.frag", "shaderLightFast"}, {"light.frag", "shaderLampShadowFast"}, {"cloud.frag", "shaderCloudsFast"}}) {
+            Object source = call(shaders, "load", want[0], active);
+            var text = source.getClass().getDeclaredField("text");
+            text.setAccessible(true);
+            assert ((String) text.get(source)).split("// PZ Butter: vp." + want[1], -1).length == 2 : want[0] + " " + want[1];
+        }
+        for (var f : VpShaderFast.FILES.values()) f.gate().on = false;
     }
 
     private static Object call(Class<?> c, String name, Object... args) throws Exception {

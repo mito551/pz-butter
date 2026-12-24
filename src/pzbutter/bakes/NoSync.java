@@ -190,7 +190,7 @@ public final class NoSync {
         return true;
     }
 
-    private static void mismatch(String what, int record, int driverVal) {
+    static void mismatch(String what, int record, int driverVal) {
         if (checker.log())
             Log.say("bakeNoSync: the " + what + " record said " + record + ", the driver " + driverVal);
     }
@@ -339,6 +339,7 @@ public final class NoSync {
             int a = programs.answer(pname);
             if (a == UniformCache.MISS && stateGuard.on) {
                 a = state.answer(pname);
+                if (a == UniformCache.MISS && GlPops.MORE) a = VpGlShadow.integer(pname);
                 if (a != UniformCache.MISS) stateAnswered++;
             } else if (a != UniformCache.MISS) programAnswered++;
             if (a == UniformCache.MISS) return false;
@@ -390,7 +391,7 @@ public final class NoSync {
     }
 
     public static int onGetIntegerExit(int pname, int ret) {
-        if (pendingKind != K_INTEGER) return ret;
+        if (pendingKind != K_INTEGER) { if (GlPops.MORE) VpGlShadow.learn(pname, ret); return ret; }
         if (!pending(K_INTEGER)) return ret;
         int a = pendingInt;
         if (check && checker.due()) {
@@ -400,6 +401,9 @@ public final class NoSync {
                     if (pname == CURRENT_PROGRAM) {
                         mismatch("current shader", a, d);
                         programs.used(d);
+                    } else if (GlPops.MORE && pname != StateRecord.DRAW_BINDING && pname != StateRecord.READ_BINDING) {
+                        mismatch("state 0x" + Integer.toHexString(pname), a, d);
+                        VpGlShadow.learn(pname, d);
                     } else {
                         mismatch(pname == StateRecord.DRAW_BINDING ? "draw framebuffer" : "read framebuffer", a, d);
                         if (pname == StateRecord.DRAW_BINDING) state.draw = d; else state.read = d;

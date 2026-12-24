@@ -25,20 +25,28 @@ public final class GlPops {
 
     private GlPops() {}
 
+    /** vp.glStateShadow is switched on ({@link VpGlShadow}): pushes are reported too. Read here because the premain asks: VpGlShadow would load the add-ons. */
+    public static final boolean MORE = AddonGate.heldOn("vp", "glStateShadow");
+
+    public static void pushAttrib(int mask) {
+        org.lwjgl.opengl.GL11.glPushAttrib(mask);
+        try { VpGlShadow.pushed(mask); } catch (Throwable t) { VpGlShadow.gate.fail(t); }
+    }
+
     public static void popAttrib() {
         org.lwjgl.opengl.GL11.glPopAttrib();
-        after();
+        after(false);
     }
 
     public static void popClientAttrib() {
         org.lwjgl.opengl.GL11.glPopClientAttrib();
-        after();
+        after(true);
     }
 
-    static void after() {
+    static void after(boolean client) {
         try {
             if (Threads.render()) GlShadow.popped();
-            NoSync.onPopAttrib();
+            if (!MORE || VpGlShadow.popped(client)) NoSync.onPopAttrib();
         } catch (Throwable ignored) { }
     }
 
@@ -51,6 +59,28 @@ public final class GlPops {
         @Override public String tag() { return "glPops"; }
         @Override public byte[] apply(String name, byte[] bytes, ClassLoader loader) {
             return ModPremain.isModClass(name) && mentionsPop(bytes) ? rewrite(bytes, loader) : null;
+        }
+    };
+
+    private static final java.util.Set<String> SEEN = java.util.Set.of("glEnable", "glDisable", "glIsEnabled", "glEnablei", "glDisablei", "glActiveTexture", "glBindTexture", "glBindTextureUnit",
+        "glBindTextures", "glDeleteTextures", "glBindBuffer", "glDeleteBuffers", "glBindVertexArray", "glDeleteVertexArrays", "glDepthMask", "glDepthFunc", "glScissor", "glViewport", "glUseProgram",
+        "glBindFramebuffer", "glGetInteger", "glGetIntegerv", "glGetBoolean");
+
+    /** vp.glStateShadow: a mod that calls LWJGL's inner classes (GL11C) goes through the wrappers (GL11) our hooks sit on; those call the inner class themselves. */
+    static final ModPremain.Rule WRAPPERS = new ModPremain.Rule() {
+        @Override public String tag() { return "glWrappers"; }
+        @Override public byte[] apply(String name, byte[] bytes, ClassLoader loader) {
+            if (!ModPremain.isModClass(name) || !ModPremain.containsAscii(bytes, ModPremain.ascii("org/lwjgl/opengl/GL"))) return null;
+            ClassModel m = ClassFile.of().parse(bytes);
+            int[] sites = new int[1];
+            byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(mm -> true, (cb, e) -> {
+                if (e instanceof InvokeInstruction i && SEEN.contains(i.name().stringValue()) && i.owner().asInternalName().matches("org/lwjgl/opengl/GL\\d+C")) {
+                    String owner = i.owner().asInternalName();
+                    sites[0]++;
+                    cb.invokestatic(ClassDesc.ofInternalName(owner.substring(0, owner.length() - 1)), i.name().stringValue(), i.typeSymbol());
+                } else cb.with(e);
+            }));
+            return sites[0] > 0 ? out : null;
         }
     };
 
@@ -75,7 +105,12 @@ public final class GlPops {
             && (i.name().equalsString("glPopAttrib") || i.name().equalsString("glPopClientAttrib"));
     }
 
-    /** The game classes that call a pop (42.23 jar). */
+    private static boolean isPushCall(CodeElement e) {
+        return e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKESTATIC && i.owner().asInternalName().startsWith("org/lwjgl/opengl/GL")
+            && i.type().equalsString("(I)V") && i.name().equalsString("glPushAttrib");
+    }
+
+    /** The game classes that call a pop (42.23 jar); every one that pushes also pops. */
     static final String[] CLASSES = {
         "zombie/characters/EquippedTextureCreator", "zombie/core/Core", "zombie/core/physics/PhysicsDebugRenderer",
         "zombie/core/rendering/RenderList", "zombie/core/rendering/RenderTarget",
@@ -106,6 +141,7 @@ public final class GlPops {
                     cb.invokestatic(self, i.name().equalsString("glPopAttrib") ? "popAttrib" : "popClientAttrib", v);
                     return;
                 }
+                if (MORE && isPushCall(e)) { sites[0]++; cb.invokestatic(self, "pushAttrib", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int)); return; }
                 cb.with(e);
             }
         };

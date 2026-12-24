@@ -86,11 +86,12 @@ public final class GlPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL13", methodName = "glActiveTexture", strictMatch = true)
-    @Uses({"glCounters", "gpu"})
+    @Uses({"glCounters", "gpu", "bakes", "bakeNoSyncCheck"})
     public static class ActiveTexture {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0) {
             GlShadow.tcActive(a0);
+            if (GlPops.MORE) VpGlShadow.active(a0);
             if (GlCounts.guard.on) GlPatches.onActiveTexture(a0);
         }
     }
@@ -312,20 +313,23 @@ public final class GlPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glBindTexture", strictMatch = true)
-    @Uses({"glCounters", "gpu"})
+    @Uses({"glCounters", "gpu", "bakes", "bakeNoSyncCheck"})
     public static class BindTexture {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
             if (GlShadow.tcGuard.on) GlShadow.tcBind(a0, a1);
+            if (GlPops.MORE) VpGlShadow.bound(a0, a1);
             if (GlCounts.guard.on) GlPatches.onBindTexture(a0, a1);
         }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glBindBuffer", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck"})
     public static class BindBuffer {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
             if (GlCounts.guard.on) GlPatches.onBindBuffer(a0, a1);
+            if (GlPops.MORE) VpGlShadow.buffer(a0, a1);
         }
     }
 
@@ -358,26 +362,32 @@ public final class GlPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glScissor", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck"})
     public static class Scissor {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3) {
             if (GlCounts.guard.on) GlPatches.onScissor(a0, a1, a2, a3);
+            if (GlPops.MORE) VpGlShadow.scissor(a0, a1, a2, a3);
         }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDepthFunc", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck"})
     public static class DepthFunc {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0) {
             if (GlCounts.guard.on) GlPatches.onDepthFunc(a0);
+            if (GlPops.MORE) VpGlShadow.depthFunc(a0);
         }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDepthMask", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck"})
     public static class DepthMask {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) boolean a0) {
             if (GlCounts.guard.on) GlPatches.onDepthMask(a0);
+            if (GlPops.MORE) VpGlShadow.depthMask(a0);
         }
     }
 

@@ -22,6 +22,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 B="$HERE/build"
 ZB_JAR="${ZB_JAR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/tools/pzdir.py" zb)}"   # next to the game jar, or in the Steam root (Linux layout)
 export ZB_JAR
+export PZ_WORKSHOP="${PZ_WORKSHOP:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/tools/pzdir.py" workshop 2>/dev/null || true)}"   # the test JVMs have their own home: tests against installed mods (VpJar) look here
 CP="$PZ_GAME/projectzomboid.jar:$ZB_JAR${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)
 
 # Plan 23: one owner for the console prefix

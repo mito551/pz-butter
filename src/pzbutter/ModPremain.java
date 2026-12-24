@@ -31,6 +31,7 @@ final class ModPremain implements ClassFileTransformer {
         if (!Settings.enabled) return out;
         if (!"false".equals(Settings.overrideValue("al.publicTypes"))) out.add(AtmoLightAccess.RULE);
         if (!"false".equals(Settings.overrideValue("rw.sync"))) out.add(RealWaterCoord.RULE);
+        if (GlPops.MORE) out.add(GlPops.WRAPPERS);
         if (GlPops.wanted()) out.add(GlPops.RULE);   // the same condition as the game-class pass: the mod-class pass is for the same caches
         if (ModPorts.fileRule || ModPorts.playersRule || ModPorts.listRule) out.add(ModPorts.RULE);
         return out;

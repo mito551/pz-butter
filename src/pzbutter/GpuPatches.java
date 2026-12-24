@@ -196,7 +196,118 @@ public final class GpuPatches {
     @Uses({"bakes", "bakeNoSyncCheck", "gpuStats"})
     public static class GetIntegerv {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int pname, @Patch.Argument(1) Object out) { return out instanceof int[] a && NoSync.onGetIntegerv(pname, a); }
+        public static boolean enter(@Patch.Argument(0) int pname, @Patch.Argument(1) Object out, @Patch.Local("known") boolean known) {
+            return known = out instanceof int[] a && NoSync.onGetIntegerv(pname, a) || GlPops.MORE && VpGlShadow.four(pname, out);
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int pname, @Patch.Argument(1) Object out, @Patch.Local("known") boolean known) { if (GlPops.MORE && !known) VpGlShadow.learnFour(pname, out); }
+    }
+
+    // ---- vp.glStateShadow (state in VpGlShadow; the hooks on binds, depth and scissor live in GlPatches) ----
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glIsEnabled")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class IsEnabled {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int cap, @Patch.Local("known") int known) {
+            known = GlPops.MORE ? VpGlShadow.on(cap) : Integer.MIN_VALUE;
+            return known != Integer.MIN_VALUE;
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int cap, @Patch.Local("known") int known, @Patch.Return(readOnly = false) boolean ret) {
+            if (known != Integer.MIN_VALUE) ret = known == 1;
+            else if (GlPops.MORE) VpGlShadow.learnOn(cap, ret);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glGetBoolean")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class GetBoolean {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int pname, @Patch.Local("known") int known) {
+            known = GlPops.MORE ? VpGlShadow.on(pname) : Integer.MIN_VALUE;
+            return known != Integer.MIN_VALUE;
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int pname, @Patch.Local("known") int known, @Patch.Return(readOnly = false) boolean ret) {
+            if (known != Integer.MIN_VALUE) ret = known == 1;
+            else if (GlPops.MORE) VpGlShadow.learnOn(pname, ret);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glEnable")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class Enable {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int cap) { if (GlPops.MORE) VpGlShadow.enabled(cap, 1); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDisable")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class Disable {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int cap) { if (GlPops.MORE) VpGlShadow.enabled(cap, 0); }
+    }
+
+    /** One draw buffer of many: glIsEnabled speaks of the first, so it is asked again. */
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glEnablei")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class EnableOne {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int cap) { if (GlPops.MORE) VpGlShadow.enabled(cap, Integer.MIN_VALUE); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glDisablei")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class DisableOne {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int cap) { if (GlPops.MORE) VpGlShadow.enabled(cap, Integer.MIN_VALUE); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glBindVertexArray")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindVertexArray {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int id) { if (GlPops.MORE) VpGlShadow.vertexArray(id); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glDeleteVertexArrays")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class DeleteVertexArrays {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.vertexArray(Integer.MIN_VALUE); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL45", methodName = "glBindTextureUnit")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindTextureUnit {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int unit) { if (GlPops.MORE) VpGlShadow.unitsBound(unit, 1); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL44", methodName = "glBindTextures")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class BindTextures {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int first) { if (GlPops.MORE) VpGlShadow.unitsBound(first, 192); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glDeleteBuffers")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class DeleteAnyBuffers {
+        @Patch.OnEnter
+        public static void enter() { if (GlPops.MORE) VpGlShadow.buffersDeleted(); }
+    }
+
+    /** One name, a buffer or an array of names: advice bound to one kind does not fit the other two. */
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDeleteTextures")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class DeleteAnyTextures {
+        @Patch.OnEnter
+        public static void enter(@Patch.AllArguments Object[] args) { if (GlPops.MORE) VpGlShadow.deletedAll(args[0]); }
     }
 
     // ---- uniformCache / texParamCache (state in GlShadow; bind/use hooks live in GlPatches) ----

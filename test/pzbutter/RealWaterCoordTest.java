@@ -70,7 +70,7 @@ final class RealWaterCoordTest {
             assert NoSync.state.viewportKnown && NoSync.state.draw == 9;
 
             // Simulate glPopAttrib() -> GlPops.after()
-            GlPops.after();
+            GlPops.after(false);
             assert !GlShadow.viewport(new int[4]) : "GlShadow viewport invalidated";
             assert GlShadow.activeTexture() == GlShadow.UNKNOWN : "GlShadow activeTexture invalidated";
             assert GlShadow.tcUnit == GlShadow.UNKNOWN : "texParamCache active unit invalidated";

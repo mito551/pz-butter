@@ -16,8 +16,8 @@ import java.util.function.BiFunction;
 final class VpJar {
     private VpJar() {}
 
-    static final Path JAR = Path.of(System.getenv().getOrDefault("PZ_WORKSHOP", System.getProperty("user.home") + "/.steam/steam/steamapps/workshop/content/108600"),
-        "3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar");
+    /** PZ_WORKSHOP: build.sh sets it. */
+    static final Path JAR = Path.of(System.getenv().getOrDefault("PZ_WORKSHOP", ""), "3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar");
 
     static boolean missing(String test) {
         if (Files.isRegularFile(JAR)) return false;

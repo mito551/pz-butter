@@ -54,6 +54,7 @@ final class Rewrites {
             if ("fileInflight".equals(key))
                 return Settings.enabled && (Settings.flag("bootPump")
                     || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0);
+            if (GlPops.MORE && "glCounters".equals(key)) return Settings.enabled;   // vp.glStateShadow must hear of every pop
             boolean own = on(key);
             if (own) return true;
             for (String k : alsoBy) if (on(k)) return true;
@@ -398,6 +399,22 @@ final class Rewrites {
         vp("relativePathsFast", VpRelativePaths.CLS, VpRelativePaths::rewrite);
         vp("traceLogGuard", VpTraceGuard.CASCADE, VpTraceGuard::rewriteCascade);
         vp("traceLogGuard", VpTraceGuard.LAMPS, VpTraceGuard::rewriteLamps);
+        vp("chunkWalkFast", VpChunkWalk.CLS, VpChunkWalk::rewrite);
+        vp("drawListFast", VpDrawList.CLS, VpDrawList::rewrite);
+        vp("floorPlansDirty", VpFloorPlans.LAYOUTS, VpFloorPlans::rewriteLayouts);
+        vp("floorPlansDirty", VpFloorPlans.PLANS, VpFloorPlans::rewritePlans);
+        vp("lightsFast", VpLightsFast.CLS, VpLightsFast::rewrite);
+        vp("bloodFast", VpBloodFast.CLS, VpBloodFast::rewrite);
+        vp("bloodFast", VpBloodFast.LEVEL, VpBloodFast::rewriteLevel);
+        vp("entitiesFast", VpEntitiesFast.HEADLIGHTS, VpEntitiesFast::rewriteHeadlights);
+        vp("entitiesFast", VpEntitiesFast.CORPSES, VpEntitiesFast::rewriteCorpses);
+        vp("entitiesFast", VpEntitiesFast.SOUND, VpEntitiesFast::rewriteSound);
+        vp("meshesFast", VpMeshesFast.CLS, VpMeshesFast::rewrite);
+        vp("glProgramFast", VpGlProgramFast.CLS, VpGlProgramFast::rewrite);
+        vp("modelPassFast", VpModelPassFast.PASS, VpModelPassFast::rewritePass);
+        vp("modelPassFast", VpModelPassFast.BATCHES, VpModelPassFast::rewriteBatches);
+        vp("glStateShadow", "viewpoint/render/SnowLayer", (b, l) -> Edit.in(b, l, "viewpoint/render/SnowLayer", "laysReliefFlat", Edit.at(1, Edit.call("org/lwjgl/opengl/GL30", "glGetFragDataLocation", "(ILjava/lang/CharSequence;)I"),
+            (cb, e, n) -> cb.invokestatic(java.lang.constant.ClassDesc.of("pzbutter.VpGlShadow"), "output", ((java.lang.classfile.instruction.InvokeInstruction) e).typeSymbol()))));
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.CONTACTS, false, VhContacts::contacts));   // C-372
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.SURFACE, false, VhContacts::surface));
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.WORLD, false, VhContacts::world));

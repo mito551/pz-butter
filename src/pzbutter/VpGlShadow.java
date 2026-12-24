@@ -1,0 +1,220 @@
+package pzbutter;
+
+import java.nio.IntBuffer;
+import java.util.Arrays;
+
+/**
+ * Viewpoint and its addons ask OpenGL some dozens of times a frame what is bound or switched on, to put it back later. A threaded driver finishes all
+ * queued work before it answers: 20 % of the render thread's time on a drive, 12 % with a horde (2026-12-24, NVIDIA). bakeNoSyncState answers for the viewport, the
+ * framebuffers and the program from a record of what was last set; this one adds the other states they ask for. It is fed where every Java caller
+ * passes, in LWJGL's wrappers (GlPatches, GpuPatches), so game, addons and windows are seen as well. {@code glPushAttrib} and
+ * {@code glPopAttrib} arrive through {@link GlPops}. What is not known is asked once and remembered. bakeNoSyncCheck compares every 256th answer.
+ * Needs bakeNoSync and bakeNoSyncState. Render thread only. Held (off): {@code -Dpzbutter.vp.glStateShadow=true} or {@code overrides=+vp.glStateShadow}.
+ */
+public final class VpGlShadow {
+    private VpGlShadow() {}
+
+    /** The hooks ask {@link GlPops#MORE} first: without the switch this class never loads. */
+    public static final AddonGate gate = AddonGate.held(Addons.VP, "glStateShadow");
+    public static final int UNKNOWN = NoSync.UniformCache.MISS;
+
+    private static final int TEXTURE0 = 0x84C0, UNITS = 192, TEXTURE_2D = 0x0DE1, ARRAY = 0x8892, UNPACK = 0x88EC;
+    private static final int P_UNIT = 0x84E0, P_TEXTURE = 0x8069, P_VAO = 0x85B5, P_ARRAY = 0x8894, P_UNPACK = 0x88EF, P_DEPTH_FUNC = 0x0B74, P_DEPTH_MASK = 0x0B72,
+        P_STORAGE_ALIGN = 0x90DF, P_TEXTURE_ALIGN = 0x919F, P_SCISSOR = 0x0C10;
+    /** glPushAttrib groups. */
+    private static final int B_ENABLE = 0x2000, B_DEPTH = 0x100, B_VIEWPORT = 0x800, B_SCISSOR = 0x80000, B_TEXTURE = 0x40000;
+    /** Cull face, depth, stencil, blend, scissor; and the group each belongs to besides B_ENABLE. */
+    private static final int[] CAPS = {0x0B44, 0x0B71, 0x0B90, 0x0BE2, 0x0C11}, GROUP = {0x8, B_DEPTH, 0x400, 0x4000, B_SCISSOR};
+
+    private static int unit, vao, array, unpack, depthFunc, depthMask, storageAlign = UNKNOWN, textureAlign = UNKNOWN;
+    private static final int[] texture = new int[UNITS], cap = new int[CAPS.length], scissor = new int[4];
+
+    /** What a glPushAttrib saved: its groups, then unit, the texture of unit 0, depth function and mask, the scissor box, the switches. */
+    private static final int DEEPEST = 16, S_MASK = 0, S_UNIT = 1, S_TEXTURE = 2, S_FUNC = 3, S_WRITE = 4, S_SCISSOR = 5, S_CAPS = 9, SAVED = S_CAPS + 5;
+    private static final int[][] pushed = new int[DEEPEST][SAVED];
+    private static int depth;
+
+    static { forget(); }
+
+    /** Listens for as long as it may ever answer: NoSync's switches can go off and on again. */
+    private static boolean listens() { return gate.on && GpuPatches.glThread(); }
+
+    private static boolean live() { return listens() && NoSync.guard.on && NoSync.stateGuard.on; }
+
+    static void forget() {
+        unit = vao = array = unpack = depthFunc = depthMask = UNKNOWN;
+        Arrays.fill(texture, UNKNOWN);
+        Arrays.fill(cap, UNKNOWN);
+        Arrays.fill(scissor, UNKNOWN);
+    }
+
+    // ---- what was set ----
+
+    public static void active(int name) { if (listens()) unit = name >= TEXTURE0 && name < TEXTURE0 + UNITS ? name - TEXTURE0 : UNKNOWN; }
+
+    public static void bound(int target, int id) {
+        try {
+            if (target != TEXTURE_2D || !listens()) return;
+            if (unit != UNKNOWN) texture[unit] = id;
+            else Arrays.fill(texture, UNKNOWN);   // one of them changed
+        } catch (Throwable t) { gate.fail(t); }
+    }
+
+    /** glBindTextureUnit, glBindTextures: the call does not say what kind of texture it is. */
+    public static void unitsBound(int first, int count) { try { if (listens()) for (int u = Math.max(first, 0); u < Math.min(first + count, UNITS); u++) texture[u] = UNKNOWN; } catch (Throwable t) { gate.fail(t); } }
+
+    /** A deleted texture leaves 0 behind where it was bound. */
+    public static void deleted(int id) {
+        if (id == 0 || !listens()) return;
+        for (int u = 0; u < UNITS; u++) if (texture[u] == id) texture[u] = 0;
+        for (int i = 0; i < Math.min(depth, DEEPEST); i++) if (pushed[i][S_TEXTURE] == id) pushed[i][S_TEXTURE] = UNKNOWN;
+    }
+
+    public static void deletedAll(Object ids) {
+        try {
+            if (ids instanceof IntBuffer b) for (int i = b.position(); i < b.limit(); i++) deleted(b.get(i));
+            else if (ids instanceof int[] a) for (int id : a) deleted(id);
+            else if (ids instanceof Integer id) deleted((int) id);
+        } catch (Throwable t) { gate.fail(t); }
+    }
+
+    public static void buffer(int target, int id) {
+        if (target != ARRAY && target != UNPACK || !listens()) return;
+        if (target == ARRAY) array = id; else unpack = id;
+    }
+
+    public static void buffersDeleted() { if (listens()) array = unpack = UNKNOWN; }
+
+    public static void vertexArray(int id) { if (listens()) vao = id; }
+
+    public static void enabled(int name, int on) {
+        for (int i = 0; i < CAPS.length; i++) if (CAPS[i] == name) { if (listens()) cap[i] = on; return; }
+    }
+
+    public static void depthFunc(int f) { if (listens()) depthFunc = f; }
+
+    public static void depthMask(boolean on) { if (listens()) depthMask = on ? 1 : 0; }
+
+    public static void scissor(int x, int y, int w, int h) { if (listens()) { scissor[0] = x; scissor[1] = y; scissor[2] = w; scissor[3] = h; } }
+
+    static void pushed(int mask) {
+        if (!listens()) return;
+        if (depth < DEEPEST) {
+            int[] s = pushed[depth];
+            s[S_MASK] = mask; s[S_UNIT] = unit; s[S_TEXTURE] = texture[0]; s[S_FUNC] = depthFunc; s[S_WRITE] = depthMask;
+            System.arraycopy(scissor, 0, s, S_SCISSOR, 4);
+            System.arraycopy(cap, 0, s, S_CAPS, cap.length);
+        }
+        depth++;
+    }
+
+    /** True when the viewport may have changed too: bakeNoSyncState then forgets it. */
+    static boolean popped(boolean client) {
+        if (!listens()) return true;
+        if (client) { vao = array = unpack = UNKNOWN; return false; }
+        if (depth == 0 || depth > DEEPEST) { depth = Math.max(depth - 1, 0); forget(); return true; }   // pushed before we listened, or too deep
+        int[] s = pushed[--depth];
+        int mask = s[S_MASK];
+        for (int i = 0; i < cap.length; i++) if ((mask & (B_ENABLE | GROUP[i])) != 0) cap[i] = s[S_CAPS + i];
+        if ((mask & B_DEPTH) != 0) { depthFunc = s[S_FUNC]; depthMask = s[S_WRITE]; }
+        if ((mask & B_SCISSOR) != 0) System.arraycopy(s, S_SCISSOR, scissor, 0, 4);
+        if ((mask & B_TEXTURE) != 0) { Arrays.fill(texture, UNKNOWN); texture[0] = s[S_TEXTURE]; unit = s[S_UNIT]; }
+        return (mask & B_VIEWPORT) != 0;
+    }
+
+    // ---- what is asked ----
+
+    /** glGetInteger: the answer, or UNKNOWN. */
+    static int integer(int name) {
+        if (!live()) return UNKNOWN;
+        return switch (name) {
+            case P_UNIT -> unit == UNKNOWN ? UNKNOWN : TEXTURE0 + unit;
+            case P_TEXTURE -> unit == UNKNOWN ? UNKNOWN : texture[unit];
+            case P_VAO -> vao;
+            case P_ARRAY -> array;
+            case P_UNPACK -> unpack;
+            case P_DEPTH_FUNC -> depthFunc;
+            case P_STORAGE_ALIGN -> storageAlign;
+            case P_TEXTURE_ALIGN -> textureAlign;
+            default -> UNKNOWN;
+        };
+    }
+
+    /** The driver's answer to a glGetInteger. */
+    static void learn(int name, int v) {
+        if (!live()) return;
+        switch (name) {
+            case P_UNIT -> unit = v >= TEXTURE0 && v < TEXTURE0 + UNITS ? v - TEXTURE0 : UNKNOWN;
+            case P_TEXTURE -> { if (unit != UNKNOWN) texture[unit] = v; }
+            case P_VAO -> vao = v;
+            case P_ARRAY -> array = v;
+            case P_UNPACK -> unpack = v;
+            case P_DEPTH_FUNC -> depthFunc = v;
+            case P_STORAGE_ALIGN -> storageAlign = v;
+            case P_TEXTURE_ALIGN -> textureAlign = v;
+            case NoSync.StateRecord.DRAW_BINDING -> NoSync.state.draw = v;
+            case NoSync.StateRecord.READ_BINDING -> NoSync.state.read = v;
+            default -> { }
+        }
+    }
+
+    /** glIsEnabled, and glGetBoolean of the depth mask: 1, 0 or UNKNOWN. */
+    public static int on(int name) {
+        try {
+            if (!live()) return UNKNOWN;
+            int known = name == P_DEPTH_MASK ? depthMask : UNKNOWN;
+            for (int i = 0; i < CAPS.length; i++) if (CAPS[i] == name) known = cap[i];
+            if (known == UNKNOWN) return UNKNOWN;
+            NoSync.stateAnswered++;
+            if (NoSync.check && NoSync.checker.due()) {
+                int d = driver.on(name) ? 1 : 0;
+                if (d != known) { NoSync.mismatch(name == P_DEPTH_MASK ? "depth mask" : "switch 0x" + Integer.toHexString(name), known, d); learnOn(name, d == 1); return d; }
+            }
+            return known;
+        } catch (Throwable t) { gate.fail(t); return UNKNOWN; }
+    }
+
+    public static void learnOn(int name, boolean on) { if (name == P_DEPTH_MASK) depthMask(on); else enabled(name, on ? 1 : 0); }
+
+    /** glGetIntegerv of the viewport into a buffer, or of the scissor box: true when answered. */
+    public static boolean four(int name, Object out) {
+        try {
+            if (name != NoSync.StateRecord.VIEWPORT && name != P_SCISSOR || !live()) return false;
+            int[] from = name == P_SCISSOR ? scissor : NoSync.state.viewport;
+            if (name == P_SCISSOR ? scissor[0] == UNKNOWN : !NoSync.state.viewportKnown) return false;
+            if (out instanceof int[] a && a.length >= 4) System.arraycopy(from, 0, a, 0, 4);
+            else if (out instanceof IntBuffer b && b.remaining() >= 4) for (int i = 0; i < 4; i++) b.put(b.position() + i, from[i]);
+            else return false;
+            NoSync.stateAnswered++;
+            return true;
+        } catch (Throwable t) { gate.fail(t); return false; }
+    }
+
+    public static void learnFour(int name, Object out) {
+        try {
+            if (name != NoSync.StateRecord.VIEWPORT && name != P_SCISSOR || !live()) return;
+            int[] v = new int[4];
+            if (out instanceof int[] a && a.length >= 4) System.arraycopy(a, 0, v, 0, 4);
+            else if (out instanceof IntBuffer b && b.remaining() >= 4) for (int i = 0; i < 4; i++) v[i] = b.get(b.position() + i);
+            else return;
+            if (name == P_SCISSOR) System.arraycopy(v, 0, scissor, 0, 4);
+            else NoSync.state.viewport(v[0], v[1], v[2], v[3]);
+        } catch (Throwable t) { gate.fail(t); }
+    }
+
+    /** glGetFragDataLocation: kept with the program's uniform places, which go when it is linked again or deleted. */
+    public static int output(int program, CharSequence name) {
+        if (!live()) return org.lwjgl.opengl.GL30.glGetFragDataLocation(program, name);
+        String key = "output " + name;
+        int at = NoSync.uniforms.get(program, key);
+        if (at == UNKNOWN) NoSync.uniforms.put(program, key, at = org.lwjgl.opengl.GL30.glGetFragDataLocation(program, name));
+        return at;
+    }
+
+    /** The driver's side of a check; tests swap it. */
+    interface Driver { boolean on(int name); }
+    static final Driver LWJGL = name -> name == P_DEPTH_MASK ? org.lwjgl.opengl.GL11C.glGetBoolean(name) : org.lwjgl.opengl.GL11C.glIsEnabled(name);
+    static Driver driver = LWJGL;
+
+    static void resetForTest() { forget(); depth = 0; storageAlign = textureAlign = UNKNOWN; driver = LWJGL; }
+}

@@ -420,6 +420,19 @@ public final class VpPatches {
         public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
     }
 
+    /** VpIrisExprFast (held): a shader pack's formulas without new arrays. */
+    @Patch(className = "viewpoint.iris.UniformExpression", methodName = "evaluate")
+    public static class IrisFormula {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object names, @Patch.Argument(1) Object state, @Patch.Local("r") double[] r) {
+            r = VpIrisExprFast.evaluate(self, names, state);
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) double[] ret, @Patch.Local("r") double[] r) { if (r != null) ret = r; }
+    }
+
     /** SkeletonGate: the per-bone read hooks do nothing when no slot is stale. */
     @Patch(className = "viewpoint.sim.SkeletonPort", methodName = "read")
     public static class SkeletonRead {
@@ -838,6 +851,7 @@ public final class VpPatches {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) String path, @net.bytebuddy.asm.Advice.Return(readOnly = false) String ret) {
             try { ret = VpShellPack.noteVert(path, ret); } catch (Throwable t) { VpShellPack.gate.fail(t); }
+            try { ret = VpShaderFast.patch(path, ret); } catch (Throwable ignored) { }   // the stock text then
         }
     }
 
