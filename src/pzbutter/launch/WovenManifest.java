@@ -83,7 +83,9 @@ public final class WovenManifest {
         Path j = usableJar(dir);
         if (j == null) return null;
         try {
-            var need = read(j.resolveSibling(listName(j.getFileName().toString()))).modJars().keySet();
+            var m = read(j.resolveSibling(listName(j.getFileName().toString())));
+            var need = new LinkedHashSet<>(m.modJars().keySet());
+            need.addAll(m.mergedJars().keySet());
             if (need.isEmpty()) return j;
             var have = new LinkedHashSet<>(ModJars.forLauncher(dir));
             for (Path p : need)
@@ -100,13 +102,33 @@ public final class WovenManifest {
      */
     record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
         Map<Path, String> mods, String runtime, Map<String, String> keys, Map<Path, String> modJars, Map<String, Set<Path>> deps, Map<String, String> targets,
-        Set<String> applied) {
+        Set<String> applied, boolean unified, Map<Path, String> mergedJars, boolean luajitBaked) {
+        Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
+            Map<Path, String> mods, String runtime, Map<String, String> keys, Map<Path, String> modJars, Map<String, Set<Path>> deps, Map<String, String> targets,
+            Set<String> applied) {
+            this(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets, applied, false, Map.of(), false);
+        }
         Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game, Map<Path, String> mods, String runtime, Map<String, String> keys) {
-            this(classes, patches, inputs, settings, game, mods, runtime, keys, Map.of(), Map.of(), Map.of(), Set.of());
+            this(classes, patches, inputs, settings, game, mods, runtime, keys, Map.of(), Map.of(), Map.of(), Set.of(), false, Map.of(), false);
         }
         Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game, Map<Path, String> mods, String runtime) {
             this(classes, patches, inputs, settings, game, mods, runtime, Map.of());
         }
+    }
+
+    static boolean isUnified(Path jarFile) {
+        try { return read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))).unified(); }
+        catch (Throwable t) { return false; }
+    }
+
+    static Set<Path> mergedJarsOf(Path jarFile) {
+        try { return read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))).mergedJars().keySet(); }
+        catch (Throwable t) { return Set.of(); }
+    }
+
+    static boolean hasBakedLuajit(Path jarFile) {
+        try { return read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))).luajitBaked(); }
+        catch (Throwable t) { return false; }
     }
 
     /** H2: a jar made with pz-luajit (shadowed classes left out) is not reused without it, nor the other way round. */
@@ -132,24 +154,36 @@ public final class WovenManifest {
         write(jarFile, listFile, classes, targets, inputs, settings, game, zbConfig, keys, Map.of(), applied);
     }
 
-    /** patches: each patch class with its target (null: not known). deps: per class, the mod jars it depends on (C-292). */
     static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, Map<String, String> patches, List<Path> inputs, Path settings,
             Path game, Path zbConfig, Map<String, String> keys, Map<String, Set<Path>> deps, Set<String> applied) throws Exception {
+        write(jarFile, listFile, classes, patches, inputs, settings, game, zbConfig, keys, deps, applied, false, Set.of(), false);
+    }
+
+    /** Full writer: when {@code unified} is true, {@code jarFile} is assumed already written by {@link WovenUnified#build}; otherwise writes {@code classes} into {@code jarFile}. */
+    static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, Map<String, String> patches, List<Path> inputs, Path settings,
+            Path game, Path zbConfig, Map<String, String> keys, Map<String, Set<Path>> deps, Set<String> applied,
+            boolean unified, Set<Path> mergedJars, boolean luajitBaked) throws Exception {
         Files.createDirectories(jarFile.getParent());
         Files.deleteIfExists(listFile);   // no list, no use: written last
-        Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
-        try (var out = new JarOutputStream(Files.newOutputStream(part))) {
-            for (var e : new TreeMap<>(classes).entrySet()) {
-                out.putNextEntry(new JarEntry(e.getKey() + ".class"));
-                out.write(e.getValue());
-                out.closeEntry();
+        if (!unified) {
+            Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
+            try (var out = new JarOutputStream(Files.newOutputStream(part))) {
+                out.setLevel(java.util.zip.Deflater.NO_COMPRESSION);   // faster dump AND faster classload at boot
+                for (var e : new TreeMap<>(classes).entrySet()) {
+                    out.putNextEntry(new JarEntry(e.getKey() + ".class"));
+                    out.write(e.getValue());
+                    out.closeEntry();
+                }
             }
+            Files.move(part, jarFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
-        Files.move(part, jarFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         var lines = new ArrayList<String>();
         lines.add("game\t" + game);
         lines.add("runtime\t" + runtime());
+        if (unified) lines.add("unified\t1");
+        if (luajitBaked) lines.add("luajit-baked\t1");
         for (Path p : inputs) lines.add("input\t" + hash(p) + "\t" + p);
+        if (mergedJars != null) for (Path p : mergedJars) lines.add("mergedjar\t" + hash(p) + "\t" + p);
         if (keys.isEmpty() && settings != null) lines.add("settings\t" + settingsHash(settings) + "\t" + settings);
         keys.forEach((k, v) -> lines.add("key\t" + k + "\t" + v));
         if (zbConfig != null) lines.add("mods\t" + modsHash(zbConfig) + "\t" + zbConfig);
@@ -199,6 +233,7 @@ public final class WovenManifest {
         Files.delete(listFile);
         Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
         try (var out = new JarOutputStream(Files.newOutputStream(part))) {
+            out.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
             for (var e : all.entrySet()) {
                 out.putNextEntry(new JarEntry(e.getKey() + ".class"));
                 out.write(e.getValue());
@@ -212,6 +247,40 @@ public final class WovenManifest {
         Files.write(listFile, lines, StandardCharsets.UTF_8);
     }
 
+    /**
+     * Ping-pong safe version of {@link #addLuaClasses} for a running JVM (Windows/Proton cannot overwrite an open jar):
+     * writes the merged jar to {@code otherName(runningJar)} with any extra resource entries (e.g. serialized Lua prototypes),
+     * writes its new manifest, and removes {@code runningList} so the next launch switches cleanly to the new jar.
+     */
+    static Path addLuaEntriesNext(Path runningJar, Path runningList, Map<String, byte[]> luaClasses, Map<String, byte[]> extraResources, boolean dropOld) throws Exception {
+        String nextName = otherName(runningJar.getFileName().toString());
+        Path nextJar = runningJar.resolveSibling(nextName);
+        Path nextList = runningJar.resolveSibling(listName(nextName));
+        List<String> oldLines = Files.readAllLines(runningList, StandardCharsets.UTF_8);
+        Set<String> oldLua = luaClasses(runningList);
+        Set<String> drop = new java.util.HashSet<>();
+        if (dropOld) {
+            for (String c : oldLua) drop.add(c + ".class");
+            oldLua.clear();
+        }
+        Map<String, byte[]> add = new TreeMap<>();
+        if (luaClasses != null) {
+            for (var e : luaClasses.entrySet()) {
+                oldLua.add(e.getKey());
+                add.put(e.getKey() + ".class", e.getValue());
+            }
+        }
+        if (extraResources != null) add.putAll(extraResources);
+        Files.deleteIfExists(nextList);
+        WovenUnified.copyWithAdditions(runningJar, nextJar, add, drop);
+        var lines = new ArrayList<String>();
+        for (String l : oldLines) if (!l.startsWith("lua\t")) lines.add(l);
+        for (String c : oldLua) lines.add("lua\t" + c);
+        Files.write(nextList, lines, StandardCharsets.UTF_8);
+        Files.deleteIfExists(runningList);
+        return nextJar;
+    }
+
     static Manifest read(Path listFile) throws IOException {
         var classes = new java.util.HashSet<String>();
         var patches = new java.util.HashSet<String>();
@@ -221,17 +290,22 @@ public final class WovenManifest {
         var mods = new java.util.LinkedHashMap<Path, String>();
         var keys = new java.util.TreeMap<String, String>();
         var modJars = new java.util.LinkedHashMap<Path, String>();
+        var mergedJars = new java.util.LinkedHashMap<Path, String>();
         var byIndex = new HashMap<String, Path>();
         var deps = new HashMap<String, Set<Path>>();
         var targets = new HashMap<String, String>();
         Path game = null;
         String runtime = null;
+        boolean unified = false, luajitBaked = false;
         for (String line : Files.readAllLines(listFile, StandardCharsets.UTF_8)) {
             String[] f = line.split("\t");
             switch (f[0]) {
                 case "game" -> game = Path.of(f[1]);
                 case "runtime" -> runtime = f[1];
+                case "unified" -> unified = "1".equals(f[1]);
+                case "luajit-baked" -> luajitBaked = "1".equals(f[1]);
                 case "input" -> inputs.put(Path.of(f[2]), f[1]);
+                case "mergedjar" -> mergedJars.put(Path.of(f[2]), f[1]);
                 case "settings" -> settings.put(Path.of(f[2]), f[1]);
                 case "mods" -> mods.put(Path.of(f[2]), f[1]);
                 case "key" -> keys.put(f[1], f.length > 2 ? f[2] : "");
@@ -251,7 +325,7 @@ public final class WovenManifest {
             }
         }
         if (game == null || runtime == null || classes.isEmpty()) throw new IOException("incomplete list");
-        return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets, applied);
+        return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets, applied, unified, mergedJars, luajitBaked);
     }
 
     /** The keys the coordinators (Lugli, Chad) may switch off at main, after this premain check. */
@@ -273,6 +347,7 @@ public final class WovenManifest {
                 if (!e.getValue().equals(String.valueOf(Settings.effective(e.getKey()))) && !e.getValue().equals(String.valueOf(Settings.effectiveUnforced(e.getKey())))) { why = "setting " + e.getKey() + " changed"; break; }
             }
         }
+        if (why == null) why = changed(m.mergedJars(), WovenManifest::hash, null);
         if (why == null) why = changed(m.mods(), WovenManifest::modsHash, "ZombieBuddy's preload mods changed");
         return why;
     }
@@ -324,7 +399,15 @@ public final class WovenManifest {
     static String hash(Path p) throws Exception {
         var sha = MessageDigest.getInstance("SHA-256");
         try (var zip = new java.util.zip.ZipFile(p.toFile())) {
-            zip.stream().forEach(e -> sha.update((e.getName() + "|" + e.getSize() + "|" + e.getCrc() + "\n").getBytes(StandardCharsets.UTF_8)));
+            StringBuilder sb = new StringBuilder(128);
+            var en = zip.entries();
+            while (en.hasMoreElements()) {
+                var e = en.nextElement();
+                sb.setLength(0);
+                sb.append(e.getName()).append('|').append(e.getSize()).append('|').append(e.getCrc()).append('\n');
+                byte[] bytes = sb.toString().getBytes(StandardCharsets.UTF_8);
+                sha.update(bytes);
+            }
         } catch (java.util.zip.ZipException notAJar) {
             try (var in = Files.newInputStream(p)) {
                 byte[] buf = new byte[1 << 16];

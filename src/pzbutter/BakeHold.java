@@ -126,9 +126,11 @@ final class BakeHold {
         return Math.max(500, Math.min(least, (int) (capMs * 500)));
     }
 
-    // scratch of plan: per-class singly linked lists of candidate indices, threaded through vNext
+    // scratch of plan: O(N) distance buckets (0..DIST_BUCKETS-1) + overflow list per class
+    private static final int DIST_BUCKETS = 64;
     private static int[] vNext = new int[256];
-    private static final int[] vHead = new int[LIGHT + 1];
+    private static final int[][] vHead = new int[LIGHT + 1][DIST_BUCKETS + 1];
+    private static final int[][] vTail = new int[LIGHT + 1][DIST_BUCKETS + 1];
 
     /**
      * Decides every dirty on-screen pair of one player for this frame. Fills {@code grant[0..n)}, sets the {@code left*}
@@ -140,7 +142,7 @@ final class BakeHold {
     static int plan(int n, int[] cls, int[] dist, int[] held, long[] dirtySinceMs, long[] lastBakeMs, long nowMs, Budget b, boolean[] grant) {
         reset(b);
         if (vNext.length < n) vNext = new int[n + (n >> 1)];
-        for (int c = 0; c <= LIGHT; c++) vHead[c] = -1;
+        for (int c = CUTAWAY; c <= LIGHT; c++) java.util.Arrays.fill(vHead[c], -1);
         int counted = 0;
         // pass A: class <= OBJECT and overdue are granted and counted; the rest start ungranted
         for (int i = 0; i < n; i++) {
@@ -150,30 +152,46 @@ final class BakeHold {
             if (overdue(c, held[i], b)) { grant[i] = true; count(c, b); spend(b, i); counted++; continue; }
             grant[i] = false;
         }
-        // pass B: link the eligible candidates; prepending leaves each list in descending index
+        // pass B: append eligible candidates into (class, distBucket) FIFO lists (preserves ascending index order in O(N))
         for (int i = 0; i < n; i++) {
             if (grant[i] || cls[i] == ARRIVAL) continue;
             int c = cls[i];
             if (!eligible(c, dirtySinceMs[i], lastBakeMs[i], nowMs, b)) continue;
-            vNext[i] = vHead[c];
-            vHead[c] = i;
+            int d = dist[i];
+            int bk = d < 0 ? 0 : d < DIST_BUCKETS ? d : DIST_BUCKETS;
+            vNext[i] = -1;
+            if (vHead[c][bk] == -1) vHead[c][bk] = vTail[c][bk] = i;
+            else { vNext[vTail[c][bk]] = i; vTail[c][bk] = i; }
         }
-        // pass C: per class, ascending; repeatedly take the minimum (dist, index) and grant it while the class has room
+        // pass C: per class, ascending distance bucket (O(N)); overflow bucket uses min-dist scan
         for (int c = CUTAWAY; c <= LIGHT; c++) {
             if (b.leftTotal <= 0) break;
-            for (;;) {
-                int best = -1, bestPrev = -1, bestD = 0, prev = -1;
-                for (int j = vHead[c]; j != -1; prev = j, j = vNext[j]) {
-                    int d = Math.min(dist[j], 0x7fff);
-                    if (best < 0 || d <= bestD) { best = j; bestPrev = prev; bestD = d; }
+            int[] heads = vHead[c];
+            for (int bk = 0; bk < DIST_BUCKETS; bk++) {
+                for (int j = heads[bk]; j != -1; j = vNext[j]) {
+                    if (!roomIn(c, b)) break;
+                    grant[j] = true;
+                    count(c, b);
+                    spend(b, j);
+                    counted++;
                 }
-                if (best < 0 || !roomIn(c, b)) break;
-                grant[best] = true;
-                count(c, b);
-                spend(b, best);
-                counted++;
-                if (bestPrev < 0) vHead[c] = vNext[best];
-                else vNext[bestPrev] = vNext[best];
+                if (b.leftTotal <= 0 || !roomIn(c, b)) break;
+            }
+            if (b.leftTotal > 0 && roomIn(c, b) && heads[DIST_BUCKETS] != -1) {
+                for (;;) {
+                    int best = -1, bestPrev = -1, bestD = 0, prev = -1;
+                    for (int j = heads[DIST_BUCKETS]; j != -1; prev = j, j = vNext[j]) {
+                        int d = Math.min(dist[j], 0x7fff);
+                        if (best < 0 || d < bestD) { best = j; bestPrev = prev; bestD = d; }
+                    }
+                    if (best < 0 || !roomIn(c, b)) break;
+                    grant[best] = true;
+                    count(c, b);
+                    spend(b, best);
+                    counted++;
+                    if (bestPrev < 0) heads[DIST_BUCKETS] = vNext[best];
+                    else vNext[bestPrev] = vNext[best];
+                }
             }
         }
         grantArrivals(n, cls, dist, held, b, grant);

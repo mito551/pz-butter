@@ -213,7 +213,18 @@ public final class Bones {
         queue.clear();
         if (k > 0) {
             int count = k;
-            pzbutter.FrameBatch.run(count, i -> { run(job[i]); Prep.warm(job[i]); });
+            pzbutter.FrameBatch.run(count, i -> {
+                St s = job[i];
+                synchronized (s) {
+                    if (s.pend) {
+                        s.pend = false; AnimationPlayer p = s.p;
+                        if (p.boneTransforms != null && p.boneTransforms.length == s.sk.n) {
+                            try { calc(p, s, TMP.get()); s.ver++; } catch (Throwable err) { guard.fail(err); }
+                        }
+                    }
+                    Prep.warmLocked(s);
+                }
+            });
             java.util.Arrays.fill(job, 0, count, null);
             computed += count; batches++;
         }

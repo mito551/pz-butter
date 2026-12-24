@@ -63,10 +63,16 @@ public final class ZombiePatches {
     public static boolean fovReject(zombie.characters.IsoZombie z, zombie.iso.IsoMovingObject target) {
         if (target == null) return false;
         float dx = target.getX() - z.getX(), dy = target.getY() - z.getY();
-        if (dx == 0f && dy == 0f) return false;
+        float d2 = dx * dx + dy * dy;
+        if (d2 == 0f) return false;
         try {
-            double dot = DOT_SEAM != null ? DOT_SEAM.apply(z, target) : z.getDotWithForwardDirection(target.getX(), target.getY());
-            return dot < CONE_MIN;
+            if (DOT_SEAM != null) return DOT_SEAM.apply(z, target) < CONE_MIN;
+            // Sqrt-free 45° half-angle cone test: cos(theta) < sqrt(2)/2 <=> dot <= 0 || dot^2 < 0.5 * d2 * f2
+            float fx = z.getForwardDirectionX(), fy = z.getForwardDirectionY();
+            float f2 = fx * fx + fy * fy;
+            if (f2 == 0f) return z.getDotWithForwardDirection(target.getX(), target.getY()) < CONE_MIN;
+            float dot = dx * fx + dy * fy;
+            return dot <= 0f || dot * dot < 0.5f * d2 * f2;
         }
         catch (Throwable t) { fovGuard.fail(t); return false; }
     }
@@ -167,7 +173,8 @@ public final class ZombiePatches {
 
     // the advice below is inlined into game classes: it may call only these public methods, which do the checks
     public static void modelStart(Object zombie) {
-        modelT0 = ZombieLod.pricedOn && zombie instanceof zombie.characters.IsoZombie && Threads.main() ? System.nanoTime() : 0;
+        if (!ZombieLod.sampleNow) return;
+        modelT0 = zombie instanceof zombie.characters.IsoZombie && Threads.main() ? System.nanoTime() : 0;
     }
 
     public static void modelEnd(boolean counted) {

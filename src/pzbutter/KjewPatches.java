@@ -26,35 +26,83 @@ public final class KjewPatches {
     /** A call that also runs the original: what to compare against and when it started. */
     record Check(boolean[] grid, int r, long t0) {}
 
+    private static final ThreadLocal<long[][]> SCRATCH = ThreadLocal.withInitial(() -> new long[4][ROWS]);
+
     /**
      * The closing of g (64 x 192 cells, cell (x, y) at y * 64 + x) with a square of side 2r+1: a cell is set when every in-bounds
      * dilated cell around it is set; cells outside the grid count as false when dilating and are ignored when eroding.
      * Requires g.length == CELLS and 0 <= r <= MAX_R. Returns a new array, g is not touched.
+     * Uses O(log r) horizontal bit-doubling and O(ROWS) van Herk/Gil-Werman vertical sliding OR/AND with reusable scratch.
      */
     static boolean[] close(boolean[] g, int r) {
-        long[] h = new long[ROWS], d = new long[ROWS], e = new long[ROWS];
+        if (r == 0) return g.clone();
+        long[][] sc = SCRATCH.get();
+        long[] h = sc[0], pref = sc[1], suff = sc[2], e = sc[3];
+        // 1. Pack rows to longs + O(log r) horizontal dilate (outside = 0)
         for (int y = 0; y < ROWS; y++) {
-            long b = 0;
-            for (int x = 0; x < COLS; x++) if (g[y * COLS + x]) b |= 1L << x;
-            long o = b;
-            for (int k = 1; k <= r; k++) o |= (b << k) | (b >>> k);   // dilate across: outside = 0
-            h[y] = o;
+            int base = y << 6;
+            long b = 0L;
+            for (int x = 0; x < COLS; x++) if (g[base + x]) b |= 1L << x;
+            if (b != 0L && b != -1L) {
+                int done = 0;
+                while (done < r) {
+                    int step = Math.min(done + 1, r - done);
+                    b |= (b << step) | (b >>> step);
+                    done += step;
+                }
+            }
+            h[y] = b;
         }
-        for (int y = 0; y < ROWS; y++) {                              // dilate down, rows clipped to the grid
-            long o = 0;
-            for (int j = Math.max(0, y - r), to = Math.min(ROWS - 1, y + r); j <= to; j++) o |= h[j];
-            d[y] = o;
+        // 2. O(ROWS) van Herk vertical dilate + O(log r) horizontal erode (outside = 1)
+        int w = (r << 1) + 1;
+        for (int start = 0; start < ROWS; start += w) {
+            int end = Math.min(ROWS, start + w) - 1;
+            long acc = 0L;
+            for (int y = start; y <= end; y++) { acc |= h[y]; pref[y] = acc; }
+            acc = 0L;
+            for (int y = end; y >= start; y--) { acc |= h[y]; suff[y] = acc; }
         }
-        for (int y = 0; y < ROWS; y++) {                              // erode across: outside = 1
-            long b = d[y], o = b;
-            for (int k = 1; k <= r; k++) o &= ((b << k) | ((1L << k) - 1)) & ((b >>> k) | (-1L << (COLS - k)));
-            e[y] = o;
+        for (int y = 0; y < ROWS; y++) {
+            int lo = y - r, hi = y + r;
+            long d;
+            if (lo <= 0) d = pref[Math.min(ROWS - 1, hi)];
+            else if (hi >= ROWS - 1) d = (lo / w == (ROWS - 1) / w) ? suff[lo] : (suff[lo] | pref[ROWS - 1]);
+            else d = suff[lo] | pref[hi];
+            if (d != 0L && d != -1L) {
+                int done = 0;
+                while (done < r) {
+                    int step = Math.min(done + 1, r - done);
+                    long lm = (1L << step) - 1L;
+                    long rm = -1L << (COLS - step);
+                    d &= ((d << step) | lm) & ((d >>> step) | rm);
+                    done += step;
+                }
+            }
+            e[y] = d;
+        }
+        // 3. O(ROWS) van Herk vertical erode + sparse unpack
+        for (int start = 0; start < ROWS; start += w) {
+            int end = Math.min(ROWS, start + w) - 1;
+            long acc = -1L;
+            for (int y = start; y <= end; y++) { acc &= e[y]; pref[y] = acc; }
+            acc = -1L;
+            for (int y = end; y >= start; y--) { acc &= e[y]; suff[y] = acc; }
         }
         boolean[] out = new boolean[CELLS];
-        for (int y = 0; y < ROWS; y++) {                              // erode down, rows clipped to the grid
-            long o = -1L;
-            for (int j = Math.max(0, y - r), to = Math.min(ROWS - 1, y + r); j <= to; j++) o &= e[j];
-            for (int x = 0; x < COLS; x++) out[y * COLS + x] = (o >>> x & 1L) != 0;
+        for (int y = 0; y < ROWS; y++) {
+            int lo = y - r, hi = y + r;
+            long o;
+            if (lo <= 0) o = pref[Math.min(ROWS - 1, hi)];
+            else if (hi >= ROWS - 1) o = (lo / w == (ROWS - 1) / w) ? suff[lo] : (suff[lo] & pref[ROWS - 1]);
+            else o = suff[lo] & pref[hi];
+            if (o == 0L) continue;
+            int base = y << 6;
+            if (o == -1L) { Arrays.fill(out, base, base + COLS, true); continue; }
+            while (o != 0L) {
+                int x = Long.numberOfTrailingZeros(o);
+                out[base + x] = true;
+                o &= o - 1L;
+            }
         }
         return out;
     }

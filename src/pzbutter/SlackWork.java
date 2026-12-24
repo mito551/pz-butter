@@ -13,7 +13,7 @@ import java.util.function.LongSupplier;
 final class SlackWork {
     static final Guard guard = new Guard("slackWork", () -> capNs = 0);
     static { FrameEnd.join(guard, now -> frameEnd()); }
-    private static final List<Producer> PRODUCERS = new CopyOnWriteArrayList<>();
+    private static final CopyOnWriteArrayList<Producer> PRODUCERS = new CopyOnWriteArrayList<>();
     private static volatile long marginNs = 700_000L;
     private static volatile long capNs;
     private static long frame;
@@ -40,8 +40,8 @@ final class SlackWork {
         marginNs = 700 * 1000L;
     }
 
-    /** Idempotent. reset() (world exit) forgets every producer, so a producer calls this on every enqueue, not once. */
-    static void register(Producer p) { if (!PRODUCERS.contains(p)) PRODUCERS.add(p); }
+    /** Idempotent and thread-safe. reset() (world exit) forgets every producer, so a producer calls this on every enqueue, not once. */
+    static void register(Producer p) { PRODUCERS.addIfAbsent(p); }
 
     /** Frame limiter is not capping (or the key tripped): the scheduler must not look active. */
     static void uncapped() { capNs = 0; }
@@ -112,7 +112,7 @@ final class SlackWork {
     /** Running mean plus decaying peak of a job's cost; estimate is the larger. */
     static final class Cost {
         private double mean, peak;
-        private boolean seen;
+        private volatile boolean seen;
 
         void learn(long ns) {
             if (!seen) { mean = ns; peak = ns; seen = true; return; }

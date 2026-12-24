@@ -21,7 +21,7 @@ public final class VpRawget {
         /** True = skip Viewpoint's body: the default answer of a skipped boolean method is false, which is what it gives for an Integer key. */
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object key) {
-            return key instanceof Integer && GATE.on;
+            return GATE.on && key instanceof Integer;
         }
     }
 
@@ -29,12 +29,12 @@ public final class VpRawget {
     public static class Get {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(1) Object key) {
-            return key instanceof Integer && GATE.on;
+            return GATE.on && key instanceof Integer;
         }
 
         @Patch.OnExit
         public static void exit(@Patch.Argument(1) Object key, @Patch.Argument(2) Object result, @Patch.Return(readOnly = false) Object ret) {
-            if (key instanceof Integer && GATE.on) ret = result;
+            if (GATE.on && key instanceof Integer) ret = result;
         }
     }
 }

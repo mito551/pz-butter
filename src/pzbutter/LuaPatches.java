@@ -55,8 +55,9 @@ public final class LuaPatches {
             if (KahluaRuntime.skipEmpty && fn instanceof LuaClosure c && KahluaRuntime.isEmpty(c.prototype)) skip = true;
             else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
-        if (LuaZombie.on) LuaZombie.callEnter();
-        if (!skip && LuaZombie.on) try {
+        boolean zEv = LuaZombie.inZombieEvent();
+        if (zEv) LuaZombie.callEnter();
+        if (!skip && zEv) try {
             long g0 = GATE_DEV ? System.nanoTime() : 0;
             skip = a2 instanceof Object[] za && LuaZombie.skip(fn, za);
             if (GATE_DEV) { GATE_CALLS.increment(); GATE_NS.add(System.nanoTime() - g0); if (skip) GATE_SKIPPED.increment(); }
@@ -67,7 +68,7 @@ public final class LuaPatches {
 
     /** LuaCaller.protectedCallVoid exit (always runs, also after a skip). */
     public static void onCallExit() {
-        if (LuaZombie.on || LuaZombie.scaling()) try { LuaZombie.callExit(); } catch (Throwable t) { LuaZombie.on = false; }
+        if (LuaZombie.inZombieEvent() || LuaZombie.scaling()) try { LuaZombie.callExit(); } catch (Throwable t) { LuaZombie.on = false; }
         if (!LuaTiming.on()) return;
         try { LuaTiming.callExit(); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }

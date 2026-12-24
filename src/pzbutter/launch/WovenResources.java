@@ -44,10 +44,10 @@ final class WovenResources {
     private static volatile Path wovenJar;
     private static volatile List<Path> originalJars = List.of();
 
-    /** First frame, report only (C-349 step 5): a mod asking about ten woven game classes should get what the original jar would say. */
+    /** First frame, report only (C-349 step 5): only runs under devWovenCheck so normal boots never open 10x jars on MainThread. */
     static void observe() {
         Path woven = wovenJar;
-        if (woven == null) return;
+        if (woven == null || !Settings.flag("devWovenCheck")) return;
         try {
             var out = differences(woven, originalJars, ClassLoader.getSystemClassLoader(), 10);
             Log.say("wovenJar: observables " + (out.isEmpty() ? "match the original jars" : "differ: " + String.join("; ", out)));
@@ -161,7 +161,12 @@ final class WovenResources {
         return ClassTransform.transformingMethodBodies(m -> m.methodName().equalsString(method) && m.methodType().equalsString(desc), (cb, e) -> {
             if (e instanceof ReturnInstruction r && r.opcode() == Opcode.ARETURN) {
                 int found = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
+                java.lang.classfile.Label passThrough = cb.newLabel();
                 cb.astore(found)
+                  // Fast path: skip reflection completely for null results and non-.class resources (99% of findResource lookups)
+                  .aload(found).ifnull(passThrough)
+                  .aload(1).ifnull(passThrough)
+                  .aload(1).ldc(".class").invokevirtual(str, "endsWith", MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_boolean, str)).ifeq(passThrough)
                   .invokestatic(loader, "getSystemClassLoader", MethodTypeDesc.of(loader))
                   .ldc(Hook.class.getName())
                   .invokevirtual(loader, "loadClass", MethodTypeDesc.of(cls, str))
@@ -173,7 +178,9 @@ final class WovenResources {
                   .aload(1).aload(found)
                   .invokeinterface(fn, "apply", MethodTypeDesc.of(obj, obj, obj))
                   .checkcast(ret)
-                  .areturn();
+                  .areturn()
+                  .labelBinding(passThrough)
+                  .aload(found).areturn();
             } else {
                 cb.with(e);
             }

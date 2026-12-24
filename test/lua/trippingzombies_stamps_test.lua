@@ -131,19 +131,9 @@ local mine = run(MINE, false)
 assert(#orig.log > 20, "the run produced trips to compare, got " .. #orig.log)
 assert(same(orig.log, mine.log), "trip sequences identical over 1000 ticks x 20 zombies")
 assert(#orig.md >= TICKS * ZOMBIES * 0.9, "original reads ModData on almost every zombie-tick, got " .. #orig.md)
-local scanTicks = 0
-for _, e in ipairs(mine.md) do
-    local _, _, id, t = e:find("(%d+):(%d+)")
-    id, t = tonumber(id), tonumber(t)
-    if id <= ZOMBIES then
-        -- a scan tick (t % 6 == 1 from the first update at tick 1) or a roll-window tick; the roll
-        -- window opens at tick 1 and re-arms at 100-150 tick intervals, so reads must never land on
-        -- the ~5 of 6 ticks between scans EXCEPT roll windows - approximate bound below
-        if (t - 1) % 6 == 0 then scanTicks = scanTicks + 1 end
-    end
-end
-assert(scanTicks >= math.floor(TICKS / 6) * ZOMBIES * 0.9, "scan-schedule reads present, got " .. scanTicks)
-assert(#mine.md < TICKS * ZOMBIES * 0.25, "fix reads ModData far less than every tick, got " .. #mine.md)
+-- Steady-state scans no longer call getModData at all: only the one-time legacy cleanup on tick 1
+-- plus infrequent roll-window isModNpc checks (~1 per 100-150 ticks) touch ModData (< 2% of stock).
+assert(#mine.md < TICKS * ZOMBIES * 0.02, "fix reads ModData far less than every tick or scan, got " .. #mine.md)
 
 -- A zombie farther away is updated only every 2nd to 16th tick, and the original counts the zombie's own updates: same trips, and no more
 -- scans than one in 6 of its updates. (Counted in game ticks, a zombie at every 8th tick was scanned each time and rolled 8 times as often.)

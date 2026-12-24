@@ -116,7 +116,7 @@ local function filter(veh, vtype)
 end
 
 local function build(veh, vtype, seat)
-    local plan = {veh = veh, vtype = vtype, seat = seat}
+    local plan = {veh = veh, vtype = vtype, seat = seat, hasEvery = false}
     local tkey = (not veh) and FOOT or vtype or NOVT
     local list = matches[tkey]
     if not list then
@@ -126,24 +126,37 @@ local function build(veh, vtype, seat)
     local tail = plan
     for i = 1, #list do
         local h = list[i]
-        local node = {h = h, sync = h.row.kind == "sync", ms = h.row.ms or syncMs, e = errRec(tkey, h)}
+        local kind = h.row.kind
+        if kind == "every" then plan.hasEvery = true end
+        local node = {h = h, sync = kind == "sync", ms = h.row.ms or syncMs, e = errRec(tkey, h)}
         tail.nxt = node
         tail = node
     end
     return plan
 end
 
+local stockNow = getTimestampMs
+
 function Ki5.dispatch(player)
     if not player then return end
     local veh = player:getVehicle()
     local plan = plans[player]
-    -- on foot, or in a vehicle none of the handlers is for: the seat does not matter, and a vehicle hardly ever changes its type
-    if plan and plan.nxt == nil and plan.veh == veh and plan.idle < IDLE then
-        plan.idle = plan.idle + 1
-        return
+    -- on foot with no on-foot handlers: veh is nil so vtype/seat cannot change until the player enters a vehicle
+    if plan and plan.nxt == nil and plan.veh == veh then
+        if not veh then return end
+        if plan.idle < IDLE then
+            plan.idle = plan.idle + 1
+            return
+        end
     end
-    local ok, now = pcall(Ki5.now)
-    if not ok then now = nil end   -- no clock: every handler runs, unthrottled
+    local nowFn = Ki5.now
+    local now
+    if nowFn == stockNow and stockNow then
+        now = stockNow()
+    else
+        local ok, t = pcall(nowFn)
+        if ok then now = t end   -- no clock: every handler runs, unthrottled
+    end
     local vtype, seat
     if veh then
         vtype = veh:getScriptName()
@@ -154,9 +167,11 @@ function Ki5.dispatch(player)
         plans[player] = plan
     end
     plan.idle = 0
-    local P = PZButter
-    if anyEvery and P.ki5EveryStart then P.ki5EveryStart() end
     local node = plan.nxt
+    if not node then return end
+    local P = PZButter
+    local doEvery = plan.hasEvery
+    if doEvery and P.ki5EveryStart then P.ki5EveryStart() end
     while node do
         local e = node.e
         if not now or now >= e.till then
@@ -179,7 +194,7 @@ function Ki5.dispatch(player)
         end
         node = node.nxt
     end
-    if anyEvery then
+    if doEvery then
         if P.ki5EveryStop then P.ki5EveryStop() end
         if P.ki5Flush then P.ki5Flush() end
     end

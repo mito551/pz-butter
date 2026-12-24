@@ -128,24 +128,26 @@ public final class ZombieSpawn {
         return false;
     }
 
-    private static boolean defer(float x, float y) {
-        if (!guard.on || !single.getAsBoolean()) return false;
+    private static long deferNow(float x, float y) {
+        if (!guard.on || !single.getAsBoolean()) return 0;
         long now = clock.getAsLong();
         if (firstNs == 0) firstNs = now;
-        if (now - firstNs < loadNs) return false;
-        return !nearPlayer.test(x, y);
+        if (now - firstNs < loadNs) return 0;
+        return nearPlayer.test(x, y) ? 0 : now;
     }
 
     public static void standing(Object self, float x, float y, float z, zombie.iso.IsoDirections dir, int a, zombie.popman.ZombieStateFlags flags, int b) {
         try {
-            if (defer(x, y)) { queue.add(new Item(self, false, x, y, z, dir, a, flags, b, 0, 0, clock.getAsLong())); return; }
+            long now = deferNow(x, y);
+            if (now != 0) { queue.add(new Item(self, false, x, y, z, dir, a, flags, b, 0, 0, now)); return; }
         } catch (Throwable t) { guard.fail(t); }
         creator.accept(new Item(self, false, x, y, z, dir, a, flags, b, 0, 0, 0));
     }
 
     public static void moving(Object self, float x, float y, float z, zombie.iso.IsoDirections dir, int a, zombie.popman.ZombieStateFlags flags, int b, int c, int d) {
         try {
-            if (defer(x, y)) { queue.add(new Item(self, true, x, y, z, dir, a, flags, b, c, d, clock.getAsLong())); return; }
+            long now = deferNow(x, y);
+            if (now != 0) { queue.add(new Item(self, true, x, y, z, dir, a, flags, b, c, d, now)); return; }
         } catch (Throwable t) { guard.fail(t); }
         creator.accept(new Item(self, true, x, y, z, dir, a, flags, b, c, d, 0));
     }
@@ -160,15 +162,16 @@ public final class ZombieSpawn {
             long budget = budgetNs(queue.size(), avgCostNs, drainFrames, budgetUs * 1000L, maxUs * 1000L);
             if (burstOn && heavyNow) budget = Math.min(budget, HEAVY_BUDGET_NS);   // a heavy step creates little, the aged ones still come
             int made = 0;
+            long now = start;
             while (!queue.isEmpty()) {
                 Item it = queue.peekFirst();
-                long now = clock.getAsLong();
                 boolean aged = now - it.ns >= maxAgeNs;
                 if (!aged && (now - start >= budget || made > 0 && !FrameBudget.take(FrameBudget.Lane.SPAWN, avgCostNs))) break;
                 queue.pollFirst();
-                long t0 = clock.getAsLong();
+                long t0 = now;
                 creator.accept(it);
-                long dt = clock.getAsLong() - t0;
+                now = clock.getAsLong();
+                long dt = now - t0;
                 avgCostNs += (dt - avgCostNs) >> 3;
                 FrameBudget.spent(FrameBudget.Lane.SPAWN, dt);
                 made++;
@@ -192,8 +195,8 @@ public final class ZombieSpawn {
                 movingH = l.findVirtual(zombie.popman.ZombiePopulationManager.class, "addZombieMoving", java.lang.invoke.MethodType.methodType(void.class, float.class, float.class, float.class, zombie.iso.IsoDirections.class, int.class, zombie.popman.ZombieStateFlags.class, int.class, int.class, int.class));
             }
             var m = (zombie.popman.ZombiePopulationManager) it.self;
-            if (it.moving) movingH.invoke(m, it.x, it.y, it.z, it.dir, it.a, it.flags, it.b, it.c, it.d);
-            else standingH.invoke(m, it.x, it.y, it.z, it.dir, it.a, it.flags, it.b);
+            if (it.moving) movingH.invokeExact(m, it.x, it.y, it.z, it.dir, it.a, it.flags, it.b, it.c, it.d);
+            else standingH.invokeExact(m, it.x, it.y, it.z, it.dir, it.a, it.flags, it.b);
         } catch (Throwable t) { throw new RuntimeException(t); }
     }
 

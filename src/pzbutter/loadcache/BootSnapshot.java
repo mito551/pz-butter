@@ -82,7 +82,7 @@ public final class BootSnapshot {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(file), 65536))) {
             if (in.readInt() != MAGIC || in.readInt() != VERSION) return out;
             int rootCount = in.readInt();
-            if (rootCount < 0 || rootCount > 256) return out;
+            if (rootCount < 0 || rootCount > 65_536) return out;
             for (int r = 0; r < rootCount; r++) {
                 String rootKey = in.readUTF();
                 String fp = in.readUTF();

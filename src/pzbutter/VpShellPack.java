@@ -214,8 +214,28 @@ public final class VpShellPack {
         int n = fb.remaining() / SRC_FLOATS;
         ByteBuffer out = (ByteBuffer) memAlloc.invoke(n * BYTES);
         out.order(ByteOrder.LITTLE_ENDIAN);
-        float[] v = new float[SRC_FLOATS];
-        for (int i = 0; i < n; i++) { fb.get(v); pack(v, 0, out); }
+        for (int i = 0; i < n; i++) {
+            float x = fb.get(), y = fb.get(), z = fb.get();
+            float u = fb.get(), v = fb.get();
+            float r0 = fb.get(), r1 = fb.get(), r2 = fb.get(), r3 = fb.get();
+            float nx = fb.get(), ny = fb.get(), nz = fb.get();
+            float fill = fb.get(), flags = fb.get();
+            out.putShort((short) Math.round(clamp(x, -127.99f, 127.99f) * 256f));
+            out.putShort((short) Math.round(clamp(y, -127.99f, 127.99f) * 256f));
+            out.putShort((short) Math.round(clamp(z, -127.99f, 127.99f) * 256f));
+            out.putShort(halfBits(fill));
+            out.putShort(halfBits(u));
+            out.putShort(halfBits(v));
+            out.putShort((short) Math.round(clamp(r0, 0f, 1f) * 65535f));
+            out.putShort((short) Math.round(clamp(r1, 0f, 1f) * 65535f));
+            out.putShort((short) Math.round(clamp(r2, 0f, 1f) * 65535f));
+            out.putShort((short) Math.round(clamp(r3, 0f, 1f) * 65535f));
+            out.put((byte) Math.round(clamp(nx, -1f, 1f) * 127f));
+            out.put((byte) Math.round(clamp(ny, -1f, 1f) * 127f));
+            out.put((byte) Math.round(clamp(nz, -1f, 1f) * 127f));
+            out.put((byte) 0);
+            out.putInt(Float.floatToRawIntBits(flags));
+        }
         out.flip();
         return out;
     }

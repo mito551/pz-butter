@@ -42,6 +42,8 @@ final class WovenJarTest {
         mostlyStaleFallsBackWhole();
         rewriteTakesTheOtherNameAndServesNext();
         captureIsOneCall();
+        unifiedJarMergesGameWovenAndSafeMods();
+        pingPongLuaEntriesNeverOverwriteRunningJar();
         WovenJar.reset();
     }
 
@@ -640,6 +642,73 @@ final class WovenJarTest {
         byte[] woven = MapGate.rewrite(stock, ClassLoader.getSystemClassLoader());
         MapGate.guard.on = false;
         check(WovenJar.hookCalls(stock, Set.of()) == 0 && WovenJar.hookCalls(woven, Set.of()) == 3, "three calls into pzbutter: " + WovenJar.hookCalls(woven, Set.of()));
+    }
+
+    /** Unified jar merges game jar (unsigned) + woven overrides + safe mod jar + META-INF/services while keeping self-locating mod jars separate. */
+    private static void unifiedJarMergesGameWovenAndSafeMods() throws Exception {
+        Path dir = Files.createTempDirectory("pzbwoven-unified");
+        Path game = dir.resolve("projectzomboid.jar");
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(game))) {
+            out.putNextEntry(new java.util.jar.JarEntry("META-INF/CERT.SF")); out.write("sig".getBytes()); out.closeEntry();
+            out.putNextEntry(new java.util.jar.JarEntry("zombie/Stock.class")); out.write(new byte[] {1}); out.closeEntry();
+            out.putNextEntry(new java.util.jar.JarEntry("zombie/Overridden.class")); out.write(new byte[] {2}); out.closeEntry();
+            out.putNextEntry(new java.util.jar.JarEntry("META-INF/services/test.Svc")); out.write("game.Impl\n".getBytes()); out.closeEntry();
+        }
+        Path safeMod = dir.resolve("safe-mod.jar");
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(safeMod))) {
+            out.putNextEntry(new java.util.jar.JarEntry("mod/Safe.class")); out.write(new byte[] {3}); out.closeEntry();
+            out.putNextEntry(new java.util.jar.JarEntry("module-info.class")); out.write(new byte[] {99}); out.closeEntry();
+            out.putNextEntry(new java.util.jar.JarEntry("META-INF/services/test.Svc")); out.write("mod.Impl\n".getBytes()); out.closeEntry();
+        }
+        Path selfLocMod = dir.resolve("selfloc-mod.jar");
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(selfLocMod))) {
+            out.putNextEntry(new java.util.jar.JarEntry("mod/SelfLoc.class")); out.write("...getCodeSource...".getBytes()); out.closeEntry();
+        }
+        Path unified = dir.resolve("woven.jar");
+        WovenUnified.Result res = WovenUnified.build(unified, game, Map.of("zombie/Overridden", new byte[] {42}),
+            Map.of("pzbutter/luabundle/index.tsv", "gen\tg\n".getBytes()), List.of(safeMod, selfLocMod));
+        check(res.mergedModJars().equals(Set.of(safeMod.toAbsolutePath())), "safe mod merged: " + res.mergedModJars());
+        check(res.separateModJars().equals(List.of(selfLocMod.toAbsolutePath())), "self-locating mod kept separate: " + res.separateModJars());
+        try (var jf = new java.util.jar.JarFile(unified.toFile())) {
+            check(jf.getEntry("META-INF/CERT.SF") == null, "signature stripped");
+            check(jf.getEntry("module-info.class") == null, "module-info dropped");
+            check(jf.getEntry("mod/SelfLoc.class") == null, "self-locating mod absent from unified jar");
+            check(jf.getEntry("mod/Safe.class") != null, "safe mod present");
+            check(jf.getEntry("zombie/Stock.class") != null, "stock game class present");
+            check(jf.getEntry("pzbutter/luabundle/index.tsv") != null, "lua resource present");
+            try (var in = jf.getInputStream(jf.getEntry("zombie/Overridden.class"))) {
+                check(java.util.Arrays.equals(in.readAllBytes(), new byte[] {42}), "woven override takes precedence");
+            }
+            try (var in = jf.getInputStream(jf.getEntry("META-INF/services/test.Svc"))) {
+                String svc = new String(in.readAllBytes());
+                check(svc.contains("game.Impl") && svc.contains("mod.Impl"), "services concatenated: " + svc);
+            }
+        }
+        Path list = dir.resolve("woven.txt");
+        WovenManifest.write(unified, list, Map.of("zombie/Overridden", new byte[] {42}), Map.of(), List.of(game),
+            null, game, null, Map.of(), Map.of(), Set.of(), true, res.mergedModJars(), true);
+        var m = WovenManifest.read(list);
+        check(m.unified() && m.luajitBaked() && m.mergedJars().containsKey(safeMod.toAbsolutePath()), "unified + luajitBaked manifest round-trip");
+        check(WovenManifest.stale(m) == null, "unified manifest fresh");
+    }
+
+    /** Ping-pong save writes woven-2.jar while woven.jar stays open (Windows/Proton safe) and removes old list. */
+    private static void pingPongLuaEntriesNeverOverwriteRunningJar() throws Exception {
+        Path dir = Files.createTempDirectory("pzbwoven-pingpong");
+        Path input = Files.write(dir.resolve("in.jar"), new byte[] {1, 2, 3});
+        Path jar1 = dir.resolve("woven.jar"), list1 = dir.resolve("woven.txt");
+        WovenManifest.write(jar1, list1, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(input), null, input, null);
+        try (var hold = new java.util.zip.ZipFile(jar1.toFile())) {
+            Path jar2 = WovenManifest.addLuaEntriesNext(jar1, list1,
+                Map.of("pzbutter/LuaBundle_1234", new byte[] {7}),
+                Map.of("pzbutter/luabundle/index.tsv", "gen\tx\n".getBytes()), false);
+            check(jar2.getFileName().toString().equals("woven-2.jar"), "switched to woven-2.jar: " + jar2);
+            check(!Files.exists(list1) && Files.isRegularFile(dir.resolve("woven-2.txt")), "old list removed, new list active");
+            try (var jf = new java.util.jar.JarFile(jar2.toFile())) {
+                check(jf.getEntry("zombie/A.class") != null && jf.getEntry("pzbutter/LuaBundle_1234.class") != null
+                    && jf.getEntry("pzbutter/luabundle/index.tsv") != null, "next jar carries game + lua bundle + index");
+            }
+        }
     }
 
     private static void check(boolean ok, String what) { if (!ok) throw new AssertionError("WovenJarTest: " + what); }

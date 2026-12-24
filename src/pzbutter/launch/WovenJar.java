@@ -152,7 +152,10 @@ public final class WovenJar {
                     fallback(why, classPath, separator, install);
                     return;
                 }
-                originals = originalsFrom(withJars(classPath, separator, m.modJars().keySet()), separator);
+                var origJars = new LinkedHashSet<>(m.modJars().keySet());
+                origJars.addAll(m.mergedJars().keySet());
+                if (m.game() != null) origJars.add(m.game());
+                originals = originalsFrom(withJars(classPath, separator, origJars), separator);
                 var keep = new java.util.HashSet<>(m.classes());
                 keep.removeAll(stale);
                 served = keep;
@@ -202,9 +205,9 @@ public final class WovenJar {
             for (var en = j.entries(); en.hasMoreElements(); ) {
                 JarEntry e = en.nextElement();
                 String n = e.getName();
-                if (!n.endsWith(".class") || !n.startsWith("pzbutter/LuaJit")) continue;
+                if (!n.endsWith(".class") || !(n.startsWith("pzbutter/LuaJit") || n.startsWith("pzbutter/LuaBundle") || n.startsWith("pzbutter/LuaProtoCodec"))) continue;
                 String base = n.substring(0, n.length() - 6), top = base.contains("$") ? base.substring(0, base.indexOf('$')) : base;
-                if (!java.util.Set.of("pzbutter/LuaJit", "pzbutter/LuaJitCompiled", "pzbutter/LuaJitOps", "pzbutter/LuaJitCache").contains(top)) continue;
+                if (!java.util.Set.of("pzbutter/LuaJit", "pzbutter/LuaJitCompiled", "pzbutter/LuaJitOps", "pzbutter/LuaJitCache", "pzbutter/LuaBundle", "pzbutter/LuaProtoCodec").contains(top)) continue;
                 try (var in = j.getInputStream(e)) { out.put(base, in.readAllBytes()); }
             }
         }
@@ -223,17 +226,30 @@ public final class WovenJar {
     private static void fallback(String why, String classPath, String separator, java.util.function.Consumer<ClassFileTransformer> install) {
         mode = Mode.FALLBACK;
         var inJar = new java.util.HashSet<String>();
-        try (var j = new JarFile(jar.toFile(), false)) {   // its own entries, not the list, which may be the broken part
-            j.stream().map(JarEntry::getName).filter(n -> n.endsWith(".class")).forEach(n -> inJar.add(n.substring(0, n.length() - 6)));
+        String paths = classPath;
+        Manifest m = null;
+        try {
+            m = read(list);
+            var jars = new LinkedHashSet<>(m.inputs().keySet());
+            jars.addAll(m.modJars().keySet());
+            jars.addAll(m.mergedJars().keySet());
+            if (m.game() != null) jars.add(m.game());
+            paths = withJars(classPath, separator, jars);
         } catch (Exception x) {
-            Log.say("wovenJar: woven.jar cannot be opened: " + x);
+            Log.say("wovenJar: no list, mod classes keep the saved copy: " + x);
+        }
+        if (m != null && m.unified()) {
+            // Unified jar holds all stock game classes too; only hand back the woven/modified classes.
+            inJar.addAll(m.classes());
+        } else {
+            try (var j = new JarFile(jar.toFile(), false)) {   // its own entries, not the list, which may be the broken part
+                j.stream().map(JarEntry::getName).filter(n -> n.endsWith(".class")).forEach(n -> inJar.add(n.substring(0, n.length() - 6)));
+            } catch (Exception x) {
+                Log.say("wovenJar: woven.jar cannot be opened: " + x);
+            }
         }
         // dumping leaves these out; one here means the load order moved, and no load hook reaches it
         for (String n : early) if (inJar.contains(n)) Log.say("wovenJar: " + n + " was already loaded from the jar and keeps that copy this launch");
-        // mod classes are in woven.jar too: their originals are in the mod jars as they are now
-        String paths = classPath;
-        try { var m = read(list); var jars = new LinkedHashSet<>(m.inputs().keySet()); jars.addAll(m.modJars().keySet()); paths = withJars(classPath, separator, jars); }
-        catch (Exception x) { Log.say("wovenJar: no list, mod classes keep the saved copy: " + x); }   // ponytail: a broken list only
         fallbackNames = inJar;
         fallbackOriginals = originalsFrom(paths, separator);
         handBack(inJar, fallbackOriginals, install);
@@ -268,17 +284,32 @@ public final class WovenJar {
         return paths.toString();
     }
 
-    /** A class's bytes from the class path's jars other than the saved one, or null. */
+    /** A class's bytes from the class path's jars other than the saved one, or null. Opens jars lazily on first lookup (0 open cost in normal SERVE launches). */
     private static Function<String, byte[]> originalsFrom(String classPath, String separator) {
-        var jars = new ArrayList<JarFile>();
+        List<Path> paths = new ArrayList<>();
         for (String entry : parseClasspath(classPath, separator)) {
             if (!entry.endsWith(".jar") || isWovenName(Path.of(entry).getFileName().toString())) continue;
-            try { jars.add(new JarFile(Path.of(entry).toFile(), false)); }
-            catch (Exception x) { Log.say("wovenJar: " + entry + ": " + x); }
+            paths.add(Path.of(entry));
         }
+        final JarFile[] opened = new JarFile[paths.size()];
+        final boolean[] tried = new boolean[paths.size()];
         return name -> {
-            for (JarFile j : jars) {
-                JarEntry e = j.getJarEntry(name + ".class");
+            String entryName = name + ".class";
+            for (int i = 0; i < paths.size(); i++) {
+                JarFile j = opened[i];
+                if (j == null) {
+                    if (tried[i]) continue;
+                    synchronized (opened) {
+                        j = opened[i];
+                        if (j == null && !tried[i]) {
+                            tried[i] = true;
+                            try { j = opened[i] = new JarFile(paths.get(i).toFile(), false); }
+                            catch (Exception x) { Log.say("wovenJar: " + paths.get(i) + ": " + x); continue; }
+                        }
+                    }
+                    if (j == null) continue;
+                }
+                JarEntry e = j.getJarEntry(entryName);
                 if (e == null) continue;
                 try (var in = j.getInputStream(e)) { return in.readAllBytes(); }
                 catch (IOException io) { return null; }
@@ -666,8 +697,29 @@ public final class WovenJar {
         for (var d : deps.values()) inputs.removeAll(d);   // a mod jar sends back only its own classes (C-292)
         var global = globalJars();
         synchronized (patchJars) { for (Path p : patchJars) if (!global.contains(p.toAbsolutePath())) inputs.remove(p); }   // patches on unsaved classes weave at every start anyway
+        boolean luajitBaked = false;
+        if (LuajitCoord.active() && LuajitCoord.bakedCapable()) {
+            Path agent = LuajitCoord.agentJarPath();
+            Map<String, byte[]> shadows = LuajitCoord.shadowBytes(agent);
+            if (shadows.size() == LuajitCoord.SHADOWED.size()) {
+                got.putAll(shadows);
+                if (agent != null) inputs.add(agent.toAbsolutePath());
+                luajitBaked = true;
+                Log.say("wovenJar: baked " + shadows.size() + " pz-luajit shadow classes into " + jar.getFileName());
+            }
+        }
+        boolean unify = game != null && Files.isRegularFile(game) && (Settings.flag("wovenJarMods") || Settings.flag("aotUnsigned"));
+        Set<Path> mergedMods = Set.of();
+        if (unify) {
+            List<Path> candidateMods = Settings.flag("wovenJarMods") ? ModJars.forLauncher(jar.getParent()) : List.of();
+            WovenUnified.Result res = WovenUnified.build(jar, game, got, null, candidateMods);
+            mergedMods = res.mergedModJars();
+            Log.say("wovenJar: unified jar built (" + res.entryCount() + " entries, " + mergedMods.size()
+                + " mod jar(s) merged, " + res.separateModJars().size() + " self-locating kept separate)");
+        }
         write(jar, list, got, patches, new ArrayList<>(inputs), Settings.file() == null ? null : Settings.file().toPath(), game,
-            Files.isRegularFile(zbConfig) ? zbConfig : null, Settings.readValues(), deps, FastTransform.applied);
+            Files.isRegularFile(zbConfig) ? zbConfig : null, Settings.readValues(), deps, FastTransform.applied,
+            unify, mergedMods, luajitBaked);
         Settings.track(false);
         Log.say("wovenJar: saved " + got.size() + " of " + plan.classes().size() + " classes and " + patches.size() + " patch classes to " + jar
             + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
@@ -759,9 +811,15 @@ public final class WovenJar {
         targets.putAll(capturedTargets);
         String name = otherName(jar.getFileName().toString());
         Path nextJar = jar.resolveSibling(name);
+        if (m.unified()) {
+            Map<String, byte[]> addEntries = new TreeMap<>();
+            captured.forEach((k, v) -> addEntries.put(k + ".class", v));
+            WovenUnified.copyWithAdditions(jar, nextJar, addEntries, null);
+        }
         write(nextJar, jar.resolveSibling(listName(name)), classes, targets, new ArrayList<>(m.inputs().keySet()),
             m.settings().isEmpty() ? null : m.settings().keySet().iterator().next(), m.game(),
-            m.mods().isEmpty() ? null : m.mods().keySet().iterator().next(), m.keys(), deps, writeApplied(m));
+            m.mods().isEmpty() ? null : m.mods().keySet().iterator().next(), m.keys(), deps, writeApplied(m),
+            m.unified(), m.mergedJars().keySet(), m.luajitBaked());
         Files.deleteIfExists(list);
         return nextJar;
     }

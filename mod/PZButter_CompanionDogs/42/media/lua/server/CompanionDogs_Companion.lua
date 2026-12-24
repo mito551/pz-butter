@@ -1159,6 +1159,9 @@ end
 --   tickFallGuard runs every 2nd tick and never on the slow-lane tick, so its
 --   ownerCache handling stays as it was.
 
+local TICK_STRIDE = cfgOn("tickStride")
+local IDLE_GATE = cfgOn("idleGate")
+local IS_SERVER = isServer()
 local counter = 0
 local followCounter = 0
 local strideN = 0                       -- one tick counter shared by all three strides
@@ -1200,7 +1203,7 @@ local function bringStrided(p)
 end
 local function companionTick()
     local t0 = CD.PERF_DEBUG and getTimestampMs() or nil
-    local strided = cfgOn("tickStride")
+    local strided = TICK_STRIDE
     strideN = strideN + 1
     CD.zseq = (CD.zseq or 0) + 1
     CD._regCounter = (CD._regCounter or 0) + 1
@@ -1209,7 +1212,7 @@ local function companionTick()
         CD._regTickDriven = true
         CD.pz("srv.dogreg", CD.rebuildDogRegIfChanged)
     end
-    local busy = #CD.dogReg.dogs > 0 or not cfgOn("idleGate")
+    local busy = #CD.dogReg.dogs > 0 or not IDLE_GATE
     if busy then CD.pz("srv.animclears", CD.processAnimClears) end
     CD.pz("srv.mounted", CD.tickMountedDogs)
     if busy then
@@ -1219,7 +1222,7 @@ local function companionTick()
         CD.pz("srv.fencelandpush", CD.tickFenceLandPush)
         CD.pz("srv.landglide", CD.tickLandGlide)
     end
-    if isServer() then CD.pz("srv.landstream", CD.tickLandStream) end
+    if IS_SERVER then CD.pz("srv.landstream", CD.tickLandStream) end
     if busy then
         CD.pz("srv.carewatch", CD.tickCareWatch)
         if not strided or (strideN % 2 == 1 and counter < CD.COMPANION_TICK_INTERVAL - 1) then
@@ -1251,9 +1254,9 @@ local function companionTick()
         end
     end
     if (CD.hdDownCount or 0) > 0 then CD.pz("srv.hd.down", CD.hdTickDowned) end
-    if isServer() then CD.pz("srv.netauth", CD.tickNetAuthority) end
+    if IS_SERVER then CD.pz("srv.netauth", CD.tickNetAuthority) end
     if busy then CD.pz("srv.densesync", CD.tickDenseSync) end
-    if isServer() then CD.pz("srv.followstream", CD.tickFollowStream) end
+    if IS_SERVER then CD.pz("srv.followstream", CD.tickFollowStream) end
     CD.pz("srv.companion", CD.eachPlayerSlice, CD.processNearbyDogs, CD.reapPhantomCompanions)
     counter = counter + 1
     if counter < CD.COMPANION_TICK_INTERVAL then
@@ -1261,30 +1264,34 @@ local function companionTick()
         return
     end
     counter = 0
-    pruneMoveStream()
-    CD.pz("srv.zdmgsweep", CD.zdmgSweep)
-    CD.pz("srv.invincible", CD.tickCompanionInvincible)
-    CD.pz("srv.vet", CD.tickVet)
-    CD.pz("srv.breedapproach", CD.tickBreedingApproach)
-    CD.pz("srv.gestation", CD.tickGestation)
-    CD.pz("srv.passivebreed", CD.tickPassiveBreeding)
-    CD.pz("srv.maturation", CD.tickMaturation)
-    CD.pz("srv.prunefire", CD.pruneFireState)
+    if IS_SERVER then pruneMoveStream() end
+    if busy then
+        CD.pz("srv.zdmgsweep", CD.zdmgSweep)
+        CD.pz("srv.invincible", CD.tickCompanionInvincible)
+        CD.pz("srv.vet", CD.tickVet)
+        CD.pz("srv.breedapproach", CD.tickBreedingApproach)
+        CD.pz("srv.gestation", CD.tickGestation)
+        CD.pz("srv.passivebreed", CD.tickPassiveBreeding)
+        CD.pz("srv.maturation", CD.tickMaturation)
+        CD.pz("srv.prunefire", CD.pruneFireState)
+    end
     CD.pz("srv.prunegone", pruneGoneDogs)
     CD.pz("srv.adoptorphans", CD.tickAdoptOrphans)
-    CD.pz("srv.ownerrename", CD.healOwnerRenames)
-    CD.pz("srv.repairowner", CD.repairOwnership)
-    CD.pz("srv.splitidentity", CD.repairSplitIdentity)
+    if busy then
+        CD.pz("srv.ownerrename", CD.healOwnerRenames)
+        CD.pz("srv.repairowner", CD.repairOwnership)
+        CD.pz("srv.splitidentity", CD.repairSplitIdentity)
+    end
     CD.pz("srv.reclaimkennel", eachOnlinePlayer, CD.reclaimKennelFromGlobal)
     CD.pz("srv.recoverstash", CD.recoverStashedDogs)
     CD.pz("srv.recoverofflinestash", CD.recoverOfflineStashes)
     CD.pz("srv.recovercarried", CD.recoverCarriedDogs)
     CD.pz("srv.recovertrailer", CD.recoverTraileredDogs)
     CD.pz("srv.reapclones", CD.reapClonesCellWide)
-    CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes())
+    if busy then CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes()) end
     CD.perfSample(t0)
 end
-if cfgOn("tickStride") then
+if TICK_STRIDE then
     print("[PZButter_CompanionDogs] CD-11 tick stride on")
 else
     print("[PZButter_CompanionDogs] CD-11 tick stride off (CD_PerfPatchConfig.tickStride = false)")

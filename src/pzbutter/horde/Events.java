@@ -46,7 +46,7 @@ public final class Events {
         ArrayList<LuaClosure> cb = e.callbacks;
         if (cb.isEmpty()) return Boolean.FALSE;   // nothing to call, the stock answer
         // pz-luajit runs all handlers in one native call; whether one by one with the filters is faster there is measured by LuaSplit.
-        if (pzbutter.LuajitCoord.active()) return null;
+        if (pzbutter.LuaSplit.ljActive) return null;
         if (slot(e, a) == null) return null;
         each(e, caller, a);
         return Boolean.TRUE;
@@ -76,6 +76,31 @@ public final class Events {
             call(caller, c, a);
             if (n >= cb.size() || cb.get(n) != c) { if (!cb.contains(c)) n--; }
         }
+    }
+
+    /** True when callback c at index n of event e has an active filter (used by LuaSplit hybrid run partitioning). */
+    public static boolean hasFilter(Event e, int n, LuaClosure c) {
+        if (!mods() || !"OnZombieUpdate".equals(e.name)) return false;
+        Filter f = ZU.c.length > n && ZU.c[n] == c ? ZU.f[n] : bind(ZU, n, c);
+        return f != null && f.exact;
+    }
+
+    /** Calls a single ruled/filtered handler inside LuaSplit's hybrid dispatch, applying Events' Java filter first. */
+    public static void callFiltered(Event e, LuaClosure c, LuaCaller caller, Object[] a) {
+        if (c == pzbutter.SoundCue.marker) return;
+        boolean on = Sched.perfOn;
+        Slot s = on || mods() ? slot(e, a) : null;
+        if (s != null) {
+            Filter f = null;
+            for (int i = 0; i < s.c.length; i++) if (s.c[i] == c) { f = s.f[i]; break; }
+            if (f != null && (on || f.exact)) {
+                boolean need = true;
+                try { need = f.need(a[0], s == CC ? a[1] : null); } catch (Throwable t) { guard.fail(t); }
+                if (!need) { filtered++; return; }
+            }
+        }
+        called++;
+        call(caller, c, a);
     }
 
     /** pz-luajit: a handler of this event has a filter that may be used. */

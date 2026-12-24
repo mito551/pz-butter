@@ -24,18 +24,20 @@ final class LuaJitOps {
 
     static void MOVE(LuaCallFrame f, int pc, int a, int b) {
         f.pc = pc + 1;
-        f.set(a, f.get(b));
+        Object[] st = f.coroutine.objectStack;
+        int base = f.localBase;
+        st[base + a] = st[base + b];
     }
 
     static void LOADK(LuaCallFrame f, int pc, int a, int bx) {
         f.pc = pc + 1;
-        f.set(a, f.closure.prototype.constants[bx]);
+        f.coroutine.objectStack[f.localBase + a] = f.closure.prototype.constants[bx];
     }
 
     /** Returns true when C != 0: the next instruction is skipped. */
     static boolean LOADBOOL(LuaCallFrame f, int pc, int a, int b, int c) {
         f.pc = pc + 1;
-        f.set(a, b != 0 ? Boolean.TRUE : Boolean.FALSE);
+        f.coroutine.objectStack[f.localBase + a] = b != 0 ? Boolean.TRUE : Boolean.FALSE;
         return c != 0;
     }
 
@@ -46,40 +48,44 @@ final class LuaJitOps {
 
     static void GETUPVAL(LuaCallFrame f, int pc, int a, int b) {
         f.pc = pc + 1;
-        UpValue u = f.closure.upvalues[b];
-        f.set(a, u.getValue());
+        f.coroutine.objectStack[f.localBase + a] = f.closure.upvalues[b].getValue();
     }
 
     static void SETUPVAL(LuaCallFrame f, int pc, int a, int b) {
         f.pc = pc + 1;
-        UpValue u = f.closure.upvalues[b];
-        u.setValue(f.get(a));
+        f.closure.upvalues[b].setValue(f.coroutine.objectStack[f.localBase + a]);
     }
 
     static void NOT(LuaCallFrame f, int pc, int a, int b) {
         f.pc = pc + 1;
-        Object v = f.get(b);
-        f.set(a, KahluaUtil.toBoolean(!KahluaUtil.boolEval(v)));
+        Object[] st = f.coroutine.objectStack;
+        int base = f.localBase;
+        Object v = st[base + b];
+        st[base + a] = (v == null || v == Boolean.FALSE) ? Boolean.TRUE : Boolean.FALSE;
     }
 
     /** True: skip the next instruction (stock: pc++ when boolEval(R(A)) == (C == 0)). */
     static boolean TEST(LuaCallFrame f, int pc, int a, int c) {
         f.pc = pc + 1;
-        return KahluaUtil.boolEval(f.get(a)) == (c == 0);
+        Object v = f.coroutine.objectStack[f.localBase + a];
+        return (v != null && v != Boolean.FALSE) == (c == 0);
     }
 
     /** True: skip the next instruction; otherwise R(A) := R(B). */
     static boolean TESTSET(LuaCallFrame f, int pc, int a, int b, int c) {
         f.pc = pc + 1;
-        Object v = f.get(b);
-        if (KahluaUtil.boolEval(v) == (c == 0)) return true;
-        f.set(a, v);
+        Object[] st = f.coroutine.objectStack;
+        int base = f.localBase;
+        Object v = st[base + b];
+        if ((v != null && v != Boolean.FALSE) == (c == 0)) return true;
+        st[base + a] = v;
         return false;
     }
 
     /** KahluaThread's private helpers and its meta_ops table through a private lookup (no member is added to the class: it is defined before our transformer runs), bound once (static final: C2 folds them). A failure here switches the JIT off through the guard. */
     static final class B {
-        static final MethodHandle BIN_META, COMP_META, META, MATH;
+        static final MethodHandle BIN_META, COMP_META, META, MATH, MAINLOOP;
+        static final java.lang.invoke.VarHandle COR_TOP, COR_CF_TOP, COR_CF_STACK, COR_LIVE_UV, CF_RET_BASE, CF_FROM_LUA;
         static final String[] META_OPS;
         static {
             try {
@@ -89,23 +95,71 @@ final class LuaJitOps {
                 COMP_META = pub.findVirtual(vm, "getCompMetaOp", MethodType.methodType(Object.class, Object.class, Object.class, String.class));
                 META = pub.findVirtual(vm, "getMetaOp", MethodType.methodType(Object.class, Object.class, String.class));
                 MATH = pub.findVirtual(vm, "primitiveMath", MethodType.methodType(Double.class, Double.class, Double.class, int.class));
+                MAINLOOP = pub.findVirtual(vm, "luaMainloop", MethodType.methodType(void.class));
                 var f = vm.getDeclaredField("meta_ops");
                 f.setAccessible(true);
                 META_OPS = (String[]) f.get(null);
+                MethodHandles.Lookup cl = MethodHandles.privateLookupIn(se.krka.kahlua.vm.Coroutine.class, MethodHandles.lookup());
+                COR_TOP = cl.findVarHandle(se.krka.kahlua.vm.Coroutine.class, "top", int.class);
+                COR_CF_TOP = cl.findVarHandle(se.krka.kahlua.vm.Coroutine.class, "callFrameTop", int.class);
+                COR_CF_STACK = cl.findVarHandle(se.krka.kahlua.vm.Coroutine.class, "callFrameStack", LuaCallFrame[].class);
+                COR_LIVE_UV = cl.findVarHandle(se.krka.kahlua.vm.Coroutine.class, "liveUpvalues", java.util.ArrayList.class);
+                MethodHandles.Lookup fl = MethodHandles.privateLookupIn(LuaCallFrame.class, MethodHandles.lookup());
+                CF_RET_BASE = fl.findVarHandle(LuaCallFrame.class, "returnBase", int.class);
+                CF_FROM_LUA = fl.findVarHandle(LuaCallFrame.class, "fromLua", boolean.class);
             } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
         }
     }
 
     /** RK(x): a register, or a constant when x >= 256 (stock getRegisterOrConstant). */
-    private static Object rk(LuaCallFrame f, Prototype p, int x) {
-        return x >= 256 ? p.constants[x - 256] : f.get(x);
+    private static Object rk(Object[] st, int base, Prototype p, int x) {
+        return x >= 256 ? p.constants[x - 256] : st[base + x];
     }
 
-    /** ADD..POW: stock case 12-17, op = the opcode (index into meta_ops). */
-    private static void arith(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c, int op) {
-        f.pc = pc + 1;
+    /** Fast table lookup bypassing KahluaThread.tableget + KahluaTableImpl double-lookup when safe. */
+    private static Object fastGet(KahluaThread t, Object tbl, Object key) {
+        if (tbl instanceof se.krka.kahlua.j2se.KahluaTableImpl kt && key != null && kt.getRewriteTable() == null
+                && !UiRetain.noting && !UiCensus.active()) {
+            Object v = kt.delegate.get(key);
+            if (v != null) return v;
+            KahluaTable mt = kt.getMetatable();
+            if (mt == null) return null;
+            return fastGetMeta(t, tbl, mt, key);
+        }
+        return t.tableget(tbl, key);
+    }
+
+    /** Multi-hop table __index fast path (handles PZ UI inheritance chains like Panel:render without t.tableget). */
+    private static Object fastGetMeta(KahluaThread t, Object origTbl, KahluaTable mt, Object key) {
+        KahluaTable curMt = mt;
+        for (int hop = 0; hop < 4; hop++) {
+            if (!(curMt instanceof se.krka.kahlua.j2se.KahluaTableImpl mtImpl) || mtImpl.getRewriteTable() != null)
+                return t.tableget(origTbl, key);
+            Object idx = mtImpl.delegate.get("__index");
+            if (idx == null) return null;
+            if (!(idx instanceof se.krka.kahlua.j2se.KahluaTableImpl idxTbl) || idxTbl.getRewriteTable() != null)
+                return t.tableget(origTbl, key);
+            Object v = idxTbl.delegate.get(key);
+            if (v != null) return v;
+            curMt = idxTbl.getMetatable();
+            if (curMt == null) return null;
+        }
+        return t.tableget(origTbl, key);
+    }
+
+    /** Fast table store bypassing KahluaThread.tableSet loop when table has no metatable. */
+    private static void fastSet(KahluaThread t, Object tbl, Object key, Object v) {
+        if (tbl instanceof se.krka.kahlua.j2se.KahluaTableImpl kt && key != null && kt.getRewriteTable() == null
+                && kt.getMetatable() == null && !UiRetain.noting) {
+            kt.rawset(key, v);
+            return;
+        }
+        t.tableSet(tbl, key, v);
+    }
+
+    /** Slow path for ADD..POW (string coercion or metamethod). */
+    private static void arithSlow(KahluaThread t, LuaCallFrame f, int a, Object rb, Object rc, int op) {
         Prototype p = f.closure.prototype;
-        Object rb = rk(f, p, b), rc = rk(f, p, c);
         Double x, y;
         Object res;
         try {
@@ -128,24 +182,71 @@ final class LuaJitOps {
         } catch (Throwable e) {
             throw new RuntimeException(e);
         }
-        f.set(a, res);
+        f.coroutine.objectStack[f.localBase + a] = res;
     }
 
-    static void ADD(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 12); }
-    static void SUB(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 13); }
-    static void MUL(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 14); }
-    static void DIV(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 15); }
-    static void MOD(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 16); }
-    static void POW(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 17); }
+    static void ADD(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
+        f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object rb = rk(st, base, f.closure.prototype, b), rc = rk(st, base, f.closure.prototype, c);
+        if (rb instanceof Double dx && rc instanceof Double dy) { st[base + a] = KahluaUtil.toDouble(dx + dy); return; }
+        arithSlow(t, f, a, rb, rc, 12);
+    }
+
+    static void SUB(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
+        f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object rb = rk(st, base, f.closure.prototype, b), rc = rk(st, base, f.closure.prototype, c);
+        if (rb instanceof Double dx && rc instanceof Double dy) { st[base + a] = KahluaUtil.toDouble(dx - dy); return; }
+        arithSlow(t, f, a, rb, rc, 13);
+    }
+
+    static void MUL(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
+        f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object rb = rk(st, base, f.closure.prototype, b), rc = rk(st, base, f.closure.prototype, c);
+        if (rb instanceof Double dx && rc instanceof Double dy) { st[base + a] = KahluaUtil.toDouble(dx * dy); return; }
+        arithSlow(t, f, a, rb, rc, 14);
+    }
+
+    static void DIV(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
+        f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object rb = rk(st, base, f.closure.prototype, b), rc = rk(st, base, f.closure.prototype, c);
+        if (rb instanceof Double dx && rc instanceof Double dy) { st[base + a] = KahluaUtil.toDouble(dx / dy); return; }
+        arithSlow(t, f, a, rb, rc, 15);
+    }
+
+    static void MOD(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
+        f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object rb = rk(st, base, f.closure.prototype, b), rc = rk(st, base, f.closure.prototype, c);
+        if (rb instanceof Double dx && rc instanceof Double dy) {
+            double v1 = dx, v2 = dy;
+            double res = v2 == 0.0 ? Double.NaN : v1 - (double) ((int) (v1 / v2)) * v2;
+            st[base + a] = KahluaUtil.toDouble(res);
+            return;
+        }
+        arithSlow(t, f, a, rb, rc, 16);
+    }
+
+    static void POW(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
+        f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object rb = rk(st, base, f.closure.prototype, b), rc = rk(st, base, f.closure.prototype, c);
+        if (rb instanceof Double dx && rc instanceof Double dy) { st[base + a] = KahluaUtil.toDouble(Math.pow(dx, dy)); return; }
+        arithSlow(t, f, a, rb, rc, 17);
+    }
 
     /** EQ, LT, LE: stock case 23-25, op = the opcode. True: skip the next instruction (the result equals (A == 0)). */
     private static boolean compare(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c, int op) {
         f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
         Prototype p = f.closure.prototype;
-        Object rb = rk(f, p, b), rc = rk(f, p, c);
+        Object rb = rk(st, base, p, b), rc = rk(st, base, p, c);
         boolean cond;
-        if (rb instanceof Double && rc instanceof Double) {
-            double x = KahluaUtil.fromDouble(rb), y = KahluaUtil.fromDouble(rc);
+        if (rb instanceof Double dx && rc instanceof Double dy) {
+            double x = dx, y = dy;
             cond = op == 23 ? x == y : op == 24 ? x < y : x <= y;
         } else if (rb instanceof String sb && rc instanceof String sc) {
             if (op == 23) cond = rb.equals(rc);
@@ -188,13 +289,13 @@ final class LuaJitOps {
     static void GETGLOBAL(KahluaThread t, LuaCallFrame f, int pc, int a, int bx) {
         f.pc = pc + 1;
         LuaClosure cl = f.closure;
-        f.set(a, t.tableget(cl.env, cl.prototype.constants[bx]));
+        f.coroutine.objectStack[f.localBase + a] = fastGet(t, cl.env, cl.prototype.constants[bx]);
     }
 
     static void SETGLOBAL(KahluaThread t, LuaCallFrame f, int pc, int a, int bx) {
         f.pc = pc + 1;
         LuaClosure cl = f.closure;
-        Object v = f.get(a), k = cl.prototype.constants[bx];
+        Object v = f.coroutine.objectStack[f.localBase + a], k = cl.prototype.constants[bx];
         if (v instanceof LuaClosure lc && k instanceof String) lc.debugName = k.toString();
         if (se.krka.kahlua.luaj.compiler.LuaCompiler.rewriteEvents) {
             Object old = cl.env.rawget(k);
@@ -205,10 +306,12 @@ final class LuaJitOps {
 
     static void UNM(KahluaThread t, LuaCallFrame f, int pc, int a, int b) {
         f.pc = pc + 1;
-        Object v = f.get(b);
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object v = st[base + b];
+        if (v instanceof Double d) { st[base + a] = KahluaUtil.toDouble(-d); return; }
         Double n = KahluaUtil.rawTonumber(v);
         Object res;
-        if (n != null) res = KahluaUtil.toDouble(-KahluaUtil.fromDouble(n));
+        if (n != null) res = KahluaUtil.toDouble(-n);
         else {
             try {
                 Object mm = (Object) B.META.invokeExact(t, v, "__unm");
@@ -219,38 +322,156 @@ final class LuaJitOps {
                 throw new RuntimeException(e);
             }
         }
-        f.set(a, res);
+        st[base + a] = res;
     }
 
     static void GETTABLE(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
         f.pc = pc + 1;
-        Object tbl = f.get(b);
-        Object key = rk(f, f.closure.prototype, c);
-        f.set(a, t.tableget(tbl, key));
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object tbl = st[base + b];
+        Object key = rk(st, base, f.closure.prototype, c);
+        st[base + a] = fastGet(t, tbl, key);
     }
 
     static void SETTABLE(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
         f.pc = pc + 1;
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
         Prototype p = f.closure.prototype;
-        Object tbl = f.get(a);
-        Object key = rk(f, p, b), v = rk(f, p, c);
-        t.tableSet(tbl, key, v);
+        Object tbl = st[base + a];
+        Object key = rk(st, base, p, b), v = rk(st, base, p, c);
+        fastSet(t, tbl, key, v);
     }
 
     static void NEWTABLE(KahluaThread t, LuaCallFrame f, int pc, int a) {
         f.pc = pc + 1;
-        f.set(a, t.getPlatform().newTable());
+        f.coroutine.objectStack[f.localBase + a] = t.getPlatform().newTable();
     }
 
     /** R(A+1) := R(B); R(A) := R(B)[RK(C)]. */
     static void SELF(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) {
         f.pc = pc + 1;
-        Object key = rk(f, f.closure.prototype, c);
-        Object o = f.get(b);
+        Object[] st = f.coroutine.objectStack; int base = f.localBase;
+        Object key = rk(st, base, f.closure.prototype, c);
+        Object o = st[base + b];
         KahluaThread.lastCallFrame = f;
-        Object fn = t.tableget(o, key);
-        f.set(a, fn);
-        f.set(a + 1, o);
+        Object fn = fastGet(t, o, key);
+        st[base + a] = fn;
+        st[base + a + 1] = o;
+    }
+
+    /**
+     * Inline CALL (op 28): runs compiled Lua-to-Lua and LuaJavaInvoker calls directly without returning to luaMainloop.
+     * Returns true when the caller must exit to the interpreter (f.pc = pc) for uncommon shapes (varargs, uncompiled callee,
+     * __call metamethods, deep recursion, coroutines).
+     */
+    static boolean CALL(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c, Object[] ic, int slot) {
+        if (b == 0 || f.canYield || t.reset) return true;
+        se.krka.kahlua.vm.Coroutine cor = f.coroutine;
+        int cfTop = (int) B.COR_CF_TOP.get(cor);
+        LuaCallFrame[] cfs = (LuaCallFrame[]) B.COR_CF_STACK.get(cor);
+        if (cfTop > 64 || cfTop + 1 >= cfs.length) return true;
+        Object[] st = cor.objectStack;
+        int base = f.localBase;
+        int returnBase = base + a;
+        int calleeBase = returnBase + 1;
+        int nArgs = b - 1;
+        Object fun = st[returnBase];
+        if (!(fun instanceof LuaClosure callee)) return callJavaFast(t, f, cor, cfs, cfTop, st, base, returnBase, calleeBase, pc, nArgs, c, fun);
+        Prototype cp = callee.prototype;
+        int calleeEnd = calleeBase + cp.maxStacksize;
+        if (cp.isVararg || calleeEnd >= st.length) return true;
+        LuaJitCompiled sub;
+        if (ic[slot] == cp) sub = (LuaJitCompiled) ic[slot + 1];
+        else {
+            sub = LuaJit.compiledFast(cp);
+            if (sub == null) return true;
+            ic[slot] = cp;
+            ic[slot + 1] = sub;
+        }
+        f.pc = pc + 1;
+        int oldTop = (int) B.COR_TOP.get(cor);
+        int clearStart = calleeBase + Math.min(cp.numParams, nArgs);
+        int clearEnd = Math.max(oldTop, calleeBase + nArgs + 1);
+        for (int k = clearStart; k < clearEnd; k++) st[k] = null;
+        LuaCallFrame cf = cfs[cfTop];
+        if (cf == null) cfs[cfTop] = cf = new LuaCallFrame(cor);
+        cf.closure = callee;
+        cf.javaFunction = null;
+        cf.localBase = calleeBase;
+        B.CF_RET_BASE.set(cf, returnBase);
+        cf.nArguments = nArgs;
+        B.CF_FROM_LUA.set(cf, false);
+        cf.canYield = false;
+        cf.pc = 0;
+        B.COR_CF_TOP.set(cor, cfTop + 1);
+        B.COR_TOP.set(cor, calleeEnd);
+        sub.run(t, cf);
+        int[] code = cf.closure.prototype.code;
+        int cpc = cf.pc;
+        if (!t.reset && cpc >= 0 && cpc < code.length) {
+            int w = code[cpc];
+            if ((w & 63) == 30) {
+                int ra = (w >>> 6) & 255;
+                int rb = ((w >>> 23) & 511) - 1;
+                if (!((java.util.ArrayList<?>) B.COR_LIVE_UV.get(cor)).isEmpty()) cor.closeUpvalues(calleeBase);
+                int curTop = (int) B.COR_TOP.get(cor);
+                if (rb == -1) rb = curTop - calleeBase - ra;
+                Object[] cur = cor.objectStack;
+                if (rb == 1) cur[returnBase] = cur[calleeBase + ra];
+                else if (rb == 2) { cur[returnBase] = cur[calleeBase + ra]; cur[returnBase + 1] = cur[calleeBase + ra + 1]; }
+                else if (rb > 0) System.arraycopy(cur, calleeBase + ra, cur, returnBase, rb);
+                int rEnd = returnBase + rb;
+                for (int k = rEnd; k < curTop; k++) cur[k] = null;
+                B.COR_CF_TOP.set(cor, cfTop);
+                int nextTop = c != 0 ? base + f.closure.prototype.maxStacksize : rEnd;
+                if (nextTop > cur.length) cor.setTop(nextTop);
+                else B.COR_TOP.set(cor, nextTop);
+                return false;
+            }
+        }
+        return callFinishSlow(t, f, cor, base, c);
+    }
+
+    private static boolean callFinishSlow(KahluaThread t, LuaCallFrame f, se.krka.kahlua.vm.Coroutine cor, int base, int c) {
+        try { B.MAINLOOP.invokeExact(t); }
+        catch (RuntimeException | Error e) { throw e; }
+        catch (Throwable e) { throw new RuntimeException(e); }
+        if (c != 0 && !t.reset) cor.setTop(base + f.closure.prototype.maxStacksize);
+        return false;
+    }
+
+    private static boolean callJavaFast(KahluaThread t, LuaCallFrame f, se.krka.kahlua.vm.Coroutine cor, LuaCallFrame[] cfs, int cfTop,
+            Object[] st, int base, int returnBase, int calleeBase, int pc, int nArgs, int c, Object fun) {
+        if (!(fun instanceof se.krka.kahlua.integration.expose.LuaJavaInvoker jf)) return true;
+        f.pc = pc + 1;
+        int oldTop = (int) B.COR_TOP.get(cor);
+        int argEnd = calleeBase + nArgs;
+        for (int k = argEnd; k < oldTop; k++) st[k] = null;
+        B.COR_TOP.set(cor, argEnd);
+        LuaCallFrame jcf = cfs[cfTop];
+        if (jcf == null) cfs[cfTop] = jcf = new LuaCallFrame(cor);
+        jcf.closure = null;
+        jcf.javaFunction = jf;
+        jcf.localBase = calleeBase;
+        B.CF_RET_BASE.set(jcf, returnBase);
+        jcf.nArguments = nArgs;
+        B.CF_FROM_LUA.set(jcf, false);
+        jcf.canYield = false;
+        B.COR_CF_TOP.set(cor, cfTop + 1);
+        int nRet = jf.call(jcf, nArgs);
+        int curTop = (int) B.COR_TOP.get(cor);
+        int src = curTop - nRet;
+        Object[] cur = cor.objectStack;
+        if (nRet == 1) cur[returnBase] = cur[src];
+        else if (nRet == 2) { cur[returnBase] = cur[src]; cur[returnBase + 1] = cur[src + 1]; }
+        else if (nRet > 0) System.arraycopy(cur, src, cur, returnBase, nRet);
+        int rEnd = returnBase + nRet;
+        for (int k = rEnd; k < curTop; k++) cur[k] = null;
+        B.COR_CF_TOP.set(cor, cfTop);
+        int nextTop = c != 0 ? base + f.closure.prototype.maxStacksize : rEnd;
+        if (nextTop > cur.length) cor.setTop(nextTop);
+        else B.COR_TOP.set(cor, nextTop);
+        return false;
     }
 
     static void LEN(KahluaThread t, LuaCallFrame f, int pc, int a, int b) {
@@ -312,9 +533,112 @@ final class LuaJitOps {
         f.set(a, acc);
     }
 
+    /**
+     * Inline self-TAILCALL (op 29): when tail-calling the exact same closure (e.g. recursive helpers),
+     * reuses the frame in place and returns true so compiled code jumps straight back to pc 0 with zero stack growth.
+     * Non-self or uncommon shapes return false and bail to the interpreter at pc.
+     */
+    static boolean TAILCALL(KahluaThread t, LuaCallFrame f, int pc, int a, int b) {
+        if (b == 0 || f.canYield || t.reset) return false;
+        se.krka.kahlua.vm.Coroutine cor = f.coroutine;
+        Object[] st = cor.objectStack;
+        int base = f.localBase;
+        Object fun = st[base + a];
+        LuaClosure cur = f.closure;
+        if (fun != cur) return false;
+        Prototype cp = cur.prototype;
+        if (cp.isVararg) return false;
+        int calleeEnd = base + cp.maxStacksize;
+        if (calleeEnd >= st.length) return false;
+        if (!((java.util.ArrayList<?>) B.COR_LIVE_UV.get(cor)).isEmpty()) cor.closeUpvalues(base);
+        int nArgs = b - 1;
+        int oldTop = (int) B.COR_TOP.get(cor);
+        if (nArgs > 0) System.arraycopy(st, base + a + 1, st, base, nArgs);
+        int clearStart = base + Math.min(cp.numParams, nArgs);
+        int clearEnd = Math.max(oldTop, base + a + nArgs + 1);
+        for (int k = clearStart; k < clearEnd; k++) st[k] = null;
+        f.nArguments = nArgs;
+        f.pc = 0;
+        B.COR_TOP.set(cor, calleeEnd);
+        return true;
+    }
+
     /** Generic for: calls R(A)(R(A+1), R(A+2)) into R(A+3).. ; true (skip the loop's jump) when the first result is nil. */
-    static boolean TFORLOOP(KahluaThread t, LuaCallFrame f, int pc, int a, int c) {
+    static boolean TFORLOOP(KahluaThread t, LuaCallFrame f, int pc, int a, int c, Object[] ic, int slot) {
         f.pc = pc + 1;
+        se.krka.kahlua.vm.Coroutine cor = f.coroutine;
+        Object[] st = cor.objectStack;
+        int base = f.localBase;
+        Object fun = st[base + a];
+        if (fun instanceof LuaClosure callee && !f.canYield && !t.reset) {
+            int cfTop = (int) B.COR_CF_TOP.get(cor);
+            LuaCallFrame[] cfs = (LuaCallFrame[]) B.COR_CF_STACK.get(cor);
+            Prototype cp = callee.prototype;
+            int returnBase = base + a + 3;
+            int calleeBase = returnBase + 1;
+            int calleeEnd = calleeBase + cp.maxStacksize;
+            if (!cp.isVararg && cfTop <= 64 && cfTop + 1 < cfs.length && calleeEnd < st.length) {
+                LuaJitCompiled sub;
+                if (ic[slot] == cp) sub = (LuaJitCompiled) ic[slot + 1];
+                else {
+                    sub = LuaJit.compiledFast(cp);
+                    if (sub != null) { ic[slot] = cp; ic[slot + 1] = sub; }
+                }
+                if (sub != null) {
+                    st[returnBase] = callee;
+                    st[calleeBase] = st[base + a + 1];
+                    st[calleeBase + 1] = st[base + a + 2];
+                    int oldTop = (int) B.COR_TOP.get(cor);
+                    int clearStart = calleeBase + Math.min(cp.numParams, 2);
+                    int clearEnd = Math.max(oldTop, calleeBase + 3);
+                    for (int k = clearStart; k < clearEnd; k++) st[k] = null;
+                    LuaCallFrame cf = cfs[cfTop];
+                    if (cf == null) cfs[cfTop] = cf = new LuaCallFrame(cor);
+                    cf.closure = callee;
+                    cf.javaFunction = null;
+                    cf.localBase = calleeBase;
+                    B.CF_RET_BASE.set(cf, returnBase);
+                    cf.nArguments = 2;
+                    B.CF_FROM_LUA.set(cf, false);
+                    cf.canYield = false;
+                    cf.pc = 0;
+                    B.COR_CF_TOP.set(cor, cfTop + 1);
+                    B.COR_TOP.set(cor, calleeEnd);
+                    sub.run(t, cf);
+                    int[] code = cf.closure.prototype.code;
+                    int cpc = cf.pc;
+                    if (!t.reset && cpc >= 0 && cpc < code.length && (code[cpc] & 63) == 30) {
+                        int w = code[cpc];
+                        int ra = (w >>> 6) & 255;
+                        int rb = ((w >>> 23) & 511) - 1;
+                        if (!((java.util.ArrayList<?>) B.COR_LIVE_UV.get(cor)).isEmpty()) cor.closeUpvalues(calleeBase);
+                        int curTop = (int) B.COR_TOP.get(cor);
+                        if (rb == -1) rb = curTop - calleeBase - ra;
+                        Object[] cur = cor.objectStack;
+                        if (rb == 1) cur[returnBase] = cur[calleeBase + ra];
+                        else if (rb == 2) { cur[returnBase] = cur[calleeBase + ra]; cur[returnBase + 1] = cur[calleeBase + ra + 1]; }
+                        else if (rb > 0) System.arraycopy(cur, calleeBase + ra, cur, returnBase, rb);
+                        int rEnd = returnBase + rb;
+                        for (int k = rEnd; k < curTop; k++) cur[k] = null;
+                        B.COR_CF_TOP.set(cor, cfTop);
+                        int clearFrom = returnBase + c;
+                        for (int k = clearFrom; k < rEnd; k++) cur[k] = null;
+                        int nextTop = base + f.closure.prototype.maxStacksize;
+                        if (nextTop > cur.length) cor.setTop(nextTop);
+                        else B.COR_TOP.set(cor, nextTop);
+                        Object v = cur[returnBase];
+                        if (v != null) { cur[base + a + 2] = v; return false; }
+                        return true;
+                    }
+                    callFinishSlow(t, f, cor, base, 0);
+                    f.clearFromIndex(a + 3 + c);
+                    f.setPrototypeStacksize();
+                    Object v = f.get(a + 3);
+                    if (v != null) { f.set(a + 2, v); return false; }
+                    return true;
+                }
+            }
+        }
         f.setTop(a + 6);
         f.stackCopy(a, a + 3, 3);
         t.call(2);
@@ -374,19 +698,26 @@ final class LuaJitOps {
     /** R(A) -= R(A+2); the compiler emits the jump of sBx. */
     static void FORPREP(LuaCallFrame f, int pc, int a) {
         f.pc = pc + 1;
-        double init = KahluaUtil.fromDouble(f.get(a)), step = KahluaUtil.fromDouble(f.get(a + 2));
-        f.set(a, KahluaUtil.toDouble(init - step));
+        Object[] st = f.coroutine.objectStack; int idx0 = f.localBase + a;
+        Object o0 = st[idx0], o2 = st[idx0 + 2];
+        double init = o0 instanceof Double d ? d : KahluaUtil.fromDouble(o0);
+        double step = o2 instanceof Double d ? d : KahluaUtil.fromDouble(o2);
+        st[idx0] = KahluaUtil.toDouble(init - step);
     }
 
     /** True: jump back by sBx (the compiler emits it). */
     static boolean FORLOOP(LuaCallFrame f, int pc, int a) {
         f.pc = pc + 1;
-        double idx = KahluaUtil.fromDouble(f.get(a)), limit = KahluaUtil.fromDouble(f.get(a + 1)), step = KahluaUtil.fromDouble(f.get(a + 2));
+        Object[] st = f.coroutine.objectStack; int idx0 = f.localBase + a;
+        Object o0 = st[idx0], o1 = st[idx0 + 1], o2 = st[idx0 + 2];
+        double idx = o0 instanceof Double d ? d : KahluaUtil.fromDouble(o0);
+        double limit = o1 instanceof Double d ? d : KahluaUtil.fromDouble(o1);
+        double step = o2 instanceof Double d ? d : KahluaUtil.fromDouble(o2);
         idx += step;
         Double nv = KahluaUtil.toDouble(idx);
-        f.set(a, nv);
+        st[idx0] = nv;
         if (step > 0 ? idx <= limit : idx >= limit) {
-            f.set(a + 3, nv);
+            st[idx0 + 3] = nv;
             return true;
         }
         f.clearFromIndex(a);

@@ -151,7 +151,7 @@ final class GpuMips {
         if (!ready && !init()) return false;
         try {
             for (int i = 1; i < count; i++)
-                GL11.glTexImage2D(3553, i, GL_RGBA8, Math.max(1, w >> i), Math.max(1, h >> i), 0, 0x1907 /*RGBA*/, 0x1401 /*UNSIGNED_BYTE*/, (ByteBuffer) null);
+                GL11.glTexImage2D(3553, i, GL_RGBA8, Math.max(1, w >> i), Math.max(1, h >> i), 0, 0x1908 /*GL_RGBA*/, 0x1401 /*UNSIGNED_BYTE*/, (ByteBuffer) null);
             GL43.glMemoryBarrier(TEXTURE_UPDATE);
             int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             int prevTex = GL11.glGetInteger(0x8069);   // GL_TEXTURE_BINDING_2D
@@ -221,7 +221,7 @@ final class GpuMips {
             int lw = Math.max(1, w >> i), lh = Math.max(1, h >> i);
             if (got.capacity() < lw * lh * 4) got = ByteBuffer.allocateDirect(lw * lh * 4).order(ByteOrder.nativeOrder());
             got.clear();
-            GL11.glGetTexImage(3553, i, 0x1907, 0x1401, got);
+            GL11.glGetTexImage(3553, i, 0x1908 /*GL_RGBA*/, 0x1401, got);
             byte[] have = want[i];
             for (int k = 0; k < lw * lh * 4; k++) {
                 int a = have[k] & 255, b = got.get(k) & 255;

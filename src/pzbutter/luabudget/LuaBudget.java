@@ -589,6 +589,14 @@ public final class LuaBudget {
     }
 
     /** The rules that may skip a handler of this event. */
+    /** True when fn has a rule on event e that could skip it (used by LuaSplit hybrid contiguous-run batching). */
+    static boolean hasRule(zombie.Lua.Event e, Object fn) {
+        if (!enabled) return false;
+        Rule r = lookup(fn);
+        if (r != null && r.allows(e.name) && !(r.always && !r.stride && !"OnCharacterCollide".equals(e.name))) return true;
+        return quietRule != null && quietRule.allows(e.name) && lookupQuiet(fn) != null;
+    }
+
     static List<Rule> rulesFor(zombie.Lua.Event e) {
         if (!enabled) return List.of();
         Set<Rule> out = new java.util.LinkedHashSet<>();

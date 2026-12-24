@@ -12,18 +12,19 @@ final class KeysMetaTest {
         assert Keys.KNOWN_UNSAFE.equals(java.util.Set.of("zbScanCache", "hordeBatch", "occlusionGrantedOnly")) : Keys.KNOWN_UNSAFE;
         assert Keys.REVISION_GATED.equals(java.util.Set.of("loaderCpuFixes", "scriptParserFast", "modWatchAsync", "texCompress", "luaSkipEmpty", "uiLuaFast",
             "worldSoundCleanupFast", "hearingHoist", "worldSoundFast", "cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius", "cutawayFast", "edgeTestFast")) : Keys.REVISION_GATED;
-        var want = java.util.Map.of(
-            1, List.of("reflexSleep"),
-            2, List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),
-            3, List.of("cutawayFast"),
-            4, List.of("luaRequireIndex"),
-            5, List.of("vsyncAdaptive"),
-            6, List.of("frameStartGate", "zbRetransformBatch", "bootDirCache", "squareDefer", "chunkHandoffDivisor",
-                "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads"),
-            7, List.of("zbPatchBatch"),
-            8, List.of("bakeScheduler"),
-            9, List.of("bootDirCache"),
-            10, List.of("inputLatch"));
+        var want = java.util.Map.ofEntries(
+            java.util.Map.entry(1, List.of("reflexSleep")),
+            java.util.Map.entry(2, List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen")),
+            java.util.Map.entry(3, List.of("cutawayFast")),
+            java.util.Map.entry(4, List.of("luaRequireIndex")),
+            java.util.Map.entry(5, List.of("vsyncAdaptive")),
+            java.util.Map.entry(6, List.of("frameStartGate", "zbRetransformBatch", "bootDirCache", "squareDefer", "chunkHandoffDivisor",
+                "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads")),
+            java.util.Map.entry(7, List.of("zbPatchBatch")),
+            java.util.Map.entry(8, List.of("bakeScheduler")),
+            java.util.Map.entry(9, List.of("bootDirCache")),
+            java.util.Map.entry(10, List.of("inputLatch")),
+            java.util.Map.entry(11, List.of("lootOddsFast")));
         assert Keys.DEFAULT_RESETS.keySet().equals(want.keySet()) : Keys.DEFAULT_RESETS;
         for (var e : want.entrySet()) assert java.util.Set.copyOf(Keys.DEFAULT_RESETS.get(e.getKey())).equals(java.util.Set.copyOf(e.getValue())) && Keys.DEFAULT_RESETS.get(e.getKey()).size() == e.getValue().size() : e.getKey();   // order within a revision is META order
         assert Keys.choices("presentPacing").equals(List.of("off", "on", "auto", "clock"));
@@ -32,7 +33,7 @@ final class KeysMetaTest {
         assert Keys.choices("gcMode").equals(List.of("stock", "g1", "auto"));
         assert Keys.choices("jitMode").equals(List.of("tiered", "c1play", "c2idle", "auto"));
         assert Keys.choices("vrr").equals(List.of("off", "on", "auto"));
-        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("10");
+        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("11");
         assert Keys.BY_NAME.get("defaultsRev").dflt().equals(Integer.toString(java.util.Collections.max(Keys.DEFAULT_RESETS.keySet()))) : "defaultsRev is the highest reset revision";
         for (Keys.Key k : Keys.BY_NAME.values())
             if (k.type() == Keys.Type.MODE) assert Keys.choices(k.name()).contains(k.dflt()) : k.name();
@@ -46,7 +47,7 @@ final class KeysMetaTest {
         p.setProperty("defaultsRev", "6"); p.setProperty("zbPatchBatch", "false"); p.setProperty("bakeScheduler", "true"); p.setProperty("frameStartGate", "false");
         Settings.applyDefaultResets(p);
         assert p.getProperty("zbPatchBatch") == null && p.getProperty("bakeScheduler") == null : p;
-        assert "false".equals(p.getProperty("frameStartGate")) && "10".equals(p.getProperty("defaultsRev")) : p;
+        assert "false".equals(p.getProperty("frameStartGate")) && "11".equals(p.getProperty("defaultsRev")) : p;
     }
 
     /** Arch Task 2 (Review Focus 4, 5): mode() follows Keys.choices and a gated key answers its stock value; active() never throws on a false FLAG. */

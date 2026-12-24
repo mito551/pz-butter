@@ -200,8 +200,10 @@ public final class HordeAnimPatches {
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Argument(0) Object name, @Patch.Return(readOnly = true) AnimationVariableHandle ret) {
-            if (name instanceof String s) Act.learn(s, ret);
+        public static void exit(@Patch.Argument(0) Object name, @Patch.Return(readOnly = false) AnimationVariableHandle ret,
+                                @Patch.Local("h") AnimationVariableHandle h) {
+            if (h != null) ret = h;   // a skipped call returns null unless it is set here
+            else if (name instanceof String s) Act.learn(s, ret);
         }
     }
 

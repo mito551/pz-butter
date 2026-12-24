@@ -56,14 +56,20 @@ public final class CutawayReach {
     static java.util.function.BooleanSupplier windSprites = () -> zombie.core.Core.getInstance().getOptionDoWindSpriteEffects();
 
     private static java.lang.invoke.VarHandle areasH;
+    private static final ArrayList<int[]> AREA_SCRATCH = new ArrayList<>(4);
     @SuppressWarnings("unchecked")
     private static List<int[]> gameAreas() {
         if (areasH == null) areasH = Game.field(IsoCell.class, "stencilAreas", List.class);
         var cell = zombie.iso.IsoWorld.instance.currentCell;
         List<IsoCell.StencilArea> as = (List<IsoCell.StencilArea>) areasH.get(cell);
-        List<int[]> out = new ArrayList<>();
-        for (var a : as) out.add(new int[] {a.stencilX1(), a.stencilY1(), a.stencilX2(), a.stencilY2(), a.texWidth(), a.texHeight()});
-        return out;
+        int n = as.size();
+        while (AREA_SCRATCH.size() < n) AREA_SCRATCH.add(new int[6]);
+        for (int i = 0; i < n; i++) {
+            var a = as.get(i);
+            int[] dst = AREA_SCRATCH.get(i);
+            dst[0] = a.stencilX1(); dst[1] = a.stencilY1(); dst[2] = a.stencilX2(); dst[3] = a.stencilY2(); dst[4] = a.texWidth(); dst[5] = a.texHeight();
+        }
+        return n == AREA_SCRATCH.size() ? AREA_SCRATCH : AREA_SCRATCH.subList(0, n);
     }
 
     /** The marked boxes in screen space for the current areas: each mask's box scaled by 2 (the game draws a mask at twice its size) and moved to its area. */

@@ -33,18 +33,24 @@ final class SmartRelease {
     /** Old results given back, and old results left in the pool (already there). */
     static long released, skipped;
 
-    /** TextureCombiner.getFBO(II), private: the pool entry of one size, or null. */
+    /** TextureCombiner.getFBO(II), private: the pool entry of one size, or null. Adapted for invokeExact (zero boxing). */
     private static MethodHandle getFBO;
     /** TextureCombiner$CombinerFBO.textures, package-private: the entry's free list. */
     private static VarHandle texturesOf;
+    /** TextureCombiner.fboPool: ArrayList<CombinerFBO> for idle VRAM trimming. */
+    private static VarHandle fboPoolOf;
     private static volatile boolean bound;
+    private static int trimTick;
+    private static final int POOL_KEEP_FLOOR = 8, TRIM_EVERY_FRAMES = 120, MAX_TRIM_PER_TICK = 2;
 
     private static void bind() {
         Class<?> comb = TextureCombiner.class;
         Class<?> cfbo = null;
         for (Class<?> c : comb.getDeclaredClasses()) if (c.getSimpleName().equals("CombinerFBO")) cfbo = c;
-        getFBO = Game.method(comb, "getFBO", MethodType.methodType(cfbo, int.class, int.class));
+        MethodHandle raw = Game.method(comb, "getFBO", MethodType.methodType(cfbo, int.class, int.class));
+        getFBO = raw == null ? null : raw.asType(MethodType.methodType(Object.class, TextureCombiner.class, int.class, int.class));
         texturesOf = Game.field(cfbo, "textures", ArrayDeque.class);
+        fboPoolOf = Game.field(comb, "fboPool", java.util.ArrayList.class);
         bound = true;
     }
 
@@ -52,7 +58,7 @@ final class SmartRelease {
     static boolean inPool(Texture t) {
         if (!bound) bind();
         try {
-            Object fbo = (Object) getFBO.invoke(TextureCombiner.instance, t.getWidth(), t.getHeight());
+            Object fbo = getFBO == null ? null : (Object) getFBO.invokeExact(TextureCombiner.instance, t.getWidth(), t.getHeight());
             if (fbo == null) return false;
             for (Object x : (ArrayDeque<?>) texturesOf.get(fbo)) if (x == t) return true;
             return false;
@@ -73,19 +79,24 @@ final class SmartRelease {
     static LongSupplier now = System::nanoTime;
     private record Held(Texture t, long atNs) {}
     private static final ArrayDeque<Held> held = new ArrayDeque<>();
+    private static volatile int heldCount;
     /** Old results given back late, and dropped from the wait because destroy had already given them back. */
-    static long heldReleased, heldDropped;
+    static long heldReleased, heldDropped, poolTrimmed;
 
     /** The calculate entry: the old result leaves the object and goes to the pool (at once, or after the hold), unless it is already there. */
     static void beforeCalculate(SmartTexture st) {
-        long t = now.getAsLong();
-        drainHeld(t);
+        boolean inst = instancedOn.getAsBoolean();
+        long t = 0L;
+        if (inst || heldCount > 0) {
+            t = now.getAsLong();
+            if (heldCount > 0) drainHeld(t);
+        }
         synchronized (st) {
             Texture old = st.result;
             if (old == null) return;
             if (pooled.test(old)) { skipped++; return; }
             st.result = null;          // before the release: a throw below never leaves a released texture in result
-            if (instancedOn.getAsBoolean()) { synchronized (held) { held.add(new Held(old, t)); } return; }
+            if (inst) { synchronized (held) { held.add(new Held(old, t)); heldCount = held.size(); } return; }
             release.accept(old);
             released++;
         }
@@ -93,12 +104,14 @@ final class SmartRelease {
 
     /** Releases the held results that are at least HOLD_NS old. Where calculate runs (the combiner needs the GL context there). */
     static void drainHeld(long t) {
+        if (heldCount == 0) return;
         for (;;) {
             Held h;
             synchronized (held) {
                 h = held.peekFirst();
-                if (h == null || t - h.atNs() < HOLD_NS) return;
+                if (h == null || t - h.atNs() < HOLD_NS) { heldCount = held.size(); return; }
                 held.pollFirst();
+                heldCount = held.size();
             }
             if (pooled.test(h.t())) { heldDropped++; continue; }
             release.accept(h.t());
@@ -106,14 +119,38 @@ final class SmartRelease {
         }
     }
 
+    /** Render-thread end-of-swap maintenance: drains expired held composites and trims excess peak-horde pooled textures back to OpenGL VRAM. */
+    static void onSwapDone() {
+        if (heldCount > 0) drainHeld(now.getAsLong());
+        if (++trimTick < TRIM_EVERY_FRAMES) return;
+        trimTick = 0;
+        if (!bound) bind();
+        if (fboPoolOf == null || texturesOf == null || TextureCombiner.instance == null) return;
+        try {
+            @SuppressWarnings("unchecked")
+            var pool = (java.util.ArrayList<Object>) fboPoolOf.get(TextureCombiner.instance);
+            if (pool == null) return;
+            int freed = 0;
+            for (int i = 0, n = pool.size(); i < n && freed < MAX_TRIM_PER_TICK; i++) {
+                @SuppressWarnings("unchecked")
+                ArrayDeque<Texture> q = (ArrayDeque<Texture>) texturesOf.get(pool.get(i));
+                while (q != null && q.size() > POOL_KEEP_FLOOR && freed < MAX_TRIM_PER_TICK) {
+                    Texture tex = q.pollFirst();
+                    if (tex != null) { tex.destroy(); poolTrimmed++; freed++; }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     /** Seams back to the game's, counters 0, guard off. */
     static void resetForTest() {
         pooled = SmartRelease::inPool;
         release = t -> TextureCombiner.instance.releaseTexture(t);
-        released = skipped = heldReleased = heldDropped = 0;
+        released = skipped = heldReleased = heldDropped = poolTrimmed = 0;
+        trimTick = 0;
         now = System::nanoTime;
         instancedOn = () -> HordeBatch.on;
-        synchronized (held) { held.clear(); }
+        synchronized (held) { held.clear(); heldCount = 0; }
         guard.on = false;
     }
 }

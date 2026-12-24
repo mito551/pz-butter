@@ -263,20 +263,50 @@ final class JvmFlags {
     }
 
     /**
-     * cp with the woven jar first, then the compiled-Lua cache (C-172 Task 7, C-261: its own folder), and the accepted mod jars last
-     * (Plan 38c M2, where ZombieBuddy appends them). added gets what was put on, in order.
+     * cp with the woven jar first, then the compiled-Lua cache (when separate), and non-merged accepted mod jars last.
+     * When {@code woven} is a unified jar (already containing game-unsigned + merged mods), the game jar entry is replaced
+     * in-place by {@code woven} and already-merged mod jars are omitted, collapsing ~80 classpath entries into one.
      */
     static String wovenClasspath(String cp, Path woven, List<Path> added) {
         String sep = java.io.File.pathSeparator;
         added.add(woven);
-        String out = woven + sep + cp;
-        Path jitJar = luaJitJarFor(LuaJitCache.folder());
-        if (jitJar != null) {
-            out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + jitJar));
-            added.add(jitJar);
+        boolean unified = WovenManifest.isUnified(woven);
+        String out;
+        if (unified) {
+            List<String> kept = new ArrayList<>();
+            kept.add(woven.toString());
+            for (String e : WovenManifest.parseClasspath(cp, sep)) {
+                String fn = Path.of(e).getFileName().toString();
+                if (fn.equals("projectzomboid.jar") || fn.equals("game-unsigned.jar")) continue;
+                kept.add(e);
+            }
+            out = String.join(sep, kept);
+        } else {
+            out = woven + sep + cp;
+        }
+        boolean luaInWoven = false;
+        try {
+            Path wl = woven.resolveSibling(WovenManifest.listName(woven.getFileName().toString()));
+            luaInWoven = !WovenManifest.luaClasses(wl).isEmpty();
+        } catch (Throwable ignored) { }
+        if (!luaInWoven) {
+            Path jitJar = luaJitJarFor(LuaJitCache.folder());
+            if (jitJar != null) {
+                out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + jitJar));
+                added.add(jitJar);
+            }
+        }
+        if (WovenManifest.hasBakedLuajit(woven)) {
+            Path agent = LuajitCoord.agentJarPath();
+            if (agent != null && Files.isRegularFile(agent) && !out.contains(agent.toString())) {
+                out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + agent));
+                added.add(agent);
+            }
         }
         if (Settings.flag("wovenJarMods") || WovenManifest.needsModJars(woven)) {   // C-309: a jar with mod classes in it needs the mod jars
-            List<Path> mods = ModJars.forLauncher(woven.getParent());
+            Set<Path> merged = unified ? WovenManifest.mergedJarsOf(woven) : Set.of();
+            List<Path> mods = new ArrayList<>();
+            for (Path m : ModJars.forLauncher(woven.getParent())) if (!merged.contains(m)) mods.add(m);
             out = ModJars.appendTo(out, mods, sep);
             added.addAll(mods);
         }
@@ -284,9 +314,8 @@ final class JvmFlags {
     }
 
     /**
-     * wovenJar without the AOT cache: only the class path changes (the unsigned game copy, the woven jar, the Lua cache, the mod
-     * jars), no AOT flag. The woven jar's classes cannot sit beside a signed game jar, so the unsigned copy is part of this.
-     * An undo-only edit when there is no usable jar yet: that launch saves one.
+     * wovenJar without the AOT cache: only the class path changes (the unsigned game copy or unified jar, the Lua cache,
+     * and non-merged mod jars), no AOT flag. An undo-only edit when there is no usable jar yet: that launch saves one.
      */
     private static JvmJson.Edit wovenOnlyStep(String json, AotPaths aot) {
         try {
@@ -295,10 +324,17 @@ final class JvmFlags {
             String cp = aotClasspath(json);
             if (cp == null) { Log.say("wovenJar: the launcher leaves it out, the classpath holds a directory besides '.'"); return undo("aot"); }
             if (looseClasses(aot.installed()[0].getParent())) { Log.say("wovenJar: the launcher leaves it out, the game folder holds loose class files"); return undo("aot"); }
-            Path game = aot.installed()[0], copy = aot.dir().resolve("game-unsigned.jar");
-            if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
-            cp = wovenClasspath(UnsignedJar.swap(cp, game.getFileName().toString(), copy), woven, new ArrayList<>());
-            return new JvmJson.Edit("aot", List.of("-Djava.class.path=" + cp), a -> aotFlag(a) || a.startsWith("-Djava.class.path="));
+            Path game = aot.installed()[0];
+            if (!WovenManifest.isUnified(woven)) {
+                Path copy = aot.dir().resolve("game-unsigned.jar");
+                if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
+                cp = UnsignedJar.swap(cp, game.getFileName().toString(), copy);
+            }
+            cp = wovenClasspath(cp, woven, new ArrayList<>());
+            List<String> flags = new ArrayList<>();
+            flags.add("-Djava.class.path=" + cp);
+            if (WovenManifest.hasBakedLuajit(woven)) flags.add("-Dpzluajit.stockJar=" + game.toAbsolutePath());
+            return new JvmJson.Edit("aot", flags, a -> aotFlag(a) || a.startsWith("-Djava.class.path=") || a.startsWith("-Dpzluajit.stockJar="));
         } catch (Throwable ex) {
             Log.say("wovenJar: launcher left alone: " + ex);
             return undo("aot");
@@ -310,12 +346,15 @@ final class JvmFlags {
             boolean on = Settings.flag("aotCache");
             Path cache = aot.dir().resolve("client.aot"), state = cache.resolveSibling("client.aot.state");
             if (!on) return undo("aot");
-            if (LuajitCoord.guardsAot()) { Log.say("aotCache: off while pz-luajit is installed (an AOT argument makes it run stock); luajitMode=off brings it back"); return undo("aot"); }
+            Path wovenDir = aot.dir().resolveSibling("woven");
+            if (LuajitCoord.guardsAot(wovenDir)) { Log.say("aotCache: off while pz-luajit is installed (an AOT argument makes it run stock); luajitMode=off or a baked woven.jar brings it back"); return undo("aot"); }
             if (!knownFlag("AOTCache") || !knownFlag("AOTCacheOutput")) { Log.say("aotCache: this JVM has no AOT cache flags"); return undo("aot"); }
             String cp = aotClasspath(json);
             if (cp == null) { Log.say("aotCache: off, the launcher classpath holds a directory besides '.' (the JVM cannot create an AOT cache with one)"); return undo("aot"); }
             if (looseClasses(aot.installed()[0].getParent())) { Log.say("aotCache: off, the game folder holds loose class files (they load through '.', which the cache form drops)"); return undo("aot"); }
-            if (Settings.flag("aotUnsigned")) {
+            Path woven = wovenFor(Settings.flag("wovenJar"), Settings.flag("aotUnsigned"), aot.dir());
+            boolean unified = woven != null && WovenManifest.isUnified(woven);
+            if (Settings.flag("aotUnsigned") && !unified) {
                 Path game = aot.installed()[0], copy = aot.dir().resolve("game-unsigned.jar");
                 if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
                 cp = UnsignedJar.swap(cp, game.getFileName().toString(), copy);
@@ -325,7 +364,6 @@ final class JvmFlags {
             if (isAotRecording(launchArgs)) running = Aot.RECORD;
             else if (launchArgs.stream().anyMatch(a -> a.startsWith("-XX:AOTCache="))) running = Aot.USE;
             Path[] inputs = aot.installed();
-            Path woven = wovenFor(Settings.flag("wovenJar"), Settings.flag("aotUnsigned"), aot.dir());
             if (woven != null) {
                 List<Path> added = new ArrayList<>();
                 cp = wovenClasspath(cp, woven, added);
@@ -357,7 +395,13 @@ final class JvmFlags {
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
             if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches gave no usable cache (no normal exit, or the JVM rejected it each time); off until a game file changes"); return undo("aot"); }
             // the woven jar's fallback cannot reach classes that AOT class linking loads before our preload
-            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok || pending), cache, Settings.flag("aotNoIndy") || woven != null, cp, twoStep);
+            JvmJson.Edit edit = aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok || pending), cache, Settings.flag("aotNoIndy") || woven != null, cp, twoStep);
+            if (woven != null && WovenManifest.hasBakedLuajit(woven) && !edit.add().isEmpty()) {
+                List<String> withStock = new ArrayList<>(edit.add());
+                withStock.add("-Dpzluajit.stockJar=" + aot.installed()[0].toAbsolutePath());
+                return new JvmJson.Edit(edit.marker(), withStock, a -> edit.playerHas().test(a) || a.startsWith("-Dpzluajit.stockJar="));
+            }
+            return edit;
         } catch (Throwable ex) {
             Log.say("aotCache: left alone: " + ex);
             return undo("aot");

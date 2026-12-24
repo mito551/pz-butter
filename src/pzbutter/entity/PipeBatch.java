@@ -78,7 +78,7 @@ public final class PipeBatch {
 
     /** Whether the start of frame is ours this frame; the horde scheduler takes its zombies at UpdateBucket.add, which the fill passes by. */
     static boolean enabled() {
-        return classifyGuard.on && !pzbutter.horde.Sched.scan && FrameBatch.width() > 1 && Threads.main() && !ZombieLod.simGuard.on;
+        return classifyGuard.on && !pzbutter.horde.Sched.scan && FrameBatch.width() > 1 && Threads.main();
     }
 
     /**
@@ -245,7 +245,15 @@ public final class PipeBatch {
 
         public int level(Object o) {
             try {
-                return ((zombie.UpdateSchedulerSimulationLevel) CLASSIFY.invoke(sch, (zombie.iso.IsoMovingObject) o, fps)).getUpdateOrderIndex();
+                zombie.iso.IsoMovingObject mo = (zombie.iso.IsoMovingObject) o;
+                zombie.UpdateSchedulerSimulationLevel l = (zombie.UpdateSchedulerSimulationLevel) CLASSIFY.invokeExact(sch, mo, fps);
+                if (ZombieLod.simGuard.on && l != zombie.UpdateSchedulerSimulationLevel.SIXTEENTH && !Nearness.isLocalPlayer(mo)) {
+                    float minDist = Nearness.distTo(mo);
+                    if (minDist == Float.MAX_VALUE) minDist = 1e8f;
+                    zombie.UpdateSchedulerSimulationLevel lo = ZombieLod.lower(l, minDist, ZombieLod.simTiles, ZombieLod.simSteps);
+                    if (lo != l) l = lo.max(mo.getMinimumSimulationLevel());
+                }
+                return l.getUpdateOrderIndex();
             } catch (RuntimeException | Error e) { throw e; }
             catch (Throwable t) { throw new RuntimeException(t); }
         }

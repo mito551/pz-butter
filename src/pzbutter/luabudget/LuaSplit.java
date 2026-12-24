@@ -14,7 +14,7 @@ import zombie.Lua.Event;
  * the event, so it is measured: where a rule or filter could skip something, both ways run in turns for a few seconds, the faster one
  * stays, and the choice is checked again later. Every other event goes to pz-luajit untouched. Main thread only.
  */
-final class LuaSplit {
+public final class LuaSplit {
     private LuaSplit() {}
 
     static final Guard guard = new Guard("luajitCoord");
@@ -22,6 +22,9 @@ final class LuaSplit {
     private static final Set<String> EVENTS = Set.of("OnTick", "OnTickEvenPaused", "OnPlayerUpdate", "OnZombieUpdate", "OnCharacterCollide");
     private static final int REFRESH = 600, MIN_REFRESH = 60, DEEP = 64;
     static volatile boolean on;
+    /** Cached LuajitCoord.active() value (updated at init): avoids synchronized System.getProperty on every Event.trigger. */
+    public static volatile boolean ljActive;
+    private static int measuringCount;
 
     static final class Plan {
         final Event event;
@@ -30,47 +33,75 @@ final class LuaSplit {
         boolean filtered;
         int handlers = -1;
         long built;
+        /** Hybrid contiguous-run plan: Event (native batch of unruled handlers) or LuaClosure (individual ruled/filtered handler). */
+        Object[] runs;
         Plan(Event event) { this.event = event; }
     }
 
     private static final IdentityHashMap<Object, Plan> plans = new IdentityHashMap<>();
-    static { WorldExit.join("luajitCoord", plans::clear).holds(plans::size); }   // the next world's Lua makes new events
+    static { WorldExit.join("luajitCoord", () -> { plans.clear(); measuringCount = 0; }).holds(plans::size); }   // the next world's Lua makes new events
     private static final Plan NONE = new Plan(null);
     private static final Plan[] timed = new Plan[DEEP];
     private static final long[] since = new long[DEEP];
     private static int depth;
 
     static void init() {
-        on = LuajitCoord.active() && guard.arm();
+        ljActive = LuajitCoord.active();
+        on = ljActive && guard.arm();
         plans.clear();
+        measuringCount = 0;
     }
 
     /** Event.trigger entry, after every other hook. Null: pz-luajit runs the event. TRUE: the handlers were called here. */
     static Boolean enter(Event e, LuaCaller caller, Object[] args) {
-        boolean force = LuaTiming.guard.on && LuajitCoord.active();   // luaTiming times each handler, so it needs them one by one
+        boolean force = LuaTiming.guard.on && ljActive;   // luaTiming times each handler, so it needs them one by one
         if (!on && !force || e == null || caller == null || e.callbacks.isEmpty() || !Threads.main()) return null;
         if (!force && !guard.on) return null;   // switched off inside a scene (devToggle)
         boolean one = force;
+        Plan p = null;
         if (!force) try {
-            Plan p = plan(e);
+            p = plan(e);
             if (p == NONE || !wanted(p)) return null;
             boolean was = p.faster.measuring();
             one = p.faster.single(FrameClock.frameNo);
-            if (!p.faster.measuring()) { if (was) say(p); }
-            else if (depth > 0 && depth <= DEEP) {
-                timed[depth - 1] = p;
-                since[depth - 1] = System.nanoTime();
+            boolean nowMeas = p.faster.measuring();
+            if (!nowMeas) { if (was) { measuringCount = Math.max(0, measuringCount - 1); say(p); } }
+            else {
+                if (!was) measuringCount++;
+                if (depth > 0 && depth <= DEEP) {
+                    timed[depth - 1] = p;
+                    since[depth - 1] = System.nanoTime();
+                }
             }
         } catch (Throwable t) { guard.fail(t); if (!guard.on) on = false; return null; }
         if (!one) return null;
-        try { Events.each(e, caller, args); }
+        try {
+            if (!force && p != null && p.runs != null && p.handlers == e.callbacks.size() && !(LuaZombie.on && "OnZombieUpdate".equals(e.name))) {
+                dispatchHybrid(e, p.runs, caller, args);
+            } else {
+                Events.each(e, caller, args);
+            }
+        }
         catch (Throwable t) { guard.fail(t); if (!guard.on) on = false; }
         return Boolean.TRUE;   // some handlers may have run: the event is never run a second time
     }
 
+    /** Runs contiguous unruled runs via pz-luajit native batching and only crosses JNI individually for ruled/filtered handlers. */
+    private static void dispatchHybrid(Event e, Object[] runs, LuaCaller caller, Object[] args) {
+        var env = zombie.Lua.LuaManager.env;
+        for (int i = 0; i < runs.length; i++) {
+            Object item = runs[i];
+            if (item instanceof Event sub) {
+                sub.trigger(env, caller, args);
+            } else if (item instanceof se.krka.kahlua.vm.LuaClosure c) {
+                Events.callFiltered(e, c, caller, args);
+            }
+        }
+    }
+
     /** Event.trigger entry and exit: one level per running event, so a measured event inside another one is told apart. */
     static void push() {
-        if (!on || !Threads.main()) return;   // also while devToggle has the guard off: every pop needs its push
+        if (!on || (measuringCount == 0 && depth == 0) || !Threads.main()) return;
         if (depth < DEEP) timed[depth] = null;
         depth++;
     }
@@ -91,7 +122,11 @@ final class LuaSplit {
 
     private static Plan plan(Event e) {
         Plan p = plans.get(e);
-        if (p == null) plans.put(e, p = EVENTS.contains(e.name) ? new Plan(e) : NONE);
+        if (p == null) {
+            p = EVENTS.contains(e.name) ? new Plan(e) : NONE;
+            plans.put(e, p);
+            if (p != NONE) measuringCount++;
+        }
         if (p == NONE) return p;
         long now = FrameClock.frameNo;
         int n = e.callbacks.size();
@@ -100,8 +135,33 @@ final class LuaSplit {
             p.filtered = Events.filtered(e);
             p.handlers = n;
             p.built = now;
+            p.runs = buildRuns(e, p.filtered);
         }
         return p;
+    }
+
+    /** Partitions e.callbacks into contiguous unruled Event batches interleaved with individual ruled/filtered closures. */
+    private static Object[] buildRuns(Event e, boolean hasFilters) {
+        var cb = e.callbacks;
+        int n = cb.size();
+        if (n < 3) return null;
+        var out = new java.util.ArrayList<Object>();
+        Event run = null;
+        int batched = 0;
+        for (int i = 0; i < n; i++) {
+            var c = cb.get(i);
+            boolean individual = c == SoundCue.marker || LuaBudget.hasRule(e, c) || (hasFilters && Events.hasFilter(e, i, c));
+            if (individual) {
+                if (run != null) { out.add(run); run = null; }
+                if (c != SoundCue.marker) out.add(c);
+            } else {
+                if (run == null) run = new Event("", 0);
+                run.callbacks.add(c);
+                batched++;
+            }
+        }
+        if (run != null) out.add(run);
+        return batched >= 2 && out.size() < n ? out.toArray() : null;
     }
 
     /** Something could skip a handler of this event right now. */
@@ -146,7 +206,9 @@ final class LuaSplit {
             return (block & 1) == 1;
         }
 
-        void add(long spent) { if (measuring) { ns += spent; calls++; } }
+        void add(long spent) {
+            if (measuring && frames > 1) { ns += spent; calls++; }   // drop frame 1 of each block: avoids LuaBudget catch-up burst bias after a batch block
+        }
 
         private void decide(long frame) {
             batchNs = middle(0);

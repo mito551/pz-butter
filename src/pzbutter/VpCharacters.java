@@ -93,34 +93,44 @@ public final class VpCharacters {
     }
 
     private static volatile Class<?> poseClass;
+    private static Object playerPose;
     private static Object last;
     private static MethodHandle kept;
-    private static java.lang.reflect.Field keptSlot;
+    private static VarHandle keptSlot;
 
     /** CharacterRate.pose's exit: the pose to use. Never throws; any doubt keeps Viewpoint's answer. */
     public static Object pose(Object character, Object slot, float distance, boolean flag, Object answer) {
         if (!poseGate.on || flag || answer == null || !(character instanceof zombie.characters.IsoZombie z)) return answer;
         try {
-            if (!((Enum<?>) answer).name().equals("PLAYER") || !thin(distance, frame, System.identityHashCode(z), VpLadders.throttle() > 0) || busy(z)) return answer;
             if (poseClass == null) bind(((Enum<?>) answer).getDeclaringClass());
+            if (answer != playerPose) return answer;
+            boolean throttled = VpLadders.throttle() > 0;
+            if (distance < (throttled ? THROTTLE_TILES : THIN_TILES)) return answer;
+            if (!thin(distance, frame, System.identityHashCode(z), throttled) || busy(z)) return answer;
             // Viewpoint's own conditions for LAST: it keeps a render, for this model slot, and no texture is being built
-            Object render = kept.invoke(z);
+            Object render = kept.invokeExact((zombie.characters.IsoGameCharacter) z);
             if (render == null || keptSlot.get(render) != slot || z.getTextureCreator() != null) return answer;
             return last;
         } catch (ReflectiveOperationException e) { poseGate.off("cannot bind: " + e); return answer; }
         catch (Throwable t) { poseGate.fail(t); return answer; }
     }
 
-    /** Binds LAST, CharacterRate.kept and its render's slot. */
+    /** Binds PLAYER, LAST, CharacterRate.kept and its render's slot. */
     static void bind(Class<?> poses) throws ReflectiveOperationException {
-        for (Object c : poses.getEnumConstants()) if (((Enum<?>) c).name().equals("LAST")) last = c;
+        for (Object c : poses.getEnumConstants()) {
+            String n = ((Enum<?>) c).name();
+            if ("LAST".equals(n)) last = c;
+            else if ("PLAYER".equals(n)) playerPose = c;
+        }
         if (last == null) throw new NoSuchFieldException("Pose.LAST");
         Class<?> rate = AddonGate.cls("viewpoint.models.CharacterRate");
         Class<?> data = Class.forName("zombie.core.skinnedmodel.model.ModelSlotRenderData", false, zombie.characters.IsoZombie.class.getClassLoader());
         kept = MethodHandles.privateLookupIn(rate, MethodHandles.lookup())
-            .findStatic(rate, "kept", MethodType.methodType(data, zombie.characters.IsoGameCharacter.class));
-        keptSlot = data.getDeclaredField("modelSlot");
-        keptSlot.setAccessible(true);
+            .findStatic(rate, "kept", MethodType.methodType(data, zombie.characters.IsoGameCharacter.class))
+            .asType(MethodType.methodType(Object.class, zombie.characters.IsoGameCharacter.class));
+        keptSlot = MethodHandles.privateLookupIn(data, MethodHandles.lookup())
+            .findVarHandle(data, "modelSlot", Class.forName("zombie.core.skinnedmodel.model.ModelInstance", false, data.getClassLoader()).getClassLoader() == null
+                ? Object.class : data.getDeclaredField("modelSlot").getType());
         poseClass = poses;
     }
 

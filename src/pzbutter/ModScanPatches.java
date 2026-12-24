@@ -167,11 +167,11 @@ public final class ModScanPatches {
     }
 
     /** ASCII, no . / .. segment, no trailing . or space, no % (links are caught by the walk attrs). */
-    static boolean okName(Path name) {
-        if (name == null) return false;
-        String n = name.toString();
-        if (n.equals(".") || n.equals("..") || n.contains("%") || n.endsWith(".") || n.endsWith(" ")) return false;
-        for (int i = 0; i < n.length(); i++) {
+    static boolean okName(Path name) { return name != null && okNameStr(name.toString()); }
+
+    static boolean okNameStr(String n) {
+        if (n == null || n.equals(".") || n.equals("..") || n.indexOf('%') >= 0 || n.endsWith(".") || n.endsWith(" ")) return false;
+        for (int i = 0, len = n.length(); i < len; i++) {
             char c = n.charAt(i);
             if (c < 32 || c > 126) return false;
         }

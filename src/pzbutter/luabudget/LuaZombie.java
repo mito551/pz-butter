@@ -100,16 +100,25 @@ public final class LuaZombie {
     static boolean share;
     private static final WeakHashMap<Object, H> handlers = new WeakHashMap<>();
     private static int nextId;
+    // Per-zombie cache across all OnZombieUpdate handlers firing for the same zombie (eliminates N× redundant Nearness sqrt/square/tier lookups)
+    private static Object cachedZ;
+    private static long cachedFrame = -1;
+    private static int cachedTier, cachedEvery, cachedZHash;
+    private static int sampleCounter;
     // the call in flight: a handler we let run
     private static int depth, pendDepth;
     private static H pendH; private static Object pendZ; private static long pendStart; private static int pendTier; private static long pendSnap;
     // game-time compensation of the call in flight: GameTime.perObjectMultiplier before the call, NaN when not scaled
     private static float pendPom = Float.NaN;
 
+    /** Fast check for LuaPatches.onCall so non-OnZombieUpdate calls pay zero LuaZombie overhead. */
+    public static boolean inZombieEvent() { return on && evTop > 0 && evZ[evTop - 1]; }
+
     static void reset() {
         frame = 0; frameNs = prevNs = winStartNs = 0; deferredNs = 0; winFrames = 0;
         fps = 60; stretch = 1; periodsNow = periods(1, 60);
-        evTop = 0; depth = 0; handlers.clear(); rsH = null; rsZ = null; readSkips = readQualified = readDisabled = 0; pendH = null; pendZ = null; nextId = 0; main = null; pendPom = Float.NaN;
+        evTop = 0; depth = 0; handlers.clear(); cachedZ = null; cachedFrame = -1; sampleCounter = 0;
+        rsH = null; rsZ = null; readSkips = readQualified = readDisabled = 0; pendH = null; pendZ = null; nextId = 0; main = null; pendPom = Float.NaN;
     }
 
     public static void frameEnd(long nowNs) {
@@ -183,23 +192,36 @@ public final class LuaZombie {
     /** The rate throttle (luaZombieLod): true skips this handler call. */
     static boolean throttle(Object fn, Object[] args) {
         if (!on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main) return false;
+        int t, every, zHash;
+        if (z == cachedZ && frame == cachedFrame) {
+            t = cachedTier; every = cachedEvery; zHash = cachedZHash;
+        } else {
+            // Active/attacking zombies stay full rate (per-zombie hotness instead of disabling entire handler globally)
+            if (z.getTarget() != null) {
+                t = 0; every = 1; zHash = 0;
+            } else {
+                float d = nearestPlayer(z);
+                zombie.iso.IsoGridSquare sq = d <= near ? null : z.getCurrentSquare();
+                t = tier(d, sq != null && sq.IsOnScreen(), near);
+                zombie.GameTime gt = zombie.GameTime.instance;
+                every = gt == null ? 1 : updateEvery(gt.perObjectMultiplier);
+                zHash = System.identityHashCode(z) * 31;
+            }
+            cachedZ = z; cachedFrame = frame; cachedTier = t; cachedEvery = every; cachedZHash = zHash;
+        }
+        if (t == 0) return false;
         H h = handlers.get(fn);
         if (h == null) { h = new H(); h.id = nextId++; h.exempt = isExempt(fn); handlers.put(fn, h); }
-        if (h.exempt || (Cfg.LEARN && h.hotUntilNs > frameNs)) return false;
-        float d = nearestPlayer(z);
-        zombie.iso.IsoGridSquare sq = d <= near ? null : z.getCurrentSquare();
-        int t = tier(d, sq != null && sq.IsOnScreen(), near);
-        if (t == 0) { return false; }
-        int phase = (System.identityHashCode(z) * 31 + h.id * 7) & 0x7fffffff;
-        zombie.GameTime gt = zombie.GameTime.instance;
-        int every = gt == null ? 1 : updateEvery(gt.perObjectMultiplier);
+        if (h.exempt) return false;
         int[] periods = share && h.periods != null ? h.periods : periodsNow;
         int q = updatePeriod(periods[t], every);
+        if (q <= 1) return false;
+        int phase = (zHash + h.id * 7) & 0x7fffffff;
         if (!due(t, phase % q, frame, periods, every)) return true;
-        pendH = h; pendDepth = depth; pendZ = z; pendStart = System.nanoTime(); pendTier = t; pendSnap = Cfg.LEARN ? snap(z) : 0;
-        // The handler now runs once in q of the zombie's updates: it sees q updates' worth of game time, as stock's q calls would add up.
-        // ponytail: the first call after a hot or exempt spell is scaled by q too, one over-long step per transition.
-        if (gt != null && q > 1) { pendPom = gt.perObjectMultiplier; gt.perObjectMultiplier = scaled(pendPom, q); }
+        // Sample nanoTime 1 call in 16 to avoid per-call clock overhead while tracking handler cost accurately
+        if ((++sampleCounter & 15) == 0) { pendH = h; pendDepth = depth; pendStart = System.nanoTime(); }
+        zombie.GameTime gt = zombie.GameTime.instance;
+        if (gt != null) { pendPom = gt.perObjectMultiplier; gt.perObjectMultiplier = scaled(pendPom, q); }
         return false;
     }
 
@@ -325,14 +347,17 @@ public final class LuaZombie {
             try { runEnd(rsZ instanceof zombie.characters.IsoZombie z ? fingerprint(z) : rsFp0, rsZ instanceof zombie.characters.IsoZombie z2 ? snap(z2) : rsSnap0); }
             catch (Throwable t) { rsOn = false; rsH = null; rsZ = null; }
         }
+        if (!Float.isNaN(pendPom) && (pendH == null || d == pendDepth)) {
+            zombie.GameTime gt = zombie.GameTime.instance;
+            if (gt != null) gt.perObjectMultiplier = pendPom;
+            pendPom = Float.NaN;
+        }
         H h = pendH;
         if (h == null || d != pendDepth) return;   // a nested Lua call inside the handler is not the handler's end
         pendH = null;
-        if (!Float.isNaN(pendPom)) { zombie.GameTime gt = zombie.GameTime.instance; if (gt != null) gt.perObjectMultiplier = pendPom; pendPom = Float.NaN; }
-        long ran = System.nanoTime() - pendStart;
+        long ran = (System.nanoTime() - pendStart) << 4;   // 1-in-16 sampled
         deferredNs += ran;
         h.windowNs += ran;
-        if (Cfg.LEARN && pendZ instanceof zombie.characters.IsoZombie z && snap(z) != pendSnap) h.hotUntilNs = frameNs + hotNs;
         pendZ = null;
     }
 }
