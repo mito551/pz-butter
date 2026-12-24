@@ -14,7 +14,6 @@ public final class ZombiePatches {
     private ZombiePatches() {}
 
     public static void init() {
-        Features.run("FacingFix", FacingFix::init);
         Features.run("ZombieLod", ZombieLod::init);
         losGuard.arm();
         sightGuard.arm();

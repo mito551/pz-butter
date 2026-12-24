@@ -22,13 +22,12 @@ import org.xml.sax.XMLReader;
 public final class XmlShare {
     private XmlShare() {}
 
-    public static final Guard guard = new Guard("xmlShareFast");
+    public static final Guard guard = Guard.auto("xmlShareFast");
     static final String[] CLASSES = {"zombie/util/PZXmlUtil$UnmarshallerAllocator", "zombie/util/PZXmlUtil$MarshallerAllocator"};
     private static final ConcurrentHashMap<Class<?>, JAXBContext> contexts = new ConcurrentHashMap<>();
     static final java.util.concurrent.atomic.AtomicInteger created = new java.util.concurrent.atomic.AtomicInteger();   // loader threads build in parallel
 
-    @Guarded("guard")
-    public static void init() { guard.arm(); WorldExit.join("xmlShareFast", contexts::clear).holds(contexts::size); }
+    static { WorldExit.join("xmlShareFast", contexts::clear).holds(contexts::size); }
 
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("xmlShareFast");
 

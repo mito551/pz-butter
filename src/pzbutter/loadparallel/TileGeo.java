@@ -11,13 +11,11 @@ import java.util.ArrayList;
  * where the engine would have parsed it.
  */
 public final class TileGeo {
-    public static final Guard guard = new Guard("tileGeoPrefetch");
+    public static final Guard guard = Guard.auto("tileGeoPrefetch");
 
     static volatile Thread worker;
     static volatile boolean failed, consumed, served;
     static volatile long parseMs;
-
-    public static void init() { guard.arm(); }
 
     public static void start() {
         if (!guard.on || worker != null || failed) return;

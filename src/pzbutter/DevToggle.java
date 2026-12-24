@@ -52,7 +52,7 @@ public final class DevToggle {
                 live = new DevToggle(k, Integer.getInteger("pzbutter.devTogglePeriodSec", 20) * 1000L, marks);
                 for (String entry : k) for (String key : entry.split("\\+")) {
                     if (!Keys.BY_NAME.containsKey(key)) Log.say("devToggle: " + key + " is not a settings key; ignored");
-                    else if (Guard.ALL.stream().noneMatch(g -> g.name.equals(key))) Log.say("devToggle: " + key + " has no guard; only its Settings reads follow");
+                    else if (Guard.ALL.stream().noneMatch(g -> g.name.equals(key))) Log.say("devToggle: " + key + " has no guard, or its class is not loaded yet; its Settings reads follow");
                 }
                 Log.say("devToggle: " + k + ", " + live.periodMs / 1000 + " s per segment (on, off, off, on)");
             }
@@ -93,6 +93,8 @@ public final class DevToggle {
         off = null;
         Settings.liveOff(java.util.Set.of());
         for (Map.Entry<Guard, Boolean> e : was.entrySet()) if (e.getValue()) e.getKey().on = true;
+        java.util.Set<String> group = java.util.Set.of(key.split("\\+"));
+        for (Guard g : Guard.ALL) if (g.auto && group.contains(g.name) && !was.containsKey(g)) g.arm();   // its class loaded while the key was off
         was.clear();
         mark(key + ".on", nowMs);
     }

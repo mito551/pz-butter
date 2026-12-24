@@ -15,7 +15,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class WorldGenVeins {
     private WorldGenVeins() {}
 
-    public static final Guard guard = new Guard("worldGenVeinsHoist");
+    public static final Guard guard = Guard.auto("worldGenVeinsHoist");
 
     static final int RADIUS = 10;
 
@@ -24,8 +24,7 @@ public final class WorldGenVeins {
     private static volatile Near last;
     private static Field veinsField, tileField;
 
-    @Guarded("guard")
-    public static void init() { guard.arm(); WorldExit.join("worldGenVeinsHoist", () -> last = null).holds(() -> last == null ? 0 : 1); }
+    static { WorldExit.join("worldGenVeinsHoist", () -> last = null).holds(() -> last == null ? 0 : 1); }
 
     /** Every vein of the cells within {@link #RADIUS}, x outer and y inner like the game's loops. */
     static <T> List<T> collect(BiFunction<Integer, Integer, List<T>> get, int cellX, int cellY) {

@@ -17,10 +17,7 @@ import se.krka.kahlua.vm.LuaCallFrame;
 public final class EmptyPairs {
     private EmptyPairs() {}
 
-    public static final Guard guard = new Guard("luaPairsEmpty");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("luaPairsEmpty");
 
     static final String CLS = "se/krka/kahlua/j2se/KahluaTableImpl";
 

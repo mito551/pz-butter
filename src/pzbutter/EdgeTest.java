@@ -77,8 +77,4 @@ final class EdgeTest {
         return self.isStairBlockedTo(o);
     }
 
-    /** Init: the holder on isBlockedTo is on only with edgeTestFast. */
-    static void init() {
-        ChunkPatches.edgeGuard.arm();
-    }
 }

@@ -20,7 +20,7 @@ import zombie.core.textures.ImageData;
 public final class LoaderMips {
     private LoaderMips() {}
 
-    public static final Guard guard = new Guard("mipsOnLoader");
+    public static final Guard guard = Guard.auto("mipsOnLoader");
 
     private static final int CONFLICT = -1, LIMIT_FLAGS = 384;
 

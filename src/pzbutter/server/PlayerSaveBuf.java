@@ -23,14 +23,11 @@ import java.util.concurrent.atomic.LongAdder;
 public final class PlayerSaveBuf {
     private PlayerSaveBuf() {}
 
-    public static final Guard guard = new Guard("playerSaveBuf");
+    public static final Guard guard = Guard.auto("playerSaveBuf");
     static final String CLS = "zombie/savefile/ServerPlayerDB$NetworkCharacterData";
     static final int STEP = 32768, MAX = 1048576;
     private static volatile int high = STEP;
     private static final LongAdder WORK = Work.counter("playerSaveBuf");
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     static int roundUp(int bytes) { return Math.min(MAX, Math.max(STEP, (bytes + STEP - 1) / STEP * STEP)); }
 

@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 final class LogDedupe {
     private LogDedupe() {}
 
-    static final Guard guard = new Guard("logDedupe");
+    static final Guard guard = Guard.auto("logDedupe");
     static final long WINDOW_NS = 3_000_000_000L;
     static final int MAX_KEYS = 4096;
     static final String PREFIX = Log.PREFIX + "logDedupe:";
@@ -48,8 +48,6 @@ final class LogDedupe {
     }
 
     private static final AtomicReference<Window> cur = new AtomicReference<>();
-
-    static void init() { guard.arm(); }
 
     /** {@code true}: skip the line. */
     static boolean drop(Object stream, int severity, Object msg, Object[] args, long nowNs) {

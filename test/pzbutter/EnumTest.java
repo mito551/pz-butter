@@ -21,7 +21,7 @@ public final class EnumTest {
         if (!ok) throw new AssertionError(what);
     }    private static void defaultsOff() throws Exception {
         SelfTest.load("enabled=true\n");
-        EnumPatches.init();
+        EnumPatches.guard.arm();
         check("enumParseCache defaults off", !EnumPatches.guard.on);
         check("byName on a guarded-off map still answers (core is pure)",
             EnumPatches.byName(zombie.network.NetworkVariables.ThumpType.class, "TTDoor",
@@ -112,7 +112,7 @@ public final class EnumTest {
 
     private static void nullAndGuard() throws Exception {
         SelfTest.load("enabled=true\nenumParseCache=true\n");
-        EnumPatches.init();
+        EnumPatches.guard.arm();
         check("template turns the cache on", EnumPatches.guard.on);
         // one-time failures leave the hook off and answer with the stock-shape default
         EnumPatches.guard.on = true;
@@ -120,7 +120,7 @@ public final class EnumTest {
             EnumPatches.byName(String.class, "x", "def") == "def");
         EnumPatches.guard.on = false;
         SelfTest.load("enabled=true\n");
-        EnumPatches.init();
+        EnumPatches.guard.arm();
         check("back off again", !EnumPatches.guard.on);
     }
 }

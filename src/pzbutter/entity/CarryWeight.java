@@ -13,12 +13,9 @@ import zombie.inventory.ItemContainer;
 public final class CarryWeight {
     private CarryWeight() {}
 
-    public static final Guard guard = new Guard("carryWeightShare");
+    public static final Guard guard = Guard.auto("carryWeightShare");
     static final String MOODLE = "zombie/characters/Moodles/Moodle", WARMTH = "zombie/characters/BodyDamage/Thermoregulator";
     static final long KEEP_NS = 200_000_000L;
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     record Sum(java.lang.ref.WeakReference<ItemContainer> of, int items, long at, float weight) {}
     private static final Sum[] sums = new Sum[64];

@@ -14,14 +14,11 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class ChatShowing {
     private ChatShowing() {}
 
-    public static final Guard guard = new Guard("vehicleChatSkip");
+    public static final Guard guard = Guard.auto("vehicleChatSkip");
     static final String CLS = "zombie/chat/ChatElement", LINES = "zombie/chat/ChatElement$PlayerLines";
     /** True once ChatElement itself reports: without it the count would stay 0 while text shows. */
     static volatile boolean counted;
     private static final AtomicInteger SHOWING = new AtomicInteger();
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** Just before an element's flag is written. Public: the rewritten classes call it. */
     public static void note(Object chat, boolean next) { note(((zombie.chat.ChatElement) chat).getHasChatToDisplay(), next); }

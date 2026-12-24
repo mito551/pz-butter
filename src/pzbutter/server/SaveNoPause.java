@@ -10,10 +10,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class SaveNoPause {
     private SaveNoPause() {}
 
-    public static final Guard guard = new Guard("serverSaveNoPause");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("serverSaveNoPause");
 
     @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean skip() { return true; }

@@ -7,7 +7,7 @@ final class TexQuality {
     static final double MIN_DB = 28;
     static final int LATCH = 3;
     static final java.util.concurrent.atomic.AtomicInteger rejected = new java.util.concurrent.atomic.AtomicInteger();
-    static final Guard guard = new Guard("texCompressQualityGate");
+    static final Guard guard = Guard.auto("texCompressQualityGate");
 
     /** After {@link #LATCH} poor textures the session compresses no more. */
     static boolean latched() { return guard.on && rejected.get() >= LATCH; }

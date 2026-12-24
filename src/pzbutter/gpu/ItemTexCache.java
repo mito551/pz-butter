@@ -31,7 +31,7 @@ import zombie.core.textures.TextureCombinerCommand;
 public final class ItemTexCache {
     private ItemTexCache() {}
 
-    public static final Guard guard = new Guard("itemTexKept");
+    public static final Guard guard = Guard.auto("itemTexKept");
     static final String CLS = "zombie/core/skinnedmodel/model/ItemModelRenderer";
     static final int MAX = 128;
     private static final LongAdder WORK = Work.counter("itemTexKept");
@@ -41,10 +41,7 @@ public final class ItemTexCache {
     private static final java.util.Set<Texture> own = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private static volatile boolean drop;
 
-    static void init() {
-        guard.arm();
-        WorldExit.join("itemTexKept", () -> drop = true).holds(kept::size);   // the textures belong to the render thread: it lets go of them at the next item
-    }
+    static { WorldExit.join("itemTexKept", () -> drop = true).holds(kept::size); }
 
     /** By identity: a texture has no equals of its own, and must not get one. */
     private record Same(Object o) {

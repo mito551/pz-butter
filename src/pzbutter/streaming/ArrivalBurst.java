@@ -8,7 +8,7 @@ package pzbutter;
 final class ArrivalBurst {
     private ArrivalBurst() {}
 
-    static final Guard guard = new Guard("arrivalCatchupBurst");
+    static final Guard guard = Guard.auto("arrivalCatchupBurst");
     static final float JUMP_TILES = 40f;
     static final long POLL_MS = 250, MAX_MS = 45_000;
     static final int EXTRA_BAKES = 4;

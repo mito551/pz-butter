@@ -11,12 +11,9 @@ import java.util.function.IntConsumer;
 public final class BatchPay {
     private BatchPay() {}
 
-    public static final Guard guard = new Guard("frameThreadsAuto");
+    public static final Guard guard = Guard.auto("frameThreadsAuto");
     static final int EVERY = 500, PROBE = 4;
     static final double MARGIN = 0.95;   // the other way must be 5 % faster: no flapping between two equal ones
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** Both ways' time per item for one kind and size of batch. Used by the thread that runs the batch; a race between two only blurs an average. */
     static final class Pay {

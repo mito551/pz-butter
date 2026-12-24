@@ -9,10 +9,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class AnimReload {
     private AnimReload() {}
 
-    public static final Guard guard = new Guard("animReloadOnce");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("animReloadOnce");
 
     static final String CLS = "zombie/Lua/LuaManager$GlobalObject";
     private static volatile Thread booting;

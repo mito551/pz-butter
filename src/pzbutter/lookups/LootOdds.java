@@ -32,10 +32,7 @@ import zombie.scripting.objects.ItemType;
 public final class LootOdds {
     private LootOdds() {}
 
-    public static final Guard guard = new Guard("lootOddsFast");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("lootOddsFast");
 
     /**
      * An item's category with everything getLootType reads, so a mod that changes an item later gets a new answer.

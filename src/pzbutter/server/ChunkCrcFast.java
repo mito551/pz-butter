@@ -16,12 +16,9 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class ChunkCrcFast {
     private ChunkCrcFast() {}
 
-    public static final Guard guard = new Guard("chunkChecksumFast");
+    public static final Guard guard = Guard.auto("chunkChecksumFast");
     private static final ThreadLocal<byte[]> BUF = ThreadLocal.withInitial(() -> new byte[65536]);
     private static final LongAdder WORK = Work.counter("chunkChecksumFast");
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     /** The CRC32 of the file in a one-element array, or null to let the stock method run. */
     @Guarded(value = "guard", orElse = "null", check = true)

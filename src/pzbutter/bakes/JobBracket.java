@@ -21,12 +21,10 @@ import zombie.iso.fboRenderChunk.FBORenderChunk;
 public final class JobBracket {
     private JobBracket() {}
 
-    public static final Guard guard = new Guard("chunkJobsOnce");
+    public static final Guard guard = Guard.auto("chunkJobsOnce");
     static final String CORPSES = "zombie/iso/fboRenderChunk/FBORenderCorpses", ITEMS = "zombie/iso/fboRenderChunk/FBORenderItems";
     static final String[] CLASSES = {CORPSES, ITEMS};
     private static final LongAdder WORK = Work.counter("chunkJobsOnce");
-
-    static void init() { guard.arm(); }
 
     /** The five calls around a job, so a test can record them. */
     interface Passes {

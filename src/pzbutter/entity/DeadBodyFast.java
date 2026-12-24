@@ -13,15 +13,11 @@ import zombie.network.id.ObjectIDType;
  */
 @On(Threads.Kind.ANY)
 public final class DeadBodyFast {
-    public static final Guard guard = new Guard("deadBodyFast");
+    public static final Guard guard = Guard.auto("deadBodyFast");
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("deadBodyFast");
     private static long lastMinute = Long.MIN_VALUE;
 
-    @Guarded("guard")
-    public static void init() {
-        guard.arm();
-        WorldExit.join("deadBodyFast", () -> lastMinute = Long.MIN_VALUE);
-    }
+    static { WorldExit.join("deadBodyFast", () -> lastMinute = Long.MIN_VALUE); }
 
     /** skipOn for updateBodies. Never throws; a miss runs the stock pass. */
     @Guarded(value = "guard", orElse = "false", check = true)

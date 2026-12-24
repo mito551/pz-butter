@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class ChunkSave {
     private ChunkSave() {}
 
-    public static final Guard guard = new Guard("chunkSaveBulkWrite");
+    public static final Guard guard = Guard.auto("chunkSaveBulkWrite");
 
     private static final AtomicLong files = new AtomicLong(), bytes = new AtomicLong(), fallbacks = new AtomicLong();
 

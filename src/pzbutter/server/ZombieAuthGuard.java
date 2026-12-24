@@ -8,10 +8,7 @@ import java.lang.constant.MethodTypeDesc;
 public final class ZombieAuthGuard {
     private ZombieAuthGuard() {}
 
-    public static final Guard guard = new Guard("zombieAuthGuard");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("zombieAuthGuard");
 
     static final String PACKER = "zombie/popman/NetworkZombiePacker", MANAGER = "zombie/popman/NetworkZombieManager";
     private static long errors;

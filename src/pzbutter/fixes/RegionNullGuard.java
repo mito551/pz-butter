@@ -7,10 +7,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class RegionNullGuard {
     private RegionNullGuard() {}
 
-    public static final Guard guard = new Guard("regionNullGuard");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("regionNullGuard");
 
     @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean none(Object region) { return region == null; }

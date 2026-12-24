@@ -100,14 +100,9 @@ public final class ServerPatches {
      *  (> 2048, from GameServer.addIncoming's getLong branch) allocate one ZomboidNetData heap buffer
      *  per packet. Pool those around. Same buffers as stock: until 2026-12-23 they were replaced by direct ones in the machine's byte
      *  order, so the server read every number of a packet over 2048 bytes the wrong way round (C-464). */
-    public static final Guard nioGuard = new Guard("serverNioPool");
+    public static final Guard nioGuard = Guard.auto("serverNioPool");
     public static final int BIG_CAP = 64;
     private static final ConcurrentLinkedDeque<zombie.network.ZomboidNetData> BIG_POOL = new ConcurrentLinkedDeque<>();
-
-    @Guarded("nioGuard")
-    public static void initNioPool() {
-        nioGuard.arm();
-    }
 
     static int bigPoolCount() {
         return BIG_POOL.size();

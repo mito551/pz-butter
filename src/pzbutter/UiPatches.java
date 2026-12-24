@@ -319,12 +319,7 @@ public final class UiPatches {
 
     // ---- translatorPlainText: a %-free translation with no arguments skips the formatter ----
 
-    public static final Guard plainGuard = new Guard("translatorPlainText");
-
-    @Guarded("plainGuard")
-    static void initPlain() {
-        plainGuard.arm();
-    }
+    public static final Guard plainGuard = Guard.auto("translatorPlainText");
 
     /** True when String.formatted would return s unchanged (no percent, no arguments). */
     @Guarded(value = "plainGuard", orElse = "false")
@@ -357,12 +352,7 @@ public final class UiPatches {
 
     // ---- uiElementUpdateSkip: update() returns early for an element that is not visible and has no children ----
 
-    public static final Guard skipGuard = new Guard("uiElementUpdateSkip");
-
-    @Guarded("skipGuard")
-    static void initSkip() {
-        skipGuard.arm();
-    }
+    public static final Guard skipGuard = Guard.auto("uiElementUpdateSkip");
 
     @Guarded(value = "skipGuard", orElse = "false")
     public static boolean skipElementUpdate(zombie.ui.UIElement e) {

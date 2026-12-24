@@ -13,14 +13,11 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class GlRestoreBatch {
     private GlRestoreBatch() {}
 
-    public static final Guard guard = new Guard("glRestoreBatch");
+    public static final Guard guard = Guard.auto("glRestoreBatch");
     private static final LongAdder WORK = Work.counter("glRestoreBatch");
     private static boolean inChar;
     private static boolean skipped;
     private static boolean first;
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     @Guarded(value = "guard", check = true)
     public static void begin() { inChar = true; skipped = false; first = true; }

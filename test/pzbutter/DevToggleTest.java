@@ -48,6 +48,12 @@ final class DevToggleTest {
         check(!g.on && !u.on && !Settings.flag("inputLatch") && !Settings.flag("treesInChunkTexture"), "a + group switches every key off together");
         grp.tick(3000);
         check(g.on && u.on && Settings.flag("inputLatch") && Settings.flag("treesInChunkTexture"), "and back on together");
+        t.tick(1000);
+        Guard late = Guard.auto("inputLatch");   // its class loads while the key is off
+        check(!late.on, "built while off: off");
+        t.tick(3000);
+        check(late.on, "and on with the rest");
+        Guard.ALL.remove(late);
         Guard.ALL.remove(u);
         Guard.ALL.remove(g);
         Guard.ALL.remove(tripped);

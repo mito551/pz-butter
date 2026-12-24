@@ -40,12 +40,9 @@ import zombie.tileDepth.TileDepthShader;
 public final class TileVertexDepth {
     private TileVertexDepth() {}
 
-    public static final Guard guard = new Guard("tileVertexDepth");
+    public static final Guard guard = Guard.auto("tileVertexDepth");
     static final String CLS = "zombie/core/SpriteRenderer$RingBuffer";
     static final int VERTEX_FLOATS = 9, DEPTH_AT = 7;   // position 2, picture 2, colour 1, depth picture 2, third coordinate 2
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     private static final LongAdder STARTS = Work.counter("tileVertexDepthStarts"), SAVED = Work.counter("tileVertexDepthSaved");
 

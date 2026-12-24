@@ -32,12 +32,7 @@ public final class LogPatches {
 
     // ---- quietLog ----
 
-    public static final Guard quietGuard = new Guard("quietLog");
-
-    @Guarded("quietGuard")
-    static void initQuiet() {
-        quietGuard.arm();
-    }
+    public static final Guard quietGuard = Guard.auto("quietLog");
 
     static final String[] QUIET_PREFIXES = {
         "AngelCodeFont failed to load page ",
@@ -128,12 +123,7 @@ public final class LogPatches {
 
     // errorBoxOff: the red on-screen ERROR counter box is not drawn; errors keep going to the log.
 
-    public static final Guard boxGuard = new Guard("errorBoxOff");
-
-    @Guarded("boxGuard")
-    static void initErrorBox() {
-        boxGuard.arm();
-    }
+    public static final Guard boxGuard = Guard.auto("errorBoxOff");
 
     @Patch(className = "zombie.core.logger.ExceptionLogger", methodName = "render")
     @Uses({"logs"})

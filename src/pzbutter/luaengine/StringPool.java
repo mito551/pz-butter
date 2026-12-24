@@ -12,7 +12,7 @@ import java.lang.invoke.VarHandle;
  * one is only reused after the call that held it released it.
  */
 public final class StringPool {
-    public static final Guard guard = new Guard("luaStringPool");
+    public static final Guard guard = Guard.auto("luaStringPool");
 
     static volatile boolean broken;
     private static volatile boolean inPlay;
@@ -34,8 +34,6 @@ public final class StringPool {
             return null;
         }
     }
-
-    public static void init() { guard.arm(); }
 
     /** True = the engine's pooled allocation is skipped and the advice supplies a fresh pointer. */
     public static boolean skip() { return guard.on && !broken && !inPlay; }

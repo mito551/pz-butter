@@ -30,14 +30,12 @@ import zombie.worldMap.WorldMapProperties;
 public final class WorldMapFast {
     private WorldMapFast() {}
 
-    public static final Guard guard = new Guard("worldMapFast");
+    public static final Guard guard = Guard.auto("worldMapFast");
     static final String BINARY = "zombie/worldMap/WorldMapBinary", PYRAMID = "zombie/worldMap/FileTask_LoadImagePyramidTexture";
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); WorldExit.join("worldMapFast", () -> { synchronized (WorldMapFast.class) { shared.clear(); } }).holds(shared::size); }   // intern holds the same lock
 
     // ---- (1) interning ----
     private static final WeakHashMap<Object, HashMap<Map<String, String>, WorldMapProperties>> shared = new WeakHashMap<>();
+    static { WorldExit.join("worldMapFast", () -> { synchronized (WorldMapFast.class) { shared.clear(); } }).holds(shared::size); }   // intern holds the same lock
     static int scans;
 
     /** The first shared map equal to p (all share one map per reader), or a new copy that is remembered. */

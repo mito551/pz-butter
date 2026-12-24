@@ -15,12 +15,9 @@ import zombie.iso.IsoChunk;
 public final class PendingSaves {
     private PendingSaves() {}
 
-    public static final Guard guard = new Guard("pendingSaveIndex");
+    public static final Guard guard = Guard.auto("pendingSaveIndex");
     private static final LongAdder WORK = Work.counter("pendingSaveIndex");
     private static final ConcurrentHashMap<Long, Integer> queued = new ConcurrentHashMap<>();
-
-    /** From the server's start on or not at all: switched on later the count would miss what is queued already. */
-    static void init() { guard.arm(); }
 
     private static long key(int wx, int wy) { return (long) wx << 32 | wy & 0xFFFFFFFFL; }
 

@@ -105,7 +105,7 @@ final class LightTest {
     // ---- guard off (template default): the windows do not open ----
     private static void guardBypass() throws Exception {
         SelfTest.load("enabled=true\n");
-        LightingPatches.init();
+        LightingPatches.guard.arm();
         ok("template default off", !LightingPatches.guard.on);
 
         LightingPatches.windowBegin();
@@ -116,10 +116,10 @@ final class LightTest {
 
     private static void settingsTemplate() throws Exception {
         SelfTest.load("enabled=true\nlightVisionOnce=true\n");
-        LightingPatches.init();
+        LightingPatches.guard.arm();
         ok("template on", LightingPatches.guard.on);
         SelfTest.load("enabled=true\n");
-        LightingPatches.init();
+        LightingPatches.guard.arm();
         ok("reload back to off", !LightingPatches.guard.on);
     }
 

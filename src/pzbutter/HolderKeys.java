@@ -98,7 +98,7 @@ final class HolderKeys {
 
     private static final Map<String, Map<String, String>> GUARDS = new HashMap<>();
 
-    /** The constant name given to {@code new Guard(...)} that is stored into owner.field; null when it is computed. */
+    /** The constant name given to {@code new Guard(...)} or {@code Guard.auto(...)} that is stored into owner.field; null when it is computed. */
     private static String guardName(String owner, String field) {
         return GUARDS.computeIfAbsent(owner, HolderKeys::guardsOf).get(field);
     }
@@ -109,10 +109,12 @@ final class HolderKeys {
         if (m == null) return out;
         for (MethodModel mm : m.methods()) {
             if (!mm.methodName().equalsString("<clinit>") || mm.code().isEmpty()) continue;
-            String name = null;
+            String name = null, text = null;
             boolean afterNew = false;
             for (CodeElement e : mm.code().get()) {
+                if (e instanceof ConstantInstruction.LoadConstantInstruction ldc && ldc.constantValue() instanceof String s) text = s;
                 if (e instanceof NewObjectInstruction n && n.className().asInternalName().equals("pzbutter/Guard")) { afterNew = true; name = null; }
+                else if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/Guard") && i.name().equalsString("auto")) { afterNew = true; name = text; }
                 else if (afterNew && name == null && e instanceof ConstantInstruction.LoadConstantInstruction ldc && ldc.constantValue() instanceof String s) name = s;
                 else if (e instanceof FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTSTATIC && afterNew) {
                     if (f.typeSymbol().descriptorString().equals("Lpzbutter/Guard;") && name != null) out.put(f.name().stringValue(), name);
