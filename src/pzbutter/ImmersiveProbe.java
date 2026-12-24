@@ -88,9 +88,16 @@ public final class ImmersiveProbe {
                 Log.say("immersiveProbe: driven rigs, frames by engine state " + e + "; parked (<1 km/h) " + drivenParked + ", neutral controls " + drivenNeutral + ", quiet by the sleep rule " + drivenQuiet);
                 drivenQuiet = drivenNeutral = drivenParked = 0;
                 java.util.Arrays.fill(engine, 0);
+                Log.say("immersiveProbe: Viewpoint's report: " + viewpoint());
                 windowStart = now;
                 frames = rigSum = awakeSum = awakeNoDriverSum = resetDriver = resetNoDriver = substeps = framesWithSteps = 0;
             }
         } catch (Throwable t) { failed = true; Log.say("immersiveProbe: off, " + t); }
+    }
+
+    /** What Viewpoint counted in its last 10 s; "builds by cause" is what C-360 asks for. */
+    private static Object viewpoint() {
+        try { return AddonGate.staticField(AddonGate.cls("viewpoint.platform.Profile"), "report", String.class).getVolatile(); }
+        catch (Throwable t) { return "none, " + t; }
     }
 }
