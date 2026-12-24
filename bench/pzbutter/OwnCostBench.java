@@ -550,12 +550,14 @@ public final class OwnCostBench {
             if (arm.equals("new")) {
                 Settings.enabled = true;   // its keys at their defaults
                 expose(SkullyNear.class);
+                SkullyNear.handler();   // arms the guard, as the real lookup does; without it every scan falls back to the full list
                 lua("pzbSkullyHandler = function() return H.OnPlayerUpdate[1] end");   // the game's own event list stands empty here
                 run(REPO.resolve("mod/PZButter/42/media/lua/client/PZButter/Mods/Skully/PZB_SkullyNear.lua"));
             }
             Object stock = ((KahluaTable) ((KahluaTable) LuaManager.env.rawget("H")).rawget("OnPlayerUpdate")).rawget(1.0);
             lua("fire('OnInitGlobalModData') fire('OnGameStart')");
             if (arm.equals("new") && ((KahluaTable) ((KahluaTable) LuaManager.env.rawget("H")).rawget("OnPlayerUpdate")).rawget(1.0) == stock) throw new AssertionError("the patch did not switch on");
+            if (arm.equals("new") && SkullyNear.near(p, 36) == null) throw new AssertionError("the patch hands out no near list");
             fire = LuaManager.env.rawget("fire");
         }
 
