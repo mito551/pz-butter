@@ -6,6 +6,7 @@ if not PZButter then return end
 
 local phase = "idle"
 local waited = 0
+local pressed = 0
 
 function PZButterDevJoin(spec)
     local host, port, user, pass = string.match(tostring(spec or ""), "^([^:]+):(%d+):([^:]+):(.*)$")
@@ -49,6 +50,11 @@ function PZButterDevJoinTick(connecting)
         mss:onOptionMouseDown({ internal = "NEXT" }, 0, 0)
         return false
     end
+    -- NEXT is pressed once per screen; a character screen that is still up 10 s later did not take it (one join sat there for 11 min)
+    if phase == "loading" and ms and visible(ms.charCreationMain) and waited - pressed > 600 then
+        print("[PZButter] devJoin: character screen still up, pressing next again")
+        phase = "connecting"
+    end
     if phase == "connecting" and ms then
         local cp, cm = ms.charCreationProfession, ms.charCreationMain
         if visible(cp) then
@@ -59,6 +65,7 @@ function PZButterDevJoinTick(connecting)
             pcall(function() cm:onRandomCharacter() end)
             cm:onOptionMouseDown({ internal = "NEXT" }, 0, 0)
             phase = "loading"
+            pressed = waited
         end
     end
     return false
