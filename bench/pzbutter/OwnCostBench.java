@@ -113,7 +113,7 @@ public final class OwnCostBench {
         LuaManager.exposer = new LuaManager.Exposer(converters, LuaManager.platform, LuaManager.env);
         Class<?>[] used = { IsoPlayer.class, Stats.class, CharacterStat.class, CharacterTrait.class, BodyDamage.class, zombie.characters.BodyDamage.BodyPart.class,
             zombie.characters.BodyDamage.BodyPartType.class, ArrayList.class, BaseVehicle.class, VehiclePart.class, zombie.inventory.types.Moveable.class,
-            zombie.characters.IsoZombie.class, zombie.iso.IsoCell.class, GameTime.class, zombie.scripting.objects.MoodleType.class, zombie.characters.Moodles.Moodles.class, java.util.Calendar.class, java.util.GregorianCalendar.class, zombie.core.math.PZMath.class, zombie.WorldSoundManager.class };
+            zombie.characters.IsoZombie.class, zombie.iso.IsoCell.class, zombie.iso.IsoGridSquare.class, GameTime.class, zombie.scripting.objects.MoodleType.class, zombie.characters.Moodles.Moodles.class, java.util.Calendar.class, java.util.GregorianCalendar.class, zombie.core.math.PZMath.class, zombie.WorldSoundManager.class };
         for (Class<?> c : used) LuaManager.exposer.setExposed(c);
         for (Class<?> c : used) LuaManager.exposer.exposeLikeJavaRecursively(c, LuaManager.env);
         LuaManager.env.rawset("getGameTime", (JavaFunction) (f, n) -> { f.push(GameTime.instance); return 1; });
@@ -383,13 +383,6 @@ public final class OwnCostBench {
 
     // ---- Evolving Traits World: the per-tick trait pass ----
 
-    /** A cell of a few squares, held in a map. */
-    static final class FewSquares extends zombie.iso.IsoCell {
-        FewSquares() { super(0, 0); }   // never called: allocated bare
-        java.util.HashMap<Long, zombie.iso.IsoGridSquare> squares;
-        @Override public zombie.iso.IsoGridSquare getGridSquare(int x, int y, int z) { return squares.get((long) x << 32 | y); }
-    }
-
     /** crowd: ten zombies within two tiles, Indefatigable used up. A replay has the bouncer roll always pass, so both sides stagger on the same ticks. */
     static final class Etw implements Target {
         static boolean timing;
@@ -450,8 +443,19 @@ public final class OwnCostBench {
         private void crowd() throws Exception {
             set(p, "x", 100.5f);
             set(p, "y", 100.5f);
-            FewSquares cell = (FewSquares) U.allocateInstance(FewSquares.class);
-            cell.squares = new java.util.HashMap<>();
+            // the game's own cell, map and chunk, bare: one chunk, tiles 96 to 103, looked up by the game's code
+            var cell = (zombie.iso.IsoCell) U.allocateInstance(zombie.iso.IsoCell.class);
+            var map = (zombie.iso.IsoChunkMap) U.allocateInstance(zombie.iso.IsoChunkMap.class);
+            var chunk = (zombie.iso.IsoChunk) U.allocateInstance(zombie.iso.IsoChunk.class);
+            var squares = new zombie.iso.IsoGridSquare[1][64];
+            set(chunk, "squares", squares);
+            set(chunk, "loaded", true);
+            var chunks = new zombie.iso.IsoChunk[zombie.iso.IsoChunkMap.chunkGridWidth * zombie.iso.IsoChunkMap.chunkGridWidth];
+            chunks[0] = chunk;
+            set(map, "chunksSwapB", chunks);
+            set(map, "xMinTiles", 96);
+            set(map, "yMinTiles", 96);
+            set(cell, "chunkMap", new zombie.iso.IsoChunkMap[] { map, map, map, map });
             if (zombie.iso.IsoWorld.instance == null) zombie.iso.IsoWorld.instance = (zombie.iso.IsoWorld) U.allocateInstance(zombie.iso.IsoWorld.class);
             zombie.iso.IsoWorld.instance.currentCell = cell;
             Random r = new Random(5);
@@ -462,15 +466,16 @@ public final class OwnCostBench {
                 set(z, "y", y);
                 set(z, "health", 1f);
                 near.add(z);
-                long at = (long) (int) x << 32 | (int) y;
-                var q = cell.squares.get(at);
+                int at = ((int) y - 96) * 8 + (int) x - 96;
+                var q = squares[0][at];
                 if (q == null) {
                     q = (zombie.iso.IsoGridSquare) U.allocateInstance(zombie.iso.IsoGridSquare.class);
                     set(q, "movingObjects", new ArrayList<>());
-                    cell.squares.put(at, q);
+                    squares[0][at] = q;
                 }
                 q.getMovingObjects().add(z);
             }
+            if (cell.getGridSquare(100, 100, 0) == null) throw new AssertionError("the bare map does not answer");
             lua("SandboxVars.EvolvingTraitsWorld.BouncerChance = ... HITS = 0 require('ETW_CommonFunctions').triggerBouncerStagger = function() HITS = HITS + 1 end", timing ? 5.0 : 100.0);
             ((KahluaTable) p.getModData().rawget("EvolvingTraitsWorld")).rawset("IndefatigableUses", (Object) 1.0);
         }
@@ -680,6 +685,7 @@ public final class OwnCostBench {
         }
         Arrays.sort(ns);
         System.out.printf("%s time %-8s %-10s median %8.0f ns/update  (min %.0f, max %.0f)%n", name, arm, every == 0 ? "quiet" : "event/" + every, ns[4], ns[0], ns[8]);
+        if (name.equals("etwcrowd")) System.out.printf("  bouncer hits in %d updates: %s%n", n * (ns.length + 6), LuaManager.env.rawget("HITS"));
     }
 
     public static void main(String[] a) throws Exception {

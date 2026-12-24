@@ -127,15 +127,32 @@ public final class Due {
         return ThreadLocalRandom.current().nextInt(1, 101) > chance ? 0 : BOUNCER | ROLLED;
     }
 
+    /** -Detw.perf.counts=true: every 1,000 runs, one log line with runs and time per set of branches (-1: all of them). */
+    private static final boolean COUNTS = Boolean.getBoolean("etw.perf.counts");
+    private static final java.util.TreeMap<Integer, long[]> counts = new java.util.TreeMap<>();
+    private static int runs;
+
+    private static void count(int due, long ns) {
+        long[] c = counts.computeIfAbsent(due, k -> new long[2]);
+        c[0]++;
+        c[1] += ns;
+        if (++runs % 1000 != 0) return;
+        StringBuilder b = new StringBuilder("[ETW_Perf] handler runs by due branches:");
+        counts.forEach((k, v) -> b.append(' ').append(k).append('=').append(v[0]).append('x').append(v[1] / v[0] / 1000).append("us"));
+        System.out.println(b);
+    }
+
     /** Runs the mod's handler for the branches in due. */
     static void call(Object fn, IsoPlayer p, int due) {
         boolean rolled = due != ALL && (due & ROLLED) != 0;
         Object chance = rolled ? sandbox.rawget("BouncerChance") : null;
         if (rolled) sandbox.rawset("BouncerChance", (Object) 100.0);
+        long t0 = COUNTS ? System.nanoTime() : 0;
         try {
             LuaManager.caller.protectedCallVoid(LuaManager.thread, fn, p, table(due));
         } finally {
             if (rolled) sandbox.rawset("BouncerChance", chance);
+            if (COUNTS) count(due, System.nanoTime() - t0);
         }
     }
 
