@@ -327,6 +327,99 @@ public final class VpPatches {
         }
     }
 
+    /** VpTelemetryGate (held): Viewpoint's timers run only while something shows them. This runs once a frame, also in menus and while paused. */
+    @Patch(className = "viewpoint.platform.ProfilerWindow", methodName = "update")
+    public static class TelemetryFrame {
+        @Patch.OnExit
+        public static void exit() { try { VpTelemetryGate.frame(); } catch (Throwable t) { VpTelemetryGate.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.platform.ScopeHistory", methodName = "take")
+    public static class ScopesTaken {
+        @Patch.OnEnter
+        public static void enter() { VpTelemetryGate.asked(); }
+    }
+
+    @Patch(className = "viewpoint.platform.Profile", methodName = "report")
+    public static class ProfileReportAsk {
+        @Patch.OnEnter
+        public static void enter() { VpTelemetryGate.asked(); }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "triggering")
+    public static class LuaTriggering {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.skipLuaEvent(); }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "triggered")
+    public static class LuaTriggered {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.skipLuaEvent(); }
+    }
+
+    @Patch(className = "viewpoint.platform.GpuParts", methodName = "begin")
+    public static class GpuPartsBegin {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+    }
+
+    @Patch(className = "viewpoint.platform.GpuParts", methodName = "end")
+    public static class GpuPartsEnd {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+    }
+
+    @Patch(className = "viewpoint.platform.GpuParts", methodName = "frameEnded")
+    public static class GpuPartsFrameEnded {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+    }
+
+    @Patch(className = "viewpoint.platform.GpuTriangles", methodName = "begin")
+    public static class GpuTrianglesBegin {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+    }
+
+    @Patch(className = "viewpoint.platform.GpuTriangles", methodName = "end")
+    public static class GpuTrianglesEnd {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+    }
+
+    /** The last timer call of a frame. */
+    @Patch(className = "viewpoint.platform.GpuTriangles", methodName = "frameEnded")
+    public static class GpuTrianglesFrameEnded {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+
+        @Patch.OnExit
+        public static void exit() { VpTelemetryGate.gpuFrameEnded(); }
+    }
+
+    /** Its end(span) needs no hook: it returns for the answer a skipped begin gives. */
+    @Patch(className = "viewpoint.render.OwnerTimers", methodName = "begin")
+    public static class OwnerTimersBegin {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Local("skipped") boolean skipped) { return skipped = VpTelemetryGate.gpuSkipped(); }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) int ret, @Patch.Local("skipped") boolean skipped) { if (skipped) ret = VpTelemetryGate.beginSkipReturn(); }
+    }
+
+    @Patch(className = "viewpoint.render.OwnerTimers", methodName = "hook")
+    public static class OwnerTimersHook {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+    }
+
+    @Patch(className = "viewpoint.render.OwnerTimers", methodName = "frameEnded")
+    public static class OwnerTimersFrameEnded {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpTelemetryGate.gpuSkipped(); }
+    }
+
     /** SkeletonGate: the per-bone read hooks do nothing when no slot is stale. */
     @Patch(className = "viewpoint.sim.SkeletonPort", methodName = "read")
     public static class SkeletonRead {

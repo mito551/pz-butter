@@ -71,6 +71,11 @@ final class Rewrites {
 
     private Rewrites() {}
 
+    /** The rewrite of a held Viewpoint item: listed only when that item is switched on (pzbutter.vp.&lt;id&gt; or overrides), otherwise a start says nothing about it. */
+    private static void vp(String id, String cls, BiFunction<byte[], ClassLoader, byte[]> fn) {
+        if (AddonGate.heldOn("vp", id)) ALL.add(new R("modViewpoint", cls, false, fn));
+    }
+
     static {
         ALL.add(new R("serverDisconnectLeakFix", ServerLeakFixes.WORKER, false, ServerLeakFixes::stripFreeBuffersClear));
         ALL.add(new R("regionWorkerFast", RegionWorkerFast.CLS, false, RegionWorkerFast::rewrite));
@@ -389,6 +394,10 @@ final class Rewrites {
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.CHUNK_MAP, false, DrivingJoinFast::rewriteChunkMap));
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.POLY_MAP, false, DrivingJoinFast::rewritePolyMap));
         ALL.add(new R("modViewpoint", VpTableMiss.CLS, false, VpTableMiss::rewrite));   // F-028
+        vp("skeletonNanos", VpSkeletonNanos.CLS, VpSkeletonNanos::rewrite);
+        vp("relativePathsFast", VpRelativePaths.CLS, VpRelativePaths::rewrite);
+        vp("traceLogGuard", VpTraceGuard.CASCADE, VpTraceGuard::rewriteCascade);
+        vp("traceLogGuard", VpTraceGuard.LAMPS, VpTraceGuard::rewriteLamps);
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.CONTACTS, false, VhContacts::contacts));   // C-372
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.SURFACE, false, VhContacts::surface));
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.WORLD, false, VhContacts::world));

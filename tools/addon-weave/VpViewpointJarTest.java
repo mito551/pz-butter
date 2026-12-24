@@ -12,13 +12,49 @@ import me.zed_0xff.zombie_buddy.Patch;
  */
 final class VpViewpointJarTest {
     /** vp.perf unit classes with a bind(); every bind resolves its members against the installed jar. */
-    static String[] UNITS = {"pzbutter.VpFboRelease", "pzbutter.VpPacing", "pzbutter.VpOutlines", "pzbutter.VpPackChoice", "pzbutter.VpDds", "pzbutter.VpPackPump", "pzbutter.VpPoolCaps", "pzbutter.VpShellPack", "pzbutter.VpDynRes", "pzbutter.VpGpuCull", "pzbutter.VpModelCache", "pzbutter.VpFloorBc"};
+    static String[] UNITS = {"pzbutter.VpFboRelease", "pzbutter.VpPacing", "pzbutter.VpOutlines", "pzbutter.VpPackChoice", "pzbutter.VpDds", "pzbutter.VpPackPump", "pzbutter.VpPoolCaps", "pzbutter.VpShellPack", "pzbutter.VpDynRes", "pzbutter.VpGpuCull", "pzbutter.VpModelCache", "pzbutter.VpFloorBc", "pzbutter.VpTelemetryGate"};
 
     public static void main(String[] args) throws Throwable {
         knobsBind();
         weave();
         units();
+        telemetry();
         System.out.println("ViewpointJarTest ok");
+    }
+
+    /** Nothing shown: the woven timer calls return at once. There is no OpenGL here, so one that ran would throw. */
+    static void telemetry() throws Throwable {
+        ClassLoader l = VpViewpointJarTest.class.getClassLoader();
+        Class<?> parts = Class.forName("viewpoint.platform.GpuParts", true, l), triangles = Class.forName("viewpoint.platform.GpuTriangles", true, l),
+            owners = Class.forName("viewpoint.render.OwnerTimers", true, l), lua = Class.forName("viewpoint.game.LuaTimes", true, l);
+        VpTelemetryGate.gate.on = true;
+        VpTelemetryGate.frame();
+        assert VpTelemetryGate.gate.on && VpTelemetryGate.skipGpu() : "Viewpoint's displays are found, and closed";
+        VpTelemetryGate.gpuFrameEnded();
+        for (Class<?> c : new Class<?>[] {parts, triangles}) {
+            call(c, "begin", 0);
+            call(c, "end", c == parts ? new Object[] {0} : new Object[0]);
+            call(c, "frameEnded");
+        }
+        assert (int) call(owners, "begin", 1, 0) == -1;
+        call(owners, "end", -1);
+        call(owners, "hook", 1, 5L);
+        assert !(boolean) AddonGate.staticField(owners, "hooked", boolean.class).get();
+        call(owners, "frameEnded");
+        call(lua, "triggering", "OnTick");
+        assert (int) AddonGate.staticField(lua, "eventDepth", int.class).get() == 0;
+        VpTelemetryGate.asked();
+        call(lua, "triggering", "OnTick");
+        assert (int) AddonGate.staticField(lua, "eventDepth", int.class).get() == 1;
+        call(lua, "triggered");
+        assert (int) AddonGate.staticField(lua, "eventDepth", int.class).get() == 0;
+        VpTelemetryGate.gate.on = false;
+        VpTelemetryGate.frame();
+    }
+
+    private static Object call(Class<?> c, String name, Object... args) throws Exception {
+        for (Method m : c.getDeclaredMethods()) if (m.getName().equals(name) && m.getParameterCount() == args.length) { m.setAccessible(true); return m.invoke(null, args); }
+        throw new NoSuchMethodException(c + "." + name);
     }
 
     static void units() throws ReflectiveOperationException {
