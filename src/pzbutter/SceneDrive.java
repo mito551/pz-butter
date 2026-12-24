@@ -32,6 +32,26 @@ public final class SceneDrive implements SceneDriver.Action {
         boolean dead(Object player);
     }
 
+    /**
+     * C-373: the speed to hold now so that rolling without gas is enough to be at 30 km/h in the next turns of more than 20 degrees. With the gas held to
+     * 120 km/h the car came into the 80 degree turn at 85 and slid off the road. x, y: the car as an offset from the route's start square.
+     * ponytail: rolling is taken as 1 m/s2 (a guess, not measured); add the brake key if it still slides.
+     */
+    static int cap(double x, double y, int[][] route, int index, int targetKmh) {
+        double cap = targetKmh, far = 0;
+        for (int i = 0; i < 4; i++) {
+            int n = SceneWalk.next(index, route.length);
+            double ax = route[index][0] - x, ay = route[index][1] - y, bx = route[n][0] - route[index][0], by = route[n][1] - route[index][1];
+            far += Math.hypot(ax, ay);
+            double turn = Math.toDegrees(Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)));
+            if (turn > 20) cap = Math.min(cap, 3.6 * Math.sqrt(30 / 3.6 * (30 / 3.6) + 2 * far));
+            x = route[index][0];
+            y = route[index][1];
+            index = n;
+        }
+        return (int) cap;
+    }
+
     // pure steering decision
     public static int steer(double headingDeg, double targetDeg, double speedKmh, int targetKmh) {
         double diff = targetDeg - headingDeg;
@@ -255,7 +275,7 @@ public final class SceneDrive implements SceneDriver.Action {
                     targetDeg = Math.toDegrees(Math.atan2(dy, dx));
                 }
                 double headDeg = driver.heading(vehicle);
-                int bits = steer(headDeg, targetDeg, driver.speed(vehicle), targetKmh);
+                int bits = steer(headDeg, targetDeg, driver.speed(vehicle), p == null ? targetKmh : cap(p.x - originX, p.y - originY, route, index, targetKmh));
                 lastSteer = " | steer: heading " + (int) headDeg + " target " + (int) targetDeg + " waypoint " + index + " (" + wx + "," + wy + ") bits " + bits;
                 long nowS = System.currentTimeMillis();
                 if (nowS >= nextSteerLog) { nextSteerLog = nowS + 2000; Log.say("devScene drive:" + lastSteer + ", speed " + driver.speed(vehicle) + " km/h at " + (p == null ? "?" : (int) p.x + "," + (int) p.y)); }

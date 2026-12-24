@@ -664,6 +664,10 @@ final class DevTest {
         assert SceneDrive.steer(0, 2, 0, 60) == SceneDrive.FORWARD;
         assert SceneDrive.steer(0, 5, 0, 60) == (SceneDrive.FORWARD | SceneDrive.RIGHT);
         assert SceneDrive.steer(0, 0, 100, 60) == 0;
+        int[][] road = {{0, 194}, {0, 284}, {38, 319}, {400, 319}, {900, 319}, {1328, 319}};   // C-373: the S5 road, 47 degree turn after 284 tiles
+        assert SceneDrive.cap(0, 0, road, 0, 120) < 100 && SceneDrive.cap(0, 0, road, 0, 120) > 80 : "a turn is 284 tiles ahead";
+        assert SceneDrive.cap(0, 280, road, 1, 120) < 35 : "at the turn";
+        assert SceneDrive.cap(60, 319, road, 3, 120) == 120 : "a straight road";
     }
 
     static void driveNoCarEndsScene() throws Exception {
