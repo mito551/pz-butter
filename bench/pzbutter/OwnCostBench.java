@@ -691,6 +691,57 @@ public final class OwnCostBench {
         }
     }
 
+    /** Moodle Quarters: six frames of its panel's drawing, four moodles shown; the engine's draw and moodle calls are small stand-ins. */
+    static final class MoodleQ implements Target {
+        Object frame;
+
+        public void start(String arm) throws Exception {
+            world();
+            required.put("ISUI/ISUIElement", Boolean.TRUE);
+            required.put("MoodleQuarters", Boolean.TRUE);
+            lua("""
+                PZButter.smooth.moodlequarters = true MoodleQuarters, MoodleQuartersUI, PZBMoodleQuartersTextures = nil, nil, nil
+                local E = {} E.__index = E ISUIElement = E
+                function E:derive() local c = setmetatable({}, E) c.__index = c return c end
+                function E:new() return setmetatable({}, E) end
+                for _, n in ipairs({ "setX", "setY", "setWidth", "setHeight", "drawTexture", "drawRect", "drawTextRight" }) do E[n] = function() end end
+                local core = { getOptionMoodleSize = function() return 2 end, getScreenWidth = function() return 1920 end }
+                getCore = function() return core end getNumActivePlayers = function() return 1 end
+                getTexture = function(path) return path end
+                MoodleType = setmetatable({}, { __index = function(_, k) return k end })
+                LEVEL = { HUNGRY = 1, TIRED = 2, PANIC = 3, STRESS = 1 }
+                local m = { getMoodleLevel = function(_, t) return LEVEL[t] or 0 end, getGoodBadNeutral = function() return 2 end }
+                local who = { getMoodles = function() return m end } getSpecificPlayer = function(n) if n == 0 then return who end end
+                local vanilla = { isVisible = function() return true end, getY = function() return 100 end }
+                UIManager = { getMillisSinceLastRender = function() return 22 end, getMoodleUI = function() return vanilla end }
+                VANILLA = vanilla
+                """);
+            run(WORKSHOP.resolve("2854030563/mods/moodle_quarters/42/media/lua/client/MoodleQuarters.lua"));
+            if (!arm.equals("original")) {
+                Path dir = REPO.resolve("mod/PZButter/42/media/lua/client/PZButter/Mods/MoodleQuarters");
+                run(dir.resolve("PZB_MoodleQuarters.lua"));
+                run(dir.resolve("PZB_MoodleQuarters_Textures.lua"));
+                if (!Boolean.TRUE.equals(((KahluaTable) LuaManager.env.rawget("MoodleQuartersUI")).rawget("pzbDone"))) throw new AssertionError("the patch did not switch on");
+            }
+            frame = lua("PANEL = MoodleQuartersUI:new(0, VANILLA) MoodleQuarters.panels[0] = PANEL return function() for _ = 1, 6 do PANEL:render() end end")[1];
+            traceInit();
+        }
+
+        public void event(Random r) throws Exception {
+            String[] names = { "HUNGRY", "TIRED", "PANIC", "STRESS", "WET", "FOOD_EATEN" };
+            lua("LEVEL." + names[r.nextInt(names.length)] + " = " + r.nextInt(5));
+        }
+
+        public void update() { call(frame); }
+
+        /** What is shown and where it goes; the slide itself may start up to five frames later. */
+        public void trace(StringBuilder out) { out.append(call(shown)[1]); }
+        Object shown;
+        void traceInit() throws Exception {
+            shown = (lua("return function() local t = {} for i, s in ipairs(PANEL.slots) do t[i] = s.shown and (s.level .. '@' .. s.desired) or '-' end return table.concat(t, ' ') end")[1]);
+        }
+    }
+
     static final class Ping implements Target {
         Object tick;
 
@@ -720,13 +771,13 @@ public final class OwnCostBench {
     }
 
     static Target target(String name) {
-        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "xeg" -> new Xeg(); case "ping" -> new Ping(); case "etwcrowd" -> new Etw(true); case "etw" -> new Etw(false); case "etwguard" -> new Etw(true).guarded(); default -> throw new IllegalArgumentException("no target " + name); };
+        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "xeg" -> new Xeg(); case "ping" -> new Ping(); case "moodleq" -> new MoodleQ(); case "etwcrowd" -> new Etw(true); case "etw" -> new Etw(false); case "etwguard" -> new Etw(true).guarded(); default -> throw new IllegalArgumentException("no target " + name); };
     }
 
     static void replay(String name, long seed, int steps) throws Exception {
         String[] first = null;
         for (String arm : ARMS) {
-            if (List.of("damn", "skully", "smb", "xeg", "ping").contains(name) && arm.equals("shipped")) continue;   // no shipped patch, or one that worked another way
+            if (List.of("damn", "skully", "smb", "xeg", "ping", "moodleq").contains(name) && arm.equals("shipped")) continue;   // no shipped patch, or one that worked another way
             Target t = target(name);
             t.start(arm);
             Random r = new Random(seed);
@@ -753,7 +804,7 @@ public final class OwnCostBench {
         Target t = target(name);
         t.start(arm);
         Random r = new Random(1);
-        int n = 8_000;
+        int n = System.getenv("N") != null ? Integer.parseInt(System.getenv("N")) : 8_000;
         double[] ns = new double[9];
         for (int round = -6; round < ns.length; round++) {
             long spent = 0;
