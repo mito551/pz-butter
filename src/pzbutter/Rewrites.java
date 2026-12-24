@@ -353,6 +353,8 @@ final class Rewrites {
         ALL.add(new R("noLoadingScreen", Rewrites.GW, false, LoadScreen::noLoadTick));
         ALL.add(new R("noLoadingScreen", "zombie/iso/LightingJNI", false, LoadScreen::litCount));
         ALL.add(new R("itemParamSwitch", ItemParams.ITEM, false, ItemParams::itemParam));
+        ALL.add(new R("outlineBox", OutlineBox.OUTLINES, false, OutlineBox::outlines));
+        ALL.add(new R("outlineBox", OutlineBox.SLOT, false, OutlineBox::slot));
         ALL.add(new R("mipmapArrays", MipArrays.IMAGEDATA, false, MipArrays::mipmaps));
         ALL.add(new R("luaPrecompile", LuaPrecompile.LUACOMP, false, LuaPrecompile::precompileLoad));
         ALL.add(new R("luaPrecompile", Rewrites.GW, false, LuaPrecompile::precompileStart));
