@@ -68,6 +68,83 @@ public final class VhState {
         }
     }
 
+    /**
+     * C-481: the mod lets a car rest once every node stays under 0.035 for 2 s. A wedged wreck trembles above that for as long as it is loaded and
+     * costs up to 6.5 ms a tick. When no node of the car and its doors has left a 2 cm box for 10 s and nobody drives it, its speeds are
+     * cleared and its rest time is over: the mod's own test then finds it at rest, and whatever wakes a resting car wakes this one.
+     */
+    public static final class Wedged {
+        public static final AddonGate gate = new AddonGate(Addons.VH, "wedgedRest");
+        static final double BOX = 0.02;
+        static final int SECONDS = 10;
+
+        /** One car: where its nodes were when it last left the box, and for how many looks (one a second) it has not. */
+        static final class Still {
+            private double[][] from = {};
+            int looks;
+            double most;
+
+            boolean look(java.util.List<double[]> now) {
+                double far = from.length == now.size() ? 0 : Double.POSITIVE_INFINITY;
+                for (int b = 0; b < from.length && far <= BOX; b++) {
+                    double[] p = now.get(b), f = from[b];
+                    if (p.length != f.length) { far = Double.POSITIVE_INFINITY; break; }
+                    for (int i = 0; i < p.length; i++) far = Math.max(far, Math.abs(p[i] - f[i]));
+                }
+                if (far <= BOX) { most = Math.max(most, far); return ++looks >= SECONDS; }   // a NaN is not in the box
+                from = now.stream().map(double[]::clone).toArray(double[][]::new);
+                looks = 0;
+                most = 0;
+                return false;
+            }
+        }
+
+        private static final java.util.Map<Object, Still> cars = new java.util.WeakHashMap<>();
+        private static final java.util.Set<Object> said = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+        private static VarHandle rigs, awake, idle, car, body, panels, panelMap, physics, panelBody, position, velocity;
+        private static double since;
+
+        private static void init() throws ReflectiveOperationException {
+            Class<?> sv = AddonGate.cls("wt.immersive.StructuralVehicles"), rig = AddonGate.cls("wt.immersive.StructuralVehicles$Rig"), vp = AddonGate.cls("wt.immersive.VehiclePanels"),
+                panel = AddonGate.cls("wt.immersive.VehiclePanels$Panel"), door = AddonGate.cls("wt.immersive.structure.BreakawayPanel"), nb = AddonGate.cls("wt.immersive.structure.NodeBeamBody");
+            awake = AddonGate.staticField(sv, "awake", boolean[].class);
+            idle = AddonGate.field(rig, "idle", double.class);
+            car = AddonGate.field(rig, "car", Object.class);
+            body = AddonGate.field(rig, "body", nb);
+            panels = AddonGate.field(rig, "panels", vp);
+            panelMap = AddonGate.field(vp, "panels", java.util.Map.class);
+            physics = AddonGate.field(panel, "physics", door);
+            panelBody = AddonGate.field(door, "body", nb);
+            position = AddonGate.field(nb, "position", double[].class);
+            velocity = AddonGate.field(nb, "velocity", double[].class);
+            rigs = AddonGate.staticField(sv, "rigs", rig.arrayType());   // last: it says that all are there
+        }
+
+        /** advance's exit, game thread. */
+        public static void after(double dt) throws ReflectiveOperationException {
+            if ((since += dt) < 1) return;
+            since = 0;
+            if (rigs == null) init();
+            Object[] rs = (Object[]) rigs.getVolatile();
+            boolean[] aw = (boolean[]) awake.get();
+            for (int i = 0; i < rs.length && i < aw.length; i++) {
+                Object r = rs[i];
+                if (r == null) continue;
+                if (!aw[i] || car.get(r) instanceof BaseVehicle v && v.getDriver() != null && !OccupiedSleep.quiet(v)) { cars.remove(r); continue; }
+                var bodies = new java.util.ArrayList<Object>();
+                bodies.add(body.get(r));
+                for (Object p : ((java.util.Map<?, ?>) panelMap.get(panels.get(r))).values()) { Object d = physics.get(p); if (d != null) bodies.add(panelBody.get(d)); }
+                var at = new java.util.ArrayList<double[]>();
+                for (Object b : bodies) at.add((double[]) position.get(b));
+                Still s = cars.computeIfAbsent(r, x -> new Still());
+                if (!s.look(at)) continue;
+                for (Object b : bodies) java.util.Arrays.fill((double[]) velocity.get(b), 0);
+                idle.set(r, 3.0);   // over the mod's 2 s: another two seconds of simulation would only start the trembling again
+                if (said.add(r)) Log.say(String.format(java.util.Locale.ROOT, "vehicleHandling: a car that only trembled for %d s (by %.1f mm at most) is put to rest", SECONDS, s.most * 1000));
+            }
+        }
+    }
+
     /** Snapshot of Viewpoint program's uniform cache used while DrawGate proves itself. */
     public static final class UniformState {
         private record Shape(Class<?> program, VarHandle values, VarHandle floats, VarHandle ints) {}

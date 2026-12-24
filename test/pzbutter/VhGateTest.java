@@ -9,6 +9,7 @@ final class VhGateTest {
     }
 
     private static void runAll() throws Throwable {
+        wedged();
         Addons.VH.resetForTest();
         checkCounts();
         targetsResolve();
@@ -186,4 +187,24 @@ final class VhGateTest {
     }
 
     private static String jarArg() { return System.getenv().getOrDefault("VHJAR", ""); }
+
+    /** C-481: only a car that stays in its box counts as wedged. */
+    static void wedged() {
+        var r = new java.util.Random(481);
+        double[] at = {5, 1, 7, 6, 1, 7}, door = {5.5, 1, 7};
+        var s = new VhState.Wedged.Still();
+        for (int i = 0; i <= 10; i++) {   // the first look only takes the places
+            double[] a = at.clone(), d = door.clone();
+            for (int k = 0; k < a.length; k++) a[k] += (r.nextDouble() - 0.5) * 0.018;
+            assert s.look(java.util.List.of(a, d)) == (i == 10) : "trembling, look " + i;
+        }
+        assert s.look(java.util.List.of(at.clone(), door.clone())) : "and as long as it stays";
+        assert !s.look(java.util.List.of(at.clone())) && s.looks == 0 : "a door came off";
+        s = new VhState.Wedged.Still();
+        for (int i = 0; i < 60; i++) { at[3] += 0.003; assert !s.look(java.util.List.of(at)) : "a node that creeps 3 mm a second"; }
+        s = new VhState.Wedged.Still();
+        for (int i = 0; i < 30; i++) assert !s.look(java.util.List.of(new double[] {i % 2 * 0.05})) : "swings by 5 cm";
+        s = new VhState.Wedged.Still();
+        for (int i = 0; i < 30; i++) assert !s.look(java.util.List.of(new double[] {Double.NaN})) : "broken numbers";
+    }
 }

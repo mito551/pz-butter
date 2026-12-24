@@ -20,6 +20,7 @@ final class VhWeaveTest {
         sleepWindow();
         sleepLeavesOtherCars();
         doorGenerationFiltered();
+        VhState.Wedged.after(1.5);   // C-481: throws if a field of the installed mod is missing
         System.out.println("VhWeaveTest ok");
     }
 

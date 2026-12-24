@@ -61,6 +61,9 @@ public final class VhPatches {
         public static void exit(@Patch.Argument(0) double dt) {
             try { VhState.OccupiedSleep.scanning = null; }
             catch (Throwable t) { VhState.OccupiedSleep.gate.fail(t); }
+            if (VhState.Wedged.gate.on) {
+                try { VhState.Wedged.after(dt); } catch (Throwable t) { VhState.Wedged.gate.fail(t); }
+            }
             try { ImmersiveProbe.after(dt); } catch (Throwable t) { }   // @dev
         }
     }
