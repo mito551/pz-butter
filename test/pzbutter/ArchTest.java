@@ -390,6 +390,35 @@ public final class ArchTest {
                     check(java.util.Arrays.equals(ModCompat.keysOf(c), ModCompat.KEYS.get(outer.getSimpleName() + "." + c.getSimpleName())), "keysOf " + c);
     }
 
+    // A skipping hook that keeps its answer in a Local must write it to the return, or the caller gets null/0/false (R-396: the crowd engine's
+    // name cache). A skip with no Local means the default value is the answer.
+    static void skippingAValueMethodWritesTheReturn() throws Exception {
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses()) {
+                me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+                if (p == null) continue;
+                boolean skips = false, keeps = false, writes = false;
+                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                    me.zed_0xff.zombie_buddy.Patch.OnEnter en = m.getAnnotation(me.zed_0xff.zombie_buddy.Patch.OnEnter.class);
+                    if (en != null && en.skipOn()) {
+                        skips = true;
+                        for (java.lang.annotation.Annotation[] as : m.getParameterAnnotations())
+                            for (java.lang.annotation.Annotation a : as) if (a instanceof me.zed_0xff.zombie_buddy.Patch.Local) keeps = true;
+                    }
+                    for (java.lang.annotation.Annotation[] as : m.getParameterAnnotations())
+                        for (java.lang.annotation.Annotation a : as)
+                            if (a instanceof me.zed_0xff.zombie_buddy.Patch.Return r && !r.readOnly()) writes = true;
+                }
+                if (!skips || !keeps || writes) continue;
+                Class<?> target;
+                try { target = Class.forName(p.className(), false, ArchTest.class.getClassLoader()); }
+                catch (ClassNotFoundException e) { continue; }   // another mod's class, not on the test classpath
+                for (java.lang.reflect.Method m : target.getDeclaredMethods())
+                    if (m.getName().equals(p.methodName()))
+                        check(m.getReturnType() == void.class, c.getName() + " skips " + m + " and sets no return value");
+            }
+    }
+
     static void outersCoverEveryPatchFile() throws Exception {
         java.nio.file.Path dir = java.nio.file.Path.of(ModCompat.class.getResource("ModCompat.class").toURI()).getParent();
         java.util.Set<Class<?>> outers = new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.OUTERS));
@@ -603,6 +632,7 @@ public final class ArchTest {
         targetModes();
         keysOfReadsOwnOrOuter();
         outersCoverEveryPatchFile();
+        skippingAValueMethodWritesTheReturn();
         patchTableOverlaps();
         patchTableCount();
         patchTableCost();

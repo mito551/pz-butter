@@ -19,7 +19,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | master switch. When false every feature below stays off and the game runs stock. |
-| `defaultsRev` | `10` | written by PZ Butter; do not edit. |
+| `defaultsRev` | `11` | written by PZ Butter; do not edit. |
 | `overrides` | `` | every other setting, as +id (on), -id (off) or id=value, separated by spaces. Example: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4 The ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line. |
 | `frameFeatures` | `true` | Frame delivery and pacing. false: every setting of this group acts as in the unmodded game. |
 | `systemFeatures` | `true` | CPU, GPU and memory. false: every setting of this group acts as in the unmodded game. |
@@ -709,7 +709,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `characterMaskLookup` | speedup | `false` | its unit | CharacterMask.Part count and fromInt answer from a table seeded once, instead of cloning the constants on every call. |
 | `bodyLocationOnce` | speedup | `false` | its unit | bodyLocationOnce (Lua): getAllItemsForBodyLocation resolves the body-location string once per call instead of once per clothing item it checks. |
 | `findItemOnce` | speedup | `true` | its unit | ScriptManager.FindItem returns after the lookup it makes before its module loop; the loop only repeats that same lookup (its bug), so a missing item no longer costs one lookup per module. |
-| `lootOddsFast` | speedup | `false` | overrides | filling a container no longer looks each possible item up by name four times: each entry of a loot list keeps its item and its loot category, and the region of the place is worked out once per container. The odds stay the game's own. |
+| `lootOddsFast` | speedup | `true` | overrides | filling a container no longer looks each possible item up by name four times: each entry of a loot list keeps its item and its loot category, and the region of the place is worked out once per container. The odds stay the game's own. |
 | `findItemKept` | speedup | `false` | its unit | keeps the item each FindItem name resolves to (an item, or nothing) until the game edits its script tables again (generation counter plus item/module counts). |
 | `knownRecipesIndex` | speedup | `false` | overrides | whether a character knows a recipe is answered from a name index instead of a search through all known recipes. |
 | `findItemMiss` | speedup | `false` | its unit | a name that has no item is answered from a small memory cleared whenever the game reloads its scripts. |

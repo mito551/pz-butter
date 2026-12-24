@@ -133,7 +133,7 @@ final class Keys {
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "TOP TOP", "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "10", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "11", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "TOP TOP", "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -582,7 +582,7 @@ final class Keys {
         r.key("animTransformPool", FLAG, "false", CLIENT, false, "BOOT SPEEDUP unit=characters role=part", "animTransformPool: Matrix4f objects used for model and skin transform sizing come from a pool\nwith an explicit owner, so a released transform is not allocated again.");
         r.key("bodyLocationOnce", FLAG, "false", CLIENT, false, "ENTITIES SPEEDUP unit=lookups role=part", "bodyLocationOnce (Lua): getAllItemsForBodyLocation resolves the body-location string once per call\ninstead of once per clothing item it checks.");
         r.key("findItemOnce", FLAG, "true", CLIENT, false, "ENTITIES SPEEDUP needs=entitiesFeatures unit=lookups role=part", "findItemOnce: ScriptManager.FindItem returns after the lookup it makes before its module loop;\nthe loop only repeats that same lookup (its bug), so a missing item no longer costs one lookup per module.");
-        r.key("lootOddsFast", FLAG, "false", BOTH, false, "ENTITIES SPEEDUP unit=lookups role=option", "lootOddsFast: filling a container no longer looks each possible item up by name four times: each entry of a loot list keeps its item and its loot category, and the region of the place is worked out once per container. The odds stay the game's own.");
+        r.key("lootOddsFast", FLAG, "true", BOTH, false, "ENTITIES SPEEDUP unit=lookups role=option reset=11", "lootOddsFast: filling a container no longer looks each possible item up by name four times: each entry of a loot list keeps its item and its loot category, and the region of the place is worked out once per container. The odds stay the game's own.");
         r.key("findItemKept", FLAG, "false", BOTH, false, "ENTITIES SPEEDUP unit=lookups role=part", "findItemKept: keeps the item each FindItem name resolves to (an item, or nothing) until the\ngame edits its script tables again (generation counter plus item/module counts).");
         r.key("knownRecipesIndex", FLAG, "false", CLIENT, false, "ENTITIES SPEEDUP unit=lookups role=option", "knownRecipesIndex: whether a character knows a recipe is answered from a name index instead of a search through all known recipes.");
         r.key("recipeItemLists", FLAG, "false", BOTH, false, "BOOT SPEEDUP unit=lookups role=option", "recipeItemLists: while recipes load, the lists of all fluid containers and all drainable items are made once instead of once per recipe line.");
