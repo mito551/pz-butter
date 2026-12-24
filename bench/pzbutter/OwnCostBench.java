@@ -31,7 +31,7 @@ import zombie.vehicles.VehicleParts;
  * game objects. Arms: original (no patch), shipped (the patch before this branch), new. Two parts per target:
  *   replay  the same seeded random events on every arm; the traces of all stats and saved tables must be equal
  *   time    median ns per update when nothing happens, and with something happening every 50th update
- * Usage: ./bench.sh . owncost [gs|etw|etwcrowd|damn|skully|smb|xeg|ping ...]   env SEED=n repeats a replay
+ * Usage: ./bench.sh . owncost [gs|etw|etwcrowd|etwguard|damn|skully|smb|xeg|ping ...]   env SEED=n repeats a replay
  */
 public final class OwnCostBench {
     static final Path REPO = Path.of(System.getProperty("repo", "."));
@@ -388,7 +388,9 @@ public final class OwnCostBench {
         static boolean timing;
         final boolean crowd;
         final ArrayList<zombie.characters.IsoZombie> near = new ArrayList<>();
+        boolean guard;   // Indefatigable's two minutes of protection run
         Etw(boolean crowd) { this.crowd = crowd; }
+        Etw guarded() { guard = true; return this; }
         static final String[] TRAITS = { "PainTolerance", "NoodleLegs", "BrittleBones", "StrongBones", "MadeOfGlass", "Bouncer", "Indefatigable", "AntiGunActivist", "QuickRest" };
         static final TreeMap<String, CharacterTrait> traits = new TreeMap<>();
         IsoPlayer p;
@@ -438,6 +440,7 @@ public final class OwnCostBench {
             lua("fire('OnCreatePlayer', 0, ...)", p);
             fire = LuaManager.env.rawget("fire");
             if (crowd) crowd();
+            if (guard) ((KahluaTable) p.getModData().rawget("EvolvingTraitsWorld")).rawset("IndefatigableProtectionExpiresAt", (Object) 4e12);
         }
 
         private void crowd() throws Exception {
@@ -482,6 +485,13 @@ public final class OwnCostBench {
 
         public void event(Random r) throws Exception {
             Stats s = p.getStats();
+            if (guard && r.nextInt(3) == 0) {   // it starts, expires, or a wound slows a body part
+                KahluaTable etw = (KahluaTable) p.getModData().rawget("EvolvingTraitsWorld");
+                int what = r.nextInt(4);
+                if (what == 0) etw.rawset("IndefatigableProtectionExpiresAt", (Object) (r.nextBoolean() ? 4e12 : 1.0));
+                else p.getBodyDamage().getBodyParts().get(r.nextInt(17)).setCutSpeedModifier(r.nextFloat() * 130);
+                return;
+            }
             if (crowd && r.nextInt(3) == 0) { set(near.get(r.nextInt(near.size())), "knockedDown", r.nextBoolean()); return; }
             switch (r.nextInt(crowd ? 7 : 8)) {
                 case 6 -> p.getBodyDamage().setOverallBodyHealth(r.nextBoolean() ? 100 : 20 + r.nextInt(30));   // Indefatigable looks at it only while it can act
@@ -512,7 +522,7 @@ public final class OwnCostBench {
 
         public void trace(StringBuilder out) {
             out.append(p.getStats().get(CharacterStat.PAIN)).append(';').append(p.getStats().get(CharacterStat.ENDURANCE)).append(';');
-            for (var b : p.getBodyDamage().getBodyParts()) out.append(b.getFractureTime()).append(',');
+            for (var b : p.getBodyDamage().getBodyParts()) out.append(b.getFractureTime()).append(',').append(b.getScratchSpeedModifier()).append(',').append(b.getCutSpeedModifier()).append(',').append(b.getDeepWoundSpeedModifier()).append(',').append(b.getBurnSpeedModifier()).append(',');
             dump(p.getModData(), out, 0);
             if (crowd) out.append("hits ").append(LuaManager.env.rawget("HITS"));
         }
@@ -704,7 +714,7 @@ public final class OwnCostBench {
     }
 
     static Target target(String name) {
-        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "xeg" -> new Xeg(); case "ping" -> new Ping(); case "etwcrowd" -> new Etw(true); case "etw" -> new Etw(false); default -> throw new IllegalArgumentException("no target " + name); };
+        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "xeg" -> new Xeg(); case "ping" -> new Ping(); case "etwcrowd" -> new Etw(true); case "etw" -> new Etw(false); case "etwguard" -> new Etw(true).guarded(); default -> throw new IllegalArgumentException("no target " + name); };
     }
 
     static void replay(String name, long seed, int steps) throws Exception {
@@ -751,7 +761,7 @@ public final class OwnCostBench {
         }
         Arrays.sort(ns);
         System.out.printf("%s time %-8s %-10s median %8.0f ns/update  (min %.0f, max %.0f)%n", name, arm, every == 0 ? "quiet" : "event/" + every, ns[4], ns[0], ns[8]);
-        if (name.equals("etwcrowd")) System.out.printf("  bouncer hits in %d updates: %s%n", n * (ns.length + 6), LuaManager.env.rawget("HITS"));
+        if (name.startsWith("etw") && !name.equals("etw")) System.out.printf("  bouncer hits in %d updates: %s%n", n * (ns.length + 6), LuaManager.env.rawget("HITS"));
     }
 
     public static void main(String[] a) throws Exception {

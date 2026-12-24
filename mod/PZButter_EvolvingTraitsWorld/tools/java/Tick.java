@@ -161,7 +161,7 @@ public final class Tick {
                             KahluaTable data = p.getModData();
                             boolean active = etwStateActive(data);
                             if (!active && !hasAny(p, h.traits)) continue;
-                            int due = active ? Due.ALL : Due.of(p, data);
+                            int due = active && !Due.onlyProtected(table(data, "EvolvingTraitsWorld")) ? Due.ALL : Due.of(p, data);
                             if (due != 0) Due.call(h.fn, p, due);
                             if (due == Due.ALL) Due.ran(p, data);
                         }
@@ -228,6 +228,11 @@ public final class Tick {
         KahluaTable etw = table(modData, "EvolvingTraitsWorld");
         if (etw == null) return false;
         if (etw.rawget("IndefatigableProtectionExpiresAt") instanceof Double d && d > 0) return true;
+        return injured(etw);
+    }
+
+    /** A starting injury is recorded. */
+    static boolean injured(KahluaTable etw) {
         KahluaTable snaps = table(etw, "InjurySnapshotSystem");
         return snaps != null && (nonEmpty(snaps, "InjuredBodyParts") || nonEmpty(snaps, "BurnedBodyParts") || nonEmpty(snaps, "BrokenBodyParts"));
     }

@@ -17,7 +17,7 @@ import zombie.scripting.objects.CharacterTrait;
  * Which of the per-tick trait functions would do anything this tick. Each test only repeats the early way out of the
  * mod's own function (ETW_HealthTraits, ETW_CombatTraits, 14.6.4); whatever it cannot rule out counts as due, and the
  * mod's function decides. Two ways out also write one number, and so does this: the bouncer countdown and the endurance
- * quick rest remembers while the player is not sitting. ETW_EventsOrchestrator.lua runs the branches named in the table it gets, or all for nil.
+ * quick rest remembers while the player is not sitting. Indefatigable's protection is kept up here until it expires. ETW_EventsOrchestrator.lua runs the branches named in the table it gets, or all for nil.
  */
 public final class Due {
     private Due() {}
@@ -67,13 +67,38 @@ public final class Due {
         if (p.hasTrait(noodle) && (p.isRunning() || p.isSprinting())) due |= NOODLE;
         if ((p.hasTrait(brittle) || p.hasTrait(strong)) && !bonesSame(p, etw)) due |= BONES;
         if (p.hasTrait(glass)) due |= GLASS;
+        // Indefatigable's two minutes of protection come after these three in the mod's order, and after a new injury they have to
+        boolean guarded = etw.rawget("IndefatigableProtectionExpiresAt") instanceof Double d && d > 0;
+        if (guarded && (due & (NOODLE | BONES | GLASS)) != 0) return ALL;
         // the function can only act on low health (the trigger setting is clamped to at most 40) or four zombies at hand
         if (p.hasTrait(indefatigable) && !spent(etw) && (!(p.getBodyDamage().getHealth() > 40) || Nearby.scan(p, 1.5, null) >= 4)) return ALL;
-        // these two write: only past the last way to a full run, which would count the same tick again
+        // these write: only past the last way to a full run, which would count the same tick again
+        if (guarded) {
+            protect(p, stats);
+            due &= ~PAIN;   // it only caps the pain that is now 0
+        }
         if (p.hasTrait(bouncer)) due |= bouncer(p, etw);
         if (truthy(etw.rawget("AntiGunAimingXPCheckPending"))) due |= ANTIGUN;
         if (p.hasTrait(rest) && restDue(p, etw, stats.get(CharacterStat.ENDURANCE))) due |= REST;
         return due;
+    }
+
+    /** Indefatigable's protection runs and has not expired, and no starting injury is recorded: the only running state is one this can keep up. */
+    static boolean onlyProtected(KahluaTable etw) {
+        return etw.rawget("IndefatigableProtectionExpiresAt") instanceof Double until && until > 0 && System.currentTimeMillis() < until && !Tick.injured(etw);
+    }
+
+    /** ETW_HealthTraits.indefatigableProtection before it expires: no pain, and no wound slows the player. */
+    private static void protect(IsoPlayer p, Stats stats) {
+        stats.set(CharacterStat.PAIN, 0);
+        ArrayList<BodyPart> parts = p.getBodyDamage().getBodyParts();
+        for (int i = 0; i < parts.size(); i++) {
+            BodyPart part = parts.get(i);
+            if (part.getScratchSpeedModifier() < 100) part.setScratchSpeedModifier(100);
+            if (part.getCutSpeedModifier() < 100) part.setCutSpeedModifier(100);
+            if (part.getDeepWoundSpeedModifier() < 100) part.setDeepWoundSpeedModifier(100);
+            if (part.getBurnSpeedModifier() < 100) part.setBurnSpeedModifier(100);
+        }
     }
 
     /** Every body part's fracture time is the one in the snapshot, so a pass would only write the same numbers. */
