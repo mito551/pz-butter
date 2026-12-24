@@ -90,7 +90,13 @@ end
 
 local function onSquare(square)
     if not square then return end
-    dispatch(square, pzbSquareMask and pzbSquareMask(square) or nil)
+    if pzbSquareMask then
+        local m = pzbSquareMask(square)
+        if m == 0 and not S.wantAll then return end
+        dispatch(square, m)
+    else
+        dispatch(square, nil)
+    end
 end
 
 -- Key chunkDispatch: one LoadChunk entry per chunk; Java returns the squares some handler wants, with their masks.
@@ -123,6 +129,7 @@ function S.add(mask, fn)
     if type(mask) ~= "number" then mask = S.MASK_ALL end
     S.handlers[#S.handlers + 1] = { mask = mask, fn = fn }
     addWanted(mask)
+    if pzbSquareSetWanted then pzbSquareSetWanted(S.wantAll and -1 or S.wanted) end
     for m in pairs(run) do run[m] = nil end
     if not S.registered then
         S.registered = true

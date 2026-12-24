@@ -50,22 +50,22 @@ public final class VppPatches {
     public static class StepHeight {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoGameCharacter c, @Patch.Argument(1) float vanilla,
-                                    @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
+                                    @Patch.Local("v") float v, @Patch.Local("s") boolean s) {
             try {
-                if (!VppState.StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return false;
-                v = VppState.StepMemo.get(c, c.getX(), c.getY(), c.getZ(), vanilla);
-                s = v != null && VppState.StepMemo.check.proven();
+                if (!VppState.StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) { v = Float.NaN; return false; }
+                v = VppState.StepMemo.getPrimitive(c, c.getX(), c.getY(), c.getZ(), vanilla);
+                s = !Float.isNaN(v) && VppState.StepMemo.check.proven();
                 return s;
-            } catch (Throwable t) { VppState.StepMemo.gate.fail(t); return false; }
+            } catch (Throwable t) { VppState.StepMemo.gate.fail(t); v = Float.NaN; return false; }
         }
 
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) IsoGameCharacter c, @Patch.Argument(1) float vanilla,
-                                @Patch.Return(readOnly = false) float ret, @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
+                                @Patch.Return(readOnly = false) float ret, @Patch.Local("v") float v, @Patch.Local("s") boolean s) {
             try {
                 if (s) { ret = v; return; }
                 if (!VppState.StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return;
-                if (v != null) VppState.StepMemo.check.observe(v == ret);
+                if (!Float.isNaN(v)) VppState.StepMemo.check.observe(v == ret);
                 VppState.StepMemo.put(c, c.getX(), c.getY(), c.getZ(), vanilla, ret);
             } catch (Throwable t) {
                 VppState.StepMemo.gate.fail(t);

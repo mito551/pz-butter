@@ -15,23 +15,29 @@ M.pzbDone = true
 
 local KEEP_MS = 1000
 local scan = M.scan
-local last = setmetatable({}, { __mode = "k" })   -- player -> { x, y, z, radius, at, list }
+local last = setmetatable({}, { __mode = "k" })   -- player -> { x, y, z, radius, at, gen, list }
+local gen = 0
 local floor = math.floor
 
 function M.scan(player, cfg)
     local now = getTimestampMs()
     local x, y, z = floor(player:getX()), floor(player:getY()), floor(player:getZ())
+    local r = cfg.Radius
     local c = last[player]
-    if c and c.x == x and c.y == y and c.z == z and c.radius == cfg.Radius and now >= c.at and now - c.at < KEEP_MS then
+    if c and c.gen == gen and c.x == x and c.y == y and c.z == z and c.radius == r and now >= c.at and now - c.at < KEEP_MS then
         return c.list
     end
     local list = scan(player, cfg)
-    last[player] = { x = x, y = y, z = z, radius = cfg.Radius, at = now, list = list }
+    if c then
+        c.x, c.y, c.z, c.radius, c.at, c.gen, c.list = x, y, z, r, now, gen, list
+    else
+        last[player] = { x = x, y = y, z = z, radius = r, at = now, gen = gen, list = list }
+    end
     return list
 end
 
 local function changed()
-    last = setmetatable({}, { __mode = "k" })
+    gen = gen + 1
 end
 for _, name in ipairs({ "OnObjectAdded", "OnWeaponHitThumpable" }) do
     if Events[name] then Events[name].Add(changed) end

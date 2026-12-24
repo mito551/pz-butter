@@ -96,6 +96,10 @@ public final class GpuPatches {
             try { MipTailStreaming.drainRenderStep(); }
             catch (Throwable t) { MipTailStreaming.guard.fail(t); }
         }
+        if (SmartRelease.guard.on) {
+            try { SmartRelease.onSwapDone(); }
+            catch (Throwable t) { SmartRelease.guard.fail(t); }
+        }
         if (GpuStats.guard.on) {   // @dev-begin
             try { GpuStats.tick(); }
             catch (Throwable t) { GpuStats.guard.fail(t); }

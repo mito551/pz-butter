@@ -16,6 +16,9 @@ public final class VpGpuCull {
 
   public static final AddonGate gate = Addons.vpGap("gpuCull");
   private static final float[] VIEW_PROJ = new float[16];   // render thread: refilled on each draw
+  private static final float[] PLANES_SCRATCH = new float[24];
+  private static final float[] EYE_SCRATCH = new float[3];
+  private static boolean hasEye;
   static final boolean DEBUG = System.getProperty("pzbutter.vp.gpuCullDebug") != null;
 
   private static final float[] L0 = {8f, 11.5f, 15f, 18.5f, 22f};
@@ -57,13 +60,17 @@ public final class VpGpuCull {
    * Negated so the inside half-space is a*x+b*y+c*z+d <= 0 — the convention cullOrLod tests against. */
   public static float[] planes(float[] m) {
     float[] p = new float[24];
+    fillPlanes(m, p);
+    return p;
+  }
+
+  private static void fillPlanes(float[] m, float[] p) {
     plane(p, 0, -(m[0] + m[3]), -(m[4] + m[7]), -(m[8] + m[11]), -(m[12] + m[15]));
     plane(p, 1, -(m[3] - m[0]), -(m[7] - m[4]), -(m[11] - m[8]), -(m[15] - m[12]));
     plane(p, 2, -(m[1] + m[3]), -(m[5] + m[7]), -(m[9] + m[11]), -(m[13] + m[15]));
     plane(p, 3, -(m[3] - m[1]), -(m[7] - m[5]), -(m[11] - m[9]), -(m[15] - m[13]));
     plane(p, 4, -(m[2] + m[3]), -(m[6] + m[7]), -(m[10] + m[11]), -(m[14] + m[15]));
     plane(p, 5, -(m[3] - m[2]), -(m[7] - m[6]), -(m[11] - m[10]), -(m[15] - m[14]));
-    return p;
   }
 
   private static void plane(float[] p, int i, float a, float b, float c, float d) {
@@ -128,13 +135,19 @@ public final class VpGpuCull {
   private static MethodHandle bindBufferBase, bindBufferRange, dispatchCompute, memoryBarrier;
 
   private static int prog;             // our compute program
+  private static int uCommandsLoc = -1, uModelsLoc = -1, uKindLoc = -1, uDebugLoc = -1;
+  private static int uLod0Loc = -1, uLod1Loc = -1, uShadowLoc = -1, uMinCasterLoc = -1, uRatioLoc = -1;
+  private static int uEyeLoc = -1, uPlanesLoc = -1;
+  private static final int PROG_CACHE_SIZE = 16;
+  private static final int[] progCacheId = new int[PROG_CACHE_SIZE];
+  private static final int[] progVpLoc = new int[PROG_CACHE_SIZE];
+  private static final int[] progEyeLoc = new int[PROG_CACHE_SIZE];
   private static int tableBuf;         // per-model SSBO
   private static int[] table = new int[0];
   private static int tableModels;
   private static boolean dirty;
   private static ByteBuffer tableBytes;
   private static int dispatches;
-  private static float[] lastEye;
 
   /** Fills our per-model table entry: one mesh serves all three LODs (G8 registers real LODs in Task 22). */
   public static synchronized void registerOneLod(int model, int firstIndex, int indexCount, int baseVertex, float[] aabb6) {
@@ -273,25 +286,35 @@ public final class VpGpuCull {
 
       registerModels();
 
-      // frustum planes from the program's own uViewProjection
-      int loc = (int) getUniformLoc.invoke(progId, "uViewProjection");
+      // Cached uViewProjection and uEye locations per program ID (eliminates 2 glGetUniformLocation calls/pass).
+      int slot = progId & (PROG_CACHE_SIZE - 1);
+      int loc, eyeLoc;
+      if (progCacheId[slot] == progId) {
+        loc = progVpLoc[slot];
+        eyeLoc = progEyeLoc[slot];
+      } else {
+        loc = (int) getUniformLoc.invoke(progId, "uViewProjection");
+        eyeLoc = (int) getUniformLoc.invoke(progId, "uEye");
+        progCacheId[slot] = progId;
+        progVpLoc[slot] = loc;
+        progEyeLoc[slot] = eyeLoc;
+      }
       if (loc < 0) return;
       getUniformfv.invoke(progId, loc, VIEW_PROJ);
-      float[] planeArr = planes(VIEW_PROJ);
+      fillPlanes(VIEW_PROJ, PLANES_SCRATCH);
 
-      // eye: latched from non-shadow passes
-      if (kind != 2) {
-        int eyeLoc = (int) getUniformLoc.invoke(progId, "uEye");
-        if (eyeLoc >= 0) {
-          float[] e = new float[3];
-          getUniformfv.invoke(progId, eyeLoc, e);
-          lastEye = e;
-        }
+      // eye: latched from non-shadow passes into scratch array (zero allocation)
+      if (kind != 2 && eyeLoc >= 0) {
+        getUniformfv.invoke(progId, eyeLoc, EYE_SCRATCH);
+        hasEye = true;
       }
-      float[] eye = lastEye;
-      if (eye == null) return;
+      if (!hasEye) return;
 
-      Dist d = dist(VpTiers.gpu(), VpLadders.gpuScale());
+      int t = Math.max(0, Math.min(4, VpTiers.gpu()));
+      float s = Math.max(0f, Math.min(1f, VpLadders.gpuScale()));
+      float lod0 = mix(t, L0, s), lod1 = mix(t, L1, s), shadow = mix(t, SH, s);
+      float minCaster = mix(t, MC, s), ratio = mix(t, RA, s);
+
       ensureProgram();
       if (!gate.on || prog == 0) return;
 
@@ -301,17 +324,17 @@ public final class VpGpuCull {
 
       int cur = GlShadow.readProgram();
       useProgram.invoke(prog);
-      uniform1i.invoke(uniform("uCommands"), commands);
-      uniform1i.invoke(uniform("uModels"), tableModels);
-      uniform1i.invoke(uniform("uKind"), kind);
-      uniform1i.invoke(uniform("uDebug"), DEBUG ? 1 : 0);
-      uniform1f.invoke(uniform("uLod0"), d.lod0());
-      uniform1f.invoke(uniform("uLod1"), d.lod1());
-      uniform1f.invoke(uniform("uShadow"), d.shadow());
-      uniform1f.invoke(uniform("uMinCaster"), d.minCaster());
-      uniform1f.invoke(uniform("uRatio"), d.ratio());
-      uniform3f.invoke(uniform("uEye"), eye[0], eye[1], eye[2]);
-      uniform4fv.invoke(uniform("uPlanes"), planeArr);
+      uniform1i.invoke(uCommandsLoc, commands);
+      uniform1i.invoke(uModelsLoc, tableModels);
+      uniform1i.invoke(uKindLoc, kind);
+      uniform1i.invoke(uDebugLoc, DEBUG ? 1 : 0);
+      uniform1f.invoke(uLod0Loc, lod0);
+      uniform1f.invoke(uLod1Loc, lod1);
+      uniform1f.invoke(uShadowLoc, shadow);
+      uniform1f.invoke(uMinCasterLoc, minCaster);
+      uniform1f.invoke(uRatioLoc, ratio);
+      uniform3f.invoke(uEyeLoc, EYE_SCRATCH[0], EYE_SCRATCH[1], EYE_SCRATCH[2]);
+      uniform4fv.invoke(uPlanesLoc, PLANES_SCRATCH);
 
       bindBufferRange.invoke(0x90D2 /* GL_SHADER_STORAGE_BUFFER */, 0, fb, runOffset, 16L * commands);
       bindBufferBase.invoke(0x90D2, 1, tableBuf);
@@ -417,6 +440,17 @@ public final class VpGpuCull {
         return;
       }
       deleteShader.invoke(sh);
+      uCommandsLoc = uniform("uCommands");
+      uModelsLoc = uniform("uModels");
+      uKindLoc = uniform("uKind");
+      uDebugLoc = uniform("uDebug");
+      uLod0Loc = uniform("uLod0");
+      uLod1Loc = uniform("uLod1");
+      uShadowLoc = uniform("uShadow");
+      uMinCasterLoc = uniform("uMinCaster");
+      uRatioLoc = uniform("uRatio");
+      uEyeLoc = uniform("uEye");
+      uPlanesLoc = uniform("uPlanes");
     } catch (Throwable t) {
       gate.fail(t);
     }

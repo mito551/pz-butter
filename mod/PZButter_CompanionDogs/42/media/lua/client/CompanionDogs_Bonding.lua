@@ -16,6 +16,7 @@ local function cfgOn(key)
     local c = rawget(_G, "CD_PerfPatchConfig")
     return not (type(c) == "table" and c[key] == false)
 end
+local CADENCE_HALVE = cfgOn("cadenceHalve")
 local halfN = 0 -- D-047: every-2nd-tick gate (CD_PerfPatchConfig.cadenceHalve = false switches it off)
 
 local wasAsleep = {}
@@ -24,7 +25,7 @@ local pendingFetch = {}
 
 local function onPlayerUpdate(player)
     if not player or player:isNpc() then return end
-    if cfgOn("cadenceHalve") then
+    if CADENCE_HALVE then
         halfN = halfN + 1
         if halfN % 2 == 0 then return end
     end

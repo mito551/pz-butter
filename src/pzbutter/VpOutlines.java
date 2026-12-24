@@ -97,13 +97,20 @@ public final class VpOutlines {
         if (values == null || flags == null) { prunedN = 0; prunedValues = null; return; }
         float ex = (float) eyeX.get(fc), ey = (float) eyeY.get(fc), ez = (float) eyeZ.get(fc);
         float q = VpLadders.rcpuScale();
+        float limSmall = 14f + 6f * q, limSmall2 = limSmall * limSmall;
+        float limMid = 22f + 12f * q, limMid2 = limMid * limMid;
+        float limBig = 36f + 16f * q, limBig2 = limBig * limBig;
         prunedN = 0;
         for (int i = 0; i < count; i++) {
-            float alpha = values[i * STRIDE + OUTLINE + 3];
-            if (alpha <= 0 || (flags[i] & 80) != 0) continue;
-            float dx = values[i * STRIDE + SPHERE] - ex, dy = values[i * STRIDE + SPHERE + 1] - ey, dz = values[i * STRIDE + SPHERE + 2] - ez;
-            float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (!prune(alpha, flags[i], dist, values[i * STRIDE + SPHERE + 3], q)) continue;
+            int base = i * STRIDE;
+            float alpha = values[base + OUTLINE + 3];
+            if (alpha <= 0f || (flags[i] & 80) != 0) continue;
+            float dx = values[base + SPHERE] - ex, dy = values[base + SPHERE + 1] - ey, dz = values[base + SPHERE + 2] - ez;
+            float d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 <= 196f) continue;
+            float radius = values[base + SPHERE + 3];
+            float limit2 = radius < 0.55f ? limSmall2 : radius < 1.15f ? limMid2 : limBig2;
+            if (d2 <= limit2) continue;
             if (prunedN * 2 + 2 > pruned.length) {
                 int[] grown = new int[pruned.length * 2];
                 System.arraycopy(pruned, 0, grown, 0, pruned.length);
@@ -112,7 +119,7 @@ public final class VpOutlines {
             pruned[prunedN * 2] = i;
             pruned[prunedN * 2 + 1] = Float.floatToRawIntBits(alpha);
             prunedN++;
-            values[i * STRIDE + OUTLINE + 3] = -alpha;
+            values[base + OUTLINE + 3] = -alpha;
         }
         prunedValues = prunedN > 0 ? values : null;
     }

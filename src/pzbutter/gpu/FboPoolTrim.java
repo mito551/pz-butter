@@ -62,20 +62,24 @@ public final class FboPoolTrim {
         return n;
     }
 
-    /** FBORenderChunkManager.recycle exit (game thread). */
+    /** FBORenderChunkManager.recycle exit (game thread): async GL destroy on RenderThread (zero game-thread stall) and tick-paced scan. */
     @Guarded(value = "guard", check = true)
     @SuppressWarnings("unchecked")
     public static void onRecycle(Object manager) {
         long f = FrameClock.frameNo;
-        if (f == lastSeenFrame) return;
+        if (f - lastTick < TICK_FRAMES) return;
+        lastTick = f;
         lastSeenFrame = f;
         var store = (Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>>) STORE.get(manager);
         touch(store, f);
-        if (f - lastTick >= TICK_FRAMES) {
-            lastTick = f;
-            keep = Math.max(MIN_KEEP_PER_BUCKET, RenderTopUp.target);   // renderChunkTopUp keeps that many free per size: do not destroy what it made
-            trim(store, f, c -> { if (c.fbo != null) { c.fbo.destroy(); c.fbo = null; } });
-        }
+        keep = Math.max(MIN_KEEP_PER_BUCKET, RenderTopUp.target);   // renderChunkTopUp keeps that many free per size: do not destroy what it made
+        trim(store, f, c -> {
+            var fbo = c.fbo;
+            if (fbo != null) {
+                c.fbo = null;
+                zombie.core.opengl.RenderThread.queueInvokeOnRenderContext(fbo::destroy);
+            }
+        });
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunkManager", methodName = "recycle")

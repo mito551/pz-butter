@@ -271,10 +271,17 @@ local SCAN_TICKS = 6
 -- 16th tick, and in game ticks such a zombie was scanned on every update and rolled up to 16 times as often. A missing
 -- entry means every cadence is due - the same "or 0" the original used for a fresh or pooled zombie.
 -- `tick` counts game ticks (OnTick), for the half second of tzNo.
+-- PZ Butter: TZ-1 - cadences and per-zombie state in ONE table per zombie (tzState[z]).
+-- Collapses 8 parallel userdata-keyed hash tables (tzOwn/tzCd/tzBump/tzScan/tzRoll/tzNo/tzHot/tzUnstickActive)
+-- plus transient scan fields (stairs/overObstacle/under/unstick/underCheck) into one hash lookup per update,
+-- and eliminates zombie:getModData() from steady-state scans after a one-time legacy save cleanup.
 local tick = 0
-local tzOwn, tzStep = {}, 1   -- tzStep: updates per call, 6 while PZ Butter calls the handler once in 6 (zombieStride)
-local tzCd, tzBump, tzScan, tzRoll, tzUnstickActive = {}, {}, {}, {}, {}
-local tzNo = {}   -- TZ-6: collider refused by canTrip, not asked again until this tick
+local tzState, tzStep = {}, 1   -- tzStep: updates per call, 6 while PZ Butter calls the handler once in 6 (zombieStride)
+local function tzRec(z)
+    local st = tzState[z]
+    if not st then st = { own = 0 }; tzState[z] = st end
+    return st
+end
 -- TZ-6: half a second in ticks. A tick is a frame on a client (measured once a second); a server ticks at its tick rate.
 local refuseTicks, rateMs, rateTick = 6, nil, 0
 local function onServer() return isServer ~= nil and isServer() end
@@ -298,14 +305,17 @@ local function tzQuiet(z, n)
     -- n own updates take n ticks or more. The Java side counts frames on a client and game ticks on a dedicated server
     if pzbZombieQuiet then pzbZombieQuiet(z, n) end
 end
--- Sets a cadence stamp n of the zombie's updates ahead; the collide handler is quiet for as long
-local function tzStamp(t, z, n)
-    t[z] = (tzOwn[z] or 0) + n
+-- Sets a cadence stamp (field "cd" or "bump") n of the zombie's updates ahead; the collide handler is quiet for as long
+local function tzStamp(field, z, n)
+    local st = tzRec(z)
+    st[field] = st.own + n
     tzQuiet(z, n)
 end
-local function tzWaits(t, z)
-    local due = t[z]
-    return due ~= nil and (tzOwn[z] or 0) < due
+local function tzWaits(field, z)
+    local st = tzState[z]
+    if not st then return false end
+    local due = st[field]
+    return due ~= nil and st.own < due
 end
 
 -- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies beyond the
@@ -352,9 +362,11 @@ end)
 -- which it calls every update. A zombie is hot while a staged fall is pending, a Real Limbs knockdown is armed, or an
 -- unstick is easing; this file marks it (markHot) and the handler un-marks it once none holds. Without the core
 -- function (pzbZombieHot) nothing is marked and every update runs, as before.
-local tzHot = {}
 local function markHot(z)
-    if z and pzbZombieHot and not tzHot[z] then tzHot[z] = true; pzbZombieHot(z, true) end
+    if z and pzbZombieHot then
+        local st = tzRec(z)
+        if not st.hot then st.hot = true; pzbZombieHot(z, true) end
+    end
 end
 
 local function tzFar(zombie)
@@ -914,7 +926,7 @@ local function isModNpc(zombie)
             end
         end
     end
-    if zombie.getModData then
+    if zombie.getModData and (not zombie.hasModData or zombie:hasModData()) then
         local md = zombie:getModData()
         if md then
             if md.ProjectALifeOwned == true then return true end
@@ -2038,7 +2050,7 @@ local function stepPending(zombie, p)
                         and (SB.ragdollChance >= 100 or ZombRand(100) < SB.ragdollChance)
         fall(zombie, p.side, ragdoll, p.kind, p.isShot, true)
         -- PZ Butter: TZ-1 - stamp instead of ModData
-        tzStamp(tzCd, zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
+        tzStamp("cd", zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
         return true
     end
 
@@ -2128,7 +2140,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
     if glancing then
         zombie:setBumpType(ZombRand(2) == 0 and "left" or "right")
         -- PZ Butter: TZ-1 - stamp instead of ModData
-        tzStamp(tzCd, zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
+        tzStamp("cd", zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
         return
     end
 
@@ -2243,7 +2255,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
     -- the endless dogpile loop players reported. One extra full window on top
     -- roughly covers the time spent down.
     -- PZ Butter: TZ-1 - stamp instead of ModData
-    tzStamp(tzCd, zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
+    tzStamp("cd", zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
 end
 
 --=============================================================================
@@ -2473,46 +2485,44 @@ local function stepAwayFrom(zombie, vehicle)
     return true
 end
 
--- Runs every tick for every zombie, so it bails on one cheap check for anyone standing.
-local function unstickFromVehicle(zombie, md, z)
-    -- PZ Butter: TZ-1 - tzUnstickActive[z] is true while an easing is running, so
-    -- onZombieUpdate keeps calling this every tick for that one zombie (the easing is
-    -- per-tick motion); everyone else is checked on the scan cadence only
+-- Runs every tick while unsticking, otherwise on the scan cadence; state lives in tzState[z] (zero getModData).
+local function unstickFromVehicle(zombie, st)
     if not zombie.isUnderVehicle or not zombie:isOnFloor() then
-        if md.tzUnder ~= nil or md.tzUnstick ~= nil then
-            md.tzUnder, md.tzUnstick, md.tzUnderCheck = nil, nil, nil
+        if st.under ~= nil or st.unstick ~= nil then
+            st.under, st.unstick, st.underCheck = nil, nil, nil
         end
-        if z then tzUnstickActive[z] = nil end
+        st.unstickActive = nil
         return
     end
 
-    local t = md.tzUnstick
+    local t = st.unstick
     if t then                                            -- easing it out
         local v = (t < UNSTICK_MAX_TICKS and downedAndIdle(zombie) and zombie:isUnderVehicle())
                   and nearestVehicle(zombie)
         if v and stationary(v) and stepAwayFrom(zombie, v) then
-            md.tzUnstick = t + 1
-            if z then tzUnstickActive[z] = true; markHot(z) end   -- PZ Butter: TZ-2
+            st.unstick = t + 1
+            st.unstickActive = true
+            markHot(zombie)   -- PZ Butter: TZ-2
         else
-            md.tzUnstick, md.tzUnder = nil, nil          -- free, blocked or gave up
-            if z then tzUnstickActive[z] = nil end
+            st.unstick, st.under = nil, nil          -- free, blocked or gave up
+            st.unstickActive = nil
         end
         return
     end
-    if z then tzUnstickActive[z] = nil end
+    st.unstickActive = nil
 
-    local n = (md.tzUnderCheck or 0) - 1
-    if n > 0 then md.tzUnderCheck = n; return end
-    md.tzUnderCheck = UNSTICK_CHECK_TICKS / SCAN_TICKS   -- PZ Butter: asked on scans only, not on every update
+    local n = (st.underCheck or 0) - 1
+    if n > 0 then st.underCheck = n; return end
+    st.underCheck = UNSTICK_CHECK_TICKS / SCAN_TICKS   -- PZ Butter: asked on scans only, not on every update
     if downedAndIdle(zombie) and zombie:isUnderVehicle() then
         local v = nearestVehicle(zombie)
         if v and stationary(v) then
-            md.tzUnder = (md.tzUnder or 0) + 1
-            if md.tzUnder >= UNSTICK_AFTER_CHECKS then md.tzUnstick = 0 end
+            st.under = (st.under or 0) + 1
+            if st.under >= UNSTICK_AFTER_CHECKS then st.unstick = 0 end
             return
         end
     end
-    md.tzUnder = nil
+    st.under = nil
 end
 
 --=============================================================================
@@ -2528,87 +2538,59 @@ local function onZombieUpdate(zombie)
     end
 
     if not SB.enabled or SB.compatibilityOnly then return end
-    local own = (tzOwn[zombie] or 0) + (tzHot[zombie] and 1 or tzStep)   -- PZ Butter: TZ-1 - this zombie's updates so far
-    tzOwn[zombie] = own
+    local st = tzState[zombie]
+    if not st then st = { own = 0 }; tzState[zombie] = st end
+    local own = st.own + (st.hot and 1 or tzStep)   -- PZ Butter: TZ-1 - this zombie's updates so far
+    st.own = own
 
-    -- THREE separate counters, all ticked here because this is the only handler
-    -- that runs every frame. Keeping them separate matters:
-    --
-    --   tzCooldown - post-trip refractory window. Set ONLY by trip(). Blocks BOTH
-    --                trip paths so a zombie can't re-trip while it is still down.
-    --   tzNextRoll - cadence for the random / corpse / pile-up roll below.
-    --   tzNextBump - cadence for the bump roll in onCharacterCollide.
-    --
-    -- They used to be one shared counter, and that silently killed bump trips
-    -- entirely: this handler re-armed the counter to TICK_MIN..TICK_MAX every time
-    -- the window elapsed, so it was >= 1 on every tick forever, and
-    -- onCharacterCollide's "cooldown still running?" check therefore ALWAYS bailed.
-    -- Bump trips could not fire at any chance value, including 100%. (Steam report,
-    -- Aug 2026: "set it to 100% and they wouldn't trip or stagger or nothing".)
-    -- PZ Butter: TZ-1 - no getModData and no counter writes on the per-tick path; the cooldown
-    -- reads as a remaining count from the parallel table, and the bump cadence needs no work here
     -- PZ Butter: TZ-2 - nothing pending any more: back to the stride
-    if tzHot[zombie] and not (pendingFalls[zombie] or rlKnockOnHit[zombie] or tzUnstickActive[zombie]) then
-        tzHot[zombie] = nil
+    if st.hot and not (pendingFalls[zombie] or rlKnockOnHit[zombie] or st.unstickActive) then
+        st.hot = nil
         pzbZombieHot(zombie, false)
     end
     -- PZ Butter: TZ-1 - while an unstick is in progress it keeps running every tick as today (the
     -- easing is per-tick motion); otherwise the check rides the scan cadence below
-    if tzUnstickActive[zombie] then
-        unstickFromVehicle(zombie, zombie:getModData(), zombie)
+    if st.unstickActive then
+        unstickFromVehicle(zombie, st)
     end
 
     -- a staged fall or a hit knockdown in progress owns this zombie until it lands
     local pend = pendingFalls[zombie]
     if pend and stepPending(zombie, pend) then return end
 
-    -- TZ-2 far gate: rlKnockOnHit cleanup, unstick easing and staged falls already
-    -- ran above; beyond every player, skip the whole roll/scan simulation (D-046:
-    -- less tripping is acceptable)
-    -- PZ Butter: TZ-4 - the cadence gates are plain stamp reads: when neither the scan nor the roll is due
-    -- the rest of this handler does nothing, so the far check (2 Java calls) only runs when one is
-    local scanDue, rollDue = tzScan[zombie], tzRoll[zombie]
+    -- TZ-2 far gate & PZ Butter TZ-4: single record read, bail immediately when neither scan nor roll is due
+    local scanDue, rollDue = st.scan, st.roll
     local scanNow = scanDue == nil or own >= scanDue
     if not scanNow and rollDue ~= nil and own < rollDue then return end
     if tzFar(zombie) then return end
 
-    local cdDue = tzCd[zombie]
+    local cdDue = st.cd
     local cd = (cdDue ~= nil) and math.max(0, cdDue - own) or 0
 
-    -- Cheap gate: a zombie is mid-cadence ~99% of ticks, so for almost every call
-    -- we do a few integer decrements and bail. The pricier eligibility checks
-    -- (canTrip) and square scans only run when the roll window elapses.
-    -- SPATIAL TRIGGERS, on their own short cadence. These need to be tested while
-    -- the zombie is actually over the obstacle, which is far too brief a window for
-    -- the slow random-roll cadence below to catch. Cheapest gates first, and
-    -- canTrip() only runs once an obstacle is genuinely underfoot.
-    -- PZ Butter: TZ-1 - the scan cadence is a stamp; the ModData read the scans need happens
-    -- here, once per SCAN_TICKS, instead of every tick
     if scanNow then
-        tzScan[zombie] = own + SCAN_TICKS
-        local md = zombie:getModData()
-
-        -- the forward carry is gone; drop its state from older saves and pooled zombies
-        if md.tzDive ~= nil then md.tzDive, md.tzDiveX, md.tzDiveY = nil, nil, nil end
-        -- PZ Butter: TZ-1 - the four counters now live in the stamp tables; drop them from saves too
-        if md.tzCooldown ~= nil or md.tzNextBump ~= nil or md.tzNextScan ~= nil or md.tzNextRoll ~= nil then
-            md.tzCooldown, md.tzNextBump, md.tzNextScan, md.tzNextRoll = nil, nil, nil, nil
+        st.scan = own + SCAN_TICKS
+        -- One-time legacy save migration: drop old ModData counters once per zombie, then never call getModData on scans.
+        if not st.cleaned then
+            st.cleaned = true
+            if not zombie.hasModData or zombie:hasModData() then
+                local md = zombie:getModData()
+                if md.tzDive ~= nil then md.tzDive, md.tzDiveX, md.tzDiveY = nil, nil, nil end
+                if md.tzCooldown ~= nil or md.tzNextBump ~= nil or md.tzNextScan ~= nil or md.tzNextRoll ~= nil then
+                    md.tzCooldown, md.tzNextBump, md.tzNextScan, md.tzNextRoll = nil, nil, nil, nil
+                end
+            end
         end
 
-        unstickFromVehicle(zombie, md, zombie)
+        unstickFromVehicle(zombie, st)
 
-        -- Stairs (absorbed from Zombies Trippin'): one roll per flight, a few scans
-        -- onto it. tzStairs is nil off the stairs, counts scans down on them, and
-        -- sits at 0 once this flight has had its roll.
-        -- When Proper Ragdolls is active, stairs trips still run!
         if SB.stairs > 0 and not SB.absorbedActive then
             if squareHasStairs(zombie:getCurrentSquare()) then
-                local st = md.tzStairs
-                if st == nil then
-                    md.tzStairs = ZombRand(STAIR_SCANS_MIN, STAIR_SCANS_MAX + 1)
-                elseif st > 0 then
-                    md.tzStairs = st - 1
-                    if st == 1 and cd <= 0 and canTrip(zombie)
+                local sc = st.stairs
+                if sc == nil then
+                    st.stairs = ZombRand(STAIR_SCANS_MIN, STAIR_SCANS_MAX + 1)
+                elseif sc > 0 then
+                    st.stairs = sc - 1
+                    if sc == 1 and cd <= 0 and canTrip(zombie)
                             and ZombRand(100) < SB.stairs then
                         -- overObstacle: always a real fall, never the soft bump anim
                         trip(zombie, speedBucket(zombie), true)
@@ -2616,10 +2598,9 @@ local function onZombieUpdate(zombie)
                     end
                 end
             else
-                md.tzStairs = nil
+                st.stairs = nil
             end
         end
-
 
         if cd <= 0 and (SB.pileUp > 0 or SB.corpse > 0) then
             local overBody   = SB.pileUp > 0 and downedZombieUnderfoot(zombie)
@@ -2627,8 +2608,8 @@ local function onZombieUpdate(zombie)
 
             if overBody or overCorpse then
                 -- edge-triggered: one roll per encounter, not one per check
-                if not md.tzOverObstacle and canTrip(zombie) then
-                    md.tzOverObstacle = true
+                if not st.overObstacle and canTrip(zombie) then
+                    st.overObstacle = true
                     local chance = overBody and SB.pileUp or SB.corpse
                     if ZombRand(100) < chance then
                         trip(zombie, speedBucket(zombie), true)
@@ -2636,7 +2617,7 @@ local function onZombieUpdate(zombie)
                     end
                 end
             else
-                md.tzOverObstacle = nil    -- clear of it: armed for the next body
+                st.overObstacle = nil    -- clear of it: armed for the next body
             end
         end
     end
@@ -2646,7 +2627,7 @@ local function onZombieUpdate(zombie)
 
     -- window elapsed: set the next one now (so an ineligible zombie backs off and
     -- doesn't re-run the checks every tick), then test eligibility once
-    tzRoll[zombie] = own + ZombRand(TICK_MIN, TICK_MAX + 1)
+    st.roll = own + ZombRand(TICK_MIN, TICK_MAX + 1)
     if cd > 0 then return end            -- still recovering from its last trip
     if not canTrip(zombie) then return end
 
@@ -2693,11 +2674,11 @@ local function onPlayerBump(player, zombie)
     end
 
     -- PZ Butter: TZ-1 - stamp reads instead of ModData
-    if tzWaits(tzCd, zombie) or tzWaits(tzBump, zombie) then return end
+    if tzWaits("cd", zombie) or tzWaits("bump", zombie) then return end
 
     if not canTrip(zombie, true) then return end
 
-    tzStamp(tzBump, zombie, ZombRand(TICK_MIN, TICK_MAX + 1))
+    tzStamp("bump", zombie, ZombRand(TICK_MIN, TICK_MAX + 1))
     if ZombRand(100) >= chance then return end
 
     if zombie.setBumpType then zombie:setBumpType("") end
@@ -2710,14 +2691,14 @@ local function onCharacterCollide(collider, collidedWith)
     if not SB.enabled or SB.compatibilityOnly then tzWhy = "off" return end
 
 
-    -- PZ Butter: TZ-3 - stamp keys are zombies only, so a live stamp on the collider means every branch below
-    -- would return: skip the instanceof/getX/getY crossings for the common crowd-contact event
-    -- PZ Butter: TZ-1 - stamp reads instead of ModData
-    local cdDue, bumpDue, own = tzCd[collider], tzBump[collider], tzOwn[collider] or 0
-    if cdDue ~= nil and own < cdDue then tzWhy = "cooldown" return end   -- still recovering from a trip
-    if bumpDue ~= nil and own < bumpDue then tzWhy = "waiting" return end   -- rolled too recently
-    local noDue = tzNo[collider]
-    if noDue ~= nil and tick < noDue then tzWhy = "refused" return end
+    -- PZ Butter: TZ-3 - single record lookup replaces 4 parallel userdata hash lookups
+    local st = tzState[collider]
+    if st then
+        local own = st.own
+        if st.cd ~= nil and own < st.cd then tzWhy = "cooldown" return end   -- still recovering from a trip
+        if st.bump ~= nil and own < st.bump then tzWhy = "waiting" return end   -- rolled too recently
+        if st.no ~= nil and tick < st.no then tzWhy = "refused" return end
+    end
 
     -- PZ Butter: TZ-3 - zombie-vs-zombie is the common pair, test it first (2 crossings instead of 4)
     if instanceof(collider, "IsoZombie") then
@@ -2755,7 +2736,7 @@ local function onCharacterCollide(collider, collidedWith)
     -- ponytail: a zombie becoming eligible can roll up to 0.5 s late, and a shorter brush refused at first gets no roll.
     if not canTrip(collider) then
         tzWhy = "cantrip"
-        tzNo[collider] = tick + refuseTicks
+        tzRec(collider).no = tick + refuseTicks
         tzQuiet(collider, refuseTicks)
         return
     end
@@ -2767,7 +2748,7 @@ local function onCharacterCollide(collider, collidedWith)
     local mult, glancing = bumpImpact(collider, collidedWith, speedType)
 
     -- PZ Butter: TZ-1 - stamp write instead of ModData
-    tzStamp(tzBump, collider, ZombRand(TICK_MIN, TICK_MAX + 1))
+    tzStamp("bump", collider, ZombRand(TICK_MIN, TICK_MAX + 1))
     tzWhy = "rolled"
     if ZombRand(100) < chance * mult then
         tzWhy = "tripped"
@@ -2895,11 +2876,12 @@ end
 
 local function onZombieDead(zombie)
     if not zombie then return end
-    -- PZ Butter: TZ-1 - release the cadence stamps with the body
-    tzOwn[zombie] = nil
-    tzNo[zombie], tzCd[zombie], tzBump[zombie], tzScan[zombie], tzRoll[zombie], tzUnstickActive[zombie]
-        = nil, nil, nil, nil, nil, nil
-    if tzHot[zombie] then tzHot[zombie] = nil; pzbZombieHot(zombie, false) end   -- PZ Butter: TZ-2
+    -- PZ Butter: TZ-1 - release the single per-zombie record with the body
+    local st = tzState[zombie]
+    if st then
+        if st.hot then pzbZombieHot(zombie, false) end   -- PZ Butter: TZ-2
+        tzState[zombie] = nil
+    end
     local killer = (zombie.getAttackedBy and zombie:getAttackedBy()) or nil
     local wpn = killer and killer.getPrimaryHandItem and killer:getPrimaryHandItem()
     local wClass = weaponClass(wpn, killer, zombie)

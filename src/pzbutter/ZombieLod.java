@@ -83,17 +83,21 @@ final class ZombieLod {
      */
     static final class Pricer {
         private static final int WIN = 120;
-        private final double[] win = new double[WIN];      // newest step at the end
+        private final double[] win = new double[WIN];
         private final double[] scratch = new double[WIN];
         private int frames;     // frame() calls since the last restart
+        private int sampledFrames;   // frames where modelCost sampled
+        private int winHead;
         private long totalNs;   // measured model work since the last restart
         private long models;    // counted modelled zombies since the last restart
 
         void frame(double stepMs) {
-            System.arraycopy(win, 1, win, 0, WIN - 1);
-            win[WIN - 1] = stepMs;
+            win[winHead] = stepMs;
+            if (++winHead == WIN) winHead = 0;
             frames++;
         }
+
+        void markSampledFrame() { sampledFrames++; }
 
         /** counted: this call stands for one modelled zombie in this frame (a second kind of work on the same zombie does not). */
         void cost(long ns, boolean counted) {
@@ -103,11 +107,13 @@ final class ZombieLod {
 
         /** The new cap, or -1 when the window held too little to price a model. */
         int decide(double budgetMs, int cap, int min3d) {
-            if (frames < 20 || models < frames || totalNs <= 0 || budgetMs <= 0) return -1;
+            int denomFrames = sampledFrames > 0 ? sampledFrames : frames;
+            if (frames < 20 || models < denomFrames || totalNs <= 0 || budgetMs <= 0) return -1;
             int k = Math.min(frames, WIN);
             double price = (totalNs / 1e6) / models;
-            double now = (double) models / frames;
-            System.arraycopy(win, WIN - k, scratch, 0, k);
+            double now = (double) models / denomFrames;
+            if (frames < WIN) System.arraycopy(win, 0, scratch, 0, k);
+            else System.arraycopy(win, 0, scratch, 0, WIN);
             double median = select(scratch, 0, k - 1, k / 2);
             double target = now + (Gov.DOWN * budgetMs - median) / price;
             target = Math.max(min3d, Math.min(510, target));
@@ -118,6 +124,8 @@ final class ZombieLod {
 
         private void reset() {
             frames = 0;
+            sampledFrames = 0;
+            winHead = 0;
             totalNs = 0;
             models = 0;
         }
@@ -145,6 +153,8 @@ final class ZombieLod {
     }
 
     static boolean pricedOn, pricedWanted;   // wanted: at start; on: now, so devToggle can switch it inside a scene
+    static boolean sampleNow;                // true on 1 frame in 8 when pricedOn and a frame budget is active (cuts nanoTime calls by 87.5%)
+    static double lastBudgetMs;
     static int band;   // a zombie without a model gets one only this many ranks below the cap
     static int bandKey;   // zombieLodBand: the user's band; 0 = the priced rule (max(5, cap / 10)) when priced, else none
     static final Pricer pricer = new Pricer();
@@ -167,7 +177,11 @@ final class ZombieLod {
     static void dynTick(double stepMs, long nowNs) {
         if (stepMs > 0) {
             gov.add(stepMs);
-            if (pricedOn) pricer.frame(stepMs);
+            if (pricedOn) {
+                pricer.frame(stepMs);
+                sampleNow = lastBudgetMs > 0 && (culls & 7L) == 0;
+                if (sampleNow) pricer.markSampledFrame();
+            } else sampleNow = false;
         }
         if (nowNs - lastDecideNs >= (pricedOn ? 1_000_000_000L : 500_000_000L)) {
             lastDecideNs = nowNs;
@@ -177,6 +191,7 @@ final class ZombieLod {
                 if (was != pricedOn) { Log.say(block(was)); blockCulls = culls - 1; blockModels = modelsTotal(); }
             }
             double b = budgetMs.getAsDouble();
+            lastBudgetMs = b;
             if (b <= 0) gov.level = 1;   // no target: stock detail
             else {
                 int priced = pricedOn ? pricer.decide(b, gov.models(dynMin3d), dynMin3d) : -1;

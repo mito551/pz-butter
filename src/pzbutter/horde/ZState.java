@@ -22,54 +22,83 @@ public final class ZState {
     /** The horde$ field access; null until the rewrite has added the field (test seam). */
     public interface Field { Object get(Object zombie); void set(Object zombie, Object value); }
 
+    /** Static-final VarHandle holder for production IsoZombie.horde$ so C2 constant-folds ZState.of() to a single field load. */
+    private static final class Live {
+        static final VarHandle H = find();
+        private static VarHandle find() {
+            try { return pzbutter.AddonGate.field(zombie.characters.IsoZombie.class, "horde$", Object.class); }
+            catch (Throwable t) { return null; }
+        }
+    }
+
     static volatile Field field;
+    private static volatile boolean useLive;
 
     /** Finds the rewrite's field once; false (with one log line) while the game ran without a signed preload start. */
     public static boolean initField() {
-        try {
-            VarHandle h = pzbutter.AddonGate.field(zombie.characters.IsoZombie.class, "horde$", Object.class);
+        VarHandle h = Live.H;
+        if (h != null) {
             field = new Field() {
                 public Object get(Object z) { return h.get(z); }
                 public void set(Object z, Object v) { h.set(z, v); }
             };
+            useLive = true;
             return true;
-        } catch (Throwable t) {
-            pzbutter.Log.say("horde: IsoZombie.horde$ is missing (the game started without the field rewrite); the crowd engine stays off this session");
-            return false;
         }
+        pzbutter.Log.say("horde: IsoZombie.horde$ is missing (the game started without the field rewrite); the crowd engine stays off this session");
+        return false;
     }
 
     /** True once the field exists and the engine may run. */
-    public static boolean ready() { return field != null; }
+    public static boolean ready() { return useLive || field != null; }
 
     /** Test seam: replaces the field access (HordeCoreTest). */
-    public static void setField(Field f) { field = f; }
+    public static void setField(Field f) { useLive = false; field = f; }
 
     /** The state of one zombie, created on first use; null while the engine is off. */
     public static ZState of(Object zombie) {
-        if (zombie == null || field == null) return null;
-        Object o = field.get(zombie);
-        return o instanceof ZState z ? z : make(zombie);
+        if (zombie == null) return null;
+        if (useLive) {
+            Object o = Live.H.get(zombie);
+            return o instanceof ZState z ? z : makeLive(zombie);
+        }
+        Field f = field;
+        if (f == null) return null;
+        Object o = f.get(zombie);
+        return o instanceof ZState z ? z : make(zombie, f);
     }
 
-    private static ZState make(Object zombie) {
+    private static ZState makeLive(Object zombie) {
         ZState n = new ZState();
         try {
             if (zombie instanceof zombie.characters.IsoZombie z) { n.sx = z.getX(); n.sy = z.getY(); n.sz = z.getZ(); }
         } catch (Throwable ignored) {}
-        field.set(zombie, n);
+        Live.H.set(zombie, n);
+        return n;
+    }
+
+    private static ZState make(Object zombie, Field f) {
+        ZState n = new ZState();
+        try {
+            if (zombie instanceof zombie.characters.IsoZombie z) { n.sx = z.getX(); n.sy = z.getY(); n.sz = z.getZ(); }
+        } catch (Throwable ignored) {}
+        f.set(zombie, n);
         return n;
     }
 
     /** The zombie's slot's current content, without creating one (null while the engine is off). */
     public static Object peek(Object zombie) {
+        if (zombie == null) return null;
+        if (useLive) return Live.H.get(zombie);
         Field f = field;
-        return zombie == null || f == null ? null : f.get(zombie);
+        return f == null ? null : f.get(zombie);
     }
 
     /** Drops a zombie's state (resetForReuse). */
     public static void clear(Object zombie) {
+        if (zombie == null) return;
+        if (useLive) { Live.H.set(zombie, null); return; }
         Field f = field;
-        if (f != null && zombie != null) f.set(zombie, null);
+        if (f != null) f.set(zombie, null);
     }
 }

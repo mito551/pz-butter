@@ -33,7 +33,11 @@ public final class HookSafety {
 
     static final Set<String> ADVICE = Set.of("Lnet/bytebuddy/asm/Advice$OnMethodEnter;", "Lnet/bytebuddy/asm/Advice$OnMethodExit;");
     static final String NONE = "Lnet/bytebuddy/asm/Advice$NoExceptionHandler;";
+    private static final ClassFile CF = ClassFile.of();
+    private static final byte[] ADVICE_PREFIX = "Lnet/bytebuddy/asm/Advice$OnMethod".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
     private static final ThreadLocal<Boolean> inner = ThreadLocal.withInitial(() -> false);
+    private static final java.util.Map<ClassLoader, net.bytebuddy.dynamic.ClassFileLocator> LOCATORS =
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     // ---- the two ZbTransform hooks (null: ZombieBuddy's or ByteBuddy's own code runs) ----
 
@@ -55,8 +59,10 @@ public final class HookSafety {
     public static Object adviceTo(Class<?> c) {
         if (!guard.on || c == null || !thirdParty(c)) return null;
         try {
-            return net.bytebuddy.asm.Advice.to(c, net.bytebuddy.dynamic.ClassFileLocator.ForClassLoader.of(c.getClassLoader()))
-                .withExceptionHandler(Handler.LOG);
+            ClassLoader cl = c.getClassLoader();
+            var loc = cl == null ? net.bytebuddy.dynamic.ClassFileLocator.ForClassLoader.ofBootLoader()
+                : LOCATORS.computeIfAbsent(cl, net.bytebuddy.dynamic.ClassFileLocator.ForClassLoader::of);
+            return net.bytebuddy.asm.Advice.to(c, loc).withExceptionHandler(Handler.LOG);
         } catch (Throwable t) {
             guard.fail(t);
             return null;
@@ -92,18 +98,50 @@ public final class HookSafety {
 
     /** The class with {@code suppress = Throwable} on every ByteBuddy advice annotation that has none (or NoExceptionHandler); null when nothing changes. */
     static byte[] addSuppress(byte[] b) {
-        var cf = ClassFile.of();
-        var cm = cf.parse(b);
+        if (b == null || !cpHasAdvice(b)) return pzbutter.Miss.because("HookSafety.addSuppress: !any");
+        var cm = CF.parse(b);
         boolean any = cm.methods().stream().anyMatch(m -> m.findAttribute(java.lang.classfile.Attributes.runtimeVisibleAnnotations())
             .map(a -> a.annotations().stream().anyMatch(HookSafety::needsSuppress)).orElse(false));
         if (!any) return pzbutter.Miss.because("HookSafety.addSuppress: !any");
-        return cf.transformClass(cm, ClassTransform.transformingMethods((mb, me) -> {
+        return CF.transformClass(cm, ClassTransform.transformingMethods((mb, me) -> {
             if (me instanceof RuntimeVisibleAnnotationsAttribute a) {
                 List<Annotation> out = new ArrayList<>();
                 for (Annotation an : a.annotations()) out.add(needsSuppress(an) ? withSuppress(an) : an);
                 mb.with(RuntimeVisibleAnnotationsAttribute.of(out));
             } else mb.with(me);
         }));
+    }
+
+    /** Zero-alloc constant-pool UTF8 scan: skips full ClassFile.parse on 99% of classes that carry no ByteBuddy advice annotation. */
+    private static boolean cpHasAdvice(byte[] b) {
+        int len = b.length;
+        if (len < 10) return false;
+        int cpCount = ((b[8] & 0xFF) << 8) | (b[9] & 0xFF);
+        int pos = 10;
+        byte[] pfx = ADVICE_PREFIX;
+        int pfxLen = pfx.length;
+        for (int i = 1; i < cpCount; i++) {
+            if (pos >= len) return true;
+            int tag = b[pos++] & 0xFF;
+            switch (tag) {
+                case 1 -> {
+                    if (pos + 2 > len) return true;
+                    int ulen = ((b[pos] & 0xFF) << 8) | (b[pos + 1] & 0xFF);
+                    pos += 2;
+                    if ((ulen == 39 || ulen == 40) && pos + ulen <= len && b[pos] == 'L' && b[pos + 1] == 'n'
+                            && java.util.Arrays.equals(b, pos, pos + pfxLen, pfx, 0, pfxLen)) {
+                        return true;
+                    }
+                    pos += ulen;
+                }
+                case 7, 8, 16, 19, 20 -> pos += 2;
+                case 3, 4, 9, 10, 11, 12, 17, 18 -> pos += 4;
+                case 5, 6 -> { pos += 8; i++; }
+                case 15 -> pos += 3;
+                default -> { return true; }
+            }
+        }
+        return false;
     }
 
     static boolean needsSuppress(Annotation an) {
@@ -123,11 +161,18 @@ public final class HookSafety {
     // ---- whose class it is ----
 
     private static final Path SELF = ModCallSites.jarOf(HookSafety.class.getProtectionDomain());
+    private static final java.util.Map<java.security.ProtectionDomain, Boolean> THIRD_PARTY = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Not from PZ Butter's own jar (add-ons are other jars: they get the net too, which changes nothing for hooks that never throw). */
     static boolean thirdParty(Class<?> c) {
-        Path p = ModCallSites.jarOf(c.getProtectionDomain());
-        return p != null && !p.equals(SELF);
+        java.security.ProtectionDomain pd = c.getProtectionDomain();
+        if (pd == null) return false;
+        Boolean cached = THIRD_PARTY.get(pd);
+        if (cached != null) return cached;
+        Path p = ModCallSites.jarOf(pd);
+        boolean res = p != null && !p.equals(SELF);
+        THIRD_PARTY.put(pd, res);
+        return res;
     }
 
     @SuppressWarnings("unchecked")

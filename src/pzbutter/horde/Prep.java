@@ -67,10 +67,12 @@ public final class Prep {
 
     /** In the pool right after the bones: the palettes read in the last frames. */
     static void warm(Bones.St s) {
-        synchronized (s) {
-            if (!s.flat || s.pend) return;
-            for (int j = 0; j < 4; j++) if (s.pid[j] != 0 && s.pver[j] != s.ver && HordeCore.frame - s.pfr[j] <= 30) fill(s, s.ps[j], j);
-        }
+        synchronized (s) { warmLocked(s); }
+    }
+
+    static void warmLocked(Bones.St s) {
+        if (!s.flat || s.pend) return;
+        for (int j = 0; j < 4; j++) if (s.pid[j] != 0 && s.pver[j] != s.ver && HordeCore.frame - s.pfr[j] <= 30) fill(s, s.ps[j], j);
     }
 
     private static void fill(Bones.St s, Clips.Skin k, int j) {

@@ -13,9 +13,28 @@ end
 
 local LIMIT = 2048
 local cache, size = {}, 0
+local typeCache = {}
 
 function VFEHasTag(item, name)
     if not item or name == nil then return stock(item, name) end
+    -- Real InventoryItems: script tags are constant per fullType (eliminates 2048-entry wipe thrashing).
+    local getFT = item.getFullType
+    if type(getFT) == "function" then
+        local ft = getFT(item)
+        if ft ~= nil then
+            local tags = typeCache[ft]
+            if tags then
+                local answer = tags[name]
+                if answer ~= nil then return answer end
+            else
+                tags = {}
+                typeCache[ft] = tags
+            end
+            local answer = stock(item, name)
+            tags[name] = answer
+            return answer
+        end
+    end
     local tags = cache[item]
     if tags then
         local answer = tags[name]

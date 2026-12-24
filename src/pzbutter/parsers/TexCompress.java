@@ -227,13 +227,16 @@ public final class TexCompress {
      * Encodes what stock will upload, never changing the ImageData: getMipMapData generates and premultiplies on first use, so it
      * is called only where call() already did (mips). Pool thread.
      */
+    private static final ThreadLocal<byte[][]> ENCODE_SCRATCH = ThreadLocal.withInitial(() -> new byte[2][0]);
+
     private static void encode(Object o, boolean mips) {
         if (!(o instanceof zombie.core.textures.ImageData imageData) || imageData.data == null || TexQuality.latched()) return;
         try {
             int count = mips ? imageData.getMipMapCount() : 1;
             if (count <= 0) return;
             Level[] levels = new Level[count];
-            byte[] src = null, dst = null;
+            byte[][] sc = ENCODE_SCRATCH.get();
+            byte[] src = sc[0], dst = sc[1];
             for (int i = 0; i < count; i++) {
                 zombie.core.textures.MipMapLevel lvl = mips ? imageData.getMipMapData(i) : imageData.data;
                 int w = lvl.width, h = lvl.height, n = w * h * 4;
@@ -241,10 +244,10 @@ public final class TexCompress {
                 ByteBuffer dup = rgba.duplicate();
                 dup.rewind();
                 if (dup.remaining() < n) throw new IllegalStateException("level " + i + " buffer short");
-                if (src == null || src.length < n) src = new byte[n];
+                if (src.length < n) { src = new byte[n]; if (n <= (16 << 20)) sc[0] = src; }
                 dup.get(src, 0, n);
                 int size = Bc3.encodedSize(w, h);
-                if (dst == null || dst.length < size) dst = new byte[size];
+                if (dst.length < size) { dst = new byte[size]; if (size <= (4 << 20)) sc[1] = dst; }
                 ByteBuffer bc3 = ByteBuffer.allocateDirect(size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
                 TexDiskCache.Key key = null;
                 ByteBuffer cached = null;

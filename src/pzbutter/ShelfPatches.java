@@ -57,8 +57,8 @@ public final class ShelfPatches {
     private static boolean cullBroken;
     public static long dropped, kept;
 
-    public static void enterDraw() { insideDraw.get()[0] = true; }
-    public static void exitDraw() { insideDraw.get()[0] = false; }
+    public static void enterDraw() { if (CULL_THRESHOLD > 0f) insideDraw.get()[0] = true; }
+    public static void exitDraw() { if (CULL_THRESHOLD > 0f) insideDraw.get()[0] = false; }
 
     static boolean tooSmall(float threshold, float tx, float ty, float tz, float sx, float sy, float sz) {
         float d2 = tx * tx + ty * ty + tz * tz;
@@ -113,13 +113,14 @@ public final class ShelfPatches {
     public static class DrawAdd {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(3) org.joml.Matrix4f m, @Patch.Local("slot") int slot) {
+            if (CULL_THRESHOLD <= 0f) { slot = -1; return false; }
             slot = drop(self, m);
             return slot >= 0;
         }
 
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) int ret, @Patch.Local("slot") int slot) {
-            if (slot >= 0) ret = slot;
+            if (CULL_THRESHOLD > 0f && slot >= 0) ret = slot;
         }
     }
 }

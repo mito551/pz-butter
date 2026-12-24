@@ -50,7 +50,7 @@ final class CrowdDrawer extends TextureDraw.GenericDrawer {
 
     static void sweep() { for (Page p; (p = trash.poll()) != null; ) { p.gone = true; p.delete(); } }
 
-    int[] off = new int[16], cnt = new int[16]; Page[] run = new Page[16]; int runs; ByteBuffer buf; float camX, camY;
+    int[] off = new int[16], cnt = new int[16]; Page[] run = new Page[16]; int runs; ByteBuffer buf; FloatBuffer fb; float camX, camY;
     private long[] sortKey = new long[512];
 
     void quad(Slot s, float x, float y, float z, float depth, float r, float g, float b, float a, float f) {
@@ -112,15 +112,18 @@ final class CrowdDrawer extends TextureDraw.GenericDrawer {
         }
         Arrays.sort(sortKey, 0, n);
         int all = n + ns;
-        if (buf == null || buf.capacity() < all * F * 4) buf = BufferUtils.createByteBuffer(Math.max(1024, all * 2) * F * 4);
-        FloatBuffer fb = buf.clear().asFloatBuffer(); lit = false;
+        if (buf == null || buf.capacity() < all * F * 4) {
+            buf = BufferUtils.createByteBuffer(Math.max(1024, all * 2) * F * 4);
+            fb = buf.asFloatBuffer();
+        }
+        buf.clear(); FloatBuffer f = fb; f.clear(); lit = false;
         if (who.length < n) who = new Slot[qp.length];
         for (int p = 0; p < n; p++) {
             int idx = (int) (sortKey[p] & 0xFFFF);
             who[p] = qs[idx];
-            fb.put(p * F, q, idx * F, F);
+            f.put(p * F, q, idx * F, F);
         }
-        fb.put(n * F, sh, 0, ns * F);
+        f.put(n * F, sh, 0, ns * F);
         buf.limit(all * F * 4);
         use.clear();
         zombie.core.SpriteRenderer.instance.drawGeneric(this);
@@ -162,13 +165,13 @@ final class CrowdDrawer extends TextureDraw.GenericDrawer {
 
     /** The cell's current light -> a moderate factor onto the picture's light (a 2.5x ceiling - no flashes in the dark or by flashlight). */
     private void light() {
-        FloatBuffer fb = buf.duplicate().order(buf.order()).clear().asFloatBuffer();
+        FloatBuffer f = fb;
         for (int p = 0; p < n; p++) {
             Slot o = who[p]; who[p] = null;
-            int a = p * F; float l = o.lr * fb.get(a + 10);
-            fb.put(a + 4, Math.min(2.5f, (fb.get(a + 4) + l) * o.mr));
-            fb.put(a + 5, Math.min(2.5f, (fb.get(a + 5) + l) * o.mg));
-            fb.put(a + 6, Math.min(2.5f, (fb.get(a + 6) + l) * o.mb));
+            int a = p * F; float l = o.lr * f.get(a + 10);
+            f.put(a + 4, Math.min(2.5f, (f.get(a + 4) + l) * o.mr));
+            f.put(a + 5, Math.min(2.5f, (f.get(a + 5) + l) * o.mg));
+            f.put(a + 6, Math.min(2.5f, (f.get(a + 6) + l) * o.mb));
         }
     }
 

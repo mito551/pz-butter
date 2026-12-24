@@ -20,6 +20,7 @@ public final class ChunkPacer {
 
     public static volatile long lastFrameNo = -1;
     public static volatile int finishedThisFrame;
+    public static volatile long spentThisFrameNs;
     public static volatile boolean heldThisFrame;
     public static volatile long meanJoinNs;
 
@@ -73,6 +74,7 @@ public final class ChunkPacer {
         if (fn != lastFrameNo) {
             lastFrameNo = fn;
             finishedThisFrame = 0;
+            spentThisFrameNs = 0;
             heldThisFrame = false;
         }
     }
@@ -102,6 +104,7 @@ public final class ChunkPacer {
             PerfProfile.note(PerfProfile.Cause.CHUNK, s + dur);
             if (meanJoinNs == 0) meanJoinNs = dur;
             else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
+            spentThisFrameNs += dur;
             FrameBudget.spent(FrameBudget.Lane.CHUNK_HANDOFF, dur);
             finishedThisFrame++;
             joins++;
@@ -126,8 +129,8 @@ public final class ChunkPacer {
                 if (queued > maxQueueDepth) maxQueueDepth = queued;
             }
             int gw = IsoChunkMap.chunkGridWidth;
-            long since = System.nanoTime() - FrameClock.frameStartNs;
-            boolean h = !ArrivalBurst.active && hold(finishedThisFrame, queued, gw, since, meanJoinNs, divisor, budgetNs);
+            // Compare time actually spent on chunk joins this frame (not elapsed time since frame start, which was always > 3ms and killed divisor=5)
+            boolean h = !ArrivalBurst.active && hold(finishedThisFrame, queued, gw, spentThisFrameNs, meanJoinNs, divisor, budgetNs);
             if (h) {
                 if (!heldThisFrame) {
                     heldThisFrame = true;
@@ -155,6 +158,7 @@ public final class ChunkPacer {
         queueRef = null;
         lastFrameNo = -1;
         finishedThisFrame = 0;
+        spentThisFrameNs = 0;
         heldThisFrame = false;
         meanJoinNs = 0;
         joins = 0;

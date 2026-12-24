@@ -57,7 +57,11 @@ public final class BootDirs {
     static volatile char sep = File.separatorChar;
     static volatile CountDownLatch holdWalk;
 
+    /** Sorted root snapshot for O(log N) zero-allocation prefix lookup (replaces TreeMap.lowerKey + r + "/" allocs). */
+    private record RootIndex(String[] keys, String[] prefixes, CompletableFuture<Table>[] futures) {}
+
     private static volatile TreeMap<String, CompletableFuture<Table>> roots;   // index key -> table; null = no table
+    private static volatile RootIndex rootIndex;
     private static ExecutorService pool;
     private static final AtomicLong answers = new AtomicLong(), verified = new AtomicLong(), differ = new AtomicLong();
 
@@ -138,13 +142,19 @@ public final class BootDirs {
         } else if (snapHits > 0) {
             Log.say("bootSnapshot: restored " + snapHits + " mod root(s) without walking disk");
         }
-        synchronized (BootDirs.class) { pool = ex; roots = idx; }
+        @SuppressWarnings("unchecked")
+        CompletableFuture<Table>[] futs = new CompletableFuture[idx.size()];
+        String[] ks = new String[idx.size()], pfx = new String[idx.size()];
+        int ri = 0;
+        for (var e : idx.entrySet()) { ks[ri] = e.getKey(); pfx[ri] = e.getKey() + "/"; futs[ri] = e.getValue(); ri++; }
+        RootIndex snap = new RootIndex(ks, pfx, futs);
+        synchronized (BootDirs.class) { pool = ex; roots = idx; rootIndex = snap; }
     }
 
     /** Drops the table. With a reason it logs the counts; null drops silently (a restart). */
     public static void end(String why) {
         ExecutorService ex;
-        synchronized (BootDirs.class) { ex = pool; pool = null; roots = null; }
+        synchronized (BootDirs.class) { ex = pool; pool = null; roots = null; rootIndex = null; }
         if (ex != null) ex.shutdownNow();
         if (why != null && (ex != null || answers.get() > 0)) {
             if (differ.get() > 0 && BootSnapshot.guard.on) BootSnapshot.invalidate();
@@ -195,19 +205,33 @@ public final class BootDirs {
 
     // ---- lookup ----
 
-    /** The finished, clean table holding this key's root, else null (stock). Never blocks. */
+    /** The finished, clean table holding this key's root, else null (stock). Never blocks. O(log N), 0 allocations. */
     private static Table tableFor(String k) {
-        var idx = roots;
-        if (idx == null) return null;
-        for (String r = idx.floorKey(k); r != null; r = idx.lowerKey(r)) {
-            if (k.equals(r) || k.startsWith(r + "/")) {
-                var f = idx.get(r);
-                if (!f.isDone() || f.isCompletedExceptionally()) return null;
-                Table t = f.getNow(null);
-                return t == null || t.tainted ? null : t;
-            }
+        RootIndex ri = rootIndex;
+        if (ri == null || ri.keys.length == 0) return null;
+        String[] ks = ri.keys;
+        int pos = Arrays.binarySearch(ks, k);
+        if (pos >= 0) return finished(ri.futures[pos]);
+        int lo = (-pos - 1) - 1;   // largest root key < k
+        if (lo < 0) return null;
+        String p = ri.prefixes[lo];
+        if (k.startsWith(p)) return finished(ri.futures[lo]);
+        // Only if roots can be nested (e.g. /a and /a/b), walk back while prefix shares first char/segment
+        for (int i = lo - 1; i >= 0; i--) {
+            if (k.startsWith(ri.prefixes[i])) return finished(ri.futures[i]);
+            if (ks[i].charAt(0) != k.charAt(0)) break;
+            if (ks[i].length() > k.length()) continue;
+            // Once common prefix shrinks past ks[i], no earlier root can be an ancestor unless shorter
+            int s = ks[i].indexOf('/');
+            if (s > 0 && !k.regionMatches(0, ks[i], 0, s + 1)) break;
         }
         return null;
+    }
+
+    private static Table finished(CompletableFuture<Table> f) {
+        if (!f.isDone() || f.isCompletedExceptionally()) return null;
+        Table t = f.getNow(null);
+        return t == null || t.tainted ? null : t;
     }
 
     /** True when the path lies under a root (finished or not). Tests only. */
@@ -257,9 +281,7 @@ public final class BootDirs {
         return okNameStr(name) && !name.equals(".") && !name.equals("..") ? "" : null;
     }
 
-    private static boolean okNameStr(String name) {
-        try { return ModScanPatches.okName(Path.of(name)); } catch (java.nio.file.InvalidPathException e) { return false; }
-    }
+    private static boolean okNameStr(String name) { return ModScanPatches.okNameStr(name); }
 
     /** 1 / 0, or -1: take stock. */
     @Guarded(value = "guard", orElse = "-1")

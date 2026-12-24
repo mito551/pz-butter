@@ -233,21 +233,22 @@ final class ModCompat {
         return method.equals(pattern);
     }
 
-    /** {ourWhere, class.method, theirWhere, side} for each pair on one game method where at least one side replaces stock. */
+    /** {ourWhere, class.method, theirWhere, side, theirMode} for each pair on one game method where at least one side replaces stock. */
     static List<String[]> conflicts(List<Target> ours, List<Target> theirs) {
         List<String[]> out = new ArrayList<>();
         for (Target o : ours)
             for (Target t : theirs) {
                 if (!o.className().equals(t.className()) || !nameMatches(t.methodName(), o.methodName())) continue;
                 if (!o.replaces() && !t.replaces()) continue;   // two observing advices compose
-                out.add(new String[] {o.where(), o.className() + "." + o.methodName(), t.where(), o.replaces() && t.replaces() ? "both" : o.replaces() ? "ours" : "theirs"});
+                out.add(new String[] {o.where(), o.className() + "." + o.methodName(), t.where(), o.replaces() && t.replaces() ? "both" : o.replaces() ? "ours" : "theirs", t.mode()});
             }
         return out;
     }
 
     /**
-     * off: nothing. report: one log line per overlap. auto: the same, plus the keys of every holder involved, returned for
-     * Settings.forcedOff and listed in a last line. report returns an empty set.
+     * off: nothing. report: one log line per overlap. auto: the same, plus the keys of every holder where the other mod
+     * replaces stock (both replace or theirs replaces; a read-only observer on our skipOn hook is reported without switching off
+     * our optimization). report returns an empty set.
      */
     static Set<String> apply(String mode, List<Target> ours, List<Target> theirs, Consumer<String> log) {
         if (!mode.equals("report") && !mode.equals("auto")) return Set.of();
@@ -256,10 +257,13 @@ final class ModCompat {
         for (String[] c : conflicts(ours, theirs)) {
             String[] held = HolderKeys.narrow(c[0], KEYS.get(c[0]));   // the parts the bytecode reads, read now: only a conflict pays for it
             if (held == null) held = new String[0];
-            if (c[0].equals("Patches.Frame")) held = java.util.stream.Stream.concat(java.util.Arrays.stream(held), HolderKeys.frameEnd().stream()).distinct().toArray(String[]::new);
+            // Expand FrameEnd only when the other mod fully replaces frameStep (isAdvice=false), not for a ByteBuddy skip/observer advice
+            if (c[0].equals("Patches.Frame") && (c.length < 5 || c[4].isEmpty() || c[4].equals("replace")))
+                held = java.util.stream.Stream.concat(java.util.Arrays.stream(held), HolderKeys.frameEnd().stream()).distinct().toArray(String[]::new);
             String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
             lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": "
                 + (held.length == 0 ? "no key" : String.join(", ", held)));
+            if (c[3].equals("ours")) continue;   // read-only observer on our optimization: report without sacrificing FPS
             for (String k : held) {
                 Keys.Key key = Keys.BY_NAME.get(k);
                 if (key == null || key.group() != Keys.Group.DEV) keys.add(k);   // harness switches are no feature (R-383: devAutoContinue stood down)

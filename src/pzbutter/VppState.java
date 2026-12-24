@@ -150,7 +150,7 @@ public final class VppState {
         private Follow() {}
     }
 
-    /** C-205b: direct-mapped per-sprite cache of vpp.Props.kind and vpp.Rides.kindOf. */
+    /** C-205b: direct-mapped per-sprite cache of vpp.Props.kind and vpp.Rides.kindOf (zero-alloc flat arrays). */
     public static final class KindMemo {
         public static final AddonGate gate = new AddonGate(Addons.VPP, "kindMemo");
         public static final AddonCheck check = new AddonCheck(gate, 5000);
@@ -158,38 +158,47 @@ public final class VppState {
         public static final int RIDE_MISS = Integer.MIN_VALUE;
 
         private static final int SLOTS = 2048;
-        private static final class E {
-            final Object sprite; final String name; final Object kind; final int ride;
-            E(Object sprite, String name, Object kind, int ride) { this.sprite = sprite; this.name = name; this.kind = kind; this.ride = ride; }
-        }
-        private static final E[] kinds = new E[SLOTS], rides = new E[SLOTS];
+        private static final Object[] kSprite = new Object[SLOTS], kKind = new Object[SLOTS];
+        private static final String[] kName = new String[SLOTS];
+        private static final Object[] rSprite = new Object[SLOTS];
+        private static final String[] rName = new String[SLOTS];
+        private static final int[] rRide = new int[SLOTS];
 
         private static int slot(Object sprite) { return System.identityHashCode(sprite) & (SLOTS - 1); }
 
         public static Object kind(Object sprite, String name) {
-            E e = kinds[slot(sprite)];
-            return e != null && e.sprite == sprite && e.name == name ? e.kind : MISS;
+            int i = slot(sprite);
+            return kSprite[i] == sprite && kName[i] == name ? kKind[i] : MISS;
         }
 
-        public static void putKind(Object sprite, String name, Object kind) { kinds[slot(sprite)] = new E(sprite, name, kind, 0); }
+        public static void putKind(Object sprite, String name, Object kind) {
+            int i = slot(sprite);
+            kSprite[i] = sprite; kName[i] = name; kKind[i] = kind;
+        }
 
         public static int ride(Object sprite, String name) {
-            E e = rides[slot(sprite)];
-            return e != null && e.sprite == sprite && e.name == name ? e.ride : RIDE_MISS;
+            int i = slot(sprite);
+            return rSprite[i] == sprite && rName[i] == name ? rRide[i] : RIDE_MISS;
         }
 
-        public static void putRide(Object sprite, String name, int ride) { rides[slot(sprite)] = new E(sprite, name, null, ride); }
+        public static void putRide(Object sprite, String name, int ride) {
+            int i = slot(sprite);
+            rSprite[i] = sprite; rName[i] = name; rRide[i] = ride;
+        }
 
-        static void clear() { Arrays.fill(kinds, null); Arrays.fill(rides, null); }
+        static void clear() {
+            Arrays.fill(kSprite, null); Arrays.fill(kName, null); Arrays.fill(kKind, null);
+            Arrays.fill(rSprite, null); Arrays.fill(rName, null);
+        }
 
         private KindMemo() {}
     }
 
-    /** P4: vpp.Steps.heightAboveFloor memo per character within one target frame. */
+    /** P4: vpp.Steps.heightAboveFloor memo per character within one target frame (zero-alloc primitive cache). */
     public static final class StepMemo {
         public static final AddonGate gate = new AddonGate(Addons.VPP, "stepMemo");
         public static final AddonCheck check = new AddonCheck(gate, 5000);
-        public static IntSupplier frame = new IntSupplier() {
+        private static final IntSupplier DEFAULT_FRAME = new IntSupplier() {
             private MethodHandle h;
             @Override public int getAsInt() {
                 try {
@@ -201,25 +210,54 @@ public final class VppState {
                 } catch (Throwable t) { throw new IllegalStateException("vpp.Engine.frameNo", t); }
             }
         };
+        public static IntSupplier frame = DEFAULT_FRAME;
 
-        private static final IdentityHashMap<Object, float[]> memo = new IdentityHashMap<>();   // one frame's characters
-        static { WorldExit.join("modViewpointPhysicsProps", memo::clear).off(() -> gate.off("world exit")).holds(memo::size); }
+        // Local players are 1..4; open linear table grows only if >4 characters ever hit within one frame.
+        private static Object[] chars = new Object[4];
+        private static float[] xs = new float[4], ys = new float[4], zs = new float[4], vans = new float[4], ress = new float[4];
+        private static int count;
         private static int memoFrame;
+        static { WorldExit.join("modViewpointPhysicsProps", StepMemo::clear).off(() -> gate.off("world exit")).holds(() -> count); }
+
+        private static void clear() {
+            Arrays.fill(chars, 0, count, null);
+            count = 0;
+        }
 
         private static void roll() {
             int f = frame.getAsInt();
-            if (f != memoFrame) { memo.clear(); memoFrame = f; }
+            if (f != memoFrame) {
+                if (count > 0) { Arrays.fill(chars, 0, count, null); count = 0; }
+                memoFrame = f;
+            }
+        }
+
+        public static float getPrimitive(Object c, float x, float y, float z, float vanilla) {
+            roll();
+            for (int i = 0; i < count; i++) {
+                if (chars[i] == c) return xs[i] == x && ys[i] == y && zs[i] == z && vans[i] == vanilla ? ress[i] : Float.NaN;
+            }
+            return Float.NaN;
         }
 
         public static Float get(Object c, float x, float y, float z, float vanilla) {
-            roll();
-            float[] e = memo.get(c);
-            return e != null && e[0] == x && e[1] == y && e[2] == z && e[3] == vanilla ? e[4] : null;
+            float v = getPrimitive(c, x, y, z, vanilla);
+            return Float.isNaN(v) ? null : Float.valueOf(v);
         }
 
         public static void put(Object c, float x, float y, float z, float vanilla, float result) {
             roll();
-            memo.put(c, new float[] {x, y, z, vanilla, result});
+            for (int i = 0; i < count; i++) {
+                if (chars[i] == c) { xs[i] = x; ys[i] = y; zs[i] = z; vans[i] = vanilla; ress[i] = result; return; }
+            }
+            if (count == chars.length) {
+                int n = chars.length * 2;
+                chars = Arrays.copyOf(chars, n);
+                xs = Arrays.copyOf(xs, n); ys = Arrays.copyOf(ys, n); zs = Arrays.copyOf(zs, n);
+                vans = Arrays.copyOf(vans, n); ress = Arrays.copyOf(ress, n);
+            }
+            int i = count++;
+            chars[i] = c; xs[i] = x; ys[i] = y; zs[i] = z; vans[i] = vanilla; ress[i] = result;
         }
 
         private StepMemo() {}

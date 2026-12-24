@@ -22,7 +22,7 @@ public final class TreeLazy {
 
     static void init() {
         on = Settings.flag("treeRebakeLazy") && Settings.flag("treesInChunkTexture");
-        lingerMs = 0;
+        lingerMs = 1500;
         reset();
         WorldExit.join("treeRebakeLazy", TreeLazy::reset).off(() -> on = false).holds(linger::size);
     }

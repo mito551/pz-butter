@@ -177,7 +177,7 @@ final class TexDiskCacheTest {
     static void encoderVersionPinned() {
         ByteBuffer src = random(32 * 32 * 4, 21);
         long h = TexDiskCache.hash64(Bc3.encode(src, 32, 32));
-        assert Bc3.VERSION == 1 && h == 0x87f4b3c76d47d923L : "Bc3 output hash 0x" + Long.toHexString(h);
+        assert Bc3.VERSION == 2 && h == 0xade9e5e41c42534fL : "Bc3 output hash 0x" + Long.toHexString(h);
     }
 
     static void encodeHitSameBytes() throws Exception {

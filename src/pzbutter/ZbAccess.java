@@ -228,11 +228,17 @@ final class ZbAccess {
         return a == null ? null : !(Boolean) patch.getMethod("isAdvice").invoke(a);
     }
 
+    private static volatile Method transformPatchClassMethod;
+
     /** PatchTransformer.transformPatchClass(Class, Instrumentation, int, boolean). */
     static Object transformPatchClass(Class<?> c, Instrumentation inst, int verbosity, boolean flag) throws Exception {
-        Method m = Class.forName("me.zed_0xff.zombie_buddy.PatchTransformer", false, ClassLoader.getSystemClassLoader())
-            .getDeclaredMethod("transformPatchClass", Class.class, Instrumentation.class, int.class, boolean.class);
-        m.setAccessible(true);
+        Method m = transformPatchClassMethod;
+        if (m == null) {
+            m = Class.forName("me.zed_0xff.zombie_buddy.PatchTransformer", false, ClassLoader.getSystemClassLoader())
+                .getDeclaredMethod("transformPatchClass", Class.class, Instrumentation.class, int.class, boolean.class);
+            m.setAccessible(true);
+            transformPatchClassMethod = m;
+        }
         return m.invoke(null, c, inst, verbosity, flag);
     }
 

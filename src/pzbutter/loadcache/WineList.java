@@ -158,8 +158,20 @@ public final class WineList {
     private static void finish(Map<String, BootDirs.Table> done, String unixRoot, String winRoot, BootDirs.Table t, Map<String, List<BootDirs.Entry>> dirs) {
         if (unixRoot == null || winRoot == null || t == null) return;
         if (!t.tainted) for (var e : dirs.entrySet()) {
-            e.getValue().sort((a, b) -> a.name().toUpperCase(Locale.ROOT).compareTo(b.name().toUpperCase(Locale.ROOT)));
-            t.dirs.put(e.getKey(), e.getValue().toArray(new BootDirs.Entry[0]));
+            List<BootDirs.Entry> list = e.getValue();
+            int n = list.size();
+            if (n > 1) {
+                // Precompute uppercase keys once per entry (avoids O(N log N) String allocations in comparator)
+                Integer[] ord = new Integer[n];
+                String[] up = new String[n];
+                for (int i = 0; i < n; i++) { ord[i] = i; up[i] = list.get(i).name().toUpperCase(Locale.ROOT); }
+                java.util.Arrays.sort(ord, (a, b) -> up[a].compareTo(up[b]));
+                BootDirs.Entry[] sorted = new BootDirs.Entry[n];
+                for (int i = 0; i < n; i++) sorted[i] = list.get(ord[i]);
+                t.dirs.put(e.getKey(), sorted);
+            } else {
+                t.dirs.put(e.getKey(), list.toArray(new BootDirs.Entry[0]));
+            }
         }
         if (t.tainted) t.dirs.clear();
         done.put(unixRoot, t);
@@ -174,7 +186,5 @@ public final class WineList {
         return false;
     }
 
-    private static boolean okName(String name) {
-        try { return ModScanPatches.okName(Path.of(name)); } catch (Throwable t) { return false; }
-    }
+    private static boolean okName(String name) { return ModScanPatches.okNameStr(name); }
 }

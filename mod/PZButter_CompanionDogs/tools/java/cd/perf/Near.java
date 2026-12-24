@@ -80,14 +80,14 @@ public final class Near {
                         List<IsoMovingObject> mo = sq.getMovingObjects();
                         if (mo != null) for (int i = 0, n = mo.size(); i < n; i++) {
                             Object o = mo.get(i);
-                            if (o instanceof IsoZombie) zs.rawset(++nz, o);
+                            if (o instanceof IsoZombie z && z.isExistInTheWorld()) zs.rawset(++nz, z);
                         }
                     }
                     if (as != null) {
                         List<IsoAnimal> an = sq.getAnimals();
                         if (an != null) for (int i = 0, n = an.size(); i < n; i++) {
-                            Object o = an.get(i);
-                            if (o != null) as.rawset(++na, o);
+                            IsoAnimal a = an.get(i);
+                            if (a != null && !a.isDead() && a.isExistInTheWorld()) as.rawset(++na, a);
                         }
                     }
                     if (fs != null) {

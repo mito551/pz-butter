@@ -105,9 +105,21 @@ public final class ModelPatches {
 
     public static final Guard animFolderGuard = Guard.auto("animFolderMissing");
 
-    /** True when the walk target does not exist (null or a broken path stays stock). */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> DIR_EXISTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** True when the walk target does not exist (null or a broken path stays stock). Consults BootDirs & memoizes to avoid repeated stat syscalls. */
     public static boolean skipFolder(java.nio.file.Path dir) {
-        return dir != null && !java.nio.file.Files.exists(dir);
+        if (dir == null) return false;
+        String p = dir.toString();
+        if (BootDirs.active()) {
+            int r = BootDirs.isDir(p);
+            if (r >= 0) return r == 0;
+        }
+        Boolean ex = DIR_EXISTS.get(p);
+        if (ex != null) return !ex;
+        boolean exists = java.nio.file.Files.exists(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        if (DIR_EXISTS.size() < 8192) DIR_EXISTS.put(p, exists);
+        return !exists;
     }
 
     /** What the walk would find in a folder that is not there: nothing. */
@@ -116,7 +128,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator", methodName = "searchFolders")
-    @Uses({"animFolderMissing"})
+    @Uses({"animFolderMissing", "bootDirCache"})
     public static class AnimFolder {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(1) java.nio.file.Path dir, @Patch.Local("r") Object r) {
@@ -142,7 +154,7 @@ public final class ModelPatches {
     public static final Guard scopeGuard = Guard.auto("animFolderScope");
 
     static volatile boolean animScopeWindow;
-    static java.util.HashMap<String, java.util.HashSet<String>> animScopeMemo;
+    static java.util.HashMap<File, java.util.HashSet<String>> animScopeMemo;
 
     /** Returned by a dirs visitor when visit must be dropped: the walk for that root and rel never happens. */
     public static final Object ANIM_SCOPE_SKIP = new Object();
@@ -159,21 +171,15 @@ public final class ModelPatches {
         animScopeMemo = null;
     }
 
-    /**
-     * Advice face for ZomboidFileSystem.walkGameAndModFilesInternal. Returns the visitor the stock walk should use:
-     * the same one (stock), a recording wrapper (dirs pass), or ANIM_SCOPE_SKIP (predicted miss: walk the game's
-     * code drops). Never throws.
-     */
     /** Advice face for ZomboidFileSystem.walkGameAndModFilesInternal. Returns the visitor the stock walk should use:
      * the same one (stock), a recording wrapper (dirs pass), or ANIM_SCOPE_SKIP (predicted miss: walk the game's
      * code drops). Never throws.
      */
     public static Object animScopeVisit(File root, String rel, boolean recurse, Object visitor) {
-        if (!animScopeWindow || visitor == null || !rel.startsWith("media/AnimSets/")) return visitor;
+        if (!animScopeWindow || visitor == null || !(rel.startsWith("media/AnimSets/") || rel.startsWith("media/actiongroups/"))) return visitor;
         try {
             if (!recurse) {
-                java.util.HashSet<String> seen = new java.util.HashSet<>();
-                animScopeMemo.put(root.getAbsolutePath(), seen);
+                java.util.HashSet<String> seen = animScopeMemo.computeIfAbsent(root, k -> new java.util.HashSet<>());
                 final zombie.ZomboidFileSystem.IWalkFilesVisitor stock = (zombie.ZomboidFileSystem.IWalkFilesVisitor) visitor;
                 // Stock's own concat (recipe "\1/\1") is rel + "/" + childName: record exactly the rel form the
                 // per-state file passes are called with.
@@ -185,7 +191,7 @@ public final class ModelPatches {
                     }
                 };
             }
-            java.util.HashSet<String> seen = animScopeMemo.get(root.getAbsolutePath());
+            java.util.HashSet<String> seen = animScopeMemo.get(root);
             if (seen != null && !seen.contains(rel)) return ANIM_SCOPE_SKIP;
             return visitor;
         } catch (Throwable t) {

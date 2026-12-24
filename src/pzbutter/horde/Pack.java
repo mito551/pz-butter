@@ -188,7 +188,7 @@ public final class Pack extends TextureDraw.GenericDrawer {
     }
 
     // ---------- render thread: the shader, the matrices and the blending stayed from the first splat ----------
-    private static int vbo, ibo; private static ByteBuffer buf; static volatile int draws;
+    private static int vbo, ibo; private static ByteBuffer buf; private static java.nio.IntBuffer ibuf; static volatile int draws;
 
     @Override public void render() {
         if (n == 0 || broken) return;
@@ -196,8 +196,11 @@ public final class Pack extends TextureDraw.GenericDrawer {
         try {
             if (vbo == 0) create();
             int bytes = n * W * 4;
-            if (buf == null || buf.capacity() < bytes) buf = BufferUtils.createByteBuffer(Math.max(1 << 18, bytes * 2));
-            buf.clear(); buf.asIntBuffer().put(v, 0, n * W); buf.limit(bytes);
+            if (buf == null || buf.capacity() < bytes) {
+                buf = BufferUtils.createByteBuffer(Math.max(1 << 18, bytes * 2));
+                ibuf = buf.asIntBuffer();
+            }
+            buf.clear(); ibuf.clear(); ibuf.put(v, 0, n * W); buf.limit(bytes);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo); GL15.glBufferData(GL15.GL_ARRAY_BUFFER, buf, GL15.GL_STREAM_DRAW);
             GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ibo);
             GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 36, 0L);

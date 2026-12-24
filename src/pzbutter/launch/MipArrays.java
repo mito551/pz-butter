@@ -23,6 +23,12 @@ public final class MipArrays {
     static String stats() { return "mipmapArrays: " + LEVELS.sum() + " levels halved, " + NS.sum() / 1_000_000 + " ms in all since the start"; }
 
     static final ThreadLocal<byte[][]> MIP = ThreadLocal.withInitial(() -> new byte[3][0]);
+    private static final ThreadLocal<int[][]> INT_ROWS = ThreadLocal.withInitial(() -> new int[3][0]);
+
+    private static int[] intScratch(int[][] s, int slot, int n) {
+        if (s[slot].length < n) s[slot] = new int[n];
+        return s[slot];
+    }
 
     /** Bytes this thread keeps for the mip work. A test seam. */
     static int mipScratchBytes() { int n = 0; for (byte[] a : MIP.get()) n += a.length; return n; }
@@ -48,11 +54,48 @@ public final class MipArrays {
      */
     static void mipScale(zombie.core.textures.MipMapLevel src, zombie.core.textures.MipMapLevel dst, boolean preserve) {
         final int sw = src.width, sh = src.height, dw = dst.width, dh = dst.height;
-        final int stride = sw * 4;
-        final java.nio.ByteBuffer rd = src.getBuffer().duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        final java.nio.IntBuffer rdI = src.getBuffer().duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
         final java.nio.ByteBuffer out = dst.getBuffer();
         out.rewind();
         final java.nio.IntBuffer ow = out.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+        // Fast interior path when dst fits strictly inside half of src (no per-pixel bounds checks, bulk int[] row transfers)
+        if (sw >= dw * 2 && sh >= dh * 2) {
+            int[][] rows = INT_ROWS.get();
+            int srcRowLen = dw * 2;
+            int[] row0 = intScratch(rows, 0, srcRowLen), row1 = intScratch(rows, 1, srcRowLen), outRow = intScratch(rows, 2, dw);
+            for (int y = 0; y < dh; y++) {
+                int sy0 = (y << 1) * sw;
+                rdI.get(sy0, row0, 0, srcRowLen);
+                rdI.get(sy0 + sw, row1, 0, srcRowLen);
+                for (int x = 0, sx = 0; x < dw; x++, sx += 2) {
+                    int first = row0[sx], rt = row0[sx + 1], bl = row1[sx], dg = row1[sx + 1];
+                    // Fast all-opaque check (most common case: all 4 alphas non-zero, n == 4 -> shift >>> 2!)
+                    if (((first | 0) >>> 24) != 0 && (rt >>> 24) != 0 && (bl >>> 24) != 0 && (dg >>> 24) != 0) {
+                        int rb = ((first & 0x00FF00FF) + (rt & 0x00FF00FF) + (bl & 0x00FF00FF) + (dg & 0x00FF00FF)) >>> 2;
+                        int g = (((first >>> 8) & 0xFF) + ((rt >>> 8) & 0xFF) + ((bl >>> 8) & 0xFF) + ((dg >>> 8) & 0xFF)) >>> 2;
+                        int a = ((first >>> 24) + (rt >>> 24) + (bl >>> 24) + (dg >>> 24)) >>> 2;
+                        outRow[x] = (rb & 0x00FF00FF) | (g << 8) | (a << 24);
+                    } else {
+                        long sum = 0;
+                        int n = 0;
+                        if (preserve || (first >>> 24) != 0) { sum += lanes(first); n++; }
+                        if ((rt >>> 24) != 0) { sum += lanes(rt); n++; }
+                        if ((bl >>> 24) != 0) { sum += lanes(bl); n++; }
+                        if ((dg >>> 24) != 0) { sum += lanes(dg); n++; }
+                        int m = RECIP[n];
+                        int r = ((((int) sum) & 0xFFFF) * m) >>> 16;
+                        int g = ((((int) (sum >>> 16)) & 0xFFFF) * m) >>> 16;
+                        int b = ((((int) (sum >>> 32)) & 0xFFFF) * m) >>> 16;
+                        int a = ((((int) (sum >>> 48)) & 0xFFFF) * m) >>> 16;
+                        outRow[x] = r | g << 8 | b << 16 | a << 24;
+                    }
+                }
+                ow.put(y * dw, outRow, 0, dw);
+            }
+            return;
+        }
+        final int stride = sw * 4;
+        final java.nio.ByteBuffer rd = src.getBuffer().duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN);
         for (int y = 0; y < dh; y++) {
             final int sy = 2 * y;
             final int r0 = Math.min(sy, sh - 1) * stride;   // first and right: the clamped row
@@ -110,18 +153,25 @@ public final class MipArrays {
     public static boolean mipPremultiply(zombie.core.textures.MipMapLevel level) {
         if (mipDebug.getAsBoolean()) return false;
         long t0 = System.nanoTime();
-        int w = level.width, h = level.height, len = w * 4;
-        java.nio.ByteBuffer buf = level.getBuffer();
-        byte[] row = scratch(MIP.get(), 0, len);
+        int w = level.width, h = level.height;
+        java.nio.IntBuffer ib = level.getBuffer().duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+        int[] row = intScratch(INT_ROWS.get(), 0, w);
         for (int y = 0; y < h; y++) {
-            buf.get(y * len, row, 0, len);
-            for (int i = 0; i < len; i += 4) {   // no branch on alpha: it mispredicts on mixed textures
-                int al = row[i + 3] & 255;
-                row[i] = (byte) div255((row[i] & 255) * al);
-                row[i + 1] = (byte) div255((row[i + 1] & 255) * al);
-                row[i + 2] = (byte) div255((row[i + 2] & 255) * al);
+            int off = y * w;
+            ib.get(off, row, 0, w);
+            boolean dirty = false;
+            for (int x = 0; x < w; x++) {
+                int px = row[x];
+                int al = px >>> 24;
+                if (al == 255) continue;
+                dirty = true;
+                if (al == 0) { row[x] = 0; continue; }
+                int r = div255((px & 255) * al);
+                int g = div255(((px >>> 8) & 255) * al);
+                int b = div255(((px >>> 16) & 255) * al);
+                row[x] = r | (g << 8) | (b << 16) | (al << 24);
             }
-            buf.put(y * len, row, 0, len);
+            if (dirty) ib.put(off, row, 0, w);
         }
         NS.add(System.nanoTime() - t0);
         return true;

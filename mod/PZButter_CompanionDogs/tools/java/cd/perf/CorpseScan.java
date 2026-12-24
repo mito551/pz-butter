@@ -43,14 +43,29 @@ public final class CorpseScan {
         ran = true;
     }
 
+    private static final ArrayList<IsoMovingObject> HAD_SCRATCH = new ArrayList<>(4);
+
     // The Lua handler ran on LoadGridsquare, before the engine's addToWorld, so a body it took off the square was never
     // registered. This runs after addToWorld: removeFromWorld undoes the corpse count, flies sound and object id.
     private static void repair(IsoGridSquare sq, Object repair) {
-        List<IsoMovingObject> had = new ArrayList<>(sq.getStaticMovingObjects());
-        LuaManager.caller.protectedCallVoid(LuaManager.thread, repair, sq);
-        for (IsoMovingObject o : gone(had, sq.getStaticMovingObjects())) {
-            if (o instanceof IsoDeadBody body) body.removeFromWorld();
+        List<IsoMovingObject> cur = sq.getStaticMovingObjects();
+        int n = cur.size();
+        if (n == 1) {
+            IsoMovingObject only = cur.get(0);
+            LuaManager.caller.protectedCallVoid(LuaManager.thread, repair, sq);
+            if ((cur.isEmpty() || cur.get(0) != only) && only instanceof IsoDeadBody body) body.removeFromWorld();
+            return;
         }
+        HAD_SCRATCH.clear();
+        HAD_SCRATCH.addAll(cur);
+        LuaManager.caller.protectedCallVoid(LuaManager.thread, repair, sq);
+        if (cur.size() < n) {
+            for (int i = 0; i < n; i++) {
+                IsoMovingObject o = HAD_SCRATCH.get(i);
+                if (o instanceof IsoDeadBody body && !cur.contains(o)) body.removeFromWorld();
+            }
+        }
+        HAD_SCRATCH.clear();
     }
 
     public static <T> List<T> gone(List<T> had, List<T> left) {

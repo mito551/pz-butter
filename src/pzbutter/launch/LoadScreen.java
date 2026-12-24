@@ -24,7 +24,10 @@ public final class LoadScreen {
 
     /** GameLoadingState.render after its black rectangle: nothing else is drawn while the world loads (single player, no error or conversion on screen). */
     public static boolean blackFrame(boolean worldVersionError, boolean unexpectedError, boolean playerWrongIP, boolean convertingWorld) {
-        return blackFrame(noLoad, IntroSkip.multiplayer(), worldVersionError || unexpectedError || playerWrongIP || convertingWorld);
+        if (!blackFrame(noLoad, IntroSkip.multiplayer(), worldVersionError || unexpectedError || playerWrongIP || convertingWorld)) return false;
+        // Pace empty loading frames while IsoWorld.init is running so EndFrameUI does not spin at 240+ Hz against the loader thread
+        try { if (!zombie.gameStates.GameLoadingState.done) Thread.sleep(16); } catch (Throwable ignored) {}
+        return true;
     }
 
     static boolean blackFrame(boolean enabled, boolean mp, boolean dialogOrError) { return enabled && !mp && !dialogOrError; }

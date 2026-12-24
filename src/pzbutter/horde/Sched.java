@@ -148,10 +148,14 @@ public final class Sched {
         return b + ((seed * 0x9E3779B9 >>> 16) < (p - b) * 65536f ? 1 : 0);
     }
 
+    private static short[] scanBins = new short[512];
+
     static int bin(float d2) { int b = (int) (Math.sqrt(d2) * 4); return b < BINS ? b : BINS; }
 
     static void scan(ArrayList<IsoZombie> l) {
         int n = l.size(); if (due.length < n + 64) due = new IsoZombie[n * 2];
+        if (scanBins.length < n) scanBins = new short[Math.max(n, scanBins.length * 2)];
+        short[] bins = scanBins;
         IsoPlayer[] pl = IsoPlayer.players; int np = IsoPlayer.numPlayers;
         Arrays.fill(hAll, 0); Arrays.fill(hVis, 0); int vis = 0;
         Core core = Core.getInstance();
@@ -187,7 +191,7 @@ public final class Sched {
                 if (z.getAlpha(p) != 0 && z.legsSprite.def.alpha != 0 || z.current.isCouldSee(p) || z.couldSeeHeadSquare(pp)) seen = true;
             }
             d.dist2 = best; d.onScreen = scr; s.vis = seen; if (seen) s.visAt = now;
-            int b = bin(best); hAll[b]++; if (seen) { hVis[b]++; vis++; }
+            int b = bin(best); bins[i] = (short) b; hAll[b]++; if (seen) { hVis[b]++; vis++; }
         }
         visible = vis;
         int a = 0, v = 0;
@@ -201,7 +205,7 @@ public final class Sched {
         boolean pose = on && (opt & POSE) != 0; float[] hz = (opt & HZL) != 0 ? LOW : HZ;
         for (int i = 0; i < n; i++) {
             IsoZombie z = l.get(i); ZState d = ZState.of(z); S s = (S) d.s;
-            int b = bin(d.dist2); int rank = hAll[b]++; int rv = s.vis ? hVis[b]++ : hVis[BINS]; d.rank = rank;
+            int b = bins[i]; int rank = hAll[b]++; int rv = s.vis ? hVis[b]++ : hVis[BINS]; d.rank = rank;
             int w = why(z, d); boolean f = w > 0 && w < 11; d.forced = f;   // a model past the limit: in hands, on fire, grappled, highlighted, close, striking
             d.draw = !d.onScreen ? ZState.NONE
                 : !rend || rv < full || (d.draw == ZState.MODEL && rv < keep) || (w > 0 && (w <= 8 || rv < full * 2)) ? ZState.MODEL

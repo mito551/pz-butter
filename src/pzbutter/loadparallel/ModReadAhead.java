@@ -40,7 +40,26 @@ public final class ModReadAhead {
 
     static final Set<String> warmed = Collections.synchronizedSet(new HashSet<>());
 
-    static final String[] SUBTREES = {"media/animation", "media/AnimSets", "media/lua", "media/script"};
+    /** Order small latency-bound script/lua files ahead of large binary animation trees so the 1.5 GB budget is spent on the bottleneck. */
+    static final String[] SUBTREES = {"media/script", "media/lua", "media/AnimSets", "media/animation"};
+
+    /** Dedicated single MIN_PRIORITY reader thread so readahead never saturates Threads.bootPool() or contends with the main boot thread (F-008). */
+    private static volatile java.util.concurrent.ExecutorService ioPool;
+    private static final ThreadLocal<byte[]> BUF = ThreadLocal.withInitial(() -> new byte[65536]);
+    private static volatile boolean warmCache, stopped;
+    private static long probeStartNs, probeBytes;
+
+    private static java.util.concurrent.ExecutorService pool() {
+        var ex = ioPool;
+        if (ex == null) synchronized (ModReadAhead.class) {
+            ex = ioPool;
+            if (ex == null) ioPool = ex = Threads.daemonPool(1, "pzbutter-modReadAhead", Thread.MIN_PRIORITY);
+        }
+        return ex;
+    }
+
+    /** Stops background readahead once world/boot finishes so it never wastes I/O during play. */
+    public static void stop() { stopped = true; }
 
     /** loadMod entry: the same two roots the game is about to search. */
     public static void warmMod(Object fileSystem, String modId) {
@@ -112,7 +131,7 @@ public final class ModReadAhead {
     public static void warm(File dir) {
         if (!guard.on || dir == null) return;
         try {
-            if (budget.get() >= BUDGET) return;
+            if (budget.get() >= BUDGET || warmCache || stopped) return;
             if (!warmed.add(dir.toPath().toAbsolutePath().normalize().toString())) return;
             WORK.increment();
             Consumer<Thread> custom = LAUNCH;
@@ -121,7 +140,7 @@ public final class ModReadAhead {
                 t.setPriority(Thread.MIN_PRIORITY);
                 custom.accept(t);
             } else {
-                Threads.bootPool().execute(() -> warmDir(dir));
+                pool().execute(() -> warmDir(dir));
             }
         } catch (Throwable t) { guard.fail(t); }
     }
@@ -135,26 +154,42 @@ public final class ModReadAhead {
     }
 
     static void readTree(File dir) {
+        if (budget.get() >= BUDGET || warmCache || stopped) return;
         File[] children = dir.listFiles();
         if (children == null) return;
         for (File f : children) {
-            if (budget.get() >= BUDGET) return;
+            if (budget.get() >= BUDGET || warmCache || stopped) return;
             if (f.isDirectory()) readTree(f);
             else if (f.isFile()) readFile(f);
         }
     }
 
     static void readFile(File f) {
+        if (warmCache || stopped) return;
+        byte[] buf = BUF.get();
+        long fileBytes = 0;
+        long t0 = LAUNCH == null && probeBytes < 4_000_000L ? System.nanoTime() : 0L;
         try (InputStream in = new FileInputStream(f)) {
-            byte[] buf = new byte[65536];
             for (;;) {
                 int n = in.read(buf);
-                if (n < 0) return;
-                budget.addAndGet(n);
-                if (budget.get() >= BUDGET) return;
+                if (n < 0) break;
+                fileBytes += n;
+                if (budget.get() + fileBytes >= BUDGET) break;
             }
         } catch (java.io.IOException e) {
             // unreadable file: skip; the warm pass never holds the game back
+        }
+        if (fileBytes > 0) {
+            budget.addAndGet(fileBytes);
+            // Warm OS page-cache detector: if first 4 MB read at > 2 GB/s, files are already in RAM — stop copying kernel->user bytes
+            if (t0 != 0L) {
+                long dt = System.nanoTime() - t0;
+                probeStartNs += dt;
+                probeBytes += fileBytes;
+                if (probeBytes >= 4_000_000L && probeStartNs > 0 && (probeBytes * 1000L) / probeStartNs > 2000L) {
+                    warmCache = true;
+                }
+            }
         }
     }
 }

@@ -29,12 +29,14 @@ final class HolderKeys {
     private static final int DEPTH = 3;
 
     /** Keys read by the holder class (its advice methods and what they call), registry keys only, never enabled or frameLog. */
-    static Set<String> reads(Class<?> holder) {
+    static Set<String> reads(Class<?> holder) { return reads(holder, false); }
+
+    private static Set<String> reads(Class<?> holder, boolean followBooleans) {
         Set<String> out = new LinkedHashSet<>();
         Set<String> seen = new HashSet<>();
         ClassModel m = model(holder.getName().replace('.', '/'));
         if (m == null) return out;
-        for (MethodModel mm : m.methods()) scan(m, mm, DEPTH, seen, out);
+        for (MethodModel mm : m.methods()) scan(m, mm, DEPTH, followBooleans, seen, out);
         out.removeIf(k -> k.equals("enabled") || k.equals("frameLog") || !(Keys.BY_NAME.containsKey(k) || k.startsWith("mod:")));
         return out;
     }
@@ -46,7 +48,7 @@ final class HolderKeys {
     static String[] narrow(String where, String[] uses) {
         Class<?> c = holderClass(where);
         if (c == null || uses == null) return uses;
-        Set<String> r = reads(c), u = Set.of(uses), out = new LinkedHashSet<>();
+        Set<String> r = reads(c, true), u = Set.of(uses), out = new LinkedHashSet<>();
         for (String k : r) {
             Keys.Key key = Keys.BY_NAME.get(k);
             if (u.contains(k) || key != null && key.unit() != null && u.contains(key.unit().key())) out.add(k);
@@ -69,7 +71,7 @@ final class HolderKeys {
         return null;
     }
 
-    private static void scan(ClassModel owner, MethodModel mm, int depth, Set<String> seen, Set<String> out) {
+    private static void scan(ClassModel owner, MethodModel mm, int depth, boolean followBooleans, Set<String> seen, Set<String> out) {
         if (!seen.add(owner.thisClass().asInternalName() + "." + mm.methodName().stringValue() + mm.methodType().stringValue())) return;
         CodeModel code = mm.code().orElse(null);
         if (code == null) return;
@@ -84,11 +86,16 @@ final class HolderKeys {
                     ClassModel t = o.equals(owner.thisClass().asInternalName()) ? owner : model(o);
                     if (t != null)
                         for (MethodModel callee : t.methods())
-                            if (callee.methodName().equalsString(n) && callee.methodType().equalsString(inv.type().stringValue())) scan(t, callee, depth - 1, seen, out);
+                            if (callee.methodName().equalsString(n) && callee.methodType().equalsString(inv.type().stringValue())) scan(t, callee, depth - 1, followBooleans, seen, out);
                 }
                 pending = null;
             } else if (e instanceof FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.typeSymbol().descriptorString().equals("Lpzbutter/Guard;")) {
                 String g = guardName(f.owner().asInternalName(), f.name().stringValue());
+                if (g != null) out.add(g);
+            } else if (followBooleans && e instanceof FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
+                    && f.typeSymbol().descriptorString().equals("Z") && f.owner().asInternalName().startsWith("pzbutter/")) {
+                // Follow cached boolean switches (e.g. LuaIndex.on, KahluaRuntime.skipEmpty, AnimSkip.skipFor) to their owner's single Guard key
+                String g = singleGuardOf(f.owner().asInternalName());
                 if (g != null) out.add(g);
             } else if (e instanceof java.lang.classfile.instruction.LineNumber || e instanceof java.lang.classfile.instruction.LabelTarget) {
                 // pseudo elements sit between an ldc and its call
@@ -97,6 +104,13 @@ final class HolderKeys {
     }
 
     private static final Map<String, Map<String, String>> GUARDS = new HashMap<>();
+
+    /** When owner declares exactly one Guard with a constant key, returns that key; null otherwise. */
+    private static String singleGuardOf(String owner) {
+        Map<String, String> m = GUARDS.computeIfAbsent(owner, HolderKeys::guardsOf);
+        if (m.size() == 1) return m.values().iterator().next();
+        return null;
+    }
 
     /** The constant name given to {@code new Guard(...)} or {@code Guard.auto(...)} that is stored into owner.field; null when it is computed. */
     private static String guardName(String owner, String field) {
