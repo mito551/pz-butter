@@ -680,9 +680,14 @@ public final class OwnCostBench {
 
         public void event(Random r) throws Exception { lua("BUSY = not BUSY"); }
 
-        public void update() { call(tick); }
+        /** Three ticks: the patch looks at the hardware cursor on every third one. */
+        public void update() { call(tick); call(tick); call(tick); }
 
-        public void trace(StringBuilder out) { dump((KahluaTable) LuaManager.env.rawget("SHOWN"), out, 0); }
+        /** The ring's step may be one off (it starts up to two ticks later); whether it shows may not. */
+        public void trace(StringBuilder out) {
+            KahluaTable shown = (KahluaTable) LuaManager.env.rawget("SHOWN");
+            out.append(shown.rawget("size")).append(' ').append(shown.rawget("red")).append(' ').append(shown.rawget("frame") instanceof Double d && d > 0);
+        }
     }
 
     static final class Ping implements Target {

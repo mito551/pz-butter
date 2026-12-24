@@ -91,4 +91,25 @@ XEGCursor = { show = function() end, reset = function() end, broken = function()
 ticks(16); assert(C.hardware() == XEGCursor, "hardware memo returns J")
 XEGCursor = nil; ticks(16); assert(C.hardware() == nil, "nil answer is stored and refreshed")
 
+-- XEG-9: with the hardware cursor two of three ticks in the world do nothing, the ring still turns at the mod's pace, and the drawn
+-- cursor, which has to be armed every tick, is never left out
+XEG.Config.get = function() return true end
+C.size, C.hwBroken, C.errors = function() return 32 end, false, 0
+local seenFrames, looks = {}, 0
+XEGCursor = { broken = function() return false end, reset = function() end, show = function(...) seenFrames[#seenFrames + 1] = select(11, ...) end }
+C.playerBusy = function() looks = looks + 1 return true end
+C.hwReset() ticks(16)
+looks, seenFrames = 0, {}
+for _ = 1, 300 do clock = clock + 33 C.tick(true) end
+assert(looks == 100, "looked at on every 3rd tick: " .. looks)
+local steps = 300 * 33 / 110
+assert(#seenFrames >= steps - 3 and #seenFrames <= steps + 3, "ring steps in 9.9 s: " .. #seenFrames .. ", the mod's pace is " .. steps)
+C.playerBusy = function() return false end
+for _ = 1, 3 do clock = clock + 33 C.tick(true) end
+assert(seenFrames[#seenFrames] == 0, "the ring is gone within three ticks")
+XEGCursor = nil ticks(16) C.viewpointLook = function() return false end
+local seq = C.seq
+for _ = 1, 30 do C.tick(true) assert(C.armed, "the drawn cursor is armed every tick") end
+assert(C.seq == seq + 30, "drawn cursor ticks")
+
 Stubs.realPrint("ok")
