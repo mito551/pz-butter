@@ -62,6 +62,12 @@ final class ZbAccess {
      */
     static int retransformLoadedTargets() { return retransformLoadedTargets(null); }
 
+    /** Our packages with Patch Holders that ZombieBuddy does not read by itself: it takes only the classes directly in mod.info's javaPkgName. */
+    static final String HORDE_PACKAGE = "pzbutter.horde";
+
+    /** The crowd engine's own hooks, installed only with horde on: off, the game classes stay without them. */
+    static void applyHorde(ClassLoader loader) { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches(HORDE_PACKAGE, loader); }
+
     /** As above, limited to {@code only} when it is not null (enabled=false: just the dev harness's frame hook). */
     static int retransformLoadedTargets(java.util.Set<String> only) {
         Instrumentation inst = instrumentation();

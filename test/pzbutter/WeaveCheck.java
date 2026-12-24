@@ -53,7 +53,7 @@ public final class WeaveCheck {
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", loader); me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter.horde", loader); }   // ZombieBuddy reads one package per call
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", loader); ZbAccess.applyHorde(loader); }   // ZombieBuddy reads one package per call
         finally { System.setOut(out); System.setErr(err); }
         String log = buf.toString();
         log.lines().filter(l -> l.contains("[!]") && ABSENT.stream().noneMatch(l::contains)).distinct().forEach(bad::add);

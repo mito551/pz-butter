@@ -14,6 +14,8 @@ public class Main {
         }
         Settings.load();
         if (Settings.enabled) {
+            if (Settings.flag("horde"))
+                try { ZbAccess.applyHorde(null); } catch (Throwable t) { Log.say("horde: its own hooks were not installed: " + t); }
             long t0 = System.nanoTime();
             int n = ZbAccess.retransformLoadedTargets();
             Log.say("patches: " + (n < 0 ? "no ZombieBuddy Instrumentation, early classes may stay unpatched"
