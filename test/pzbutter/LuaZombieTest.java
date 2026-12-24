@@ -13,6 +13,8 @@ final class LuaZombieTest {
         exemptFullRate();
         allOffSingleTrigger();
         nestedCallKeepsPending();
+        nestedEventKeepsGameTime();
+        nestedZombieEventRunsAtTheOuterRate();
         readSkipSkipsUnchanged();
         readSkipRunsOnFingerprintChange();
         outsideReadDisables();
@@ -32,6 +34,71 @@ final class LuaZombieTest {
         assert LuaZombie.pending() : "the nested call's exit is not the handler's";
         LuaZombie.callExit();
         assert !LuaZombie.pending();
+    }
+
+    /** C-483: a throttled handler that triggers another event keeps its longer step until its own end, sampled or not. */
+    static void nestedEventKeepsGameTime() {
+        zombie.GameTime gt = zombie.GameTime.instance;
+        float was = gt.perObjectMultiplier;
+        boolean on = LuaZombie.on;
+        var zombieUpdate = new zombie.Lua.Event("OnZombieUpdate", 0);
+        var other = new zombie.Lua.Event("OnSomethingElse", 1);
+        try {
+            for (boolean sampled : new boolean[] {false, true}) for (boolean goesOff : new boolean[] {false, true}) {
+                String c = "sampled " + sampled + ", switched off inside " + goesOff + ": ";
+                LuaZombie.reset();
+                LuaZombie.on = true;
+                gt.perObjectMultiplier = 2f;
+                LuaZombie.eventEnter(zombieUpdate);
+                LuaPatches.onCall(null, null);          // the handler
+                if (sampled) LuaZombie.markPending();
+                LuaZombie.stretchCall(gt, 5);
+                LuaZombie.eventEnter(other);            // it triggers another event with two handlers
+                for (int i = 0; i < 2; i++) {
+                    LuaPatches.onCall(null, null);
+                    LuaPatches.onCallExit();
+                    assert gt.perObjectMultiplier == 10f : c + "the inner handler's end gave the time step back: " + gt.perObjectMultiplier;
+                }
+                LuaZombie.eventExit();
+                LuaPatches.onCall(null, null);          // and calls Lua directly
+                LuaPatches.onCallExit();
+                assert gt.perObjectMultiplier == 10f : c + gt.perObjectMultiplier;
+                assert LuaZombie.pending() == sampled : c + "the inner handler's end is not the handler's";
+                if (goesOff) LuaZombie.on = false;
+                LuaPatches.onCallExit();
+                assert gt.perObjectMultiplier == 2f && !LuaZombie.scaling() && !LuaZombie.pending() : c + "its own end gives it back: " + gt.perObjectMultiplier;
+                LuaPatches.onCallExit();                // a call nobody counted
+                assert gt.perObjectMultiplier == 2f;
+            }
+        } finally { gt.perObjectMultiplier = was; LuaZombie.reset(); LuaZombie.on = on; }
+    }
+
+    /** A throttled handler that triggers OnZombieUpdate itself: the inner handlers run, on the outer one's step, which is given back whole. */
+    static void nestedZombieEventRunsAtTheOuterRate() throws Exception {
+        zombie.GameTime gt = zombie.GameTime.instance;
+        float was = gt.perObjectMultiplier;
+        boolean on = LuaZombie.on;
+        var zombieUpdate = new zombie.Lua.Event("OnZombieUpdate", 0);
+        Object z = ModScanTest.unsafe().allocateInstance(zombie.characters.IsoZombie.class);
+        try {
+            LuaZombie.reset();
+            LuaZombie.on = true;
+            LuaZombie.frameEnd(1L);   // this is the main thread
+            gt.perObjectMultiplier = 1f;
+            LuaZombie.eventEnter(zombieUpdate);
+            LuaPatches.onCall(null, null);
+            LuaZombie.stretchCall(gt, 5);
+            for (int i = 0; i < 40; i++) {
+                LuaZombie.eventEnter(zombieUpdate);
+                assert !LuaPatches.onCall(new Object(), new Object[] {z}) : "the inner handler runs, call " + i;
+                assert gt.perObjectMultiplier == 5f : "and is not stretched again: " + gt.perObjectMultiplier;
+                LuaPatches.onCallExit();
+                LuaZombie.eventExit();
+            }
+            LuaPatches.onCallExit();
+            assert gt.perObjectMultiplier == 1f : "given back whole: " + gt.perObjectMultiplier;
+            assert LuaZombie.on : "nothing failed on the way";
+        } finally { gt.perObjectMultiplier = was; LuaZombie.reset(); LuaZombie.on = on; }
     }
 
     static void tierFunction() {

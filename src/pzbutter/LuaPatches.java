@@ -56,7 +56,7 @@ public final class LuaPatches {
             else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
         boolean zEv = LuaZombie.inZombieEvent();
-        if (zEv) LuaZombie.callEnter();
+        if (zEv || LuaZombie.inCall()) LuaZombie.callEnter();
         if (!skip && zEv) try {
             long g0 = GATE_DEV ? System.nanoTime() : 0;
             skip = a2 instanceof Object[] za && LuaZombie.skip(fn, za);
@@ -68,7 +68,7 @@ public final class LuaPatches {
 
     /** LuaCaller.protectedCallVoid exit (always runs, also after a skip). */
     public static void onCallExit() {
-        if (LuaZombie.inZombieEvent() || LuaZombie.scaling()) try { LuaZombie.callExit(); } catch (Throwable t) { LuaZombie.on = false; }
+        if (LuaZombie.inCall()) try { LuaZombie.callExit(); } catch (Throwable t) { LuaZombie.on = false; }
         if (!LuaTiming.on()) return;
         try { LuaTiming.callExit(); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }

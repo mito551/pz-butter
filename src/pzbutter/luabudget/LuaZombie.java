@@ -108,8 +108,9 @@ public final class LuaZombie {
     // the call in flight: a handler we let run
     private static int depth, pendDepth;
     private static H pendH; private static Object pendZ; private static long pendStart; private static int pendTier; private static long pendSnap;
-    // game-time compensation of the call in flight: GameTime.perObjectMultiplier before the call, NaN when not scaled
+    // game-time compensation of the call in flight: GameTime.perObjectMultiplier before the call, NaN when not scaled, and that call's depth
     private static float pendPom = Float.NaN;
+    private static int pomDepth;
 
     /** Fast check for LuaPatches.onCall so non-OnZombieUpdate calls pay zero LuaZombie overhead. */
     public static boolean inZombieEvent() { return on && evTop > 0 && evZ[evTop - 1]; }
@@ -192,6 +193,7 @@ public final class LuaZombie {
     /** The rate throttle (luaZombieLod): true skips this handler call. */
     static boolean throttle(Object fn, Object[] args) {
         if (!on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main) return false;
+        if (scaling()) return false;   // triggered by a stretched handler: runs as often as that one, on its step
         int t, every, zHash;
         if (z == cachedZ && frame == cachedFrame) {
             t = cachedTier; every = cachedEvery; zHash = cachedZHash;
@@ -221,9 +223,12 @@ public final class LuaZombie {
         // Sample nanoTime 1 call in 16 to avoid per-call clock overhead while tracking handler cost accurately
         if ((++sampleCounter & 15) == 0) { pendH = h; pendDepth = depth; pendStart = System.nanoTime(); }
         zombie.GameTime gt = zombie.GameTime.instance;
-        if (gt != null) { pendPom = gt.perObjectMultiplier; gt.perObjectMultiplier = scaled(pendPom, q); }
+        if (gt != null) stretchCall(gt, q);
         return false;
     }
+
+    /** The call at the current depth sees q updates of game time until its own exit. */
+    static void stretchCall(zombie.GameTime gt, int q) { pomDepth = depth; pendPom = gt.perObjectMultiplier; gt.perObjectMultiplier = scaled(pendPom, q); }
 
     // ---- luaZombieReadSkip (Plan 34 L-DIRTY Beat): skip a handler call whose inputs did not change ----
     //
@@ -330,24 +335,30 @@ public final class LuaZombie {
         return t;
     }
 
-    /** LuaCaller.protectedCallVoid exit: the call we let run is measured, and a handler that changed the zombie is hot. */
     public static void callEnter() { depth++; }
+
+    /**
+     * True inside a counted handler call. Entry counts a call of OnZombieUpdate and every call inside one, whatever its event; so an exit
+     * belongs to a counted call exactly when this is true, also when the key went off in between.
+     */
+    public static boolean inCall() { return depth > 0; }
 
     /** Test seam: a handler call in flight at the current depth. */
     static void markPending() { pendH = new H(); pendDepth = depth; pendStart = System.nanoTime(); }
 
     static boolean pending() { return pendH != null; }
 
-    /** True while a handler call runs with a scaled GameTime.perObjectMultiplier: its exit must restore it even if the key went off. */
-    public static boolean scaling() { return !Float.isNaN(pendPom); }
+    /** True while a handler call runs with a scaled GameTime.perObjectMultiplier. */
+    static boolean scaling() { return !Float.isNaN(pendPom); }
 
+    /** LuaCaller.protectedCallVoid exit of a counted call: the call we let run gets its time step back and is measured. */
     public static void callExit() {
         int d = depth > 0 ? depth-- : 0;
         if (rsH != null && d == rsDepth) {
             try { runEnd(rsZ instanceof zombie.characters.IsoZombie z ? fingerprint(z) : rsFp0, rsZ instanceof zombie.characters.IsoZombie z2 ? snap(z2) : rsSnap0); }
             catch (Throwable t) { rsOn = false; rsH = null; rsZ = null; }
         }
-        if (!Float.isNaN(pendPom) && (pendH == null || d == pendDepth)) {
+        if (!Float.isNaN(pendPom) && d == pomDepth) {
             zombie.GameTime gt = zombie.GameTime.instance;
             if (gt != null) gt.perObjectMultiplier = pendPom;
             pendPom = Float.NaN;
