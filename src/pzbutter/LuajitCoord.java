@@ -150,10 +150,47 @@ public final class LuajitCoord {
         return null;
     }
 
+    static Path agentJarPath() {
+        String p = agentJar();
+        return p == null || p.isBlank() ? null : Path.of(p);
+    }
+
+    /** True when the installed pz-luajit agent supports classpath-baked shadow classes (AOT compatible). */
+    static boolean bakedCapable() {
+        return "1".equals(System.getProperty("pzluajit.bakedCapable"));
+    }
+
+    /** Reads the verified /shadow/*.class entries from the pz-luajit agent jar for baking into woven.jar. */
+    static java.util.Map<String, byte[]> shadowBytes(Path agentJar) {
+        if (agentJar == null || !Files.isRegularFile(agentJar)) return java.util.Map.of();
+        var out = new java.util.LinkedHashMap<String, byte[]>();
+        try (var z = new java.util.zip.ZipFile(agentJar.toFile())) {
+            for (String n : SHADOWED) {
+                var e = z.getEntry("shadow/" + n + ".class");
+                if (e == null) return java.util.Map.of();
+                try (var in = z.getInputStream(e)) { out.put(n, in.readAllBytes()); }
+            }
+            return out;
+        } catch (Throwable t) {
+            Log.say("luajitCoord: cannot read shadow classes from " + agentJar + ": " + t);
+            return java.util.Map.of();
+        }
+    }
+
     /** H1: no AOT items of ours for the next launch. luajitMode=off switches pz-luajit off, so AOT may come back. */
     // ponytail: a player's own enabled=false in pz-luajit.properties still blocks AOT; read that file here if someone runs that way
     static boolean guardsAot() {
         return guarded() && !"off".equals(Settings.mode("luajitMode"));
+    }
+
+    /** H1 with baked-shadow support: allows AOT once wovenDir holds a valid jar with pz-luajit's 9 shadow classes baked in. */
+    static boolean guardsAot(Path wovenDir) {
+        if (!guardsAot()) return false;
+        if (bakedCapable() && wovenDir != null) {
+            Path wj = WovenManifest.usableJar(wovenDir);
+            if (wj != null && WovenManifest.hasBakedLuajit(wj)) return false;
+        }
+        return true;
     }
 
     /** H3: a holder or rewrite on this class must not run (internal name, '$' for nested). */

@@ -70,6 +70,12 @@ public final class LuaJit {
 
     static Object jit(Prototype p) { int s = T.slot(p, false); return s < 0 ? null : T.JIT.getAcquire(s); }
 
+    /** Ultra-fast compiled-only lookup for inline CALL fast path (returns null if not yet compiled). */
+    static LuaJitCompiled compiledFast(Prototype p) {
+        int s = T.slot(p, false);
+        return s >= 0 && T.JIT.getAcquire(s) instanceof LuaJitCompiled k ? k : null;
+    }
+
     static void setJit(Prototype p, Object v) { int s = T.slot(p, true); if (s >= 0) T.JIT.setRelease(s, v); }
 
     private static final java.util.concurrent.atomic.AtomicInteger QUEUED_N = new java.util.concurrent.atomic.AtomicInteger(), COMPILED_N = new java.util.concurrent.atomic.AtomicInteger(),

@@ -16,6 +16,7 @@ final class LuajitCoordTest {
         shadowIndexMatch();
         agentArgParsing();
         holderFiltering();
+        bakedShadowLiftsAotGuard();
         System.out.println("[test] LuajitCoordTest ok");
     }
 
@@ -126,6 +127,27 @@ final class LuajitCoordTest {
         } finally {
             if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
             SelfTest.load("enabled=true\n");
+        }
+    }
+
+    static void bakedShadowLiftsAotGuard() throws Exception {
+        String wasActive = System.getProperty("pzluajit.active");
+        String wasBaked = System.getProperty("pzluajit.bakedCapable");
+        try {
+            System.setProperty("pzluajit.active", "1");
+            System.setProperty("pzluajit.bakedCapable", "1");
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("luajit-aot-guard");
+            check(LuajitCoord.guardsAot(dir), "empty woven dir still guards AOT");
+            java.nio.file.Path input = java.nio.file.Files.write(dir.resolve("game.jar"), new byte[] {1, 2, 3});
+            java.nio.file.Path jar = dir.resolve("woven.jar"), list = dir.resolve("woven.txt");
+            WovenManifest.write(jar, list, java.util.Map.of("zombie/A", new byte[] {5}), java.util.Map.of(),
+                List.of(input), null, input, null, java.util.Map.of(), java.util.Map.of(), Set.of(), false, Set.of(), true);
+            check(!LuajitCoord.guardsAot(dir), "luajit-baked woven jar lifts AOT guard");
+            System.clearProperty("pzluajit.bakedCapable");
+            check(LuajitCoord.guardsAot(dir), "older pz-luajit without bakedCapable still guards AOT");
+        } finally {
+            if (wasActive == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", wasActive);
+            if (wasBaked == null) System.clearProperty("pzluajit.bakedCapable"); else System.setProperty("pzluajit.bakedCapable", wasBaked);
         }
     }
 

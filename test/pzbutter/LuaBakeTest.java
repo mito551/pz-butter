@@ -11,6 +11,9 @@ final class LuaBakeTest {
         collectKeepsEachRootOnce();
         bakeCompilesEveryFunctionOnce();
         bakeKeepsToTheCapAndTheEnteredFirst();
+        protoCodecRoundTripParity();
+        bundleCompilesAndSplitsHugeFunctions();
+        bundleIndexZeroParseLoadAndBind();
         System.out.println("ok luaBake");
     }
 
@@ -91,5 +94,101 @@ final class LuaBakeTest {
         check(LuaJit.jit(all2.get(3)) != null && LuaJit.jit(all2.get(1)) == null, "the most entered function (c) went first");
         LuaJitCache.reset();
         LuaJit.T.reset();
+    }
+
+    /** LuaProtoCodec round-trips code, constants (nil/bool/double/string), lines, locvars, and nested prototypes identically. */
+    private static void protoCodecRoundTripParity() throws Exception {
+        String src = "local function inner(a, b)\n  local s = 'hi'\n  if a then return b + 3.5 else return nil end\nend\nreturn inner(true, 10), false, 'ok'";
+        Prototype orig = LuaJitTest.compile(src);
+        byte[] enc = LuaProtoCodec.encode(orig);
+        check(enc != null && enc.length > 20, "encoded non-empty");
+        Prototype dec = LuaProtoCodec.decode(enc);
+        check(dec != null, "decoded");
+        check(LuaJitCompiler.key(orig).equals(LuaJitCompiler.key(dec)), "root key identical");
+        check(orig.prototypes.length == dec.prototypes.length && orig.prototypes.length == 1, "nested count matches");
+        check(LuaJitCompiler.key(orig.prototypes[0]).equals(LuaJitCompiler.key(dec.prototypes[0])), "nested key identical");
+        check(java.util.Arrays.equals(orig.lines, dec.lines), "line table preserved");
+        check(java.util.Arrays.equals(orig.locvars, dec.locvars), "locvars preserved");
+        // Execute both on fresh KahluaThreads and compare results
+        var p = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
+        var env = p.newTable(); se.krka.kahlua.stdlib.BaseLib.register(env);
+        var th = new se.krka.kahlua.vm.KahluaThread(p, env);
+        String r1 = java.util.Arrays.deepToString(th.pcall(new se.krka.kahlua.vm.LuaClosure(orig, env), new Object[0]));
+        String r2 = java.util.Arrays.deepToString(th.pcall(new se.krka.kahlua.vm.LuaClosure(dec, env), new Object[0]));
+        check(r1.equals(r2), "execution identical: " + r1 + " vs " + r2);
+    }
+
+    /** Per-file LuaBundleCompiler bundles multiple functions into 1 class AND splits >MAX_CODE huge functions into chunk methods. */
+    private static void bundleCompilesAndSplitsHugeFunctions() throws Exception {
+        StringBuilder src = new StringBuilder();
+        src.append("local function helper(x) return x * 2 + 1 end\n");
+        src.append("local function big(n)\n  local s = 0\n");
+        for (int i = 1; i <= 500; i++) src.append("  if n >= ").append(i).append(" then s = s + ").append(i).append(" end\n");
+        src.append("  local res = helper(s)\n  return res\nend\nreturn big, big(400)\n");
+        Prototype root = LuaJitTest.compile(src.toString());
+        LuaBundleCompiler.CompiledFile cf = LuaBundleCompiler.compileFile(root);
+        check(cf != null, "bundle compiled");
+        check(cf.compiledFunctions() == 3 && cf.splitFunctions() == 1, "3 functions compiled, 1 split: " + cf);
+        var errs = java.lang.classfile.ClassFile.of().verify(cf.classBytes());
+        check(errs.isEmpty(), "bundle class verifies: " + errs);
+        // Load bundle and verify execution of split function matches stock Kahlua
+        Class<?> cls = java.lang.invoke.MethodHandles.lookup().defineClass(cf.classBytes());
+        LuaBundle bundle = (LuaBundle) cls.getDeclaredConstructor().newInstance();
+        check(bundle.count() == 3 && bundle.hasFn(0) && bundle.hasFn(1) && bundle.hasFn(2), "all 3 functions present in bundle");
+        var p = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
+        var env = p.newTable(); se.krka.kahlua.stdlib.BaseLib.register(env);
+        var th = new se.krka.kahlua.vm.KahluaThread(p, env);
+        Object[] stock = th.pcall(new se.krka.kahlua.vm.LuaClosure(root, env), new Object[0]);
+        var bigClosure = (se.krka.kahlua.vm.LuaClosure) stock[1];
+        Object expected = stock[2];
+        // Bind helper into LuaJit.T so inline CALL inside split big() invokes bundled helper too
+        LuaBundle.bindTree(root, bundle);
+        var cfFrame = th.currentCoroutine.pushNewCallFrame(bigClosure, null, 0, 0, 1, false, false);
+        cfFrame.pc = 0;
+        th.currentCoroutine.setTop(bigClosure.prototype.maxStacksize);
+        th.currentCoroutine.objectStack[0] = Double.valueOf(400);
+        bundle.runFn(2, th, cfFrame);
+        int pc = cfFrame.pc;
+        check(pc >= 0 && pc < bigClosure.prototype.code.length && (bigClosure.prototype.code[pc] & 63) == 30, "split function reached RETURN at pc=" + pc);
+        int ra = (bigClosure.prototype.code[pc] >>> 6) & 255;
+        Object got = th.currentCoroutine.objectStack[cfFrame.localBase + ra];
+        check(java.util.Objects.equals(expected, got), "split function computed exact stock result: " + got + " vs " + expected);
+        th.currentCoroutine.popCallFrame();
+        LuaJit.T.reset();
+    }
+
+    /** End-to-end zero-parse boot: compileBatch -> jar -> LuaBundle.Index.loadAndBind skips LexState and pre-binds LuaJit.T. */
+    private static void bundleIndexZeroParseLoadAndBind() throws Exception {
+        String src = "local function add(a, b) return a + b end return add(17, 25)";
+        Prototype root = LuaJitTest.compile(src);
+        char[] chars = src.toCharArray();
+        String preKey = LuaPrecompile.preKey("calc.lua", chars, chars.length);
+        LuaBundleCompiler.BatchResult batch = LuaBundleCompiler.compileBatch(java.util.Map.of(preKey, root), "testgen1", 0);
+        check(batch.filesCompiled() == 1 && batch.functionsCompiled() == 2, "batch compiled: " + batch);
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("luabundle-idx");
+        java.nio.file.Path jar = dir.resolve("bundle.jar");
+        try (var out = new java.util.jar.JarOutputStream(java.nio.file.Files.newOutputStream(jar))) {
+            for (var e : batch.classes().entrySet()) {
+                out.putNextEntry(new java.util.jar.JarEntry(e.getKey() + ".class")); out.write(e.getValue()); out.closeEntry();
+            }
+            for (var e : batch.resources().entrySet()) {
+                out.putNextEntry(new java.util.jar.JarEntry(e.getKey())); out.write(e.getValue()); out.closeEntry();
+            }
+        }
+        LuaBundle.Index.reset();
+        LuaJit.T.reset();
+        try (var cl = new java.net.URLClassLoader(new java.net.URL[] {jar.toUri().toURL()}, LuaBakeTest.class.getClassLoader())) {
+            LuaBundle.Index.testLoader = cl;
+            LuaBundle.Index.testGen = "testgen1";
+            check(LuaBundle.Index.has(preKey), "index found preKey");
+            Prototype loaded = LuaBundle.Index.loadAndBind(preKey, null, true);
+            check(loaded != null && LuaBundle.Index.hits() == 1 && LuaBundle.Index.boundFunctions() == 2,
+                "zero-parse load + 2 functions bound: hits=" + LuaBundle.Index.hits() + " bound=" + LuaBundle.Index.boundFunctions());
+            check(LuaJit.compiledFast(loaded) instanceof LuaBundle.Entry, "root pre-bound in LuaJit.T");
+            check(LuaJit.compiledFast(loaded.prototypes[0]) instanceof LuaBundle.Entry, "nested fn pre-bound in LuaJit.T");
+        } finally {
+            LuaBundle.Index.reset();
+            LuaJit.T.reset();
+        }
     }
 }

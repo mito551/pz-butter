@@ -34,6 +34,7 @@ final class LuaJitCache {
     /** The bytes of every class compiled this session; kept only while the cache may still be written. */
     static volatile boolean keep;
     static final ConcurrentHashMap<String, byte[]> kept = new ConcurrentHashMap<>();
+    static final ConcurrentHashMap<String, byte[]> keptResources = new ConcurrentHashMap<>();
     static final AtomicInteger hits = new AtomicInteger();
     /** Where classes are loaded from; tests point it at a loader that has luajit.jar. */
     static volatile ClassLoader loader = LuaJit.class.getClassLoader();
@@ -64,7 +65,7 @@ final class LuaJitCache {
     /** The compiled classes live in the served woven jar (plan lua-bake-cache task 6). */
     static boolean wovenServes() { return wovenJar() != null; }
 
-    static void reset() { wovenDir = null; wovenStale = false; names = null; kept.clear(); keptBytes.set(0); declinedKeys.clear(); hits.set(0); keep = false; minToSave = 20; minNew = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
+    static void reset() { wovenDir = null; wovenStale = false; names = null; kept.clear(); keptResources.clear(); keptBytes.set(0); declinedKeys.clear(); hits.set(0); keep = false; minToSave = 20; minNew = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
 
     static Path folder() { Path d = dir; return d != null ? d : Dirs.out("luajit").toPath(); }
 
@@ -209,6 +210,15 @@ final class LuaJitCache {
 
     static void compiled(String internalName, byte[] bytes) { if (keep && kept.put(internalName, bytes) == null) keptBytes.addAndGet(bytes.length); }
 
+    /** Records per-file LuaBundle classes and serialized Prototype/index resources for the next ping-pong woven jar save. */
+    static void recordBundles(java.util.Map<String, byte[]> classes, java.util.Map<String, byte[]> resources) {
+        if (!keep) return;
+        if (classes != null) classes.forEach(LuaJitCache::compiled);
+        if (resources != null) resources.forEach((k, v) -> {
+            if (keptResources.put(k, v) == null) keptBytes.addAndGet(v.length);
+        });
+    }
+
     /**
      * Writes luajit.jar, then luajit.list. An existing jar of this generation is read first and the new classes are added to it, so
      * sessions with other mod lists add theirs; it is rewritten only when at least {@link #minNew} classes are new. A cut-short write
@@ -260,21 +270,22 @@ final class LuaJitCache {
         }
     }
 
-    /** The woven jar carries the classes; luajit.list keeps only the generation and the declined keys. */
+    /** The woven jar carries the classes; writes to the ping-pong partner (woven.jar <-> woven-2.jar) so Windows/Proton never overwrites an open jar. */
     private static boolean saveWoven(Path folder, String gen) throws Exception {
         Path wj = wovenJar(), wl = wovenList(wj);
         Set<String> old = wovenStale ? Set.of() : WovenManifest.luaClasses(wl);
         int added = 0;
         for (String k : kept.keySet()) if (!old.contains(k)) added++;
         int need = old.isEmpty() ? minToSave : minNew;
-        if (added < need) { Log.say("luaJit: woven cache not grown, " + added + " new, need " + need); return false; }
-        WovenManifest.addLuaClasses(wj, wl, new java.util.TreeMap<>(kept), wovenStale);
+        if (added < need && keptResources.isEmpty()) { Log.say("luaJit: woven cache not grown, " + added + " new, need " + need); return false; }
+        java.util.Map<String, byte[]> res = keptResources.isEmpty() ? null : new java.util.TreeMap<>(keptResources);
+        Path next = WovenManifest.addLuaEntriesNext(wj, wl, new java.util.TreeMap<>(kept), res, wovenStale);
         var lines = new ArrayList<String>();
         lines.add("gen\t" + gen);
         for (String k : new java.util.TreeSet<>(declinedKeys)) lines.add("declined\t" + k);
         Files.createDirectories(folder);
         Files.write(folder.resolve(LIST), lines, StandardCharsets.UTF_8);
-        Log.say("luaJit: " + added + " compiled classes added to " + wj);
+        Log.say("luaJit: " + added + " compiled classes and " + keptResources.size() + " bundle resources added to " + next + " (ping-pong safe)");
         return true;
     }
 }

@@ -51,8 +51,13 @@ public final class LuaPrecompile {
             var task = new java.util.concurrent.FutureTask<se.krka.kahlua.vm.Prototype>(() -> {
                 char[] text = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).toCharArray();
                 String name = f.getName();
-                PRE_KEYS.put(f, preKey(name, text, text.length));
-                return preCompile(text, text.length, name, null, null);   // the origin of the real load is stamped on when it is used
+                String key = preKey(name, text, text.length);
+                PRE_KEYS.put(f, key);
+                se.krka.kahlua.vm.Prototype baked = LuaBundle.Index.loadAndBind(key, null, LuaJit.guard.on);
+                if (baked != null) return baked;
+                se.krka.kahlua.vm.Prototype p = preCompile(text, text.length, name, null, null);   // the origin of the real load is stamped on when it is used
+                if (p != null && LuaBake.wanted()) LuaBake.recordFile(key, p);
+                return p;
             });
             preSubmit(f, task);
         }
@@ -77,13 +82,24 @@ public final class LuaPrecompile {
     public static se.krka.kahlua.vm.LuaClosure precompiledLoad(java.io.Reader r, String name, String src, se.krka.kahlua.vm.KahluaTable env, Object origin) throws java.io.IOException {
         int[] len = new int[1];
         char[] text = readAll(r, len);
+        String key = preKey(name, text, len[0]);
         se.krka.kahlua.vm.Prototype p = null;
         try {
-            var f = PRE.remove(preKey(name, text, len[0]));
-            if (f != null) { p = f.get(); preHits.incrementAndGet(); } else preMisses.incrementAndGet();
+            var f = PRE.remove(key);
+            if (f != null) { p = f.get(); preHits.incrementAndGet(); }
         } catch (Throwable t) { p = null; }
-        if (p == null) p = preCompile(text, len[0], name, src, origin);
-        else GameCompat.stamp(p, origin);
+        if (p == null) {
+            p = LuaBundle.Index.loadAndBind(key, origin, LuaJit.guard.on);
+            if (p != null) {
+                preHits.incrementAndGet();
+                return new se.krka.kahlua.vm.LuaClosure(p, env);
+            }
+            preMisses.incrementAndGet();
+            p = preCompile(text, len[0], name, src, origin);
+            if (p != null && LuaBake.wanted()) LuaBake.recordFile(key, p);
+        } else {
+            GameCompat.stamp(p, origin);
+        }
         return new se.krka.kahlua.vm.LuaClosure(p, env);
     }
 

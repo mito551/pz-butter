@@ -46,6 +46,7 @@ final class LuaJitCompiler {
         spec(18, "UNM", true, "ab", false);        spec(19, "NOT", false, "ab", false);
         spec(23, "EQ", true, "abc", true);         spec(24, "LT", true, "abc", true);          spec(25, "LE", true, "abc", true);
         spec(26, "TEST", false, "ac", true);       spec(27, "TESTSET", false, "abc", true);
+        spec(28, "CALL", true, "abc", true);       spec(29, "TAILCALL", true, "ab", true);
         spec(32, "FORPREP", false, "a", false);    spec(31, "FORLOOP", false, "a", true);
     }
 
@@ -55,8 +56,10 @@ final class LuaJitCompiler {
     private static int bx(int w) { return w >>> 14; }
     private static int sbx(int w) { return (w >>> 14) - 131071; }
 
-    /** Class bytes for the prototype, or null when the emitted run() is over MAX_CODE or the code is not what this compiler understands. */
-    static byte[] compile(Prototype p, String internalName) {
+    /** Prepared metadata for compiling one Prototype (shared by LuaJitCompiler and LuaBundleCompiler). */
+    record Prep(int[] code, boolean[] data, TreeSet<Integer> entries, int icSlots) {}
+
+    static Prep prepare(Prototype p) {
         int[] code = p.code.clone();
         int n = code.length;
         boolean[] data = new boolean[n + 1];
@@ -71,20 +74,35 @@ final class LuaJitCompiler {
         }
         TreeSet<Integer> entries = new TreeSet<>();
         entries.add(0);
+        int icSites = 0;
         for (int i = 0; i < n; i++) {
             if (data[i]) continue;
-            if (SPECS[code[i] & 63] == null && (code[i] & 63) != JMP) { entries.add(i + 1); entries.add(i + 2); }
+            int op = code[i] & 63;
+            if ((SPECS[op] == null && op != JMP) || op == 28 || op == 29) { entries.add(i + 1); entries.add(i + 2); }
+            if (op == 28 || op == 33) icSites++;
         }
         entries.removeIf(e -> e >= n || data[e]);
+        return new Prep(code, data, entries, icSites * 2);
+    }
+
+    /** Class bytes for the prototype, or null when the emitted run() is over MAX_CODE or the code is not what this compiler understands. */
+    static byte[] compile(Prototype p, String internalName) {
+        Prep prep = prepare(p);
         String key = key(p);
+        final int icSlots = prep.icSlots();
+        final ClassDesc self = ClassDesc.ofInternalName(internalName);
         byte[] bytes;
-        try { bytes = ClassFile.of().build(ClassDesc.ofInternalName(internalName), cb -> {
+        try { bytes = ClassFile.of().build(self, cb -> {
             cb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             cb.withInterfaceSymbols(COMPILED);
             cb.withField("KEY", ConstantDescs.CD_String, fb -> fb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL).with(ConstantValueAttribute.of(key)));
-            cb.withMethodBody("<init>", MethodTypeDesc.of(ConstantDescs.CD_void), ClassFile.ACC_PUBLIC, c0 ->
-                c0.aload(0).invokespecial(ConstantDescs.CD_Object, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void)).return_());
-            cb.withMethodBody("run", MethodTypeDesc.of(ConstantDescs.CD_void, VM, FRAME), ClassFile.ACC_PUBLIC, c0 -> run(c0, p, code, data, entries));
+            if (icSlots > 0) cb.withField("ic", ConstantDescs.CD_Object.arrayType(), fb -> fb.withFlags(ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL));
+            cb.withMethodBody("<init>", MethodTypeDesc.of(ConstantDescs.CD_void), ClassFile.ACC_PUBLIC, c0 -> {
+                c0.aload(0).invokespecial(ConstantDescs.CD_Object, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void));
+                if (icSlots > 0) c0.aload(0).loadConstant(icSlots).anewarray(ConstantDescs.CD_Object).putfield(self, "ic", ConstantDescs.CD_Object.arrayType());
+                c0.return_();
+            });
+            cb.withMethodBody("run", MethodTypeDesc.of(ConstantDescs.CD_void, VM, FRAME), ClassFile.ACC_PUBLIC, c0 -> emitBody(c0, self, p, prep, 0));
         }); }
         catch (IllegalArgumentException e) {   // a function whose code does not fit a JVM method (64 KB) is declined like one over MAX_CODE, not counted as a failure
             if (e.getMessage() != null && e.getMessage().contains("Code length")) return null;
@@ -99,8 +117,13 @@ final class LuaJitCompiler {
         return Integer.MAX_VALUE;
     }
 
-    private static void run(CodeBuilder cb, Prototype p, int[] code, boolean[] data, TreeSet<Integer> entries) {
+    /** Emits a single-method compiled function body; returns the next free IC slot offset. */
+    static int emitBody(CodeBuilder cb, ClassDesc self, Prototype p, Prep prep, int icStart) {
+        int[] code = prep.code();
+        boolean[] data = prep.data();
+        TreeSet<Integer> entries = prep.entries();
         int n = code.length;
+        int callIdx = icStart;
         Label[] at = new Label[n + 1];
         for (int i = 0; i <= n; i++) at[i] = cb.newLabel();
         Label other = cb.newLabel();
@@ -126,11 +149,29 @@ final class LuaJitCompiler {
                 cb.loadConstant(k == 'a' ? a(w) : k == 'b' ? b(w) : k == 'c' ? c(w) : bx(w));
                 desc.append('I');
             }
+            if (op == 28 || op == 33) {
+                cb.aload(0).getfield(self, "ic", ConstantDescs.CD_Object.arrayType()).loadConstant(callIdx);
+                callIdx += 2;
+                desc.append("[Ljava/lang/Object;I");
+            }
             desc.append(')').append(s.bool ? 'Z' : 'V');
             cb.invokestatic(OPS, s.name, MethodTypeDesc.ofDescriptor(desc.toString()));
             switch (op) {
                 case 2 -> { cb.pop(); if (c(w) != 0) cb.goto_(at[i + 2]); }                       // LOADBOOL: skip when C != 0
                 case 23, 24, 25, 26, 27, 33 -> cb.ifne(at[i + 2]);                                    // conditional: skip the next instruction
+                case 28 -> {                                                                          // CALL: true = bail to interpreter at i
+                    Label cont = cb.newLabel();
+                    cb.ifeq(cont);
+                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).return_();
+                    cb.labelBinding(cont);
+                }
+                case 29 -> {                                                                          // TAILCALL: true = self-tail-call jumped to 0; false = bail at i
+                    Label bail = cb.newLabel();
+                    cb.ifeq(bail);
+                    jump(cb, i, 0, at);
+                    cb.labelBinding(bail);
+                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).return_();
+                }
                 case 32 -> jump(cb, i, i + 1 + sbx(w), at);                                       // FORPREP
                 case 31 -> { cb.ifeq(at[i + 1]); jump(cb, i, i + 1 + sbx(w), at); }              // FORLOOP: jump back
                 case 36 -> cb.goto_(at[i + 1 + p.prototypes[bx(w)].numUpvalues]);                // CLOSURE: continue after its pseudo-words
@@ -139,6 +180,98 @@ final class LuaJitCompiler {
         }
         cb.labelBinding(at[n]);
         cb.aload(2).loadConstant(n).putfield(FRAME, "pc", ConstantDescs.CD_int).return_();
+        return callIdx;
+    }
+
+    /**
+     * Emits one slice {@code [start, end)} of a method-split huge function (used by {@link LuaBundleCompiler}).
+     * Returns {@code 1} (continue in dispatcher at {@code f.pc}) when control crosses out of {@code [start, end)},
+     * or {@code 0} when the function exits to the interpreter at {@code f.pc}.
+     */
+    static int emitChunk(CodeBuilder cb, ClassDesc self, Prototype p, Prep prep, int start, int end, TreeSet<Integer> chunkEntries, int icStart) {
+        int[] code = prep.code();
+        boolean[] data = prep.data();
+        int n = code.length;
+        int callIdx = icStart;
+        Label[] at = new Label[end - start + 1];
+        for (int i = 0; i < at.length; i++) at[i] = cb.newLabel();
+        Label other = cb.newLabel();
+        cb.aload(2).getfield(FRAME, "pc", ConstantDescs.CD_int);
+        List<SwitchCase> cases = new ArrayList<>();
+        for (int e : chunkEntries) cases.add(SwitchCase.of(e, at[e - start]));
+        cb.lookupswitch(other, cases);
+        cb.labelBinding(other).iconst_0().ireturn();
+        for (int i = start; i < end; i++) {
+            cb.labelBinding(at[i - start]);
+            if (data[i]) continue;
+            int w = code[i], op = w & 63;
+            if (op == JMP) { chunkJump(cb, i, i + 1 + sbx(w), start, end, at); continue; }
+            Spec s = SPECS[op];
+            if (s == null) { cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn(); continue; }
+            if (s.thread) cb.aload(1);
+            cb.aload(2).loadConstant(i);
+            StringBuilder desc = new StringBuilder("(");
+            if (s.thread) desc.append("Lse/krka/kahlua/vm/KahluaThread;");
+            desc.append("Lse/krka/kahlua/vm/LuaCallFrame;I");
+            for (char k : s.args.toCharArray()) {
+                cb.loadConstant(k == 'a' ? a(w) : k == 'b' ? b(w) : k == 'c' ? c(w) : bx(w));
+                desc.append('I');
+            }
+            if (op == 28 || op == 33) {
+                cb.aload(0).getfield(self, "ic", ConstantDescs.CD_Object.arrayType()).loadConstant(callIdx);
+                callIdx += 2;
+                desc.append("[Ljava/lang/Object;I");
+            }
+            desc.append(')').append(s.bool ? 'Z' : 'V');
+            cb.invokestatic(OPS, s.name, MethodTypeDesc.ofDescriptor(desc.toString()));
+            switch (op) {
+                case 2 -> { cb.pop(); if (c(w) != 0) chunkJump(cb, i, i + 2, start, end, at); }
+                case 23, 24, 25, 26, 27, 33 -> {
+                    Label fall = cb.newLabel();
+                    cb.ifeq(fall);
+                    chunkJump(cb, i, i + 2, start, end, at);
+                    cb.labelBinding(fall);
+                }
+                case 28 -> {
+                    Label cont = cb.newLabel();
+                    cb.ifeq(cont);
+                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn();
+                    cb.labelBinding(cont);
+                }
+                case 29 -> {
+                    Label bail = cb.newLabel();
+                    cb.ifeq(bail);
+                    chunkJump(cb, i, 0, start, end, at);
+                    cb.labelBinding(bail);
+                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn();
+                }
+                case 32 -> chunkJump(cb, i, i + 1 + sbx(w), start, end, at);
+                case 31 -> {
+                    Label next = cb.newLabel();
+                    cb.ifeq(next);
+                    chunkJump(cb, i, i + 1 + sbx(w), start, end, at);
+                    cb.labelBinding(next);
+                }
+                case 36 -> chunkJump(cb, i, i + 1 + p.prototypes[bx(w)].numUpvalues, start, end, at);
+                default -> { }
+            }
+        }
+        cb.labelBinding(at[end - start]);
+        cb.aload(2).loadConstant(end).putfield(FRAME, "pc", ConstantDescs.CD_int);
+        if (end >= n) cb.iconst_0().ireturn();
+        else cb.iconst_1().ireturn();
+        return callIdx;
+    }
+
+    private static void chunkJump(CodeBuilder cb, int from, int target, int start, int end, Label[] at) {
+        if (target <= from) {
+            Label go = cb.newLabel();
+            cb.aload(1).getfield(VM, "reset", ConstantDescs.CD_boolean).ifeq(go);
+            cb.aload(2).loadConstant(target).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn();
+            cb.labelBinding(go);
+        }
+        if (target >= start && target < end) cb.goto_(at[target - start]);
+        else cb.aload(2).loadConstant(target).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_1().ireturn();
     }
 
     /** goto the label of index target; at a backward jump first honour thread.reset (f.pc = target; return). */
