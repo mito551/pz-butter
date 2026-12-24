@@ -41,6 +41,13 @@ final class Atlas {
     private static boolean dead, checked; private static final HashSet<String> told = new HashSet<>();
     public static volatile boolean atlasOn;
 
+    /** By handle, not through hordeOpen: the game can load SmartTexture before its field can be opened. */
+    private static final java.lang.invoke.VarHandle DIRTY;
+    static {
+        try { DIRTY = pzbutter.AddonGate.field(SmartTexture.class, "dirty", boolean.class); }
+        catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
+    }
+
     static boolean on() {
         if (dead || !atlasOn) return false;
         if (!checked) {
@@ -116,7 +123,7 @@ final class Atlas {
             VertexBufferObject vb = p.model.mesh.vb; if (vb == null || vb.handle == null) continue;
             int va = vao(vb, p.model.isStatic);
             if (va == 0) { np = was; at = at0; tell("the mesh's format " + p.model.name); return false; }
-            if (t instanceof SmartTexture st && st.dirty) st.bind();
+            if (t instanceof SmartTexture st && (boolean) DIRTY.get(st)) st.bind();
             int b;
             if (p.model.isStatic) { room(4); b = at; at += 4; p.xfrm.get(b * 4, Atlas.d); }
             else {
