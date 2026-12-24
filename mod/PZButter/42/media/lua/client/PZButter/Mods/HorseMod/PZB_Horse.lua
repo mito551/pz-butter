@@ -53,3 +53,40 @@ Events.OnGameStart.Add(function()
     Events.OnTick.Add(look)
     say("rider attack gate on")
 end)
+
+-- The sound and stamina systems visit every loaded horse each tick and only add up time (the mod itself waits 100 ms before
+-- it changes a footstep). While no local player rides they run once STEP seconds have passed, with the summed time.
+Events.OnGameStart.Add(function()
+    local gotM, Mounts = pcall(require, "HorseMod/Mounts")
+    local gotS, Stamina = pcall(require, "HorseMod/StaminaSystem")
+    if not (M and type(M.systems) == "table" and gotM and type(Mounts) == "table" and type(Mounts.getMount) == "function") then
+        say("horse pace off (target not found)") return
+    end
+    if M.pzbPace then return end
+    M.pzbPace = true
+    local STEP = 0.0499   -- three ticks at 60 a second
+    local function riding()
+        if isClient() then return true end
+        for i = 0, getNumActivePlayers() - 1 do
+            local player = getSpecificPlayer(i)
+            if player and Mounts.getMount(player) then return true end
+        end
+        return false
+    end
+    local paced = 0
+    for i = 1, #M.systems do
+        local system = M.systems[i]
+        if type(system) == "table" and type(system.update) == "function" and (system.horseSounds or (gotS and system == Stamina)) then
+            local update, waited = system.update, 0
+            system.update = function(self, horses, delta)
+                waited = waited + delta
+                if waited < STEP and not riding() then return end
+                local d = waited
+                waited = 0
+                return update(self, horses, d)
+            end
+            paced = paced + 1
+        end
+    end
+    say("horse pace on (" .. paced .. " systems)")
+end)
