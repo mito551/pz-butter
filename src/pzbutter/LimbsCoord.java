@@ -24,6 +24,7 @@ public final class LimbsCoord {
 
     private static volatile MethodHandle inert;  // null: not installed, or a version without the question
     private static volatile Set<Object> through = Set.of();   // never changed once published
+    static { WorldExit.join("entityUpdateParallel", () -> through = Set.of()).holds(() -> through.size()); }
 
     static void use(String hooksClass) {
         hooks = hooksClass;
