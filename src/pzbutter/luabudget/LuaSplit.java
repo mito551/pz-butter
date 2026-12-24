@@ -34,6 +34,7 @@ final class LuaSplit {
     }
 
     private static final IdentityHashMap<Object, Plan> plans = new IdentityHashMap<>();
+    static { WorldExit.join("luajitCoord", plans::clear).holds(plans::size); }   // the next world's Lua makes new events
     private static final Plan NONE = new Plan(null);
     private static final Plan[] timed = new Plan[DEEP];
     private static final long[] since = new long[DEEP];

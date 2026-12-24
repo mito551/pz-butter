@@ -19,6 +19,7 @@ public final class SkullyNear {
     /** The same for the TrippingZombiesBridge.lua whose wrapper runs the handler between Real Limbs' begin and end; neither asks for the player. */
     static final String READ_BRIDGE = "89acaa7090232cd8f09f47843fa56c1fbcb555565f0d3d129828ccc40bca3960";
     private static final ArrayList<IsoZombie> near = new ArrayList<>();
+    static { WorldExit.join("modEventFilters", near::clear).holds(near::size); }
 
     /**
      * Lua: the mod's OnPlayerUpdate handler, when it comes from the file version that was read; false for another version, null when there

@@ -21,6 +21,9 @@ public final class ArmorQuiet {
     private static Object owner;
     private static Object[] kept = new Object[0];
     private static int used;
+    static { WorldExit.join("modDamnlib", ArmorQuiet::forget).holds(() -> owner == null ? 0 : 1); }
+
+    private static void forget() { owner = null; used = 0; kept = new Object[0]; }
 
     /** True when this owner's values equal the kept ones; keeps the new values. */
     static boolean same(Object who, Object[] now, int n) {
@@ -40,7 +43,7 @@ public final class ArmorQuiet {
     @LuaMethod(name = "pzbArmorSame", global = true)
     public static boolean armorSame(Object vehicle) {
         try {
-            if (!(vehicle instanceof BaseVehicle v)) { owner = null; used = 0; kept = new Object[0]; return false; }   // nil: let go of the last vehicle
+            if (!(vehicle instanceof BaseVehicle v)) { forget(); return false; }   // nil: let go of the last vehicle
             int parts = v.getPartCount(), n = 0;
             if (scratch.length < parts * FIELDS) scratch = new Object[parts * FIELDS];
             Object[] s = scratch;
