@@ -47,6 +47,17 @@ public final class SceneDrive implements SceneDriver.Action {
         return bits;
     }
 
+    /** The direction closest to (dx, dy); {@code other} for a point on the spot. */
+    static zombie.iso.IsoDirections towards(int dx, int dy, zombie.iso.IsoDirections other) {
+        double best = 0;
+        for (zombie.iso.IsoDirections d : zombie.iso.IsoDirections.values()) {
+            double len = Math.hypot(d.dx(), d.dy());
+            double along = len == 0 ? 0 : (d.dx() * dx + d.dy() * dy) / len;
+            if (along > best) { best = along; other = d; }
+        }
+        return other;
+    }
+
     /** A car is up to 6 tiles long, so two centres 8 tiles apart never touch. */
     private static final float CAR_GAP = 8f;
 
@@ -306,7 +317,9 @@ public final class SceneDrive implements SceneDriver.Action {
         public Object spawn(Object playerObj, int targetKmh) {
             try {
                 if (!(playerObj instanceof zombie.characters.IsoPlayer player)) return null;
-                zombie.iso.IsoDirections facing = player.getDir();
+                int[][] to = SceneDriver.parseRoute(Settings.text("devRoute"));
+                // C-373 (2026-12-24): a car that starts across the road hits its edge while turning, so it faces the first waypoint
+                zombie.iso.IsoDirections facing = to == null || to.length == 0 ? player.getDir() : towards(to[0][0], to[0][1], player.getDir());
                 zombie.iso.IsoCell cell = player.getCell();
                 if (cell == null && zombie.iso.IsoWorld.instance != null) cell = zombie.iso.IsoWorld.instance.getCell();
                 if (cell == null) { Log.say("devScene drive: no cell"); return null; }

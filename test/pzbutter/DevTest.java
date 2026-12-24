@@ -658,6 +658,9 @@ final class DevTest {
     }
 
     static void steerChoice() {
+        var north = zombie.iso.IsoDirections.N;
+        assert SceneDrive.towards(0, 194, north) == zombie.iso.IsoDirections.S && SceneDrive.towards(-50, 3, north) == zombie.iso.IsoDirections.W;
+        assert SceneDrive.towards(38, 35, north) == zombie.iso.IsoDirections.SE && SceneDrive.towards(0, 0, north) == north;
         assert SceneDrive.steer(0, 0, 0, 60) == SceneDrive.FORWARD;
         assert SceneDrive.steer(0, 45, 0, 60) == (SceneDrive.FORWARD | SceneDrive.RIGHT);
         assert SceneDrive.steer(0, -45, 0, 60) == (SceneDrive.FORWARD | SceneDrive.LEFT);
