@@ -742,6 +742,47 @@ public final class OwnCostBench {
         }
     }
 
+    /** NeatUI Game Options: one key typed in the search moves every third of a page's 200 widgets to the results and the last ones back; the game's own ISUIElement. */
+    static final class Neat implements Target {
+        Object frame, shown;
+
+        public void start(String arm) throws Exception {
+            world();
+            Path lua = Path.of(System.getProperty("user.dir")).resolve("media/lua");
+            LuaManager.env.rawset("require", (JavaFunction) (f, n) -> 0);
+            run(lua.resolve("shared/ISBaseObject.lua"));
+            run(lua.resolve("shared/luautils.lua"));
+            run(lua.resolve("client/ISUI/ISUIElement.lua"));
+            lua("""
+                PZButter.smooth.neatuigameoptions = true
+                ISUIElement.IDMax = 1
+                local J = {} J.__index = J function J:AddChild() end function J:RemoveChild() end
+                ISUIElement.instantiate = function(self) self.javaObject = setmetatable({}, J) end
+                ISUIElement.getParent = function(self) return self.parent end
+                local function el() local e = setmetatable({}, ISUIElement) ISUIElement.__index = ISUIElement e:initialise() e:instantiate() return e end
+                PAGE, PANEL = el(), el()
+                KIDS = {} for i = 1, 200 do KIDS[i] = el() PAGE:addChild(KIDS[i]) end
+                NeatGameOptions = { sectionDelta = 0, buttonHeight = 20, padding = 4, Search = {}, Main = { applySectionSize = function() end } }
+                local S, moved, at = NeatGameOptions.Search, {}, 0
+                S.buildPage, S.getIndex, S.refreshSelfPages, S.invalidateText = function() end, function() end, function() end, function() end
+                S.restore = function() for i = #moved, 1, -1 do PAGE:addChild(moved[i]) end moved = {} end
+                S.apply = function() S.restore() at = at + 1 for i = at % 3 + 1, 200, 3 do moved[#moved + 1] = KIDS[i] PANEL:addChild(KIDS[i]) end end
+                """);
+            if (!arm.equals("original")) {
+                run(REPO.resolve("mod/PZButter/42/media/lua/client/PZButter/Mods/NeatUIGameOptions/PZB_NeatUIGameOptions_Menu.lua"));
+                if (!Boolean.TRUE.equals(((KahluaTable) ((KahluaTable) LuaManager.env.rawget("NeatGameOptions")).rawget("Search")).rawget("pzbDone"))) throw new AssertionError("the patch did not switch on");
+            }
+            frame = lua("return function() NeatGameOptions.Search.apply() end")[1];
+            shown = lua("return function() local t = {} for _, p in ipairs({ PAGE, PANEL }) do for _, c in ipairs(p.childrenInOrder) do t[#t + 1] = c.ID end t[#t + 1] = '|' end return table.concat(t, ' ') end")[1];
+        }
+
+        public void event(Random r) {}
+
+        public void update() { call(frame); }
+
+        public void trace(StringBuilder out) { out.append(call(shown)[1]); }
+    }
+
     static final class Ping implements Target {
         Object tick;
 
@@ -771,13 +812,13 @@ public final class OwnCostBench {
     }
 
     static Target target(String name) {
-        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "xeg" -> new Xeg(); case "ping" -> new Ping(); case "moodleq" -> new MoodleQ(); case "etwcrowd" -> new Etw(true); case "etw" -> new Etw(false); case "etwguard" -> new Etw(true).guarded(); default -> throw new IllegalArgumentException("no target " + name); };
+        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "xeg" -> new Xeg(); case "ping" -> new Ping(); case "moodleq" -> new MoodleQ(); case "neat" -> new Neat(); case "etwcrowd" -> new Etw(true); case "etw" -> new Etw(false); case "etwguard" -> new Etw(true).guarded(); default -> throw new IllegalArgumentException("no target " + name); };
     }
 
     static void replay(String name, long seed, int steps) throws Exception {
         String[] first = null;
         for (String arm : ARMS) {
-            if (List.of("damn", "skully", "smb", "xeg", "ping", "moodleq").contains(name) && arm.equals("shipped")) continue;   // no shipped patch, or one that worked another way
+            if (List.of("damn", "skully", "smb", "xeg", "ping", "moodleq", "neat").contains(name) && arm.equals("shipped")) continue;   // no shipped patch, or one that worked another way
             Target t = target(name);
             t.start(arm);
             Random r = new Random(seed);
