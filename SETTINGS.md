@@ -33,7 +33,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `engineFeatures` | `true` | Engine internals. false: every setting of this group acts as in the unmodded game. |
 | `serverFeatures` | `true` | Server and hosting. false: every setting of this group acts as in the unmodded game. |
 | `modsFeatures` | `true` | Other mods. false: every setting of this group acts as in the unmodded game. |
-| `horde` | `false` | the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. Off until its in-game check has run on Build 42.23; true switches all its parts on (each has its own key below). false: every horde part acts as in the unmodded game. |
+| `horde` | `false` | the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. Off until its in-game check has run on Build 42.23; true switches its parts on (each has its own key below). false: every horde part acts as in the unmodded game. |
 | `hordeOpen` | `true` | with horde, opens the game members the horde code touches (access widening at the first class definition). Off only when the widening did not install. |
 | `hordeZState` | `true` | with horde, adds the per-zombie state slot (IsoZombie.horde$) the scheduler and atlas write to. Off when the class shape did not match. |
 | `present` | `true` | unit switch for Present & pacing. false: every part of this unit acts as in the unmodded game. |
@@ -142,7 +142,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `treeCutawayReach` | `false` | with treeRebakeLazy and treesInChunkTexture, a tree the cutaway would make see-through stays in the chunk texture until its sprite box comes within 256 pixels of the cutaway mask's marked area; far trees are drawn as opaque ones. Off while wind sprite effects are on. |
 | `mipTailStreaming` | `true` | tracks large (>=512 px) non-UI world/mod textures by last-bound frame, demoting cold textures under host memory pressure and asynchronously reloading them on next bind. |
 | `bindlessMdi` | `true` | GPU-driven translucent tile batching via GL_ARB_bindless_texture + GL_ARB_multi_draw_indirect + persistent buffer storage (OpenGL 4.4+; auto-disables cleanly on unsupported drivers). |
-| `hordeRender` | `true` | with horde, zombies on screen draw from a premultiplied impostor atlas instead of their full models when the atlas can keep up, depth-sorted, with shadow and flicker safeguards. Replaces hordeBatch, atlasBatch and atlasBatchFlush. |
+| `hordeRender` | `false` | with horde, zombies on screen draw from a premultiplied impostor atlas instead of their full models when the atlas can keep up, depth-sorted, with shadow and flicker safeguards. Replaces hordeBatch, atlasBatch and atlasBatchFlush. Off until a launch in the 2D view has passed. |
 | `hordeMask` | `true` | with hordePerf, the weather fx mask draws only when its frame changed. |
 | `hordeBlood` | `true` | with hordePerf, blood splats dirty their chunk texture once per frame and render from the game's own path after one redraw. Replaces bloodRebakeCoalesceMs. |
 | `hordeDolls` | `true` | with hordePerf, mannequin (clothing doll) model data is set once per draw. |
@@ -664,7 +664,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `qualityVerifySteps` | tradeoff | `false` | overrides | with qualityGovernor, each step down is judged on the frames that follow it; one that does not cut the slow frames (p95 by 5 % or p99 by 10 %) is undone and no further step is tried for 30 s, then 120 s. A weak first step can then keep the stronger later ones from being reached. |
 | `mipTailStreaming` | tradeoff | `true` | line | tracks large (>=512 px) non-UI world/mod textures by last-bound frame, demoting cold textures under host memory pressure and asynchronously reloading them on next bind. |
 | `bindlessMdi` | tradeoff | `true` | line | GPU-driven translucent tile batching via GL_ARB_bindless_texture + GL_ARB_multi_draw_indirect + persistent buffer storage (OpenGL 4.4+; auto-disables cleanly on unsupported drivers). |
-| `hordeRender` | tradeoff | `true` | line | with horde, zombies on screen draw from a premultiplied impostor atlas instead of their full models when the atlas can keep up, depth-sorted, with shadow and flicker safeguards. Replaces hordeBatch, atlasBatch and atlasBatchFlush. |
+| `hordeRender` | tradeoff | `false` | line | with horde, zombies on screen draw from a premultiplied impostor atlas instead of their full models when the atlas can keep up, depth-sorted, with shadow and flicker safeguards. Replaces hordeBatch, atlasBatch and atlasBatchFlush. Off until a launch in the 2D view has passed. |
 | `hordeMask` | tradeoff | `true` | line | with hordePerf, the weather fx mask draws only when its frame changed. |
 | `hordeBlood` | tradeoff | `true` | line | with hordePerf, blood splats dirty their chunk texture once per frame and render from the game's own path after one redraw. Replaces bloodRebakeCoalesceMs. |
 | `hordeDolls` | tradeoff | `true` | line | with hordePerf, mannequin (clothing doll) model data is set once per draw. |
