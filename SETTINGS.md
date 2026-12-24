@@ -1076,6 +1076,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devActionEvalCheck` | dev | `false` | overrides | diagnostic for actionEvalParallel; the game thread evaluates every queued zombie's transitions as stock as well and the results are compared (differences are counted in the log). Off by default. |
 | `devWind` | dev | `off` | overrides | wind applied once at settle start (off = nothing; calm = wind intensity 0 held by the admin override; windy = intensity 0.5) (needs devScene). |
 | `devViewpoint` | dev | `false` | overrides | switches into Viewpoint's first-person view at settle start (needs devScene and the Viewpoint mod). |
+| `devIsometric` | dev | `false` | overrides | keeps the isometric view during a scene: Viewpoint's view is switched on until it is off (needs devScene and the Viewpoint mod). |
 | `devStates` | dev | `false` | overrides | swaps hunger, thirst, stress, wetness and other character stats between low and high every 2 s (needs devScene). |
 | `devTeleport` | dev | `off` | overrides | the player is moved once at settle start to x,y,z world coordinates (off = nothing; for example 10600,9400,0) (needs devScene). |
 | `devWounds` | dev | `off` | overrides | the player gets a scratch or a cut on the first n body parts (1 to 15) once at settle start, so injury windows have wounds to draw (off = nothing) (needs devScene). |

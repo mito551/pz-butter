@@ -39,7 +39,7 @@ public final class SceneDriver {
         volatile Object godCheats;
         int settleSec = 20, sceneSec = 60;
         boolean settleAuto, autoSettled;
-        long autoStartAtMs, windowStartMs, lastSettleCheckMs, stableSec, lastStatesStep = -1, nextZoomMs;
+        long autoStartAtMs, windowStartMs, lastSettleCheckMs, stableSec, lastStatesStep = -1, nextZoomMs, nextIsoMs;
         float zoomLogged = -1;
     }
 
@@ -138,6 +138,13 @@ public final class SceneDriver {
         try { spawnPopulationIfNeeded(); } catch (Throwable t) { guard.fail(t); }
         try { applyWeatherOnce(); } catch (Throwable t) { guard.fail(t); }
         try { if (Settings.flag("devViewpoint")) lua("PZButterDevViewpoint"); } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** C-004: Viewpoint takes up the view it had last and has no call for one view, only "the next one": asked again until the isometric view is there. */
+    private static void isometric(long nowMs) {
+        if (nowMs < state.nextIsoMs || !Settings.flag("devIsometric")) return;
+        state.nextIsoMs = nowMs + 2000L;
+        try { lua("PZButterDevIsometric"); } catch (Throwable t) { guard.fail(t); }
     }
 
     private static void cycleStates(long sinceMs) {
@@ -265,7 +272,7 @@ public final class SceneDriver {
                 if (state.phase == Phase.WINDOW && action != null) {
                     try { action.frame(nowMs); } catch (Throwable t) { guard.fail(t); }
                 }
-                if (state.phase == Phase.SETTLE || state.phase == Phase.WINDOW) { cycleStates(since); holdZoom(nowMs); watchZombies(nowMs); }
+                if (state.phase == Phase.SETTLE || state.phase == Phase.WINDOW) { cycleStates(since); isometric(nowMs); holdZoom(nowMs); watchZombies(nowMs); }
                 if (state.phase == Phase.WINDOW) pzbutter.DevToggle.sceneTick(nowMs - state.windowStartMs, nowMs, world.marksFile());   // never throws
                 fireQuitIfNeeded(nowMs);
                 return;

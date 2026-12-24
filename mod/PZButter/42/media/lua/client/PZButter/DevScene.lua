@@ -12,6 +12,13 @@ function PZButterDevViewpoint()
     print("[PZButter] devViewpoint: first person asked")
 end
 
+-- devIsometric, every 2 s: "first" is the view after the isometric one.
+function PZButterDevIsometric()
+    if not (Viewpoint and Viewpoint.View) or Viewpoint.View.next() == "first" then return end
+    print("[PZButter] devIsometric: next view asked, it was before " .. tostring(Viewpoint.View.next()))
+    Viewpoint.View.cycle()
+end
+
 -- devWounds scenes (R-234): XEG's mini health window ("bhs") must be open for its draw to be measured; log its state, open it if absent.
 function PZButterDevXegWindow()
     local MH = XEG and XEG.MiniHealth

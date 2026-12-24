@@ -112,6 +112,7 @@ keep devWeather
 keep devHour
 keep devWind
 keep devViewpoint
+keep devIsometric
 keep devStates
 keep devTeleport
 keep devWounds
