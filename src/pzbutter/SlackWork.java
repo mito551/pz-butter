@@ -12,6 +12,7 @@ import java.util.function.LongSupplier;
  */
 final class SlackWork {
     static final Guard guard = new Guard("slackWork", () -> capNs = 0);
+    static { FrameEnd.join(guard, now -> frameEnd()); }
     private static final List<Producer> PRODUCERS = new CopyOnWriteArrayList<>();
     private static volatile long marginNs = 700_000L;
     private static volatile long capNs;

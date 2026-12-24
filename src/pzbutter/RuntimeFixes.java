@@ -9,6 +9,7 @@ public final class RuntimeFixes {
 
     /** luaGcNoop: mods' collectgarbage no longer forces a full collection. */
     public static final Guard gcGuard = new Guard("luaGcNoop");
+    static { FrameEnd.join(gcGuard, now -> { if (gcGuard.on) tick(now); }); }
 
     /** lightingSyncPark: the lighting thread parks to its next update instead of yield-spinning. */
     public static final Guard lightGuard = new Guard("lightingSyncPark");

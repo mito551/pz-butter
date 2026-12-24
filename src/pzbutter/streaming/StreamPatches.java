@@ -9,6 +9,7 @@ public final class StreamPatches {
 
     public static final Guard hotsaveGuard = new Guard("hotsaveIntervalSec");
     public static final Guard hotsaveFlagGuard = new Guard("hotsaveFlagIntervalSec");
+    static { FrameEnd.join(new Guard("stream minute lines"), StreamPatches::tick); }
 
     // ancillary-save gate; only ChunkSaveWorker.Update's thread calls it (the counts are read for the minute line)
     private static long ancillaryPeriodNs, ancillaryLastNs;

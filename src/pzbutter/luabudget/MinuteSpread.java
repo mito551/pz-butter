@@ -16,6 +16,7 @@ public final class MinuteSpread {
     private MinuteSpread() {}
 
     static final Guard guard = Guard.auto("luaMinuteSpread");
+    static { FrameEnd.join(guard, now -> frameEnd()); }
     static final long BUDGET_NS = 1_500_000L;
 
     private record Waiting(String event, Runnable run) {}

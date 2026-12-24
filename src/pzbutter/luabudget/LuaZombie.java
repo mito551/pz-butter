@@ -14,6 +14,8 @@ public final class LuaZombie {
     private LuaZombie() {}
 
     public static volatile boolean on;
+    static final Guard guard = new Guard("luaZombieLod", () -> on = false);
+    static { FrameEnd.join(guard, now -> { if (on) frameEnd(now); }); }
     private static int near = 12;
     private static long budgetNs = 2_000_000L, hotNs = 1_000_000_000L;
     private static final class Cfg {
@@ -26,7 +28,7 @@ public final class LuaZombie {
     static final int MAX_GAP_MS = 1000;
 
     static void init() {
-        on = Settings.flag("luaZombieLod");
+        on = guard.arm();
         if (on || Settings.flag("devLuaZombieSplit")) Log.say("luaZombieLod: " + (on ? "on" : "off") + ", luaBudget " + (Settings.flag("luaBudget") ? "on" : "off") + (Settings.flag("luaZombieReadSkip") ? ", luaZombieReadSkip on" : ""));
         rsOn = on && Settings.flag("luaZombieReadSkip");
         near = 12;

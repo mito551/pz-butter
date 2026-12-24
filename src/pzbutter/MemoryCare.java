@@ -15,6 +15,7 @@ public final class MemoryCare {
 
     static final Guard softGuard = new Guard("softHeapAdaptive");
     static final Guard gcGuard = new Guard("gcForced");
+    static { FrameEnd.join(softGuard, now -> onFrame(), gcGuard, NativeTrim.guard); }
 
     /** The add-on's Viewpoint pool total (PoolCaps.poolBytes); sampled once a second, the drop since the last sample feeds gcDue. */
     public static volatile java.util.function.LongSupplier viewpointPoolBytes;

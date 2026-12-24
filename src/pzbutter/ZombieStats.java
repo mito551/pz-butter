@@ -15,6 +15,7 @@ final class ZombieStats {
 
     /** On when any key that keeps one of these counters is on (set by init); the frame end does nothing otherwise. */
     static final Guard guard = new Guard("zombies log line");
+    static { FrameEnd.join(guard, now -> { if (guard.on) tick(now); }); }
 
     /** Where the line goes (tests replace it). */
     static Consumer<String> out = System.out::println;

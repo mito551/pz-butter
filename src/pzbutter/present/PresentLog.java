@@ -12,6 +12,7 @@ import java.lang.management.ThreadMXBean;
  */
 final class PresentLog {
     static final Guard guard = new Guard("present log");
+    static { FrameEnd.join(guard, now -> tick()); }
     static volatile Thread renderThread;
     static volatile long lastSwapEndNs, lastSwapNs;   // render thread writes, others read
     static volatile long lastPresentedFrameNo = -1;    // the game frame the last swap showed
