@@ -1,19 +1,33 @@
 package pzbutter;
 
+import zombie.characters.IsoPlayer;
+import zombie.iso.IsoCell;
+import zombie.iso.IsoChunk;
+import zombie.iso.IsoChunkMap;
 import zombie.iso.IsoGridSquare;
+import zombie.iso.IsoObject;
+import zombie.iso.IsoWorld;
 import zombie.iso.LosUtil.TestResults;
 
-/** lightVisionOnce (SPEC 1118): the kept answers live only inside one updateChunk, and the ten questions of a square end as without them. */
+/** lightVisionOnce (SPEC 1118): inside updateChunk every answer given is the one the game's own testVisionAdjacent gives on the same map. */
 final class LightTest {
 
     static void run() throws Exception {
         boolean wasOn = LightingPatches.guard.on;
+        IsoWorld world = IsoWorld.instance;
+        IsoCell cell = world == null ? null : world.currentCell;
+        int width = IsoChunkMap.chunkGridWidth, tiles = IsoChunkMap.chunkWidthInTiles, players = IsoPlayer.numPlayers;
         LightingPatches.guard.on = true;
         try {
-            onlyInsideTheUpdate();
             sameAnswersAsTheGame();
+            onlyInsideTheUpdate();
         } finally {
             LightingPatches.guard.on = wasOn;
+            IsoWorld.instance = world;
+            if (world != null) world.currentCell = cell;
+            IsoChunkMap.chunkGridWidth = width;
+            IsoChunkMap.chunkWidthInTiles = tiles;
+            IsoPlayer.numPlayers = players;
         }
         guardBypass();
         settingsTemplate();
@@ -25,103 +39,113 @@ final class LightTest {
         }
     }
 
+    private static final int W = 3, T = W * 8;
+
+    private static void set(Class<?> c, Object o, String name, Object v) throws Exception {
+        var f = c.getDeclaredField(name);
+        var u = ModScanTest.unsafe();
+        if (v instanceof Integer i) u.putInt(o, u.objectFieldOffset(f), i);
+        else if (v instanceof Boolean b) u.putBoolean(o, u.objectFieldOffset(f), b);
+        else u.putObject(o, u.objectFieldOffset(f), v);
+    }
+
     private static IsoGridSquare square(int x, int y, int z) throws Exception {
         IsoGridSquare s = (IsoGridSquare) ModScanTest.unsafe().allocateInstance(IsoGridSquare.class);
         s.x = x; s.y = y; s.z = z;
+        set(IsoGridSquare.class, s, "specialObjects", new java.util.ArrayList<Object>());
         return s;
     }
 
-    private static TestResults get(IsoGridSquare s, int dx, int dy) { return LightingPatches.memoGet(s, dx, dy, 0, false, false); }
-
-    private static void put(IsoGridSquare s, int dx, int dy, TestResults r) { LightingPatches.memoStore(s, dx, dy, 0, false, false, r); }
-
-    private static void onlyInsideTheUpdate() throws Exception {
-        IsoGridSquare a = square(-24, 16, 0), b = square(-25, 15, 0), out = square(-26, 16, 0), up = square(-24, 16, 1);   // chunk -3, 2
-        put(a, 1, 0, TestResults.Blocked);
-        ok("nothing kept outside", get(a, 1, 0) == null);
-        LightingPatches.windowBegin(-3, 2);
-        ok("starts empty", get(a, 1, 0) == null);
-        for (TestResults r : TestResults.values()) { put(a, 1, 0, r); ok("each answer comes back: " + r, get(a, 1, 0) == r); }
-        put(b, 1, 0, TestResults.Clear);
-        ok("a square around the chunk has its own", get(b, 1, 0) == TestResults.Clear && get(a, 1, 0) == TestResults.ClearThroughClosedDoor);
-        ok("so has each direction", get(a, -1, 0) == null && get(a, 1, 1) == null);
-        put(a, 0, 1, null);
-        ok("no answer, nothing kept", get(a, 0, 1) == null);
-        put(out, 1, 0, TestResults.Blocked);
-        ok("two squares away: the game's", get(out, 1, 0) == null);
-        put(a, 2, 0, TestResults.Blocked);
-        ok("two steps: the game's", get(a, 2, 0) == null && get(a, -1, 1) == null);
-        LightingPatches.memoStore(a, 1, -1, 0, true, false, TestResults.Blocked);
-        LightingPatches.memoStore(a, 0, -1, 0, false, true, TestResults.Blocked);
-        LightingPatches.memoStore(a, 0, 0, 1, true, false, TestResults.Blocked);
-        ok("corner, open-door and height questions are the game's", get(a, 1, -1) == null && get(a, 0, -1) == null && get(a, 0, 0) == null);
-        TestResults[] other = {TestResults.Blocked};
-        Thread t = new Thread(() -> { other[0] = get(a, 1, 0); LightingPatches.windowBegin(5, 5); put(a, 0, 1, TestResults.Blocked); LightingPatches.windowEnd(); });
-        t.start(); t.join();
-        ok("another thread neither reads, writes nor ends it", other[0] == null && get(a, 0, 1) == null && get(a, 1, 0) == TestResults.ClearThroughClosedDoor);
-        ok("the next level starts empty", get(up, 1, 0) == null && get(a, 1, 0) == null);
-        put(a, 1, 0, TestResults.Blocked);
-        LightingPatches.windowEnd();
-        ok("the end closes it", get(a, 1, 0) == null);
-        LightingPatches.windowBegin(-3, 2);
-        ok("and the next update starts empty", get(a, 1, 0) == null);
-        LightingPatches.windowEnd();
-        LightingPatches.windowEnd();
+    /** 3 x 3 chunks of two levels, the first at world chunk 0, 0; holes, blocked directions and special objects by chance. */
+    private static IsoGridSquare[][] map(java.util.Random r, int holes, int walls, int specials) throws Exception {
+        var u = ModScanTest.unsafe();
+        IsoGridSquare[][] all = new IsoGridSquare[2][T * T];
+        IsoChunk[] chunks = new IsoChunk[W * W];
+        for (int c = 0; c < chunks.length; c++) {
+            IsoChunk k = chunks[c] = (IsoChunk) u.allocateInstance(IsoChunk.class);
+            k.loaded = c != 0;
+            k.wx = c % W; k.wy = c / W; k.minLevel = 0; k.maxLevel = 1;
+            k.squares = new IsoGridSquare[2][64];
+            for (int z = 0; z < 2; z++) for (int i = 0; i < 64; i++) {
+                if (r.nextInt(100) < holes) continue;
+                IsoGridSquare s = k.squares[z][i] = square(k.wx * 8 + i % 8, k.wy * 8 + i / 8, z);
+                if (r.nextInt(100) < walls) s.visionMatrix = r.nextInt();
+                if (r.nextInt(100) < specials) s.getSpecialObjects().add(new IsoObject((IsoCell) null));
+                all[z][s.y * T + s.x] = s;
+            }
+        }
+        IsoChunkMap m = (IsoChunkMap) u.allocateInstance(IsoChunkMap.class);
+        for (String n : new String[] {"chunksSwapA", "chunksSwapB"}) set(IsoChunkMap.class, m, n, chunks);
+        set(IsoChunkMap.class, m, "xMinTiles", 0);
+        set(IsoChunkMap.class, m, "yMinTiles", 0);
+        IsoChunkMap.chunkGridWidth = W;
+        IsoChunkMap.chunkWidthInTiles = T;
+        IsoPlayer.numPlayers = 1;
+        IsoCell cell = (IsoCell) u.allocateInstance(IsoCell.class);
+        set(IsoCell.class, cell, "chunkMap", new IsoChunkMap[] {m, m, m, m});
+        if (IsoWorld.instance == null) IsoWorld.instance = (IsoWorld) u.allocateInstance(IsoWorld.class);
+        IsoWorld.instance.currentCell = cell;
+        return all;
     }
 
-    /** The game's order of questions (testVisionAdjacent, DoDiagnalCheck) over random plain answers. */
-    private static final int W = 10;
-    private static TestResults[] plain;
-    private static IsoGridSquare[] grid;
-    private static int asked;
-
-    private static TestResults vision(int i, int dx, int dy, boolean corners) {
-        TestResults known = LightingPatches.memoGet(grid[i], dx, dy, 0, corners, false);
-        if (known != null) return known;
-        TestResults r;
-        if (corners && dx != 0 && dy != 0) {
-            r = diagonal(i, dx, dy);
-            int x = i % W + dx, y = i / W + dy;
-            if (r != TestResults.Blocked && x >= 0 && y >= 0 && x < W && y < W) r = diagonal(y * W + x, -dx, -dy);
-        } else { asked++; r = plain[i * 9 + dy * 3 + dx + 4]; }
-        LightingPatches.memoStore(grid[i], dx, dy, 0, corners, false, r);
-        return r;
-    }
-
-    private static TestResults diagonal(int i, int dx, int dy) {
-        TestResults a = vision(i, dx, 0, false);
-        if (a == TestResults.Blocked) return a;
-        TestResults b = vision(i, 0, dy, false);
-        if (b == TestResults.Blocked) return b;
-        return a != TestResults.ClearThroughWindow && b != TestResults.ClearThroughWindow ? vision(i, dx, dy, false) : TestResults.ClearThroughWindow;
-    }
-
-    private static TestResults[] chunk() {
-        TestResults[] out = new TestResults[64 * 8];
-        int n = 0;
-        for (int y = 1; y <= 8; y++) for (int x = 1; x <= 8; x++)
-            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if (dx != 0 || dy != 0) out[n++] = vision(y * W + x, dx, dy, true);
-        return out;
+    /** Chunk 0 is not loaded: the game does not find its squares. */
+    private static boolean special(IsoGridSquare[] level, int x, int y) {
+        IsoGridSquare s = level[y * T + x];
+        return s != null && !(x < 8 && y < 8) && !s.getSpecialObjects().isEmpty();
     }
 
     private static void sameAnswersAsTheGame() throws Exception {
         java.util.Random r = new java.util.Random(7);
-        plain = new TestResults[W * W * 9];
-        grid = new IsoGridSquare[W * W];
-        for (int i = 0; i < grid.length; i++) grid[i] = square(8 * 1700 - 1 + i % W, 8 * 390 - 1 + i / W, 0);
-        for (int round = 0; round < 200; round++) {
-            int walls = r.nextInt(12);
-            for (int i = 0; i < plain.length; i++) plain[i] = r.nextInt(12) < walls ? TestResults.values()[r.nextInt(5)] : TestResults.Clear;
-            asked = 0;
-            TestResults[] game = chunk();
-            int alone = asked;
-            asked = 0;
-            LightingPatches.windowBegin(1700, 390);
-            TestResults[] ours = chunk();
+        int given = 0, left = 0, blocked = 0;
+        for (int round = 0; round < 60; round++) {
+            IsoGridSquare[][] all = map(r, round % 3 * 10, r.nextInt(100), round % 4 * 4);
+            LightingPatches.windowBegin(1, 1);
+            for (int z = 0; z < 2; z++) for (int y = 7; y < 17; y++) for (int x = 7; x < 17; x++) {
+                IsoGridSquare s = all[z][y * T + x];
+                if (s == null) continue;
+                for (int d = 0; d < 9; d++) for (int corners = 0; corners < 2; corners++) for (int dz = -1; dz < 2; dz++) {
+                    int dx = d % 3 - 1, dy = d / 3 - 1;
+                    TestResults ours = LightingPatches.answer(s, dx, dy, dz, corners == 1);
+                    if (dz != 0) { ok("another level is the game's", ours == null); continue; }
+                    boolean diagonal = corners == 1 && dx != 0 && dy != 0;
+                    if (special(all[z], x, y) || special(all[z], x + dx, y + dy) || diagonal && (special(all[z], x + dx, y) || special(all[z], x, y + dy)))
+                        ok("a door or window on the way: the game's", ours == null);
+                    if (ours == null) { left++; continue; }
+                    given++;
+                    if (ours == TestResults.Blocked) blocked++;
+                    for (boolean doors : new boolean[] {false, true})
+                        ok("round " + round + " " + x + "," + y + "," + z + " to " + dx + "," + dy + " corners " + corners + ": " + ours, s.testVisionAdjacent(dx, dy, 0, corners == 1, doors) == ours);
+                }
+            }
             LightingPatches.windowEnd();
-            ok("same answers in round " + round, java.util.Arrays.equals(game, ours));
-            ok("each question once: " + asked + " of " + alone, asked <= W * W * 8 && (walls > 0 || alone > 3 * asked / 2));
         }
+        ok("both answers seen: " + given + " given, " + blocked + " blocked, " + left + " left to the game", given > 50_000 && blocked > given / 10 && blocked < given && left > 1000);
+        IsoGridSquare[][] open = map(r, 0, 20, 0);
+        LightingPatches.windowBegin(1, 1);
+        for (int i = 0; i < 64 * 9; i++) {
+            IsoGridSquare s = open[0][(8 + i / 9 / 8) * T + 8 + i / 9 % 8];
+            ok("open ground needs no question to the game", LightingPatches.answer(s, i % 9 % 3 - 1, i % 9 / 3 - 1, 0, true) != null);
+        }
+        LightingPatches.windowEnd();
+    }
+
+    private static void onlyInsideTheUpdate() throws Exception {
+        IsoGridSquare s = map(new java.util.Random(1), 0, 0, 0)[0][10 * T + 10];
+        ok("outside: the game's", LightingPatches.answer(s, 1, 0, 0, true) == null);
+        LightingPatches.windowBegin(1, 1);
+        ok("inside: answered", LightingPatches.answer(s, 1, 0, 0, true) == TestResults.Clear);
+        ok("two steps away: the game's", LightingPatches.answer(s, 2, 0, 0, true) == null && LightingPatches.answer(s, 0, -2, 0, true) == null);
+        ok("far from the chunk: the game's", LightingPatches.answer(square(2, 2, 0), 1, 0, 0, true) == null);
+        TestResults[] other = {TestResults.Blocked};
+        Thread t = new Thread(() -> { other[0] = LightingPatches.answer(s, 1, 0, 0, true); LightingPatches.windowBegin(0, 0); LightingPatches.windowEnd(); });
+        t.start(); t.join();
+        ok("another thread gets nothing and ends nothing", other[0] == null && LightingPatches.answer(s, 1, 0, 0, true) == TestResults.Clear);
+        s.visionMatrix = -1;
+        LightingPatches.windowBegin(1, 1);
+        ok("the next update reads again", LightingPatches.answer(s, 1, 0, 0, true) == TestResults.Blocked);
+        LightingPatches.windowEnd();
+        ok("closed", LightingPatches.answer(s, 1, 0, 0, true) == null);
+        LightingPatches.windowEnd();
     }
 
     // ---- guard off (template default): the windows do not open ----
@@ -130,10 +154,8 @@ final class LightTest {
         LightingPatches.guard.arm();
         ok("template default off", !LightingPatches.guard.on);
 
-        IsoGridSquare a = square(0, 0, 0);
         LightingPatches.windowBegin(0, 0);
-        put(a, 1, 0, TestResults.Clear);
-        ok("switched off: nothing kept", get(a, 1, 0) == null);
+        ok("switched off: nothing opens", LightingPatches.answer(square(1, 1, 0), 1, 0, 0, true) == null);
         LightingPatches.windowEnd();
     }
 
