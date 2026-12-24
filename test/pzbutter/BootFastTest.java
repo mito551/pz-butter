@@ -77,6 +77,7 @@ final class BootFastTest {
         clipStaleKeyMisses();
         clipCorruptFileMisses();
         clipWriterOffThread();
+        clipSkeletonChangedMeanwhile();
         clipRewrite();
     }
 
@@ -146,6 +147,28 @@ final class BootFastTest {
         assert java.nio.file.Files.exists(target) && java.nio.file.Files.size(target) == 3 && !java.nio.file.Files.exists(dir.resolve("x.clips.tmp"));
         assert ClipCache.clipWrites.get() > before;
         assert Thread.getAllStackTraces().keySet().stream().anyMatch(t -> t.getName().equals("PZButter-cache-writer") && t.isDaemon());
+    }
+
+    /** Clips are numbered for the skeleton their import started with: when the body mesh loaded meanwhile, they are not stored under the new one. */
+    static void clipSkeletonChangedMeanwhile() throws Exception {
+        var dir = java.nio.file.Files.createTempDirectory("clips");
+        var src = java.nio.file.Files.write(dir.resolve("a.X"), new byte[] {1});
+        var asset = new zombie.core.skinnedmodel.model.AnimationAsset(new zombie.asset.AssetPath(src.toString()), null, null);   // no mesh: "noskel"
+        var clips = new java.util.HashMap<String, zombie.core.skinnedmodel.animation.AnimationClip>();
+        clips.put("c", randomClip(new java.util.Random(2), "c"));
+        var file = ClipCache.clipFile(dir, src.toString(), "noskel", 'X');
+        var was = ClipCache.clipDir;
+        ClipCache.clipDir = () -> dir;
+        try {
+            ClipCache.askedFor.set("Root:-1;");
+            ClipCache.clipStore(ClipCache.sceneOf(clips), src.toString(), asset, 'X');
+            Thread.sleep(200);
+            assert !java.nio.file.Files.exists(file) : "stored under another skeleton";
+            assert ClipCache.clipLookup(src.toString(), asset, 'X') == null;
+            ClipCache.clipStore(ClipCache.sceneOf(clips), src.toString(), asset, 'X');
+            for (int i = 0; i < 100 && !java.nio.file.Files.exists(file); i++) Thread.sleep(20);
+            assert java.nio.file.Files.exists(file) : "same skeleton: stored";
+        } finally { ClipCache.clipDir = was; }
     }
 
     static void clipRewrite() {
