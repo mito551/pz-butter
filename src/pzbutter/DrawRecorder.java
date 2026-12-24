@@ -29,9 +29,7 @@ import zombie.core.textures.TextureDraw;
 public final class DrawRecorder {
     private DrawRecorder() {}
 
-    public static final Guard guard = new Guard("devBakeRecordCheck");
-
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("devBakeRecordCheck");
 
     /** Units begun and not yet ended, on all threads: the patch's only cost while no unit runs is this read. */
     public static final AtomicInteger open = new AtomicInteger();

@@ -16,15 +16,10 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class TexPatches {
     private TexPatches() {}
 
-    public static final Guard guard = new Guard("chatIconsRace");
+    public static final Guard guard = Guard.auto("chatIconsRace");
 
     /** Shared by collector and writers; nothing else may run inside it. */
     public static final Object LOCK = new Object();
-
-    @Guarded("guard")
-    static void init() {
-        guard.arm();
-    }
 
     /** The game's shared texture table (s_sharedTextureTable, final: one map for the whole run). */
     @SuppressWarnings("unchecked")

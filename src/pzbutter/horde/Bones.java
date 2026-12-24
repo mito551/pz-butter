@@ -67,6 +67,7 @@ public final class Bones {
     }
 
     public static void init() {
+        guard.on = pzbutter.Settings.hordeArmed("hordeAnim");
         pzbutter.WorldExit.join("hordeAnim", () -> {
             for (St s : queue) { s.queued = false; s.pend = false; }
             queue.clear(); java.util.Arrays.fill(job, null);
@@ -102,6 +103,7 @@ public final class Bones {
         if (p.isRecording()) return false;
         if (p.twistBones.size() > 16) return false;
         if (p.isRagdolling()) return false;
+        if (pzbutter.LimbsCoord.owns(p.character)) return false;   // Real Limbs writes its physics pose inside the game's own bone update
         if (p.boneTransforms == null || p.boneTransforms.length > 60) return false;
         var tr = p.multiTrack.getTracks();
         for (int i = 0, n = tr.size(); i < n; i++) {
@@ -236,6 +238,8 @@ public final class Bones {
     /** Out of frame the game needs only the tracks' weights and the offset; nobody reads the offset's bone. */
     public static boolean deferredOnly(Object o) {
         AnimationPlayer p = (AnimationPlayer) o;
+        // no bones wanted: a zombie without a model, or one whose bones another mod works out (Viewpoint, Real Limbs). The flat copy is not that pose
+        if (!p.updateBones) game(p);
         if (!Sched.animOn || p.parentPlayer != null || !(p.character instanceof IsoZombie)) return false;
         p.deferredMovementFromRagdoll.set(0, 0, 0); p.updateLayerBlendWeightings();
         return true;

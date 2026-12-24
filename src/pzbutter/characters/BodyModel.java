@@ -25,7 +25,8 @@ import zombie.core.skinnedmodel.model.Model;
  * skeleton flag, the descriptor's gender. Its answer is kept per character in one immutable entry (descriptor reference, epoch, model) in the
  * injected field pzb$bm, and used while the character's descriptor is the same object and the epoch has not moved. The epoch moves on every write
  * that can change the answer: SurvivorDesc.load / setCharacterGender / setFemale, IsoZombie.setSkeleton, ModelManager.create (the body models'
- * load). Animals and debug sessions are never cached.
+ * load). Animals and debug sessions are never cached. A mod that hooks getBodyModel answers by things the epoch does not see (what the
+ * character wears, whether a model has loaded, a setting), so while one does nothing is kept.
  */
 public final class BodyModel {
     private BodyModel() {}
@@ -71,8 +72,17 @@ public final class BodyModel {
         guard.arm();
         on = false;
         if (!guard.on) return;
+        if (theirBody(ModCompat.theirs())) {
+            guard.on = false;
+            Log.say("bodyModelCache off: another mod chooses body models");
+            return;
+        }
         try { bind(IsoGameCharacter.class); on = true; }
         catch (Throwable t) { guard.on = false; Log.say("bodyModelCache off: the character class has no cache field (the rewrite did not apply)"); }
+    }
+
+    static boolean theirBody(java.util.List<ModCompat.Target> theirs) {
+        return ModCompat.hooks(theirs, "zombie.core.skinnedmodel.ModelManager", "getBodyModel");
     }
 
     /** The stock call's answer, kept; getAnimationPlayer calls this in place of ModelManager.getBodyModel. */

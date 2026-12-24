@@ -13,14 +13,12 @@ public final class GpuPatches {
     private GpuPatches() {}
 
     public static void init() {
-        Features.run("SmartRelease", SmartRelease::init);
         Features.run("BatchSize", BatchSize::init);
         Features.run("UploadSizer", UploadSizer::init);
         Features.run("NoSync", NoSync::init);
         Features.run("GpuTimer", GpuTimer::init);
         Features.run("EarlyZ", EarlyZ::init);
         Features.run("GpuStats", GpuStats::init);   // @dev
-        initSpriteReuse();
     }
 
     /** True on the thread that owns the GL context: the render thread, once the first swap has set it. */
@@ -248,12 +246,7 @@ public final class GpuPatches {
 
     // ---- spriteDrawReuse ----
 
-    public static final Guard spriteReuseGuard = new Guard("spriteDrawReuse");
-
-    @Guarded("spriteReuseGuard")
-    static void initSpriteReuse() {
-        spriteReuseGuard.arm();
-    }
+    public static final Guard spriteReuseGuard = Guard.auto("spriteDrawReuse");
 
     static java.lang.reflect.Field suSprite, suLive, suNum;
 

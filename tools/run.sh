@@ -185,7 +185,7 @@ cleanup() {
     if [[ "$GAME_STARTED" -eq 1 && -n "$GAME_PID_ACTUAL" ]] && kill -0 "$GAME_PID_ACTUAL" 2>/dev/null; then kill "$GAME_PID_ACTUAL" 2>/dev/null; fi
     if [[ "$BENCH_CREATED" -eq 1 && -n "${BENCH_SAVE:-}" ]]; then
         case "$BENCH_SAVE" in
-            */pzbutter-bench-*) rm -rf "$BENCH_SAVE"; echo "[trap] removed bench copy" ;;
+            */pzbutter-bench-*) rm -rf "$BENCH_SAVE" "$BENCH_LOD"; echo "[trap] removed bench copy" ;;
         esac
     fi
     swap end --owner $$ || RESTORE_RC=5
@@ -289,6 +289,7 @@ START_TIME="$(date -Iseconds)"
 # step 4 source save manifest + copy
 BENCH_NAME="pzbutter-bench-${RUN_STAMP}"
 BENCH_SAVE="$Z/Saves/$MODE/$BENCH_NAME"
+BENCH_LOD="$Z/viewpoint-lod/${MODE}_$BENCH_NAME"   # Viewpoint keeps 16-19 MB of far view per world; 912 of these had piled up (4 GB)
 echo "[step4] manifest write $SRC_SAVE"
 if (( DRY )); then
     echo "+ manifest write $SRC_SAVE $RUN_DIR/source.manifest.json (dry-run: skipped)"
@@ -627,7 +628,7 @@ WORKERS_LINE="$(grep '\[PZButter\] workers:' "$RUN_DIR/console.txt" 2>/dev/null 
 echo "[step10] checking source save against manifest"
 manifest_check "$SRC_SAVE" "$RUN_DIR/source.manifest.json"; rc=$?
 if (( rc != 0 )); then echo "source save differs (listed above)"; fi
-if [[ "$BENCH_CREATED" -eq 1 ]]; then rm -rf "$BENCH_SAVE"; BENCH_CREATED=0; fi
+if [[ "$BENCH_CREATED" -eq 1 ]]; then rm -rf "$BENCH_SAVE" "$BENCH_LOD"; BENCH_CREATED=0; fi
 
 # step 11 run.opts
 ZB_JAR="$ZB_GAME_JAR"

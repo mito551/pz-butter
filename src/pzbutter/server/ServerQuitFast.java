@@ -8,12 +8,9 @@ import java.lang.constant.MethodTypeDesc;
 public final class ServerQuitFast {
     private ServerQuitFast() {}
 
-    public static final Guard guard = new Guard("serverQuitFast");
+    public static final Guard guard = Guard.auto("serverQuitFast");
     static final String CLS = "zombie/network/ServerMap";
     static final long WAIT_MS = 1000;
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** players below 0: the count is unknown. */
     static long waitFor(long stock, int players) {

@@ -13,11 +13,8 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class WhitelistIndex {
     private WhitelistIndex() {}
 
-    public static final Guard guard = new Guard("whitelistIndex");
+    public static final Guard guard = Guard.auto("whitelistIndex");
     static final String SQL = "CREATE INDEX IF NOT EXISTS pzb_whitelist_lower_user ON whitelist(LOWER(username), world)";
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     static void create(Connection conn) throws java.sql.SQLException {
         try (Statement st = conn.createStatement()) { st.executeUpdate(SQL); }

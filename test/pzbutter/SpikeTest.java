@@ -15,13 +15,10 @@ final class SpikeTest {
         classifyPrecedence();
         streamBurstCounted();
         offIsOneFlagCheck();
-        if (!SelfTest.lean) sampleThreshold();
-        collapseSkipsPlumbing();
+        if (!SelfTest.lean) { sampleThreshold(); collapseSkipsPlumbing(); hsperfLiveSelfTest(); stallLineHasDeltas(); }
         luaSlowFrameRateLimited();
         hsperfParsesCounters();
         hsperfBadMagic();
-        hsperfLiveSelfTest();
-        stallLineHasDeltas();
         SpikeContext.resetForTest();
     }
 

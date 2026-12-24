@@ -62,10 +62,8 @@ final class GpuTest {
         bakeLoadSeesRenderThread();
         bakeFencePacing();
         bakeSpanIsTimed();
-        gpuStatsLineCountsTheMinute();
-        gpuStatsTickCadence();
         gpuShimsOffTouchNothing();
-        gpuStatsInitReadsKey();
+        if (!SelfTest.lean) { gpuStatsLineCountsTheMinute(); gpuStatsTickCadence(); gpuStatsInitReadsKey(); }
     }
 
     static final String[] PLAN9_FLAGS = SelfTest.known("smartTextureRelease", "bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "bakeBudgetGpu", "gpuStats");
@@ -967,7 +965,7 @@ final class GpuTest {
 
     static void gpuShimsOffTouchNothing() {
         UploadSizer.resetForTest(); SmartRelease.resetForTest(); BatchSize.resetForTest();
-        NoSync.resetForTest(); GpuTimer.resetForTest(); GpuStats.resetForTest();
+        NoSync.resetForTest(); GpuTimer.resetForTest(); if (!SelfTest.lean) GpuStats.resetForTest();
         assert !GpuPatches.onBufferData(null, null);
         GpuPatches.onSmartCalculate(null); GpuPatches.onVboFormat(null);
         assert !NoSync.onGenTexture() && NoSync.onGenTextureExit(3) == 3 && !NoSync.onFboStatus() && NoSync.onFboStatusExit(1) == 1;
@@ -976,7 +974,7 @@ final class GpuTest {
         GpuPatches.onRenderFrameStart(); GpuPatches.onSwapBegin(); GpuPatches.onSwapDone();
         assert UploadSizer.uploads == 0 && SmartRelease.released == 0 && NoSync.namesPooled == 0 && GpuTimer.lastGpuMs == -1;
         assert NoSync.programs.current == NoSync.ProgramRecord.UNKNOWN;
-        assert !GpuStats.guard.on && GpuTimer.samples == 0 && GpuTimer.skipped == 0;
+        assert (SelfTest.lean || !GpuStats.guard.on) && GpuTimer.samples == 0 && GpuTimer.skipped == 0;
     }
 
     static void gpuStatsInitReadsKey() {

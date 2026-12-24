@@ -24,15 +24,10 @@ import java.util.function.Consumer;
 public final class ModReadAhead {
     private ModReadAhead() {}
 
-    public static final Guard guard = new Guard("modReadAhead");
+    public static final Guard guard = Guard.auto("modReadAhead");
 
     /** Mod roots handed to the warm pass: proof that the searchFolders advice runs beside another mod's patch of the same method. */
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("modReadAhead");
-
-    @Guarded("guard")
-    static void init() {
-        guard.arm();
-    }
 
     /** SPEC 1026: 1.5 GB. Volatile so the test can pin the gate; every read re-reads it. */
     public static volatile long BUDGET = 1_500_000_000L;

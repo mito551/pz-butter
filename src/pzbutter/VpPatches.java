@@ -124,6 +124,49 @@ public final class VpPatches {
         }
     }
 
+    /**
+     * The game reuses a removed zombie: its animation player goes back to the pool (its bones become null) and may come straight back to the
+     * same zombie. Viewpoint's skeleton slot for it still says "posed" and threw on the missing bones every tick, so the zombie's model stood
+     * still. Such a slot is dropped before it is used, and nothing is handed back to a player without bones.
+     */
+    public static final class LostBones {
+        private LostBones() {}
+        public static final AddonGate gate = new AddonGate(Addons.VP, "vpLostBones");
+        private static java.lang.invoke.VarHandle player, slots;
+        private static java.lang.invoke.MethodHandle drop;
+
+        static void resolve(Class<?> all, Class<?> slot) throws ReflectiveOperationException {
+            player = AddonGate.field(slot, "player", zombie.core.skinnedmodel.animation.AnimationPlayer.class);
+            slots = AddonGate.field(all, "slots", java.util.Map.class);
+            drop = java.lang.invoke.MethodHandles.privateLookupIn(all, java.lang.invoke.MethodHandles.lookup())
+                .findVirtual(all, "drop", java.lang.invoke.MethodType.methodType(void.class, slot));
+        }
+
+        private static void resolve() throws ReflectiveOperationException {
+            if (drop == null) resolve(AddonGate.cls("viewpoint.sim.SkeletonSlots"), AddonGate.cls("viewpoint.sim.SkeletonSlots$Slot"));
+        }
+
+        private static boolean lost(Object slot) {
+            var p = (zombie.core.skinnedmodel.animation.AnimationPlayer) player.get(slot);
+            return p != null && p.boneTransforms == null;
+        }
+
+        /** Before SkeletonSlots.get: a slot whose player lost its bones goes. */
+        public static void asked(Object self, Object owner) throws Throwable {
+            if (!gate.on) return;
+            resolve();
+            Object slot = ((java.util.Map<?, ?>) slots.get(self)).get(owner);
+            if (slot != null && lost(slot)) drop.invoke(self, slot);
+        }
+
+        /** SkeletonApply.handBack: true skips it. */
+        public static boolean skip(Object slot) throws ReflectiveOperationException {
+            if (!gate.on) return false;
+            resolve();
+            return lost(slot);
+        }
+    }
+
     /** Held: skip ChunkCache.clear during FP.switchView on the same thread. */
     public static final class KeepChunks {
         private KeepChunks() {}
@@ -298,6 +341,22 @@ public final class VpPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
             try { return SkeletonGate.skip(); } catch (Throwable t) { SkeletonGate.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.sim.SkeletonSlots", methodName = "get")
+    public static class SlotAsked {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self, @Patch.Argument(0) Object owner) {
+            try { LostBones.asked(self, owner); } catch (Throwable t) { LostBones.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.sim.SkeletonApply", methodName = "handBack")
+    public static class HandBack {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(1) Object slot) {
+            try { return LostBones.skip(slot); } catch (Throwable t) { LostBones.gate.fail(t); return false; }
         }
     }
 

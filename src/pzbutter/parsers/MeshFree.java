@@ -19,7 +19,7 @@ import sun.misc.Unsafe;
 public final class MeshFree {
     private MeshFree() {}
 
-    public static final Guard guard = new Guard("meshBufferFree");
+    public static final Guard guard = Guard.auto("meshBufferFree");
 
     static final String[] MESH_FIELDS = {"m_vertices", "m_faces", "m_faceOffsets", "m_normals", "m_tangents", "m_bitangents"};
     static final String[] MESH_ARRAYS = {"m_colorsets", "m_texcoords"};

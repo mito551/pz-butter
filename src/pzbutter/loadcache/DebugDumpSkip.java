@@ -12,11 +12,8 @@ import zombie.core.Core;
 public final class DebugDumpSkip {
     private DebugDumpSkip() {}
 
-    public static final Guard guard = new Guard("debugDumpSkip");
+    public static final Guard guard = Guard.auto("debugDumpSkip");
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("debugDumpSkip");
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     /** True when the dump is not written: the key is on and the game is not in debug mode. */
     public static boolean skip() {

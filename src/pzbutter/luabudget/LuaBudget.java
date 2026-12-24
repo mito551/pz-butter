@@ -147,6 +147,7 @@ public final class LuaBudget {
     private static final Window reportWindow = new Window(60_000_000_000L);
     private static double emaMs;
     static final Guard guard = new Guard("luaBudget", () -> enabled = configured = false);
+    static { FrameEnd.joinLast(guard, now -> frameEnd()); }
     /** True once init built the rule list; refreshShipped only rebuilds a built list. */
     private static boolean configured;
     private static List<Rule> userRules = List.of();

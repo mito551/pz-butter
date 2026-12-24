@@ -130,12 +130,16 @@ public final class ClipCache {
         } catch (Throwable t) { return null; }
     }
 
+    /** The skeleton this thread's running import was looked up for: its clips are numbered for that one and stored under no other. */
+    static final ThreadLocal<String> askedFor = new ThreadLocal<>();
+
     /** FileTask_LoadAnimation.loadX / loadFBX entry: the stored clips as a scene the game applies as it applies an import, or null (import as stock). */
     public static Object clipLookup(String fileName, Object anim, char kind) {
         LuaPrecompile.logStatsLater();
         try {
             var dir = clipDir.get();
             String sk = skeletonOf(anim);
+            askedFor.set(sk);
             if (dir == null || sk == null) return null;
             var file = clipFile(dir, fileName, sk, kind);
             if (file == null || !java.nio.file.Files.isRegularFile(file)) { clipMisses.incrementAndGet(); return null; }
@@ -153,8 +157,9 @@ public final class ClipCache {
         try {
             if (scene == null) return;
             var dir = clipDir.get();
-            String sk = skeletonOf(anim);
-            if (dir == null || sk == null) return;
+            String sk = skeletonOf(anim), asked = askedFor.get();
+            askedFor.remove();
+            if (dir == null || sk == null || !sk.equals(asked)) return;   // the body mesh loaded meanwhile: numbered for the other skeleton
             var file = clipFile(dir, fileName, sk, kind);
             var clips = clipsOf(scene);
             if (file == null || clips == null || clips.isEmpty() || java.nio.file.Files.exists(file)) return;

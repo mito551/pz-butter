@@ -6,12 +6,28 @@ public final class HordeAnimTest {
         try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }
 
-    static void runAll() {
+    static void runAll() throws Exception {
         clipPose();
         matrixHelpers();
         paletteCache();
         guardTrips();
         offTouchesNothing();
+        foreignBonesDropTheCopy();
+    }
+
+    /** With the bones switched off (another mod may pose the zombie) the flat copy goes stale before anything else; the player's fields are closed offline, so this reads the code. */
+    private static void foreignBonesDropTheCopy() throws java.io.IOException {
+        StringBuilder order = new StringBuilder();
+        try (var in = ClassLoader.getSystemResourceAsStream("pzbutter/horde/Bones.class")) {
+            for (var m : java.lang.classfile.ClassFile.of().parse(in.readAllBytes()).methods()) {
+                if (!m.methodName().equalsString("deferredOnly")) continue;
+                for (var e : m.code().get()) {
+                    if (e instanceof java.lang.classfile.instruction.FieldInstruction f) order.append(f.name().stringValue()).append(' ');
+                    else if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) order.append(i.name().stringValue()).append(' ');
+                }
+            }
+        }
+        assert order.toString().startsWith("updateBones game animOn ") : "deferredOnly: " + order;
     }
 
     /** Module never on (enabled=false): no hook reads the player. A plain Object stands in for it: any touch fails its cast. */

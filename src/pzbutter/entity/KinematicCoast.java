@@ -78,7 +78,7 @@ public final class KinematicCoast {
 
     private static boolean isEligibleZombie(zombie.characters.IsoZombie z) {
         if (z.isDead() || z.isAttacking() || z.isCrawling() || z.isOnFire() || z.isFakeDead() || z.isFalling()) return false;
-        if (z.target != null) return false;
+        if (z.target != null || z.isKnockedDown() || z.hasHitReaction() || LimbsCoord.owns(z)) return false;
         var sq = z.getCurrentSquare();
         if (sq == null || sq.getRoom() != null) return false;   // outdoor open space only
         // Check immediate 4-neighborhood is free (guaranteed >=1.0 tile open radius)
@@ -109,7 +109,8 @@ public final class KinematicCoast {
                 return false;
             }
             if (st != null && st.remain > 0) {
-                if (z.isDead() || z.isAttacking() || z.isOnFire() || z.target != null) {
+                // hit, thrown down or taken over by Real Limbs since the coast began: the full update must see it now
+                if (z.isDead() || z.isAttacking() || z.isOnFire() || z.target != null || z.isKnockedDown() || z.hasHitReaction() || LimbsCoord.owns(z)) {
                     st.remain = 0;
                     fullFrames++;
                     return false;

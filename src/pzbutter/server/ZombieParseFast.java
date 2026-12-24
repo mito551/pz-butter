@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.LongAdder;
 public final class ZombieParseFast {
     private ZombieParseFast() {}
 
-    public static final Guard guard = new Guard("mpZombieParseFast");
+    public static final Guard guard = Guard.auto("mpZombieParseFast");
     static final String[] CLASSES = {"zombie/popman/NetworkZombiePacker", "zombie/popman/NetworkZombieSimulator"};
     /** One remembered-index table per question site, so two lists never overwrite each other's hints. */
     static final class Hints {
@@ -47,8 +47,7 @@ public final class ZombieParseFast {
 
     private static final Hints ZOMBIES = new Hints(guard, Work.counter("mpZombieParseFast"));
 
-    @Guarded("guard")
-    public static void init() { guard.arm(); WorldExit.join("mpZombieParseFast", ZombieParseFast::clear); }
+    static { WorldExit.join("mpZombieParseFast", ZombieParseFast::clear); }
 
     static void clear() { ZOMBIES.clear(); }
 

@@ -14,6 +14,22 @@ final class HostTest {
     static void run() {
         agentCarried();
         argsFileStrict();
+        optionReachesTheServer();
+    }
+
+    /** The one string works on the command line, and inside the @file Build 42 Console Fixes wraps it in. */
+    private static void optionReachesTheServer() {
+        try {
+            String arg = HostLaunch.merged(List.of(), List.of("-Xms64m", "-Xlog:gc+init"));
+            Path outer = Files.createTempFile("pzb-host-test", ".args");
+            outer.toFile().deleteOnExit();
+            write(outer, "\"" + arg.replace("\\", "\\\\") + "\"\n");
+            for (String a : List.of(arg, "@" + outer)) {
+                var p = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx128m", a, "-version").redirectErrorStream(true).start();
+                String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                assert p.waitFor() == 0 && out.contains("Heap Initial Capacity: 64M") : a + ": " + out;
+            }
+        } catch (java.io.IOException | InterruptedException e) { throw new AssertionError(e); }
     }
 
     private static void agentCarried() {

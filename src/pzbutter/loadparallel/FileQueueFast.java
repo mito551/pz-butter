@@ -29,7 +29,7 @@ public final class FileQueueFast {
     private FileQueueFast() {}
 
     static final String FS_IMPL = "zombie/fileSystem/FileSystemImpl";
-    static final Guard guard = new Guard("fileQueueFast");
+    static final Guard guard = Guard.auto("fileQueueFast");
 
     static final int BANDS = 10;
 
@@ -89,10 +89,6 @@ public final class FileQueueFast {
     private static volatile boolean bound, bindOk;
     private static VarHandle fInProgress, fPending, fExecutor, fLock, fAdded;
     private static VarHandle fItemId, fItemTask, fItemFuture, fTaskPriority;
-
-    static void init() {
-        guard.arm();
-    }
 
     private static boolean bind() {
         if (bound) return bindOk;

@@ -115,8 +115,8 @@ final class RewriteChainTest {
         var classes = new java.util.LinkedHashSet<String>();
         for (Rewrites.R r : Rewrites.ALL) classes.add(r.cls());
         for (String cls : classes) {
+            if (cl.getResource(cls + ".class") == null) continue;   // a mod's class
             byte[] cur = FastTest.bytes(cls + ".class");
-            if (cur == null) continue;
             for (Rewrites.R r : Rewrites.forClass(cls)) {
                 byte[] out = r.fn().apply(cur, cl);
                 if (out == null) continue;

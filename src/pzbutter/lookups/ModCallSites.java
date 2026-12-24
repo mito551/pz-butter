@@ -55,6 +55,8 @@ final class ModCallSites {
 
     /** The jar a class comes from, or null (no code source, not a file). */
     static Path jarOf(ProtectionDomain pd) {
+        var src = pd == null ? null : pd.getCodeSource();
+        if (src == null || src.getLocation() == null) return null;   // the JDK's and generated classes, hundreds per start
         try { return Path.of(pd.getCodeSource().getLocation().toURI()); }
         catch (Throwable t) { return null; }
     }

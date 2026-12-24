@@ -119,6 +119,8 @@ public final class UpdateBatch {
         guard.on = wanted && Settings.flag("emitterDefer");
         if (wanted && !guard.on) Log.say("entityUpdateParallel: off, it needs emitterDefer=true");
         safeStates = Settings.flag("entityUpdateSafeStates");
+        attackHooked = guard.on && hooksAttack(ModCompat.theirs());
+        if (attackHooked) Log.say("entityUpdateParallel: another mod hooks zombie attacks, attacking zombies stay on the game thread");
         emitterOn = guard.on;
         pipeGuard.on = guard.on && Settings.flag("entityUpdatePipeline");
         combined = false;
@@ -226,8 +228,25 @@ public final class UpdateBatch {
     /** The filter with the key off: only a grappled, grappling or reanimated-player zombie stays on the game thread. */
     static boolean looseOk(boolean grappled, boolean grappling, boolean reanimatedPlayer) { return !grappled && !grappling && !reanimatedPlayer; }
 
-    /** Whatever the filter: PathFindBehavior2 is not safe on a worker (its path changes under it). */
-    static boolean stateAllowed(Object state) { return state != zombie.ai.states.PathFindState.instance(); }
+    /** Whatever the filter: PathFindBehavior2 is not safe on a worker (its path changes under it), nor another mod's hook on an attack. */
+    static boolean stateAllowed(Object state) {
+        if (state == zombie.ai.states.PathFindState.instance()) return false;
+        return !attackHooked || state != zombie.ai.states.AttackState.instance() && state != zombie.vehicles.AttackVehicleState.instance();
+    }
+
+    /**
+     * Another mod hooks what an attacking zombie does to its victim (Modern Attack's grab escape keeps plain static fields and sets the
+     * player's reaction there). A zombie changes state after its update, on the game thread, so its state now is the one the task would run.
+     */
+    static boolean attackHooked;
+
+    static boolean hooksAttack(java.util.List<ModCompat.Target> theirs) {
+        if (theirs == null) return false;
+        for (ModCompat.Target t : theirs)
+            if (t.className().equals("zombie.ai.states.AttackState") || t.className().equals("zombie.vehicles.AttackVehicleState")) return true;
+        return ModCompat.hooks(theirs, "zombie.characters.IsoGameCharacter", "testDefense")
+            || ModCompat.hooks(theirs, "zombie.characters.BodyDamage.BodyDamage", "AddRandomDamageFromZombie");
+    }
 
     // ---- the bucket ----
 
@@ -875,7 +894,7 @@ public final class UpdateBatch {
             if (reasons != null) return okCounted(z);
             try {
                 if (z.isFakeDead() || z.getBallisticsTarget() != null || z.isFalling() || !stateAllowed(z.getCurrentState())) return false;
-                if (LimbsCoord.owns(z)) return false;
+                if (LimbsCoord.ownsNow(z)) return false;
                 if (!safeStates) {
                     boolean gl = false, gd = false;
                     var g = z.getGrappleable();
@@ -894,7 +913,7 @@ public final class UpdateBatch {
                 else if (z.getBallisticsTarget() != null) r = R_BALLISTICS;
                 else if (z.isFalling()) r = R_FALLING;
                 else if (!stateAllowed(z.getCurrentState())) r = R_PATHFIND;
-                else if (LimbsCoord.owns(z)) r = R_LIMBS;
+                else if (LimbsCoord.ownsNow(z)) r = R_LIMBS;
                 else if (!safeStates) {
                     boolean gl = false, gd = false;
                     var g = z.getGrappleable();

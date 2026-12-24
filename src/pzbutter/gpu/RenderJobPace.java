@@ -13,13 +13,10 @@ import java.lang.invoke.VarHandle;
 public final class RenderJobPace {
     private RenderJobPace() {}
 
-    public static final Guard guard = new Guard("renderJobPace");
+    public static final Guard guard = Guard.auto("renderJobPace");
     static final String CLS = "zombie/core/opengl/RenderThread";
     static final double STOCK_NS = 1.0E7;
     private static VarHandle jobs;
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** 4 ms, 8 ms from 64 waiting jobs, the game's 10 ms from 96. */
     static double limitNs(boolean playing, int waiting) { return !playing || waiting >= 96 ? STOCK_NS : waiting >= 64 ? 8.0E6 : 4.0E6; }

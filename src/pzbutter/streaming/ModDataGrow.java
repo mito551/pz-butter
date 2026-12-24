@@ -20,12 +20,9 @@ import java.lang.constant.MethodTypeDesc;
 public final class ModDataGrow {
     private ModDataGrow() {}
 
-    public static final Guard guard = new Guard("modDataSaveGrow");
+    public static final Guard guard = Guard.auto("modDataSaveGrow");
     static final String CLS = "zombie/world/moddata/GlobalModData";
     private static final long MAX = Integer.MAX_VALUE - 64L;
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** The buffer's next size. Public: the rewritten class calls it. */
     public static int next(int cap, int step) {

@@ -318,6 +318,10 @@ final class ZombieSpawnTest {
         }
         int e0 = 0;
         BodyModel.bump(); BodyModel.bump();   // the counter moves (no exception)
+        // a mod that chooses body models (Hotsco New Body EX, Dynamic Body Shape) keeps the cache off
+        String mm = "zombie.core.skinnedmodel.ModelManager";
+        assert BodyModel.theirBody(java.util.List.of(new ModCompat.Target(mm, "getBodyModel", false, "x")));
+        assert !BodyModel.theirBody(null) && !BodyModel.theirBody(java.util.List.of(new ModCompat.Target(mm, "create", false, "x")));
     }
 
     public static final class FakeSet { public int pzb$ver; }

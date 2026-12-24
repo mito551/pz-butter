@@ -76,7 +76,15 @@ public final class Sched {
     static int lost;
 
     public static void init() {
+        guard.on = pzbutter.Settings.hordeArmed("hordeSched");
         pzbutter.WorldExit.join("hordeSched", () -> { on = false; scan = false; clear(); restore(); Fast.drop(); lsRef = null; lsN = 0; lastZoom = -1f; zoomHold = 0; Arrays.fill(maxOffW, 0); Arrays.fill(maxOffH, 0); Fast.drop(); nobody(); });
+    }
+
+    /** Every part stands down and the borrowed values go back; nothing to do when all are down already. */
+    static void off() {
+        if (!(on || scan || schedOn || renderOn || animOn || perfOn)) return;
+        on = scan = schedOn = renderOn = animOn = perfOn = false;
+        clear(); restore();
     }
 
     /** The frame's entry: gates, budgets, the scan, the plan. */
@@ -99,17 +107,19 @@ public final class Sched {
         on = schedOn && l.size() > Tune.crowd;
         Tune.frame(frameMs);
         if (on) try { bodies(cell); } catch (Throwable t) { guard.fail(t); on = false; }
+        pzbutter.ViewpointCoord.culling(true);
         try { scan(l); } catch (Throwable t) { guard.fail(t); on = false; scan = false; }
+        finally { pzbutter.ViewpointCoord.culling(false); }
     }
 
     public static volatile boolean schedOn, renderOn, animOn, perfOn; static int opt;
 
     static void gates() {
-        schedOn = pzbutter.Settings.hordeArmed("hordeSched");
-        renderOn = pzbutter.Settings.hordeArmed("hordeRender");
-        animOn = pzbutter.Settings.hordeArmed("hordeAnim");
+        schedOn = guard.on && pzbutter.Settings.hordeArmed("hordeSched");
+        renderOn = Crowd.guard.on && pzbutter.Settings.hordeArmed("hordeRender");
+        animOn = Bones.guard.on && pzbutter.Settings.hordeArmed("hordeAnim");
         if (animOn) Bones.live = true;
-        perfOn = pzbutter.Settings.hordeArmed("hordePerf");
+        perfOn = Events.guard.on && pzbutter.Settings.hordeArmed("hordePerf");
         Tab.refresh();
         int o = 0;
         if (pzbutter.Settings.flag("hordePose")) o |= POSE;
@@ -231,7 +241,7 @@ public final class Sched {
 
     /** Why a zombie cannot be run less often (1..10); 11 - less often is fine, but draw the real model. */
     static int why(IsoZombie z, ZState d) {
-        if (z.vehicle4testCollision != null) return 1;
+        if (z.vehicle4testCollision != null || pzbutter.LimbsCoord.owns(z)) return 1;   // a body of Real Limbs moves with its physics every frame
         if (z.getPrimaryHandItem() != null) return 2;
         if (z.isOnFire()) return 3;
         if (z.isBeingGrappled() || z.isReanimatedForGrappleOnly()) return 4;
@@ -312,10 +322,10 @@ public final class Sched {
         return UpdateSchedulerSimulationLevel.FULL;
     }
 
-    /** true - the bucket's own update is skipped; our due list runs instead. */
-    public static boolean update(Object bb, int frame) {
+    /** Our due list, once per frame, at the 1/2 bucket; the bucket's own objects (no zombies) run after it. */
+    public static void update(Object bb, int frame) {
         MovingObjectUpdateSchedulerUpdateBucket b = (MovingObjectUpdateSchedulerUpdateBucket) bb;
-        if (!on || b.frameMod != 2) return false;
+        if (!on || b.frameMod != 2) return;
         GameTime g = GameTime.instance; float old = g.perObjectMultiplier;
         int step = 1000 / Math.max(1, PerformanceSettings.getLockFPS()); ranN = dueN;
         try {
@@ -334,12 +344,11 @@ public final class Sched {
                 } catch (Throwable t) { guard.fail(t); }
             }
         } finally { g.perObjectMultiplier = old; }
-        return true;
     }
 
-    public static boolean postupdate(Object bb, int frame) {
+    public static void postupdate(Object bb, int frame) {
         MovingObjectUpdateSchedulerUpdateBucket b = (MovingObjectUpdateSchedulerUpdateBucket) bb;
-        if (b.frameMod != 2 || !scan || !on) return false;
+        if (b.frameMod != 2 || !scan || !on) return;
         GameTime g = GameTime.instance; float old = g.perObjectMultiplier;
         try {
             for (int i = 0; i < dueN; i++) {
@@ -358,7 +367,6 @@ public final class Sched {
             }
         } finally { g.perObjectMultiplier = old; }
         try { smooth(); } catch (Throwable t) { guard.fail(t); }
-        return true;
     }
 
     /** Gibs: the game twice per frame runs the full wall check and searches a square twice more. When nothing is ahead (one check of the game's own function) it moves directly; at a wall, a bump or the world's edge - the game's path. */

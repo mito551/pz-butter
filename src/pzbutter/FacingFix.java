@@ -9,7 +9,7 @@ package pzbutter;
 final class FacingFix {
     private FacingFix() {}
 
-    static final Guard guard = new Guard("zeroFacingFix");
+    static final Guard guard = Guard.auto("zeroFacingFix");
 
     /** Calls skipped since start (or the last resetForTest). Written under the class lock, read anywhere. */
     static volatile long kept;
@@ -19,10 +19,6 @@ final class FacingFix {
 
     /** Calls skipped at the last {@link #drain}. */
     private static long drained;
-
-    static void init() {
-        guard.arm();
-    }
 
     /**
      * Stock's condition, arithmetic in the same order: {@code Vector2.normalize} returns 1 when {@code |1 - l2| < 1e-5}, 0 for an

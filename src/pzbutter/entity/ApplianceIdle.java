@@ -8,10 +8,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class ApplianceIdle {
     private ApplianceIdle() {}
 
-    public static final Guard guard = new Guard("applianceIdle");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("applianceIdle");
 
     private record Fields(VarHandle active, VarHandle sound, VarHandle last) {
         static Fields of(Class<?> c) { return new Fields(Game.field(c, "activated", boolean.class), Game.field(c, "soundInstance", long.class), Game.field(c, "lastUpdate", float.class)); }

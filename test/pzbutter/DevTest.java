@@ -700,6 +700,9 @@ final class DevTest {
     }
 
     static void ringOnCircle() {
+        String w = SceneDriver.watchLine(new float[] {30, 5, 100, 16}, 2);
+        assert w.equals("devPopulation: 4 zombies in the cell, 2 with a target; squares away: nearest 5.0, 10th -1.0, median 30.0; up to 12: 1, 24: 1, 48: 1, farther: 1") : w;
+        assert SceneDriver.watchLine(new float[0], 0).contains("0 zombies") : "an empty cell";
         int[][] rp = SceneDriver.ringPoints(25, 10, 16, 100, 200);
         for (int[] p : rp) {
             double d = Math.sqrt((p[0] - 100.0) * (p[0] - 100.0) + (p[1] - 200.0) * (p[1] - 200.0));

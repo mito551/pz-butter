@@ -19,7 +19,7 @@ import se.krka.kahlua.vm.LuaCallFrame;
 public final class LuaGlobals {
     private LuaGlobals() {}
 
-    public static final Guard guard = new Guard("luaFastGlobals");
+    public static final Guard guard = Guard.auto("luaFastGlobals");
 
     /** The global functions of {@code LuaManager.GlobalObject}: Lua name (= method name) to the read. */
     static final Map<String, Supplier<Object>> GLOBALS = new LinkedHashMap<>();
@@ -72,8 +72,6 @@ public final class LuaGlobals {
         CLASS_STATICS.put("MoodlesUI.getInstance", new Static(zombie.ui.MoodlesUI.class, () -> zombie.ui.MoodlesUI.getInstance()));
         CLASS_STATICS.put("GameTime.getInstance", new Static(zombie.GameTime.class, () -> zombie.GameTime.getInstance()));
     }
-
-    public static void init() { guard.arm(); }
 
     /** Called from the Lua load entry, after the PZButter table is set: with the key on, replaces the stock invokers. */
     @Guarded("guard")

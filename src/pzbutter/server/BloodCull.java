@@ -26,12 +26,9 @@ import java.util.concurrent.atomic.LongAdder;
 public final class BloodCull {
     private BloodCull() {}
 
-    public static final Guard guard = new Guard("bloodRelevanceCull");
+    public static final Guard guard = Guard.auto("bloodRelevanceCull");
     static final String CLS = "zombie/network/GameServer";
     private static final LongAdder WORK = Work.counter("bloodRelevanceCull");
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     /** True when the connection should get the splatter at (x, y). Public: the rewritten class calls it. */
     public static boolean send(zombie.core.raknet.UdpConnection c, float x, float y) {

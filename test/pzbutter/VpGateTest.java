@@ -7,6 +7,7 @@ final class VpGateTest {
         failurePaths();
         luaGate();
         skeletonGate();
+        try { lostBones(); } catch (Exception | Error e) { throw e; } catch (Throwable t) { throw new Exception(t); }
         gateFails();
         cardGate();
         animalHold();
@@ -101,6 +102,29 @@ final class VpGateTest {
         assert VpPatches.SkeletonGate.stale.getAsInt() != 0 : "no SkeletonPort: not zero";
         assert !VpPatches.SkeletonGate.skip() : "and the item is off";
         VpPatches.SkeletonGate.reset();
+    }
+
+    static final class Slot { zombie.core.skinnedmodel.animation.AnimationPlayer player; Object owner; }
+    static final class Slots {
+        final java.util.Map<Object, Slot> slots = new java.util.IdentityHashMap<>();
+        void drop(Slot s) { slots.remove(s.owner, s); }
+    }
+
+    /** A posed slot whose animation player went through the pool is dropped; one with its bones stays. */
+    static void lostBones() throws Throwable {
+        VpPatches.LostBones.resolve(Slots.class, Slot.class);
+        var all = new Slots(); var s = new Slot();
+        s.owner = "zombie"; all.slots.put(s.owner, s);
+        s.player = (zombie.core.skinnedmodel.animation.AnimationPlayer) ModScanTest.unsafe().allocateInstance(zombie.core.skinnedmodel.animation.AnimationPlayer.class);
+        s.player.boneTransforms = new zombie.core.skinnedmodel.animation.AnimatorsBoneTransform[0];
+        VpPatches.LostBones.asked(all, s.owner);
+        assert all.slots.size() == 1 && !VpPatches.LostBones.skip(s) : "bones there: untouched";
+        s.player.boneTransforms = null;
+        assert VpPatches.LostBones.skip(s) : "nothing to hand back";
+        VpPatches.LostBones.asked(all, "another");
+        assert all.slots.size() == 1 : "another zombie's slot stays";
+        VpPatches.LostBones.asked(all, s.owner);
+        assert all.slots.isEmpty() : "dropped";
     }
 
     static void skeletonGate() {

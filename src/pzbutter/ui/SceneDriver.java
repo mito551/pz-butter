@@ -34,6 +34,7 @@ public final class SceneDriver {
         volatile boolean worldReady, sceneSet, populationSpawned, weatherApplied, prepared, devSceneQuit, devReenter;
         volatile long readyMs, quitAtMs;
         volatile int populationSpawnCount;
+        long watchMs;
         /** The scene player's cheat set, when god mode did not take. */
         volatile Object godCheats;
         int settleSec = 20, sceneSec = 60;
@@ -264,7 +265,7 @@ public final class SceneDriver {
                 if (state.phase == Phase.WINDOW && action != null) {
                     try { action.frame(nowMs); } catch (Throwable t) { guard.fail(t); }
                 }
-                if (state.phase == Phase.SETTLE || state.phase == Phase.WINDOW) { cycleStates(since); holdZoom(nowMs); }
+                if (state.phase == Phase.SETTLE || state.phase == Phase.WINDOW) { cycleStates(since); holdZoom(nowMs); watchZombies(nowMs); }
                 if (state.phase == Phase.WINDOW) pzbutter.DevToggle.sceneTick(nowMs - state.windowStartMs, nowMs, world.marksFile());   // never throws
                 fireQuitIfNeeded(nowMs);
                 return;
@@ -389,6 +390,23 @@ public final class SceneDriver {
             }
         }
         return out.isEmpty() ? new int[0][] : out.toArray(new int[0][]);
+    }
+
+    /** With devPopulation, every 5 s: whether the crowd notices the player and closes in (R-396 compares it with horde on and off). */
+    private static void watchZombies(long nowMs) {
+        if (state.populationSpawnCount == 0 || nowMs - state.watchMs < 5000) return;
+        state.watchMs = nowMs;
+        try { String s = world.zombieWatch(); if (s != null) Log.say(s); } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** The rings are Viewpoint's rate steps for a zombie without a target: 12, 24 and 48 squares. */
+    static String watchLine(float[] dist, int targets) {
+        float[] d = dist.clone();
+        java.util.Arrays.sort(d);
+        int n = d.length, a = 0, b = 0, c = 0;
+        for (float x : d) if (x <= 12) a++; else if (x <= 24) b++; else if (x <= 48) c++;
+        return String.format(java.util.Locale.ROOT, "devPopulation: %d zombies in the cell, %d with a target; squares away: nearest %.1f, 10th %.1f, median %.1f; up to 12: %d, 24: %d, 48: %d, farther: %d",
+            n, targets, n == 0 ? -1f : d[0], n < 10 ? -1f : d[9], n == 0 ? -1f : d[n / 2], a, b, c, n - a - b - c);
     }
 
     static void spawnPopulationIfNeeded() {

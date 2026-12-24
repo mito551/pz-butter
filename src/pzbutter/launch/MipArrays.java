@@ -17,6 +17,11 @@ public final class MipArrays {
         try { return zombie.debug.DebugOptions.instance.isoSprite.worldMipmapColors.getValue(); } catch (Throwable t) { return true; }
     };
 
+    /** F-004: the time spent here and the halved levels made, all threads together; read at world exit. */
+    static final java.util.concurrent.atomic.LongAdder NS = new java.util.concurrent.atomic.LongAdder(), LEVELS = new java.util.concurrent.atomic.LongAdder();
+
+    static String stats() { return "mipmapArrays: " + LEVELS.sum() + " levels halved, " + NS.sum() / 1_000_000 + " ms in all since the start"; }
+
     static final ThreadLocal<byte[][]> MIP = ThreadLocal.withInitial(() -> new byte[3][0]);
 
     /** Bytes this thread keeps for the mip work. A test seam. */
@@ -91,7 +96,10 @@ public final class MipArrays {
     /** The hook of scaleMipLevelMaxAlpha: true when done (false: the debug colours are on, stock runs). */
     public static boolean mipMax(boolean preserve, zombie.core.textures.MipMapLevel src, zombie.core.textures.MipMapLevel dst) {
         if (mipDebug.getAsBoolean()) return false;
+        long t0 = System.nanoTime();
         mipScale(src, dst, preserve);
+        NS.add(System.nanoTime() - t0);
+        LEVELS.increment();
         return true;
     }
 
@@ -101,6 +109,7 @@ public final class MipArrays {
     /** The hook of performPreMultipliedAlpha(level): colour * alpha / 255, rounded down as stock's float division does, a row at a time. */
     public static boolean mipPremultiply(zombie.core.textures.MipMapLevel level) {
         if (mipDebug.getAsBoolean()) return false;
+        long t0 = System.nanoTime();
         int w = level.width, h = level.height, len = w * 4;
         java.nio.ByteBuffer buf = level.getBuffer();
         byte[] row = scratch(MIP.get(), 0, len);
@@ -114,6 +123,7 @@ public final class MipArrays {
             }
             buf.put(y * len, row, 0, len);
         }
+        NS.add(System.nanoTime() - t0);
         return true;
     }
 

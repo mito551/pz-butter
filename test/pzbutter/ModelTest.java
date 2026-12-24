@@ -66,10 +66,10 @@ public class ModelTest {
 
         // guard wiring: default template leaves it on, forced-off template switches it off
         SelfTest.load("enabled=true\nanimFolderMissing=false\n");
-        ModelPatches.initAnimFolder();
+        ModelPatches.animFolderGuard.arm();
         if (ModelPatches.animFolderGuard.on) throw new AssertionError("forced-off must disable the guard");
         SelfTest.load("enabled=true\n");
-        ModelPatches.initAnimFolder();
+        ModelPatches.animFolderGuard.arm();
         if (!ModelPatches.animFolderGuard.on) throw new AssertionError("default must be on");
     }
 
@@ -95,7 +95,7 @@ public class ModelTest {
 
     static void animFolderScope() throws Exception {
         SelfTest.load("enabled=true\nanimFolderScope=true\n");
-        ModelPatches.initAnimScope();
+        ModelPatches.scopeGuard.arm();
         assert ModelPatches.scopeGuard.on : "template on for animFolderScope";
         assert !ModelPatches.animScopeWindow : "window off at first";
 
@@ -131,7 +131,7 @@ public class ModelTest {
         assert ModelPatches.animScopeVisit(gameRoot, "media/AnimSets/ZombieWalk/Nope", true, v) == v : "window cleared: stock again";
 
         SelfTest.load("enabled=true\n");
-        ModelPatches.initAnimScope();
+        ModelPatches.scopeGuard.arm();
         assert !ModelPatches.scopeGuard.on : "defaults off";
         ModelPatches.animScopeLoadEnter();
         assert ModelPatches.animScopeVisit(gameRoot, "media/AnimSets/ZombieWalk", false, v) == v : "guard off: no wrap";
@@ -142,11 +142,11 @@ public class ModelTest {
 
     static void characterMaskLookup() throws Exception {
         SelfTest.load("enabled=true\n");
-        ModelPatches.initMask();
+        ModelPatches.maskGuard.arm();
         assert !ModelPatches.maskGuard.on : "characterMaskLookup defaults off";
 
         SelfTest.load("enabled=true\ncharacterMaskLookup=true\n");
-        ModelPatches.initMask();
+        ModelPatches.maskGuard.arm();
         assert ModelPatches.maskGuard.on : "template turns the guard on";
 
         assert ModelPatches.count() == zombie.core.skinnedmodel.model.CharacterMask.Part.values().length : "count agrees with the enum";
@@ -157,7 +157,7 @@ public class ModelTest {
         assert ModelPatches.PARTS == ModelPatches.partTable() : "the table seeds once";
 
         SelfTest.load("enabled=true\n");
-        ModelPatches.initMask();
+        ModelPatches.maskGuard.arm();
         assert !ModelPatches.maskGuard.on : "defaults restored";
     }
 
@@ -208,10 +208,10 @@ public class ModelTest {
         assert ModelPatches.normalize(null) == null : "null stays null (advice declines to stock)";
 
         SelfTest.load("enabled=true\nmodelPathCache=true\n");
-        ModelPatches.initPath();
+        ModelPatches.pathGuard.arm();
         assert ModelPatches.pathGuard.on : "template turns the guard on";
         SelfTest.load("enabled=true\n");
-        ModelPatches.initPath();
+        ModelPatches.pathGuard.arm();
         assert !ModelPatches.pathGuard.on : "defaults restored";
     }
 
@@ -276,10 +276,10 @@ public class ModelTest {
         assert di2.get(sstd) == Boolean.TRUE : "dirty set";
         assert sk2.get(sstd) == sd : "skinnedTo stored";
         SelfTest.load("enabled=true\nanimTransformPool=true\n");
-        ModelPatches.initATP();
+        ModelPatches.atpGuard.arm();
         assert ModelPatches.atpGuard.on : "template turns the guard on";
         SelfTest.load("enabled=true\n");
-        ModelPatches.initATP();
+        ModelPatches.atpGuard.arm();
         assert !ModelPatches.atpGuard.on : "defaults restored";
     }
 

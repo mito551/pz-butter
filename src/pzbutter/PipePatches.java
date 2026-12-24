@@ -24,15 +24,14 @@ public final class PipePatches {
     @On(Threads.Kind.MAIN)
     public static class Bucket {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame, @Patch.Local("h") boolean h) {
-            h = pzbutter.horde.HordeHooks.update(self, frame);   // the horde scheduler runs the bucket's frame itself (one patch per method)
-            if (h) return true;
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame) {
+            pzbutter.horde.HordeHooks.update(self, frame);   // the horde scheduler's own zombies first (one patch per method)
             SepBatch.prepare(self, frame);
             return UpdateBatch.onBucket(self, frame);
         }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit(@Patch.Local("h") boolean h) { if (!h) SepBatch.finish(); }
+        public static void exit() { SepBatch.finish(); }
     }
 
     /**
@@ -56,15 +55,14 @@ public final class PipePatches {
     @On(Threads.Kind.MAIN)
     public static class PostBucket {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame, @Patch.Local("h") boolean h) {
-            h = pzbutter.horde.HordeHooks.postupdate(self, frame);   // the horde scheduler's post-update replaces the bucket's (one patch per method)
-            if (h) return true;
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame) {
+            pzbutter.horde.HordeHooks.postupdate(self, frame);   // the horde scheduler's own zombies first (one patch per method)
             PostBatch.prepare(self, frame); ActionBatch.begin(self);
             return false;
         }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit(@Patch.Local("h") boolean h) { if (h) return; ActionBatch.flush(); PostBatch.finish(); }
+        public static void exit() { ActionBatch.flush(); PostBatch.finish(); }
     }
 
     /** IsoMovingObject.postupdate (the movement body): skipped for a zombie whose movement a worker already did. */

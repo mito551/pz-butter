@@ -22,7 +22,7 @@ public final class ChunkPatches {
     static final Guard driveCutGuard = new Guard("driveTreeCutaway");
     static final Guard bloodFadeGuard = new Guard("bloodFadeFix");
     static final Guard mipGuard = new Guard("bakeMipLevels");
-    static final Guard edgeGuard = new Guard("edgeTestFast");
+    static final Guard edgeGuard = Guard.auto("edgeTestFast");
     static final Guard translucentGuard = new Guard("translucentTilesInChunkTexture");
     static final Guard zoomGuard = new Guard("zoomEaseMs");
     static final Guard holdGuard = new Guard("bakeScheduler");
@@ -330,12 +330,7 @@ public final class ChunkPatches {
     // chunkZExtentsFast: getChunk returns null outside 0..chunkGridWidth-1, so the extents loop
     // only needs to cover the cells the chunk lookup can answer.
 
-    public static final Guard extentsGuard = new Guard("chunkZExtentsFast");
-
-    @Guarded("extentsGuard")
-    static void initChunkZExtents() {
-        extentsGuard.arm();
-    }
+    public static final Guard extentsGuard = Guard.auto("chunkZExtentsFast");
 
     public static void calculateZExtents(zombie.iso.IsoChunkMap m) {
         int w = zombie.iso.IsoChunkMap.chunkGridWidth;
@@ -374,12 +369,7 @@ public final class ChunkPatches {
     // a closed form, DepthStagger's constructor and calculateOccludingSquares are already flat/compact
     // in 42.21; the free-path one-pass and PerPlayerRender.setSize flat arrays are ruled out in the ledger).
 
-    public static final Guard fboGuard = new Guard("fboChunkMisc");
-
-    @Guarded("fboGuard")
-    static void initFboChunkMisc() {
-        fboGuard.arm();
-    }
+    public static final Guard fboGuard = Guard.auto("fboChunkMisc");
 
     private static java.lang.reflect.Field pzaElements;
 
@@ -431,12 +421,7 @@ public final class ChunkPatches {
 
     // ---- indexedHotLoops: iterator-free re-implementations of the named hot loops ----
 
-    public static final Guard hotLoopsGuard = new Guard("indexedHotLoops");
-
-    @Guarded("hotLoopsGuard")
-    static void initHotLoops() {
-        hotLoopsGuard.arm();
-    }
+    public static final Guard hotLoopsGuard = Guard.auto("indexedHotLoops");
 
     private static volatile java.lang.reflect.Field fStencilAreas, fZones;
 

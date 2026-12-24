@@ -14,7 +14,7 @@ import java.util.ArrayDeque;
 public final class ScriptComments {
     private ScriptComments() {}
 
-    public static final Guard guard = new Guard("scriptParserFast");
+    public static final Guard guard = Guard.auto("scriptParserFast");
 
     /**
      * {@code ScriptParser.parseTokens} without its second quadratic pass: stock cuts the string down to the text after each block;
@@ -43,10 +43,6 @@ public final class ScriptComments {
     private static int find(String s, char c, int base, int from) {
         int i = s.indexOf(c, base + from);
         return i < 0 ? -1 : i - base;
-    }
-
-    static void init() {
-        guard.arm();
     }
 
     static int large;

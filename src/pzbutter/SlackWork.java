@@ -12,6 +12,7 @@ import java.util.function.LongSupplier;
  */
 final class SlackWork {
     static final Guard guard = new Guard("slackWork", () -> capNs = 0);
+    static { FrameEnd.join(guard, now -> frameEnd()); }
     private static final List<Producer> PRODUCERS = new CopyOnWriteArrayList<>();
     private static volatile long marginNs = 700_000L;
     private static volatile long capNs;
@@ -57,7 +58,18 @@ final class SlackWork {
     /** Once per game step (frame exit). */
     static void frameEnd() { frame++; }
 
-    static void reset() { PRODUCERS.clear(); LOGGED.clear(); capNs = 0; frame = 0; forcedFrame = -1; }
+    /** F-007: what the free time before the cap was used for, one line per world. */
+    static String stats() {
+        return "slackWork: " + jobs + " jobs in " + frame + " frames (" + forced + " forced), " + overruns + " ended past the frame's time, "
+            + overrunsOver1ms + " of them by over 1 ms";
+    }
+
+    /** At world exit, before and after the game's own exit: the second time nothing is left to say. */
+    static void reset() {
+        if (jobs > 0) Log.say(stats());
+        jobs = forced = overruns = overrunsOver1ms = 0;
+        PRODUCERS.clear(); LOGGED.clear(); capNs = 0; frame = 0; forcedFrame = -1;
+    }
 
     static void run(long deadlineNs, long capIntervalNs) { run(deadlineNs, capIntervalNs, System::nanoTime); }
 

@@ -41,6 +41,7 @@ public final class DevAutoBoot {
     public static void clickToStart(Object self) {
         if (!autoContinue) return;
         if (FORCE_DONE_VH == null) return;
+        if (IntroSkip.fastRejoin && IntroSkip.multiplayer()) return;   // then the world opens through fastRejoin or not at all: the join run proves it
         try { FORCE_DONE_VH.set(self, true); } catch (Throwable t) { guard.fail(t); }
     }
 

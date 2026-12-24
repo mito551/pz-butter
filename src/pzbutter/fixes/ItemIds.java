@@ -18,11 +18,15 @@ public final class ItemIds {
 
     public static final Guard guard = new Guard("itemIdRange");
     static final String CLS = "zombie/world/DictionaryData";
-    private static final Class<?> DATA = zombie.world.DictionaryData.class;
-    private static final VarHandle NEXT = Game.field(DATA, "nextInfoId", short.class), ITEMS = Game.field(DATA, "itemIdToInfoMap", Map.class), ENTITIES = Game.field(DATA, "entityIdToInfoMap", Map.class);
+
+    /** On its own, because these lookups load DictionaryData: started from inside that class's own rewrite they defined it a second time, unpatched (LinkageError at start). */
+    private static final class F {
+        static final Class<?> DATA = zombie.world.DictionaryData.class;
+        static final VarHandle NEXT = Game.field(DATA, "nextInfoId", short.class), ITEMS = Game.field(DATA, "itemIdToInfoMap", Map.class), ENTITIES = Game.field(DATA, "entityIdToInfoMap", Map.class);
+    }
 
     @Guarded("guard")
-    static void init() { if (NEXT != null && ITEMS != null && ENTITIES != null) guard.arm(); }
+    static void init() { if (F.NEXT != null && F.ITEMS != null && F.ENTITIES != null) guard.arm(); }
 
     /** The number to use when the count stands at {@code next}: itself while it is below the game's limit and free, else the first free one below 0, else the limit. */
     static short pick(short next, IntPredicate used) {
@@ -34,14 +38,14 @@ public final class ItemIds {
     /** In place of reading the count for the limit test: moves it on when it has to. Public: the rewritten class calls it. */
     public static short next(Object data) {
         zombie.world.DictionaryData d = (zombie.world.DictionaryData) data;
-        short next = (short) NEXT.get(d);
+        short next = (short) F.NEXT.get(d);
         if (!guard.on) return next;
         try {
-            Map<?, ?> items = (Map<?, ?>) ITEMS.get(d), entities = (Map<?, ?>) ENTITIES.get(d);
+            Map<?, ?> items = (Map<?, ?>) F.ITEMS.get(d), entities = (Map<?, ?>) F.ENTITIES.get(d);
             short id = pick(next, n -> items.containsKey((short) n) || entities.containsKey((short) n));
             if (id != next) {
                 if (next >= 32767) Log.say("itemIdRange: the save has used all item numbers up to 32767, new items get free ones below 0");
-                NEXT.set(d, id);
+                F.NEXT.set(d, id);
             }
             return id;
         } catch (Throwable t) { guard.fail(t); return next; }

@@ -14,10 +14,7 @@ import zombie.iso.MapFiles;
 public final class MapCells {
     private MapCells() {}
 
-    public static final Guard guard = new Guard("mapCollisionFast");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("mapCollisionFast");
 
     static final String CLS = "zombie/MapCollisionData";
     private static volatile Thread owner;

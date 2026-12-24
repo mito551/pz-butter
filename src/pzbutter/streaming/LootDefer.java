@@ -23,6 +23,7 @@ public final class LootDefer {
     private LootDefer() {}
 
     public static final Guard guard = new Guard("lootDefer");
+    static { FrameEnd.join(guard, now -> tick()); }
 
     /** One deferred roll. All of it is asked on the game thread. */
     interface Job {

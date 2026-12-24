@@ -65,6 +65,9 @@ final class RewritesEnabledTest {
             var hit = ModCompat.rewriteConflicts(Rewrites.ALL, List.of(new ModCompat.Target(r.cls().replace('/', '.'), "m", true, "Other.jar", "replace", "")));
             assert hit.size() == 1 && r.alsoBy().stream().allMatch(k -> hit.get(0)[3].contains(k)) : r.key() + " " + hit.stream().map(java.util.Arrays::toString).toList();
         }
+        // these can be loaded before hordeOpen can open them: a private read there is an IllegalAccessError that ends that part of the crowd engine
+        for (String c : new String[] {"zombie/GameWindow", "zombie/core/textures/SmartTexture"})
+            assert !pzbutter.horde.HordeOpen.plan().containsKey(c) : "horde code uses a non-public member of " + c;
         SelfTest.load("enabled=true\nrenderChunkTopUp=3\n");
         assert Rewrites.on("renderChunkTopUp") && !Rewrites.on("propIdCache");   // a flag that is off by default (cutawayFast is on by default since defaultsRev 3)
         SelfTest.load("enabled=true\n");

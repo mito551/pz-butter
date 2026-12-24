@@ -25,6 +25,7 @@ final class LuaFiles {
     private LuaFiles() {}
 
     static final Guard guard = new Guard("luaFileWriteThrottle");
+    static { FrameEnd.join(guard, now -> { if (active()) tick(now); }); }
     static final long REPEAT_NS = 2_000_000_000L, REWRITE_NS = 500_000_000L;
     static final int MAX_HELD_CHARS = 1 << 20;
     private static final int MAX_KEYS = 8192;

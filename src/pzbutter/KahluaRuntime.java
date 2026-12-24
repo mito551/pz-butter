@@ -96,12 +96,7 @@ public final class KahluaRuntime {
 
     // ---- kahluaPoolDoublePut ----
 
-    public static final Guard poolGuard = new Guard("kahluaPoolDoublePut");
-
-    @Guarded("poolGuard")
-    static void initPoolPut() {
-        poolGuard.arm();
-    }
+    public static final Guard poolGuard = Guard.auto("kahluaPoolDoublePut");
 
     /** True when m is already sitting in the game's own MethodArguments pool. */
     public static boolean isPooled(MethodArguments m) {
@@ -116,12 +111,7 @@ public final class KahluaRuntime {
 
     // ---- bodyLocationOnce ----
 
-    public static final Guard bodyLocGuard = new Guard("bodyLocationOnce");
-
-    @Guarded("bodyLocGuard")
-    static void initBodyLoc() {
-        bodyLocGuard.arm();
-    }
+    public static final Guard bodyLocGuard = Guard.auto("bodyLocationOnce");
 
     /** All item full names equippable by a body location, in the given order; null/blank gives an empty fresh table. */
     public static KahluaTable getAllItemsForBodyLocationOnce(String location, List<?> allItems) {
@@ -146,12 +136,7 @@ public final class KahluaRuntime {
 
     // ---- luaListWalk ----
 
-    public static final Guard walkGuard = new Guard("luaListWalk");
-
-    @Guarded("walkGuard")
-    static void initWalk() {
-        walkGuard.arm();
-    }
+    public static final Guard walkGuard = Guard.auto("luaListWalk");
 
     /** Same list and order as stock searchFolders; single Files.walkFileTree pass eliminates per-file Wine lstat/stat/toURI syscalls. */
     public static List<String> walkFolders(java.net.URI uri, java.io.File dir, List<String> out) throws Exception {
@@ -232,12 +217,7 @@ public final class KahluaRuntime {
 
     // ---- luaBreakpointSkip (lock-free, zero-allocation VarHandle reads) ----
 
-    public static final Guard bpGuard = new Guard("luaBreakpointSkip");
-
-    @Guarded("bpGuard")
-    static void initBp() {
-        bpGuard.arm();
-    }
+    public static final Guard bpGuard = Guard.auto("luaBreakpointSkip");
 
     private static boolean mapEmpty(Object thread, VarHandle vh) {
         if (thread == null) return true;
@@ -288,12 +268,7 @@ public final class KahluaRuntime {
 
     // ---- kahluaTableAlloc ----
 
-    public static final Guard taGuard = new Guard("kahluaTableAlloc");
-
-    @Guarded("taGuard")
-    static void initTa() {
-        taGuard.arm();
-    }
+    public static final Guard taGuard = Guard.auto("kahluaTableAlloc");
 
     /** The pre-sized answer for the table constructor; iteration order stays the stock LinkedHashMap's. */
     public static KahluaTable newTablePresized() {
@@ -302,12 +277,7 @@ public final class KahluaRuntime {
 
     // ---- luaRequireIndex ----
 
-    public static final Guard liGuard = new Guard("luaRequireIndex");
-
-    @Guarded("liGuard")
-    static void initLi() {
-        liGuard.arm();
-    }
+    public static final Guard liGuard = Guard.auto("luaRequireIndex");
 
     public static final class IndexList<E> extends ArrayList<E> {
         private HashSet<E> names;
@@ -350,12 +320,7 @@ public final class KahluaRuntime {
 
     // ---- luaCallInvoker ----
 
-    public static final Guard invGuard = new Guard("luaCallInvoker");
-
-    @Guarded("invGuard")
-    static void initInv() {
-        invGuard.arm();
-    }
+    public static final Guard invGuard = Guard.auto("luaCallInvoker");
 
     static final ConcurrentHashMap<MethodCaller, long[]> invCounts = new ConcurrentHashMap<>();
     static final ConcurrentHashMap<MethodCaller, Invoker> invokers = new ConcurrentHashMap<>();

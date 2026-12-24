@@ -17,10 +17,8 @@ import zombie.core.opengl.VBORendererCommands;
 public final class VboMerge {
     private VboMerge() {}
 
-    public static final Guard guard = new Guard("vboRunMerge");
+    public static final Guard guard = Guard.auto("vboRunMerge");
     private static final LongAdder WORK = Work.counter("vboRunMerge");
-
-    static void init() { guard.arm(); }
 
     /** The state of a run a merge has to agree on, and where its vertices are. */
     interface Runs {

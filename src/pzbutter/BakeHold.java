@@ -114,6 +114,18 @@ final class BakeHold {
     /** bakeBudgetUs scaled like the count budget: total of max pairs keeps that share of the time (idle boost: over 1). */
     static int pricedUs(int budgetUs, int total, int max) { return (int) ((long) budgetUs * total / max); }
 
+    /**
+     * bakeBudgetSlack: the redraw time that fits into what recent frames left free before the cap, in us. A frame's free time is 90 % of the
+     * cap's less its load, plus what its own redraws cost; the least of the last four frames counts, so one light frame does not open the
+     * gate. At least 500 us (the wait ends some time), at most half the cap's time.
+     * ponytail: prices are graphics-card time, the load is the longest of the three; a price per thread if the game thread turns out to be the limit.
+     */
+    static int slackUs(double capMs, double loadMs, int spentUs, int[] free, long frame) {
+        free[(int) (frame & 3)] = (int) ((capMs * 0.9 - loadMs) * 1000) + spentUs;
+        int least = Math.min(Math.min(free[0], free[1]), Math.min(free[2], free[3]));
+        return Math.max(500, Math.min(least, (int) (capMs * 500)));
+    }
+
     // scratch of plan: per-class singly linked lists of candidate indices, threaded through vNext
     private static int[] vNext = new int[256];
     private static final int[] vHead = new int[LIGHT + 1];
@@ -296,7 +308,8 @@ final class BakeHold {
     }
     static boolean adaptiveOn, occlusionGranted;
     static int arrivalMaxFrames = 8, budgetUs = 2000;
-    static boolean pricedOn;
+    static boolean pricedOn, slackOn;
+    private static final int[][] slackFree = new int[PLAYERS][4];
     /** Set by the renderOneLevel entry: arrivals are held only once the hook that leaves them out has run. */
     static boolean arrivalHookSeen;
     private static final int[] lastFloor = new int[PLAYERS];
@@ -337,9 +350,11 @@ final class BakeHold {
         if (want) handles();
         ChunkPatches.holdGuard.on = want && LightChecks.hasChunkHandles() && xoffH != null && yoffH != null;
         if (want && !ChunkPatches.holdGuard.on) Log.say("bakeScheduler off: game members not found");
-        GpuTimer.renderMode = ChunkPatches.holdGuard.on && adaptiveOn;
         pricedOn = ChunkPatches.holdGuard.on && Settings.flag("bakeBudgetPriced");
-        BakeFence.guard.on = GpuTimer.renderMode && Settings.flag("bakeBudgetFence");
+        slackOn = pricedOn && Settings.flag("bakeBudgetSlack");
+        for (int[] f : slackFree) java.util.Arrays.fill(f, 0);
+        GpuTimer.renderMode = ChunkPatches.holdGuard.on && (adaptiveOn || slackOn);
+        BakeFence.guard.on = ChunkPatches.holdGuard.on && adaptiveOn && Settings.flag("bakeBudgetFence");
     }
 
     /**
@@ -644,13 +659,16 @@ final class BakeHold {
         if (Cfg.DEADLINE_PCT > 0 && lateUpdate((System.nanoTime() - FrameClock.frameStartNs) / 1e6, capMs(), Cfg.DEADLINE_PCT)) b.total = 0;
         b.arrival = Cfg.ARRIVAL_QUOTA;
         b.arrivalMaxFrames = arrivalMaxFrames;
+        int spent = b.us > 0 ? Math.max(0, b.us - b.leftUs) : 0;   // the last frame's, before the plan resets it
         b.us = 0;
         if (pricedOn) {
             BakePrice.frame();
             if (BakePrice.cost(0) > 0 && b.total > 0) {   // calibrated: time takes over from the count
                 for (int i = 0; i < n; i++) pCost[i] = BakePrice.cost(pSt[i].sprites);
                 b.cost = pCost;
-                b.us = pricedUs(budgetUs, b.total, frameBudget);
+                double cap = slackOn ? capMs() : 0;
+                b.us = cap > 0 ? slackUs(cap, GpuTimer.loadMs(FrameClock.stepMs), spent, slackFree[p], frame) / Math.max(1, IsoPlayer.numPlayers)
+                    : pricedUs(budgetUs, b.total, frameBudget);
                 b.total = 1 << 20;
             }
         }

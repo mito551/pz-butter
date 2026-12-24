@@ -202,7 +202,7 @@ final class UiRetainTest {
         UiCensus.init();
         assert !UiCensus.guard.on;
         SelfTest.load("enabled=true\nuiTiming=true\nuiCensus=true\n");
-        UiTiming.init();
+        UiTiming.guard.arm();
         UiCensus.init();
         assert UiCensus.guard.on;
         UiCensus.guard.on = false;

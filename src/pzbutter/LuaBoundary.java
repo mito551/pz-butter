@@ -10,6 +10,7 @@ import java.util.List;
  */
 public final class LuaBoundary {
     static final Guard guard = new Guard("luaBoundary");
+    static { FrameEnd.join(guard, now -> frameEnd()); }
 
     static final int SLOTS = 4096, PROBE = 16, TOP = 10;
 

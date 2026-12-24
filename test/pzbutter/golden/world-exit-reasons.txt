@@ -7,7 +7,7 @@ the drawer takes its entry out when it is drawn: RainTiles
 another class empties it at the World Exit: PuddleVbo horde/CrowdDrawer horde/Fast
 emptied when the game goes to the main menu: SquareDefer UiRetain
 holds the object weakly, and nothing it keeps with it leads back to the world: BakeMisc BlendAttribCache CarryWeight ChunkTrees Cutaways GpuMips KinematicCoast LightChecks LuaBudget LuaErrorThrottle MapFast MapFilterReuse MipTailStreaming NativeLeakFixes RemoteVehicles UiTick UploadSizer VhState VpPatches
-Lua functions and the Lua environment, which the game itself keeps until it starts Lua again: DamnGate KahluaRuntime LuaBake LuaBoundary LuaFastCall LuaJit LuaLoadGate LuaOpCensus LuaPrecompile LuaTick LuaTiming horde/Events SoundCue
+Lua functions and the Lua environment, which the game itself keeps until it starts Lua again: DamnGate KahluaRuntime LuaBake LuaBoundary LuaFastCall LuaJit LuaLoadGate LuaOpCensus LuaPrecompile LuaTiming horde/Events SoundCue
 textures, images, shaders and buffers, not the world: CompositeReuse FileQueueFast ModelPatches PackCache SkinPalette SmartRelease TexCompress TexDiskCache TextWidths TilePacks horde/Clips
 the game keeps one for the whole session, or a pool of them: AsyncChunkSave AtmGates ChunkPacer CursorLatch FramePacer FrameStamps GcPauses HotSaveGame LogDedupe ProfilerFast ServerPatches ShadowPrep StallCapture TileVertexDepth VboMerge
 constants, enums, scripts and settings: EmptyPairs EnumPatches EnumValuesCache Keys LootOdds LuaConvert ScriptPatches Scratch Settings Side VpCharacters VpKnobs

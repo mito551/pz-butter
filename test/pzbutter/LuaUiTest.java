@@ -412,7 +412,7 @@ final class LuaUiTest {
 
     static void uiTimingOffByDefault() {
         SelfTest.load("enabled=true\n");
-        UiTiming.init();
+        UiTiming.guard.arm();
         assert !UiTiming.guard.on;
     }
 
@@ -420,11 +420,11 @@ final class LuaUiTest {
 
     static void translatorPlainText() throws Exception {
         SelfTest.load("enabled=true\n");
-        UiPatches.initPlain();
+        UiPatches.plainGuard.arm();
         assert !UiPatches.plainGuard.on : "translatorPlainText defaults off";
 
         SelfTest.load("enabled=true\ntranslatorPlainText=true\n");
-        UiPatches.initPlain();
+        UiPatches.plainGuard.arm();
         assert UiPatches.plainGuard.on : "template turns the guard on";
 
         assert UiPatches.plain("no percent here", new Object[0]) : "no percent and no args: as it is";
@@ -437,7 +437,7 @@ final class LuaUiTest {
         assert "no percent here".formatted(new Object[0]).equals("no percent here") : "formatter is the identity here";
 
         SelfTest.load("enabled=true\n");
-        UiPatches.initPlain();
+        UiPatches.plainGuard.arm();
         assert !UiPatches.plainGuard.on : "defaults restored";
     }
 
@@ -445,11 +445,11 @@ final class LuaUiTest {
 
     static void uiElementUpdateSkip() throws Exception {
         SelfTest.load("enabled=true\n");
-        UiPatches.initSkip();
+        UiPatches.skipGuard.arm();
         assert !UiPatches.skipGuard.on : "uiElementUpdateSkip defaults off";
 
         SelfTest.load("enabled=true\nuiElementUpdateSkip=true\n");
-        UiPatches.initSkip();
+        UiPatches.skipGuard.arm();
         assert UiPatches.skipGuard.on : "template turns the guard on";
 
         zombie.ui.UIElement e = new zombie.ui.UIElement();
@@ -463,7 +463,7 @@ final class LuaUiTest {
         assert UiPatches.skipElementUpdate(e) : "childless again";
 
         SelfTest.load("enabled=true\n");
-        UiPatches.initSkip();
+        UiPatches.skipGuard.arm();
         assert !UiPatches.skipGuard.on : "defaults restored";
     }
 }

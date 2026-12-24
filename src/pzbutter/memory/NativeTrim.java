@@ -13,15 +13,12 @@ import java.nio.file.Path;
 final class NativeTrim {
     private NativeTrim() {}
 
-    static final Guard guard = new Guard("nativeMemTrim");
+    static final Guard guard = Guard.auto("nativeMemTrim");
     /** After gcForced's collection (3 s), so what that one frees goes back too. */
     static final long WORLD_DELAY_MS = 8_000;
 
     private static boolean menuDone, worldDue;
     private static long worldMs;
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     static void worldStart(long nowMs) { worldDue = true; worldMs = nowMs; }
 

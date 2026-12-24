@@ -11,7 +11,7 @@ import se.krka.kahlua.integration.annotations.LuaMethod;
 public final class DemandPrio {
     private DemandPrio() {}
 
-    public static final Guard guard = new Guard("demandPrio");
+    public static final Guard guard = Guard.auto("demandPrio");
 
     static final int BULK = 3;
     static final int TEXTURE = 7;   // engine-fixed
@@ -53,8 +53,6 @@ public final class DemandPrio {
     /** The menu's Lua heartbeat (MenuBeat.lua, every OnFETick). */
     @LuaMethod(name = "pzbMenuBeat", global = true)
     public static void menuBeat() { menuBeatAt = clockMs.getAsLong(); }
-
-    static void init() { guard.arm(); }
 
     static void resetForTest() {
         guard.on = false;

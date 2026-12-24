@@ -33,7 +33,7 @@ public final class LuajitCoord {
         "se/krka/kahlua/converter/KahluaConverterManager", "se/krka/kahlua/integration/LuaCaller",
         "zombie/Lua/Event", "zombie/ui/UIElement", "zombie/Lua/LuaBackendClass");
 
-    /** Findings 3, YIELD: pz-luajit does the job in the VM / Tier-B (FastInvoker, native rawget/strings), or the key reads Kahlua bytecode. KEEP keys (luaBudget, luaWorkerGate, luaTick...) stay. */
+    /** Findings 3, YIELD: pz-luajit does the job in the VM / Tier-B (FastInvoker, native rawget/strings), or the key reads Kahlua bytecode. KEEP keys (luaBudget, luaWorkerGate) stay. */
     static final List<String> YIELD = List.of("luaJit", "luaPrecompile", "luaInternConstants", "luaSkipEmpty", "luaPatternFast",
         "luaPatternNoPool", "luaPatternSingle", "luaStringFast", "luaJavaFast", "luaJavaFastNumbers", "luaJavaFastStubs",
         "luaIndexCache", "kahluaTableAlloc", "luaPairsEmpty", "luaBreakpointSkip", "fastDebugLua", "luaFrameKeep", "hordeTab",

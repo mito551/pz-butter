@@ -11,12 +11,9 @@ import java.util.concurrent.atomic.LongAdder;
 public final class HiddenVehicle {
     private HiddenVehicle() {}
 
-    public static final Guard guard = new Guard("hiddenVehicleSkip");
+    public static final Guard guard = Guard.auto("hiddenVehicleSkip");
     static final String CLS = "zombie/vehicles/BaseVehicle";
     private static final LongAdder WORK = Work.counter("hiddenVehicleSkip");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** Fully see-through now, and not on its way back. */
     static boolean hidden(float alpha, float target) { return alpha <= 0f && target <= 0f; }

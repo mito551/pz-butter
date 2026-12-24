@@ -46,7 +46,7 @@ public final class NetTest {
         // Server-side key: Settings.flag side-gates it off on a client JVM, so the pool core is exercised with the
         // guard set directly (the Side.SERVER list membership is pinned in SideTests/Settings template).
         SelfTest.load("enabled=true\nserverNioPool=true\n");
-        ServerPatches.initNioPool();
+        ServerPatches.nioGuard.arm();
         ServerPatches.nioGuard.on = true;
 
         zombie.network.ZomboidNetData first = ServerPatches.pooledBig(4096);
@@ -85,7 +85,7 @@ public final class NetTest {
 
         // guard off: stock behaviour (fresh allocation each ask, no recycling).
         SelfTest.load("enabled=true\n");
-        ServerPatches.initNioPool();
+        ServerPatches.nioGuard.arm();
         check("defaults off", !ServerPatches.nioGuard.on);
         zombie.network.ZomboidNetData off = ServerPatches.pooledBig(4096);
         check("guard off declines", off == null);

@@ -623,6 +623,7 @@ public final class VpModelCache {
 
   /** null = not ours (stock runs); TRUE = placed; FALSE = ours but refused (skip stock, report failure). */
   public static Boolean onArenaPut(Object model, Object data, long cap) throws Throwable {
+    if (dataArt == null) return null;   // modelCache is off, its handles were never bound: the stock put runs
     String artKey = (String) dataArt.invoke(data);
     if (!ours(artKey)) return null;
     Payload p = PAYLOADS.get(artKey);
@@ -711,6 +712,7 @@ public final class VpModelCache {
 
   /** null = not ours (stock runs); TRUE = placed (or dedup'd); FALSE = ours but refused (skip stock, report failure). */
   public static Boolean onArtPut(Object model, Object data, long cap) throws Throwable {
+    if (dataArt == null) return null;   // modelCache is off, its handles were never bound: the stock put runs
     String artKey = (String) dataArt.invoke(data);
     if (!ours(artKey)) return null;
     Art a = ARTS.get(artKey);

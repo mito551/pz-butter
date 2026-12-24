@@ -104,6 +104,7 @@ public final class Crowd {
     }
 
     public static void init() {
+        guard.on = pzbutter.Settings.hordeArmed("hordeRender");
         pzbutter.WorldExit.join("hordeRender", () -> {
             if (!pages.isEmpty()) free();
             cur = null; world = null; starved = false;
@@ -193,7 +194,7 @@ public final class Crowd {
             float dx = x - camX, dy = y - camY, d2 = dx * dx + dy * dy; z.dist2 = d2;
             dist[Math.min(511, (int) (Math.sqrt(d2) * 16))]++;
             // 3D <-> impostor hysteresis: 0.85..1.15 of fullDist2
-            draw = z.draw == ZState.IMPOSTOR ? (d2 > fullDist2 * 0.85f ? ZState.IMPOSTOR : ZState.MODEL)
+            draw = pzbutter.LimbsCoord.owns(zb) ? ZState.MODEL : z.draw == ZState.IMPOSTOR ? (d2 > fullDist2 * 0.85f ? ZState.IMPOSTOR : ZState.MODEL)
                 : (d2 > fullDist2 * 1.15f ? ZState.IMPOSTOR : ZState.MODEL);
             z.draw = draw;
         }
@@ -296,7 +297,7 @@ public final class Crowd {
                 for (int k = 0; k < 64; k++) { if (fh[k] >= l) { fthr = k; fat = l; break; } l -= fh[k]; }
             }
         }
-        FBORenderCell cell = FBORenderCell.instance; org.lwjgl.opengl.GL11.glDepthMask(true);
+        FBORenderCell cell = FBORenderCell.instance; zombie.IndieGL.glDepthMask(true);   // queued: this is the game thread, a direct GL call here ends the game
         for (int i = 0; i < nc; i++) {
             IsoZombie zb = cz[i]; cz[i] = null; Slot s = cs[i]; cs[i] = null;
             ZState z = ZState.of(zb); int sc = score[i]; boolean upd;

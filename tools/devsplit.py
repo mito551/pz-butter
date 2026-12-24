@@ -100,7 +100,7 @@ def main(src, out, man, tsv=None):
             for i, line in enumerate(open(p).read().split('\n'), 1):
                 code = re.sub(r'//.*$', '', line)
                 if code.strip().startswith(('*', '/*')): continue
-                line = re.sub(r'new Guard\("[A-Za-z]+"', 'new Guard(', code)   # a guard named for a removed key just reads off
+                line = re.sub(r'(new Guard|Guard\.auto)\("[A-Za-z]+"', r'\1(', code)   # a guard named for a removed key just reads off
                 for pat, n in pats:
                     if pat.search(line): bad.append(f"{os.path.relpath(p, out)}:{i}: {n}")
     if bad:

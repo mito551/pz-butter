@@ -17,9 +17,9 @@ import java.util.regex.Pattern;
  *
  * CoopMaster.launchServer builds its command line locally and only ever hands one
  * string to the list from getGarbageCollector(), so that method's return value is
- * the only seam a game-class patch can reach. The child reads one @argfile from
- * that slot; nested @files are not expanded by the java launcher, so the agent and
- * the user's lines are merged into one temp file.
+ * the only seam a game-class patch can reach. The agent and the user's lines go into
+ * one temp file, named by -XX:VMOptionsFile: Build 42 Console Fixes puts this string
+ * into an @argfile of its own, and the java launcher does not expand an @file in there.
  */
 public final class HostLaunch {
 
@@ -158,8 +158,7 @@ public final class HostLaunch {
                 if (jvm) Log.say("hostJvmArgs: off (no " + file + ")");
                 return null;
             }
-            if (agents.isEmpty()) return "@" + file.toAbsolutePath();
-            return "@" + merged(agents, user);
+            return merged(agents, user);
         } catch (Throwable t) {
             guard.fail(t);
             return null;
@@ -170,14 +169,14 @@ public final class HostLaunch {
         return new File(Dirs.zomboid(), "PZButter-host.args").toPath();
     }
 
-    private static Path merged(List<String> agents, List<String> user) throws java.io.IOException {
+    static String merged(List<String> agents, List<String> user) throws java.io.IOException {
         Path tmp = Files.createTempFile("pzbutter-host-args", ".txt");
         tmp.toFile().deleteOnExit();
         StringBuilder sb = new StringBuilder();
-        for (String a : agents) sb.append(a).append('\n');
+        for (String a : agents) sb.append('"').append(a).append("\"\n");   // a path may hold spaces
         for (String u : user) sb.append(u).append('\n');
         Files.writeString(tmp, sb.toString(), StandardCharsets.US_ASCII);
-        return tmp;
+        return "-XX:VMOptionsFile=" + tmp.toAbsolutePath();
     }
 
     static void resetForTest() {

@@ -65,6 +65,7 @@ public final class SceneDrive implements SceneDriver.Action {
     private int originX, originY, originZ;
     private int index;
     private boolean hasRoute;
+    private static int[] toward;   // the first way point in world squares, null without a route
     private Object player;
     private int targetKmh;
     private long windowStartMs = -1;
@@ -85,6 +86,7 @@ public final class SceneDrive implements SceneDriver.Action {
                 originZ = orig[2];
             }
             index = 0;
+            toward = hasRoute ? new int[] {originX + route[0][0], originY + route[0][1]} : null;
 
             fwdCode = SceneDriver.world.keyBinding("Forward");
             leftCode = SceneDriver.world.keyBinding("Left");
@@ -306,7 +308,9 @@ public final class SceneDrive implements SceneDriver.Action {
         public Object spawn(Object playerObj, int targetKmh) {
             try {
                 if (!(playerObj instanceof zombie.characters.IsoPlayer player)) return null;
-                zombie.iso.IsoDirections facing = player.getDir();
+                int[] to = toward;   // C-373: a car set across the road had to turn first and hit the roadside: with a route it stands on it, nose to the first way point
+                zombie.iso.IsoDirections nose = to == null ? null : zombie.iso.IsoDirections.fromAngle(to[0] - player.getX(), to[1] - player.getY());
+                zombie.iso.IsoDirections facing = nose == null ? player.getDir() : nose;
                 zombie.iso.IsoCell cell = player.getCell();
                 if (cell == null && zombie.iso.IsoWorld.instance != null) cell = zombie.iso.IsoWorld.instance.getCell();
                 if (cell == null) { Log.say("devScene drive: no cell"); return null; }
@@ -331,7 +335,7 @@ public final class SceneDrive implements SceneDriver.Action {
                         zombie.iso.IsoGridSquare sq = cell.getGridSquare(sx + d.dx() * dist, sy + d.dy() * dist, sz);
                         if (sq == null || !clearOfCars(sx + d.dx() * dist, sy + d.dy() * dist, cars) || !clearOutdoors(cell, sx + d.dx() * dist, sy + d.dy() * dist, sz)) continue;
                         tries++;
-                        zombie.vehicles.BaseVehicle v = zombie.Lua.LuaManager.GlobalObject.addVehicleDebug(car, d, null, sq);
+                        zombie.vehicles.BaseVehicle v = zombie.Lua.LuaManager.GlobalObject.addVehicleDebug(car, nose == null ? d : nose, null, sq);
                         if (v == null || CHUNK == null || CHUNK.get(v) == null) continue;
                         // a debug spawn has random missing parts (the seat, the battery...); the game's Trailer3 scenarios repair() it
                         v.repair();

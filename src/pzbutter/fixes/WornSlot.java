@@ -10,10 +10,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class WornSlot {
     private WornSlot() {}
 
-    public static final Guard guard = new Guard("wornItemSlotGuard");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("wornItemSlotGuard");
 
     private static VarHandle group;
     private static final Set<String> said = ConcurrentHashMap.newKeySet();

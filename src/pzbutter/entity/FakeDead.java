@@ -13,11 +13,8 @@ import java.lang.constant.ConstantDescs;
 public final class FakeDead {
     private FakeDead() {}
 
-    public static final Guard guard = new Guard("fakeDeadFirst");
+    public static final Guard guard = Guard.auto("fakeDeadFirst");
     static final String CLS = "zombie/characters/IsoZombie";
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** if (!this.fakeDead) return false; in front of the stock body. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {

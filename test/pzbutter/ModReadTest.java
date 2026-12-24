@@ -12,7 +12,7 @@ final class ModReadTest {
 
     static void run() throws Exception {
         SelfTest.load("enabled=true\n");
-        ModReadAhead.init();
+        ModReadAhead.guard.arm();
         check("modReadAhead defaults off", !ModReadAhead.guard.on);
         List<Object> launched = new ArrayList<>();
         ModReadAhead.LAUNCH = t -> launched.add(t);
@@ -28,7 +28,7 @@ final class ModReadTest {
         write(root, "topfile.txt", 10);
 
         SelfTest.load("enabled=true\nmodReadAhead=true\n");
-        ModReadAhead.init();
+        ModReadAhead.guard.arm();
         check("template enables the guard", ModReadAhead.guard.on);
         ModReadAhead.warm(root.toFile());
         check("warm queued exactly one thread", launched.size() == 1);
@@ -60,7 +60,7 @@ final class ModReadTest {
 
         // guard off declines.
         SelfTest.load("enabled=true\n");
-        ModReadAhead.init();
+        ModReadAhead.guard.arm();
         ModReadAhead.warm(root.toFile());
         check("guard off: warm declines", launched.size() == 1);
 

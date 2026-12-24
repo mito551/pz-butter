@@ -173,11 +173,16 @@ public final class HordeSchedPatches {
 
 
     @Patch(className = "zombie.characters.IsoZombie", methodName = "isSolidForSeparate")
+    @pzbutter.Uses({"horde", "hordeSched", "entity"})
     public static class SolidForSeparate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("v") Boolean v) {
-            if (!Fast.on()) return false;
-            try { v = Fast.solidForSeparate((IsoZombie) self); return v != null; }
+            try {
+                if (pzbutter.LimbsCoord.walkedThrough(self) && !pzbutter.Threads.main()) { v = Boolean.FALSE; return true; }   // Real Limbs answers only on the game thread
+                if (!Fast.on()) return false;
+                v = Fast.solidForSeparate((IsoZombie) self);
+                return v != null;
+            }
             catch (Throwable t) { Sched.guard.fail(t); return false; }
         }
 
