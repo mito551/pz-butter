@@ -27,7 +27,6 @@ final class Features {
         row("PresentLog", PresentLog::init),
         row("FramePacer", FramePacer::init, "PresentLog"),
 row("SlackWork", SlackWork::init),
-row("LuaTick", LuaTick::init),
 row("JvmJson", JvmJson::init),
         row("CpuPatches", CpuPatches::init),
         row("DisplayPolicy", DisplayPolicy::init, "PresentLog"),

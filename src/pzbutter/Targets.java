@@ -118,7 +118,6 @@ public final class Targets {
         ThirdPartyPatches.clearForReload();
         TsarThrottle.reset();
         DamnGate.clear();
-        try { LuaTick.reset(); } catch (Throwable t) { LuaTick.guard.fail(t); }
         try { LuaBudget.refreshShipped(); } catch (Throwable t) { LuaBudget.guard.fail(t); }   // the mod list exists now; at LuaBudget.init (inside the mod loader) it did not
     }
 

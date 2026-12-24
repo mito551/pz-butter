@@ -1418,7 +1418,7 @@ final class LuaGateTest {
         "gridStackInterval", "lightSwitchCheckMs", "presentPacing", "roofHideDebounceFrames", "soundTickHz", "treeBakeMaxChunksPerSec", "vrr", "zoomEaseMs",
         "numberZombiesBlended", "zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodTiles", "zombieSimLodSteps", "vboBatchKb", "vboSizeClasses",
         "hotsaveIntervalSec", "hotsaveFlagIntervalSec", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "textureBufferMb", "textureCap", "spikeThresholdMs", "spikeContextWindowMs",
-        "vehicleEarlyParse", "vehicleSendMs", "lowerCpuMode", "telemetryLevel", "luaTickHz", "jitMode");
+        "vehicleEarlyParse", "vehicleSendMs", "lowerCpuMode", "telemetryLevel", "jitMode");
 
     /**
      * Forced off answers stock for every key of the table: a switch is false (true for the stock-true ones), and each number or mode key
@@ -1435,7 +1435,7 @@ final class LuaGateTest {
             String v = Keys.BY_NAME.get(k).dflt();
             if (!v.equals("true") && !v.equals("false")) values.add(k);
         }
-        assert values.equals(java.util.Set.of("bootScreen", "chunkEdgeSlack", "soundStreamMb", "serverWarmCells", "devScene", "devZoom", "frameThreads", "lootDeferNear", "luaTickHz", "luaTimingTop", "spikeContextWindowMs", "spikeThresholdMs", "telemetryLevel", "vrr")) : "a number or mode key joined or left the table (Plan 39: holders name units; HolderKeys adds the parts their bytecode reads): " + values;   // the other value keys are checked below by forcing VALUE_KEYS themselves
+        assert values.equals(java.util.Set.of("bootScreen", "chunkEdgeSlack", "soundStreamMb", "serverWarmCells", "devScene", "devZoom", "frameThreads", "lootDeferNear", "luaTimingTop", "spikeContextWindowMs", "spikeThresholdMs", "telemetryLevel", "vrr")) : "a number or mode key joined or left the table (Plan 39: holders name units; HolderKeys adds the parts their bytecode reads): " + values;   // the other value keys are checked below by forcing VALUE_KEYS themselves
         Settings.force(all);
         for (String k : all) if (!values.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
         for (String k : values) {   // forced: a NUM key answers its stock value (clamped), a MODE key its stock word
@@ -1445,12 +1445,12 @@ final class LuaGateTest {
         }
         // the numbers and modes, through the features' own init, with values in the file that are not stock
         SelfTest.load("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
-            + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckMs=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
+            + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\njitMode=c1play\nlightSwitchCheckMs=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
             + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\ntextureCap=1024\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n");
         Settings.force(VALUE_KEYS);
         Settings.force(java.util.List.of("bakeNoSync")); Settings.force(java.util.List.of("bakeNoSyncCheck"));
         Settings.force(java.util.List.of("bakeBudgetGpu", "windSwayAutoTreeDetail"));
-        DeliveryPatches.initAimHold(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init(); LuaTick.init();
+        DeliveryPatches.initAimHold(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init();
         LightChecks.init(); FramePacer.init(); DisplayPolicy.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); NoSync.init(); GpuTimer.init();
         StreamPatches.init(); ChunkPacer.init(); Cores.init(); SceneDriver.init(); FileKnobs.init(); TextureCap.init(); SpikeContext.init(); CpuPatches.init();
         try {
@@ -1458,7 +1458,6 @@ final class LuaGateTest {
             assert Settings.num("aimHoldMs") == 150 && Settings.num("cutawayRadius") == 0 && Settings.num("gridStackInterval") == 0 && Settings.num("roofHideDebounceFrames") == 0 && ZoomEase.ms == 0;
             assert Settings.num("bakeMipLevels") == 0 && ChunkTrees.maxPerSec == 0 && !SoundPatches.tickGuard.on && Settings.num("lightSwitchCheckMs") == 0;
             assert FramePacer.pacing.equals("off") && DisplayPolicy.vrrMode.equals("off") && DisplayPolicy.fullscreenWindow.equals("off") && !DisplayPolicy.vrrGuard.on;
-            assert !LuaTick.guard.on;                                               // luaTickHz: stock 0
             assert Settings.text("jitMode").equals("tiered");              // jitMode: forced off answers the default
             assert MpClient.mode().equals("off");                                // vehicleEarlyParse: stock drops the early packet
             RemoteVehicles.frameEnter();

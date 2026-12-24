@@ -87,7 +87,6 @@ key devEntityWait
 keep devMark
 keep devMarkKey
 keep devAutoContinue
-keep devLuaTickSplit
 keep devLuaZombieSplit
 keep devLosTiming
 keep devReenter

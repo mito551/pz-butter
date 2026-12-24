@@ -65,7 +65,7 @@ final class FrameEndTest {
         assert elsewhere.isEmpty() : "join from a static block: " + elsewhere;
         assert joins >= 14 : "the scan found too little: " + joins;
         var keys = HolderKeys.frameEnd();
-        for (String k : new String[] {"lootDefer", "luaMinuteSpread", "luaBudget", "luaTickHz", "softHeapAdaptive", "gcForced", "nativeMemTrim", "entityTiming", "luaZombieLod"})
+        for (String k : new String[] {"lootDefer", "luaMinuteSpread", "luaBudget", "softHeapAdaptive", "gcForced", "nativeMemTrim", "entityTiming", "luaZombieLod"})
             assert keys.contains(k) : k + " is not found: " + keys;
         assert !keys.contains("limiterSleep") && keys.stream().allMatch(Keys.BY_NAME::containsKey) : keys;
     }

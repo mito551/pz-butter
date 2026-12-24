@@ -145,7 +145,7 @@ final class ChadCoordTest {
 
     static void noWholeFeatureForcedByUnionRows() {
         Set<String> forced = ChadCoord.mainForces(ALL_ON, NONE);
-        for (String k : List.of("luaBudget", "luaTickHz", "bakeScheduler", "scriptParserFast", "luaBudgetAuto"))
+        for (String k : List.of("luaBudget", "bakeScheduler", "scriptParserFast", "luaBudgetAuto"))
             check(!forced.contains(k), "must stay on when Chad is present: " + k);
     }
 
