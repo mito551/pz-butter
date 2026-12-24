@@ -216,14 +216,10 @@ public final class BootDirs {
         if (lo < 0) return null;
         String p = ri.prefixes[lo];
         if (k.startsWith(p)) return finished(ri.futures[lo]);
-        // Only if roots can be nested (e.g. /a and /a/b), walk back while prefix shares first char/segment
+        // Only if roots can be nested (e.g. /a and /a/b), walk back
         for (int i = lo - 1; i >= 0; i--) {
             if (k.startsWith(ri.prefixes[i])) return finished(ri.futures[i]);
-            if (ks[i].charAt(0) != k.charAt(0)) break;
-            if (ks[i].length() > k.length()) continue;
-            // Once common prefix shrinks past ks[i], no earlier root can be an ancestor unless shorter
-            int s = ks[i].indexOf('/');
-            if (s > 0 && !k.regionMatches(0, ks[i], 0, s + 1)) break;
+            if (ks[i].charAt(0) != k.charAt(0)) break;   // another drive
         }
         return null;
     }

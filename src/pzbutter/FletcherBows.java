@@ -7,7 +7,6 @@ import se.krka.kahlua.integration.annotations.LuaMethod;
 import se.krka.kahlua.vm.KahluaTable;
 import se.krka.kahlua.vm.KahluaTableIterator;
 import zombie.characters.AttachedItems.AttachedItems;
-import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoWorld;
@@ -69,26 +68,5 @@ public final class FletcherBows {
             }
             return per;
         } catch (Throwable t) { return -1; }
-    }
-
-    /** Fast 64-bit fingerprint of a player's equipped/attached items (~30 ns) to gate Fletcher bow sync / HUD checks. */
-    @LuaMethod(name = "pzbFletcherBowSig", global = true)
-    public static long bowSig(Object playerObj) {
-        try {
-            if (!(playerObj instanceof IsoPlayer p)) return 0L;
-            long h = 0x9E3779B97F4A7C15L;
-            h = (h ^ System.identityHashCode(p.getPrimaryHandItem())) * 0xBF58476D1CE4E5B9L;
-            h = (h ^ System.identityHashCode(p.getSecondaryHandItem())) * 0xBF58476D1CE4E5B9L;
-            AttachedItems att = p.getAttachedItems();
-            if (att != null) {
-                int n = att.size();
-                h ^= n;
-                for (int i = 0; i < n; i++) {
-                    var item = att.get(i).getItem();
-                    h = (h ^ System.identityHashCode(item)) * 0x94D049BB133111EBL;
-                }
-            }
-            return h == 0L ? 1L : h;
-        } catch (Throwable t) { return 0L; }
     }
 }

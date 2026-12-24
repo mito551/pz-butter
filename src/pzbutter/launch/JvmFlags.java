@@ -270,47 +270,40 @@ final class JvmFlags {
     static String wovenClasspath(String cp, Path woven, List<Path> added) {
         String sep = java.io.File.pathSeparator;
         added.add(woven);
-        boolean unified = WovenManifest.isUnified(woven);
-        String out;
-        if (unified) {
-            List<String> kept = new ArrayList<>();
-            kept.add(woven.toString());
+        WovenManifest.Manifest m = WovenManifest.manifestOf(woven);
+        List<String> out = new ArrayList<>();
+        out.add(woven.toString());
+        if (m != null && m.unified()) {
             for (String e : WovenManifest.parseClasspath(cp, sep)) {
                 String fn = Path.of(e).getFileName().toString();
-                if (fn.equals("projectzomboid.jar") || fn.equals("game-unsigned.jar")) continue;
-                kept.add(e);
+                if (!fn.equals("projectzomboid.jar") && !fn.equals("game-unsigned.jar")) out.add(e);
             }
-            out = String.join(sep, kept);
         } else {
-            out = woven + sep + cp;
+            out.add(cp);
         }
         boolean luaInWoven = false;
         try {
             Path wl = woven.resolveSibling(WovenManifest.listName(woven.getFileName().toString()));
             luaInWoven = !WovenManifest.luaClasses(wl).isEmpty();
         } catch (Throwable ignored) { }
-        if (!luaInWoven) {
-            Path jitJar = luaJitJarFor(LuaJitCache.folder());
-            if (jitJar != null) {
-                out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + jitJar));
-                added.add(jitJar);
-            }
+        Path jitJar = luaInWoven ? null : luaJitJarFor(LuaJitCache.folder());
+        if (jitJar != null) {
+            out.add(1, jitJar.toString());
+            added.add(jitJar);
         }
-        if (WovenManifest.hasBakedLuajit(woven)) {
-            Path agent = LuajitCoord.agentJarPath();
-            if (agent != null && Files.isRegularFile(agent) && !out.contains(agent.toString())) {
-                out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + agent));
-                added.add(agent);
-            }
+        Path agent = m != null && m.luajitBaked() ? LuajitCoord.agentJarPath() : null;
+        if (agent != null && Files.isRegularFile(agent) && !cp.contains(agent.toString())) {
+            out.add(1, agent.toString());
+            added.add(agent);
         }
-        if (Settings.flag("wovenJarMods") || WovenManifest.needsModJars(woven)) {   // C-309: a jar with mod classes in it needs the mod jars
-            Set<Path> merged = unified ? WovenManifest.mergedJarsOf(woven) : Set.of();
-            List<Path> mods = new ArrayList<>();
-            for (Path m : ModJars.forLauncher(woven.getParent())) if (!merged.contains(m)) mods.add(m);
-            out = ModJars.appendTo(out, mods, sep);
+        String all = String.join(sep, out);
+        if (Settings.flag("wovenJarMods") || m != null && !m.modJars().isEmpty()) {   // C-309: a jar with mod classes in it needs the mod jars
+            List<Path> mods = new ArrayList<>(ModJars.forLauncher(woven.getParent()));
+            if (m != null) mods.removeAll(m.mergedJars().keySet());
+            all = ModJars.appendTo(all, mods, sep);
             added.addAll(mods);
         }
-        return out;
+        return all;
     }
 
     /**

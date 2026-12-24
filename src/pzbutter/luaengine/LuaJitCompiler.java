@@ -117,97 +117,83 @@ final class LuaJitCompiler {
         return Integer.MAX_VALUE;
     }
 
-    /** Emits a single-method compiled function body; returns the next free IC slot offset. */
+    /** A whole function as one method. Returns the next free IC slot. */
     static int emitBody(CodeBuilder cb, ClassDesc self, Prototype p, Prep prep, int icStart) {
-        int[] code = prep.code();
-        boolean[] data = prep.data();
-        TreeSet<Integer> entries = prep.entries();
-        int n = code.length;
-        int callIdx = icStart;
-        Label[] at = new Label[n + 1];
-        for (int i = 0; i <= n; i++) at[i] = cb.newLabel();
-        Label other = cb.newLabel();
-        // run opens with a switch on f.pc over the entry labels; any other pc returns and the interpreter carries on
-        cb.aload(2).getfield(FRAME, "pc", ConstantDescs.CD_int);
-        List<SwitchCase> cases = new ArrayList<>();
-        for (int e : entries) cases.add(SwitchCase.of(e, at[e]));
-        cb.lookupswitch(other, cases);
-        cb.labelBinding(other).return_();
-        for (int i = 0; i < n; i++) {
-            cb.labelBinding(at[i]);
-            if (data[i]) continue;
-            int w = code[i], op = w & 63;
-            if (op == JMP) { jump(cb, i, i + 1 + sbx(w), at); continue; }
-            Spec s = SPECS[op];
-            if (s == null) { cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).return_(); continue; }
-            if (s.thread) cb.aload(1);
-            cb.aload(2).loadConstant(i);
-            StringBuilder desc = new StringBuilder("(");
-            if (s.thread) desc.append("Lse/krka/kahlua/vm/KahluaThread;");
-            desc.append("Lse/krka/kahlua/vm/LuaCallFrame;I");
-            for (char k : s.args.toCharArray()) {
-                cb.loadConstant(k == 'a' ? a(w) : k == 'b' ? b(w) : k == 'c' ? c(w) : bx(w));
-                desc.append('I');
-            }
-            if (op == 28 || op == 33) {
-                cb.aload(0).getfield(self, "ic", ConstantDescs.CD_Object.arrayType()).loadConstant(callIdx);
-                callIdx += 2;
-                desc.append("[Ljava/lang/Object;I");
-            }
-            desc.append(')').append(s.bool ? 'Z' : 'V');
-            cb.invokestatic(OPS, s.name, MethodTypeDesc.ofDescriptor(desc.toString()));
-            switch (op) {
-                case 2 -> { cb.pop(); if (c(w) != 0) cb.goto_(at[i + 2]); }                       // LOADBOOL: skip when C != 0
-                case 23, 24, 25, 26, 27, 33 -> cb.ifne(at[i + 2]);                                    // conditional: skip the next instruction
-                case 28 -> {                                                                          // CALL: true = bail to interpreter at i
-                    Label cont = cb.newLabel();
-                    cb.ifeq(cont);
-                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).return_();
-                    cb.labelBinding(cont);
-                }
-                case 29 -> {                                                                          // TAILCALL: true = self-tail-call jumped to 0; false = bail at i
-                    Label bail = cb.newLabel();
-                    cb.ifeq(bail);
-                    jump(cb, i, 0, at);
-                    cb.labelBinding(bail);
-                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).return_();
-                }
-                case 32 -> jump(cb, i, i + 1 + sbx(w), at);                                       // FORPREP
-                case 31 -> { cb.ifeq(at[i + 1]); jump(cb, i, i + 1 + sbx(w), at); }              // FORLOOP: jump back
-                case 36 -> cb.goto_(at[i + 1 + p.prototypes[bx(w)].numUpvalues]);                // CLOSURE: continue after its pseudo-words
-                default -> { }
-            }
-        }
-        cb.labelBinding(at[n]);
-        cb.aload(2).loadConstant(n).putfield(FRAME, "pc", ConstantDescs.CD_int).return_();
-        return callIdx;
+        return emit(cb, self, p, prep, prep.entries(), icStart, new Range(cb, 0, prep.code().length, false));
     }
 
     /**
-     * Emits one slice {@code [start, end)} of a method-split huge function (used by {@link LuaBundleCompiler}).
-     * Returns {@code 1} (continue in dispatcher at {@code f.pc}) when control crosses out of {@code [start, end)},
-     * or {@code 0} when the function exits to the interpreter at {@code f.pc}.
+     * One slice {@code [start, end)} of a method-split huge function (used by {@link LuaBundleCompiler}): the method returns {@code 1}
+     * (go on in the dispatcher at {@code f.pc}) when control crosses out of the slice, {@code 0} when it goes to the interpreter at {@code f.pc}.
      */
     static int emitChunk(CodeBuilder cb, ClassDesc self, Prototype p, Prep prep, int start, int end, TreeSet<Integer> chunkEntries, int icStart) {
+        return emit(cb, self, p, prep, chunkEntries, icStart, new Range(cb, start, end, true));
+    }
+
+    /** The instructions one method holds, their labels (one more for the end) and the ways out of it. */
+    private record Range(CodeBuilder cb, int start, int end, boolean slice, Label[] labels) {
+        Range(CodeBuilder cb, int start, int end, boolean slice) {
+            this(cb, start, end, slice, new Label[end - start + 1]);
+            for (int i = 0; i < labels.length; i++) labels[i] = cb.newLabel();
+        }
+
+        Label at(int i) { return labels[i - start]; }
+
+        boolean holds(int target) { return target >= start && target <= end; }
+
+        /** Returns; a slice says whether the dispatcher goes on. */
+        void ret(boolean goOn) {
+            if (!slice) cb.return_();
+            else if (goOn) cb.iconst_1().ireturn();
+            else cb.iconst_0().ireturn();
+        }
+
+        void leave(int pc, boolean goOn) {
+            cb.aload(2).loadConstant(pc).putfield(FRAME, "pc", ConstantDescs.CD_int);
+            ret(goOn);
+        }
+
+        /** To the instruction target; at a backward jump first honour thread.reset (f.pc = target; return). */
+        void jump(int from, int target) {
+            if (target <= from) {
+                Label go = cb.newLabel();
+                cb.aload(1).getfield(VM, "reset", ConstantDescs.CD_boolean).ifeq(go);
+                leave(target, false);
+                cb.labelBinding(go);
+            }
+            if (holds(target)) cb.goto_(at(target));
+            else leave(target, true);
+        }
+
+        /** On true, to the instruction target further down. */
+        void jumpIf(int from, int target) {
+            if (holds(target)) { cb.ifne(at(target)); return; }
+            Label no = cb.newLabel();
+            cb.ifeq(no);
+            jump(from, target);
+            cb.labelBinding(no);
+        }
+    }
+
+    private static int emit(CodeBuilder cb, ClassDesc self, Prototype p, Prep prep, TreeSet<Integer> entries, int icStart, Range r) {
         int[] code = prep.code();
         boolean[] data = prep.data();
-        int n = code.length;
         int callIdx = icStart;
-        Label[] at = new Label[end - start + 1];
-        for (int i = 0; i < at.length; i++) at[i] = cb.newLabel();
         Label other = cb.newLabel();
+        // the method opens with a switch on f.pc over the entry labels; any other pc returns and the interpreter carries on
         cb.aload(2).getfield(FRAME, "pc", ConstantDescs.CD_int);
         List<SwitchCase> cases = new ArrayList<>();
-        for (int e : chunkEntries) cases.add(SwitchCase.of(e, at[e - start]));
+        for (int e : entries) cases.add(SwitchCase.of(e, r.at(e)));
         cb.lookupswitch(other, cases);
-        cb.labelBinding(other).iconst_0().ireturn();
-        for (int i = start; i < end; i++) {
-            cb.labelBinding(at[i - start]);
+        cb.labelBinding(other);
+        r.ret(false);
+        for (int i = r.start(); i < r.end(); i++) {
+            cb.labelBinding(r.at(i));
             if (data[i]) continue;
             int w = code[i], op = w & 63;
-            if (op == JMP) { chunkJump(cb, i, i + 1 + sbx(w), start, end, at); continue; }
+            if (op == JMP) { r.jump(i, i + 1 + sbx(w)); continue; }
             Spec s = SPECS[op];
-            if (s == null) { cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn(); continue; }
+            if (s == null) { r.leave(i, false); continue; }
             if (s.thread) cb.aload(1);
             cb.aload(2).loadConstant(i);
             StringBuilder desc = new StringBuilder("(");
@@ -225,64 +211,30 @@ final class LuaJitCompiler {
             desc.append(')').append(s.bool ? 'Z' : 'V');
             cb.invokestatic(OPS, s.name, MethodTypeDesc.ofDescriptor(desc.toString()));
             switch (op) {
-                case 2 -> { cb.pop(); if (c(w) != 0) chunkJump(cb, i, i + 2, start, end, at); }
-                case 23, 24, 25, 26, 27, 33 -> {
-                    Label fall = cb.newLabel();
-                    cb.ifeq(fall);
-                    chunkJump(cb, i, i + 2, start, end, at);
-                    cb.labelBinding(fall);
-                }
-                case 28 -> {
+                case 2 -> { cb.pop(); if (c(w) != 0) r.jump(i, i + 2); }                         // LOADBOOL: skip when C != 0
+                case 23, 24, 25, 26, 27, 33 -> r.jumpIf(i, i + 2);                                // conditional: skip the next instruction
+                case 28 -> {                                                                      // CALL: true = bail to interpreter at i
                     Label cont = cb.newLabel();
                     cb.ifeq(cont);
-                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn();
+                    r.leave(i, false);
                     cb.labelBinding(cont);
                 }
-                case 29 -> {
+                case 29 -> {                                                                      // TAILCALL: true = self-tail-call jumped to 0; false = bail at i
                     Label bail = cb.newLabel();
                     cb.ifeq(bail);
-                    chunkJump(cb, i, 0, start, end, at);
+                    r.jump(i, 0);
                     cb.labelBinding(bail);
-                    cb.aload(2).loadConstant(i).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn();
+                    r.leave(i, false);
                 }
-                case 32 -> chunkJump(cb, i, i + 1 + sbx(w), start, end, at);
-                case 31 -> {
-                    Label next = cb.newLabel();
-                    cb.ifeq(next);
-                    chunkJump(cb, i, i + 1 + sbx(w), start, end, at);
-                    cb.labelBinding(next);
-                }
-                case 36 -> chunkJump(cb, i, i + 1 + p.prototypes[bx(w)].numUpvalues, start, end, at);
+                case 32 -> r.jump(i, i + 1 + sbx(w));                                             // FORPREP
+                case 31 -> { cb.ifeq(r.at(i + 1)); r.jump(i, i + 1 + sbx(w)); }                  // FORLOOP: jump back
+                case 36 -> r.jump(i, i + 1 + p.prototypes[bx(w)].numUpvalues);                    // CLOSURE: continue after its pseudo-words
                 default -> { }
             }
         }
-        cb.labelBinding(at[end - start]);
-        cb.aload(2).loadConstant(end).putfield(FRAME, "pc", ConstantDescs.CD_int);
-        if (end >= n) cb.iconst_0().ireturn();
-        else cb.iconst_1().ireturn();
+        cb.labelBinding(r.at(r.end()));
+        r.leave(r.end(), r.end() < code.length);
         return callIdx;
-    }
-
-    private static void chunkJump(CodeBuilder cb, int from, int target, int start, int end, Label[] at) {
-        if (target <= from) {
-            Label go = cb.newLabel();
-            cb.aload(1).getfield(VM, "reset", ConstantDescs.CD_boolean).ifeq(go);
-            cb.aload(2).loadConstant(target).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_0().ireturn();
-            cb.labelBinding(go);
-        }
-        if (target >= start && target < end) cb.goto_(at[target - start]);
-        else cb.aload(2).loadConstant(target).putfield(FRAME, "pc", ConstantDescs.CD_int).iconst_1().ireturn();
-    }
-
-    /** goto the label of index target; at a backward jump first honour thread.reset (f.pc = target; return). */
-    private static void jump(CodeBuilder cb, int from, int target, Label[] at) {
-        if (target <= from) {
-            Label go = cb.newLabel();
-            cb.aload(1).getfield(VM, "reset", ConstantDescs.CD_boolean).ifeq(go);
-            cb.aload(2).loadConstant(target).putfield(FRAME, "pc", ConstantDescs.CD_int).return_();
-            cb.labelBinding(go);
-        }
-        cb.goto_(at[target]);
     }
 
     /** The cache key: a hash of the instruction words, constants and nested prototypes' shapes. */

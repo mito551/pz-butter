@@ -58,12 +58,6 @@ public final class VpGpuCull {
 
   /** Gribb-Hartmann planes from a column-major view-projection: left,right,bottom,top,near,far.
    * Negated so the inside half-space is a*x+b*y+c*z+d <= 0 — the convention cullOrLod tests against. */
-  public static float[] planes(float[] m) {
-    float[] p = new float[24];
-    fillPlanes(m, p);
-    return p;
-  }
-
   private static void fillPlanes(float[] m, float[] p) {
     plane(p, 0, -(m[0] + m[3]), -(m[4] + m[7]), -(m[8] + m[11]), -(m[12] + m[15]));
     plane(p, 1, -(m[3] - m[0]), -(m[7] - m[4]), -(m[11] - m[8]), -(m[15] - m[12]));
@@ -310,11 +304,7 @@ public final class VpGpuCull {
       }
       if (!hasEye) return;
 
-      int t = Math.max(0, Math.min(4, VpTiers.gpu()));
-      float s = Math.max(0f, Math.min(1f, VpLadders.gpuScale()));
-      float lod0 = mix(t, L0, s), lod1 = mix(t, L1, s), shadow = mix(t, SH, s);
-      float minCaster = mix(t, MC, s), ratio = mix(t, RA, s);
-
+      Dist d = dist(VpTiers.gpu(), VpLadders.gpuScale());
       ensureProgram();
       if (!gate.on || prog == 0) return;
 
@@ -328,11 +318,11 @@ public final class VpGpuCull {
       uniform1i.invoke(uModelsLoc, tableModels);
       uniform1i.invoke(uKindLoc, kind);
       uniform1i.invoke(uDebugLoc, DEBUG ? 1 : 0);
-      uniform1f.invoke(uLod0Loc, lod0);
-      uniform1f.invoke(uLod1Loc, lod1);
-      uniform1f.invoke(uShadowLoc, shadow);
-      uniform1f.invoke(uMinCasterLoc, minCaster);
-      uniform1f.invoke(uRatioLoc, ratio);
+      uniform1f.invoke(uLod0Loc, d.lod0());
+      uniform1f.invoke(uLod1Loc, d.lod1());
+      uniform1f.invoke(uShadowLoc, d.shadow());
+      uniform1f.invoke(uMinCasterLoc, d.minCaster());
+      uniform1f.invoke(uRatioLoc, d.ratio());
       uniform3f.invoke(uEyeLoc, EYE_SCRATCH[0], EYE_SCRATCH[1], EYE_SCRATCH[2]);
       uniform4fv.invoke(uPlanesLoc, PLANES_SCRATCH);
 

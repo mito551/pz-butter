@@ -42,11 +42,11 @@ public final class VpOutlines {
         matrixGet = MethodHandles.lookup().unreflect(Class.forName("org.joml.Matrix4f").getMethod("get", float[].class));
     }
 
-    /** True when the outline is far enough beyond the eye that pruning it cannot be noticed. */
-    static boolean prune(float alpha, int flags, float distance, float radius, float q) {
-        if (alpha <= 0 || (flags & 80) != 0 || distance <= 14) return false;
+    /** True when the outline is far enough beyond the eye that pruning it cannot be noticed. distance2: squared. */
+    static boolean prune(float alpha, int flags, float distance2, float radius, float q) {
+        if (alpha <= 0 || (flags & 80) != 0 || distance2 <= 14 * 14) return false;
         float limit = radius < 0.55f ? 14 + 6 * q : radius < 1.15f ? 22 + 12 * q : 36 + 16 * q;
-        return distance > limit;
+        return distance2 > limit * limit;
     }
 
     /** Six normalized frustum planes (Gribb-Hartmann) from a column-major view-projection: ax+by+cz+d >= -r inside. */
@@ -97,20 +97,12 @@ public final class VpOutlines {
         if (values == null || flags == null) { prunedN = 0; prunedValues = null; return; }
         float ex = (float) eyeX.get(fc), ey = (float) eyeY.get(fc), ez = (float) eyeZ.get(fc);
         float q = VpLadders.rcpuScale();
-        float limSmall = 14f + 6f * q, limSmall2 = limSmall * limSmall;
-        float limMid = 22f + 12f * q, limMid2 = limMid * limMid;
-        float limBig = 36f + 16f * q, limBig2 = limBig * limBig;
         prunedN = 0;
         for (int i = 0; i < count; i++) {
             int base = i * STRIDE;
             float alpha = values[base + OUTLINE + 3];
-            if (alpha <= 0f || (flags[i] & 80) != 0) continue;
             float dx = values[base + SPHERE] - ex, dy = values[base + SPHERE + 1] - ey, dz = values[base + SPHERE + 2] - ez;
-            float d2 = dx * dx + dy * dy + dz * dz;
-            if (d2 <= 196f) continue;
-            float radius = values[base + SPHERE + 3];
-            float limit2 = radius < 0.55f ? limSmall2 : radius < 1.15f ? limMid2 : limBig2;
-            if (d2 <= limit2) continue;
+            if (!prune(alpha, flags[i], dx * dx + dy * dy + dz * dz, values[base + SPHERE + 3], q)) continue;
             if (prunedN * 2 + 2 > pruned.length) {
                 int[] grown = new int[pruned.length * 2];
                 System.arraycopy(pruned, 0, grown, 0, pruned.length);

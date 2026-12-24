@@ -37,14 +37,14 @@ final class VppPhysicsGateTest {
         int[] frame = {1};
         VppState.StepMemo.frame = () -> frame[0];
         Object c = new Object();
-        assert VppState.StepMemo.get(c, 1, 2, 0, .3f) == null;
+        assert Float.isNaN(VppState.StepMemo.get(c, 1, 2, 0, .3f));
         VppState.StepMemo.put(c, 1, 2, 0, .3f, .1f);
         assert VppState.StepMemo.get(c, 1, 2, 0, .3f) == .1f : "same key and frame";
-        assert VppState.StepMemo.get(c, 1.5f, 2, 0, .3f) == null : "moved";
-        assert VppState.StepMemo.get(c, 1, 2, 0, .4f) == null : "other vanilla";
-        assert VppState.StepMemo.get(new Object(), 1, 2, 0, .3f) == null : "other character";
+        assert Float.isNaN(VppState.StepMemo.get(c, 1.5f, 2, 0, .3f)) : "moved";
+        assert Float.isNaN(VppState.StepMemo.get(c, 1, 2, 0, .4f)) : "other vanilla";
+        assert Float.isNaN(VppState.StepMemo.get(new Object(), 1, 2, 0, .3f)) : "other character";
         frame[0]++;
-        assert VppState.StepMemo.get(c, 1, 2, 0, .3f) == null : "frame advanced";
+        assert Float.isNaN(VppState.StepMemo.get(c, 1, 2, 0, .3f)) : "frame advanced";
     }
 
     static void kindMemoKeys() {

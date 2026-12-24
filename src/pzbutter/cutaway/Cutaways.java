@@ -104,10 +104,10 @@ final class Cutaways {
         return ready;
     }
 
-    /** Chunks where some square's flag differs between the start and the end of a visit. Entries with chunk -1 are skipped. */
-    static boolean[] changedChunks(int[] chunkOfSquare, int[] oldFlag, int[] newFlag, int chunkCount) {
+    /** Chunks where one of the n squares' flags differs between the start and the end of a visit. Entries with chunk -1 are skipped. */
+    static boolean[] changedChunks(int n, int[] chunkOfSquare, int[] oldFlag, int[] newFlag, int chunkCount) {
         boolean[] changed = new boolean[chunkCount];
-        for (int i = 0; i < chunkOfSquare.length; i++)
+        for (int i = 0; i < n; i++)
             if (chunkOfSquare[i] >= 0 && oldFlag[i] != newFlag[i]) changed[chunkOfSquare[i]] = true;
         return changed;
     }
@@ -317,9 +317,8 @@ final class Cutaways {
                 after[i] = sq.getPlayerCutawayFlag(p, now);
             }
             boolean[] changed = new boolean[chunkList.size()];
-            if (changedOnly) {
-                for (int i = 0; i < n; i++) if (chunkOf[i] >= 0 && before[i] != after[i]) changed[chunkOf[i]] = true;
-            } else Arrays.fill(changed, true);
+            if (changedOnly) changed = changedChunks(n, chunkOf, before, after, chunkList.size());
+            else Arrays.fill(changed, true);
             boolean[] invalidated = new boolean[chunkList.size()];
             for (int i = 0; i < n; i++) {
                 int k = chunkOf[i];

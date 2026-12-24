@@ -232,17 +232,13 @@ public final class VppState {
             }
         }
 
-        public static float getPrimitive(Object c, float x, float y, float z, float vanilla) {
+        /** NaN: not known this frame. */
+        public static float get(Object c, float x, float y, float z, float vanilla) {
             roll();
             for (int i = 0; i < count; i++) {
                 if (chars[i] == c) return xs[i] == x && ys[i] == y && zs[i] == z && vans[i] == vanilla ? ress[i] : Float.NaN;
             }
             return Float.NaN;
-        }
-
-        public static Float get(Object c, float x, float y, float z, float vanilla) {
-            float v = getPrimitive(c, x, y, z, vanilla);
-            return Float.isNaN(v) ? null : Float.valueOf(v);
         }
 
         public static void put(Object c, float x, float y, float z, float vanilla, float result) {

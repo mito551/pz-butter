@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 
 /**
@@ -103,11 +102,6 @@ public final class WovenManifest {
     record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
         Map<Path, String> mods, String runtime, Map<String, String> keys, Map<Path, String> modJars, Map<String, Set<Path>> deps, Map<String, String> targets,
         Set<String> applied, boolean unified, Map<Path, String> mergedJars, boolean luajitBaked) {
-        Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
-            Map<Path, String> mods, String runtime, Map<String, String> keys, Map<Path, String> modJars, Map<String, Set<Path>> deps, Map<String, String> targets,
-            Set<String> applied) {
-            this(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets, applied, false, Map.of(), false);
-        }
         Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game, Map<Path, String> mods, String runtime, Map<String, String> keys) {
             this(classes, patches, inputs, settings, game, mods, runtime, keys, Map.of(), Map.of(), Map.of(), Set.of(), false, Map.of(), false);
         }
@@ -116,20 +110,15 @@ public final class WovenManifest {
         }
     }
 
-    static boolean isUnified(Path jarFile) {
-        try { return read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))).unified(); }
-        catch (Throwable t) { return false; }
+    /** What the list beside a saved jar says, or null when it cannot be read. */
+    static Manifest manifestOf(Path jarFile) {
+        try { return read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))); }
+        catch (Throwable t) { return null; }
     }
 
-    static Set<Path> mergedJarsOf(Path jarFile) {
-        try { return read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))).mergedJars().keySet(); }
-        catch (Throwable t) { return Set.of(); }
-    }
+    static boolean isUnified(Path jarFile) { Manifest m = manifestOf(jarFile); return m != null && m.unified(); }
 
-    static boolean hasBakedLuajit(Path jarFile) {
-        try { return read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))).luajitBaked(); }
-        catch (Throwable t) { return false; }
-    }
+    static boolean hasBakedLuajit(Path jarFile) { Manifest m = manifestOf(jarFile); return m != null && m.luajitBaked(); }
 
     /** H2: a jar made with pz-luajit (shadowed classes left out) is not reused without it, nor the other way round. */
     static String runtime() { return Runtime.version() + " cpus=" + Runtime.getRuntime().availableProcessors() + (LuajitCoord.guarded() ? " pz-luajit" : "")
@@ -210,47 +199,10 @@ public final class WovenManifest {
     }
 
     /**
-     * Adds compiled-Lua classes (internal name to bytes) to the jar and names them in the list. The list is deleted first and written last, so a
-     * cut-short rewrite leaves a jar without a list, which the next launch discards (a normal start).
-     */
-    static void addLuaClasses(Path jarFile, Path listFile, Map<String, byte[]> add) throws Exception { addLuaClasses(jarFile, listFile, add, false); }
-
-    /** dropOld: the compiled classes already in the jar come from another generation of the compiler; they go, only add stays. */
-    static void addLuaClasses(Path jarFile, Path listFile, Map<String, byte[]> add, boolean dropOld) throws Exception {
-        Map<String, byte[]> all = new TreeMap<>();
-        try (var jf = new JarFile(jarFile.toFile(), false)) {
-            for (var en = jf.entries(); en.hasMoreElements();) {
-                JarEntry e = en.nextElement();
-                if (!e.getName().endsWith(".class")) continue;
-                try (var in = jf.getInputStream(e)) { all.put(e.getName().substring(0, e.getName().length() - 6), in.readAllBytes()); }
-            }
-        }
-        List<String> old = Files.readAllLines(listFile, StandardCharsets.UTF_8);
-        Set<String> lua = luaClasses(listFile);
-        if (dropOld) { all.keySet().removeAll(lua); lua.clear(); }
-        lua.addAll(add.keySet());
-        all.putAll(add);
-        Files.delete(listFile);
-        Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
-        try (var out = new JarOutputStream(Files.newOutputStream(part))) {
-            out.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
-            for (var e : all.entrySet()) {
-                out.putNextEntry(new JarEntry(e.getKey() + ".class"));
-                out.write(e.getValue());
-                out.closeEntry();
-            }
-        }
-        Files.move(part, jarFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        var lines = new ArrayList<String>();
-        for (String l : old) if (!l.startsWith("lua\t")) lines.add(l);
-        for (String c : lua) lines.add("lua\t" + c);
-        Files.write(listFile, lines, StandardCharsets.UTF_8);
-    }
-
-    /**
-     * Ping-pong safe version of {@link #addLuaClasses} for a running JVM (Windows/Proton cannot overwrite an open jar):
-     * writes the merged jar to {@code otherName(runningJar)} with any extra resource entries (e.g. serialized Lua prototypes),
+     * Adds compiled-Lua classes (internal name to bytes) and names them in the list. Windows and Proton cannot overwrite the jar a running
+     * JVM holds open: this writes the merged jar to {@code otherName(runningJar)} with any extra resource entries (e.g. serialized Lua prototypes),
      * writes its new manifest, and removes {@code runningList} so the next launch switches cleanly to the new jar.
+     * dropOld: the compiled classes already in the jar come from another generation of the compiler and go.
      */
     static Path addLuaEntriesNext(Path runningJar, Path runningList, Map<String, byte[]> luaClasses, Map<String, byte[]> extraResources, boolean dropOld) throws Exception {
         String nextName = otherName(runningJar.getFileName().toString());

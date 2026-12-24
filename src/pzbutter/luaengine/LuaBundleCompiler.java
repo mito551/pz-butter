@@ -158,7 +158,6 @@ final class LuaBundleCompiler {
                 if (icSlots > 0) c0.aload(0).loadConstant(icSlots).anewarray(ConstantDescs.CD_Object).putfield(self, "ic", ConstantDescs.CD_Object.arrayType());
                 c0.return_();
             });
-            cb.withMethodBody("count", MethodTypeDesc.of(ConstantDescs.CD_int), ClassFile.ACC_PUBLIC, c0 -> c0.loadConstant(fnCount).ireturn());
             cb.withMethodBody("hasFn", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_int), ClassFile.ACC_PUBLIC, c0 -> {
                 boolean allIncluded = true;
                 for (boolean b : include) if (!b) { allIncluded = false; break; }
