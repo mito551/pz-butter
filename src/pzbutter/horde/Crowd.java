@@ -297,7 +297,7 @@ public final class Crowd {
                 for (int k = 0; k < 64; k++) { if (fh[k] >= l) { fthr = k; fat = l; break; } l -= fh[k]; }
             }
         }
-        FBORenderCell cell = FBORenderCell.instance; org.lwjgl.opengl.GL11.glDepthMask(true);
+        FBORenderCell cell = FBORenderCell.instance; zombie.IndieGL.glDepthMask(true);   // queued: this is the game thread, a direct GL call here ends the game
         for (int i = 0; i < nc; i++) {
             IsoZombie zb = cz[i]; cz[i] = null; Slot s = cs[i]; cs[i] = null;
             ZState z = ZState.of(zb); int sc = score[i]; boolean upd;

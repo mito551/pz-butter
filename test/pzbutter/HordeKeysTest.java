@@ -11,6 +11,8 @@ public final class HordeKeysTest {
         masterSwitch();
         aliasResolution();
         wiring();
+        everyHookIsInstalled();
+        glOnlyWhereTheRenderThreadRuns();
         templateLines();
         rewriteEntries();
     }
@@ -32,8 +34,9 @@ public final class HordeKeysTest {
         load("enabled=true\ndefaultsRev=2\n");
         assert !Settings.flag("horde") : "master off by default until the in-game check on 42.23";
         load("enabled=true\ndefaultsRev=2\nhorde=true\n");
-        for (String m : new String[]{"hordeSched", "hordeAnim", "hordeRender", "hordePerf", "hordeTune"})
+        for (String m : new String[]{"hordeSched", "hordeAnim", "hordePerf", "hordeTune"})
             assert Settings.flag(m) : m + " on by default";
+        assert !Settings.hordeArmed("hordeRender") : "off until a launch in the 2D view has passed (R-396: the first one ended the game)";
         for (String r : new String[]{"hordeNear", "hordeFar", "hordeGibs", "hordeMdl", "hordeHzLow"})
             assert !Settings.flag(r) : r + " RAW bit off by default";
     }
@@ -57,9 +60,27 @@ public final class HordeKeysTest {
         assert !Settings.hordeArmed("hordeSched") : "master off by default: nothing armed";
     }
 
+    /** ZombieBuddy reads the holders of one package per call: a holder anywhere else is woven by no one, and says nothing. */
+    private static void everyHookIsInstalled() {
+        for (Class<?> outer : ModCompat.OUTERS)
+            assert outer.getPackageName().equals("pzbutter") || outer.getPackageName().equals(ZbAccess.HORDE_PACKAGE)
+                : outer.getName() + ": no call installs the hooks of this package in the game";
+    }
+
+    /** A direct GL call on the game thread ends the game, past every guard. Only the drawers' own files may make them; the rest queues through IndieGL. */
+    private static void glOnlyWhereTheRenderThreadRuns() throws java.io.IOException {
+        var dir = java.nio.file.Path.of("src", "pzbutter", "horde");
+        if (!java.nio.file.Files.isDirectory(dir)) return;
+        var drawers = java.util.Set.of("Atlas.java", "CrowdDrawer.java", "Draw.java", "Pack.java", "Page.java");
+        try (var files = java.nio.file.Files.list(dir)) {
+            for (var f : files.filter(f -> f.toString().endsWith(".java") && !drawers.contains(f.getFileName().toString())).toList())
+                assert !java.nio.file.Files.readString(f).contains("org.lwjgl.opengl") : f + ": GL outside the drawers";
+        }
+    }
+
     /** Every part's guard is armed with horde, the sorter leaves the start of frame to the scheduler, and a tripped horde is off. */
     private static void wiring() throws Exception {
-        load("enabled=true\ndefaultsRev=2\nhorde=true\n");
+        load("enabled=true\ndefaultsRev=2\nhorde=true\nhordeRender=true\n");
         Guard[] parts = {pzbutter.horde.HordeCore.guard, pzbutter.horde.Sched.guard, pzbutter.horde.Bones.guard,
             pzbutter.horde.Crowd.guard, pzbutter.horde.Events.guard};
         Thread was = FrameClock.mainThread;
