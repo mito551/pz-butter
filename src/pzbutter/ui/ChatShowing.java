@@ -1,9 +1,6 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Opcode;
-import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,18 +34,8 @@ public final class ChatShowing {
     static void resetForTest() { SHOWING.set(0); }
 
     private static byte[] rewrite(byte[] classFile, ClassLoader loader, String cls, int want) {
-        ClassModel m = Rewrites.parseAs(classFile, cls);
-        if (m == null) return Miss.because("ChatShowing.rewrite: not " + cls);
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD && f.name().equalsString("hasChatToDisplay")) {
-                hits[0]++;
-                cb.dup2().invokestatic(ClassDesc.of("pzbutter.ChatShowing"), "note", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Z)V"));
-            }
-            cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, null, ct);
-        return hits[0] == want ? out : Miss.because("ChatShowing.rewrite: expected " + want + " writes in " + cls + ", found " + hits[0]);
+        return Edit.in(classFile, loader, cls, null, Edit.at(want, Edit.field(Opcode.PUTFIELD, null, "hasChatToDisplay"),
+            (cb, e, _) -> cb.dup2().invokestatic(ClassDesc.of("pzbutter.ChatShowing"), "note", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Z)V")).with(e)));
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {

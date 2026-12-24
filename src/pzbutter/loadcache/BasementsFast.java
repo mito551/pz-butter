@@ -79,7 +79,7 @@ public final class BasementsFast {
             PX = Game.field(placement, "x", int.class); PY = Game.field(placement, "y", int.class);
             PW = Game.field(placement, "w", int.class); PH = Game.field(placement, "h", int.class);
         } catch (ClassNotFoundException e) { return; }
-        if (PLACEMENTS != null && PX != null && PY != null && PW != null && PH != null) { guard.arm(); WorldExitCleanup.register(BasementsFast::forgetWorld); }
+        if (PLACEMENTS != null && PX != null && PY != null && PW != null && PH != null) { guard.arm(); WorldExit.join("basementsFast", BasementsFast::forgetWorld); }
     }
 
     /** World exit: drop every reference to the finished world's building and placement lists. */

@@ -358,7 +358,9 @@ public final class ArchTest {
         java.util.List<String> lines = ModCompat.patchReport();
         java.util.Set<String> got = new java.util.TreeSet<>();
         for (String l : lines) if (l.startsWith("patches: overlap ")) got.add(l);
-        check(got.equals(new java.util.TreeSet<>(EXPECTED_OVERLAPS)), "overlaps differ, got:\n" + String.join("\n", got));
+        java.util.Set<String> want = new java.util.TreeSet<>(EXPECTED_OVERLAPS);
+        if (SelfTest.lean) want.removeIf(l -> l.contains("DevPatches."));   // the developer probes are not in the player's version
+        check(got.equals(want), "overlaps differ, got:\n" + String.join("\n", got));
     }
 
     static void patchTableCount() {

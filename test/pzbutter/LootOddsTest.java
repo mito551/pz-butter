@@ -15,6 +15,7 @@ public final class LootOddsTest {
 
     public static void run() throws Exception {
         sameOddsAsTheGame();
+        rewritesApply();
         boolean was = LootOdds.guard.on;
         LootOdds.guard.on = true;
         try {
@@ -92,7 +93,8 @@ public final class LootOddsTest {
             }
             var box = new ItemContainer();
             var seen = new java.util.HashSet<Float>();
-            for (int round = 0; round < 2; round++)   // first worked out, then kept
+            for (int round = 0; round < 4; round++) {   // first worked out, then kept; then the same with the notes on the entries
+                if (round == 2) LootOdds.testStore = new java.util.IdentityHashMap<>();
                 for (var roll : rolls) for (float density : new float[] {0f, 17.5f}) for (boolean junk : new boolean[] {false, true}) {
                     float stock = ItemPickerJava.getActualSpawnChance(roll, null, box, density, junk), ours = LootOdds.chance(roll, box, null, density, junk);
                     assert Float.floatToRawIntBits(stock) == Float.floatToRawIntBits(ours) : roll.itemName + " " + density + " " + junk + ": game " + stock + ", ours " + ours;
@@ -101,6 +103,20 @@ public final class LootOddsTest {
                     assert ItemPickerJava.getLootType(i).equals(LootOdds.type(i));
                     seen.add(stock);
                 }
+            }
+            assert LootOdds.testStore.size() == rolls.size() : "a note on each entry";
+            var first = rolls.get(1);
+            Item its = scripts.FindItem(first.itemName);
+            assert LootOdds.find(scripts, first.itemName, first) == its && LootOdds.find(scripts, new String(first.itemName), first) == its : "kept, and by the game for another text";
+            its.displayCategory = "Junk";   // a mod changes the item later
+            assert Float.floatToRawIntBits(ItemPickerJava.getActualSpawnChance(first, null, box, 0f, false)) == Float.floatToRawIntBits(LootOdds.chance(first, box, null, 0f, false)) : "a changed item is worked out again";
+            var removal = zombie.SandboxOptions.instance.lootItemRemovalList;
+            String none = removal.getValue();
+            try {
+                removal.setValue("x," + first.itemName);
+                assert ItemPickerJava.getActualSpawnChance(first, null, box, 0f, false) == 0f && LootOdds.chance(first, box, null, 0f, false) == 0f : "on the removal list now";
+            } finally { removal.setValue(none); }
+            assert LootOdds.chance(first, box, null, 0f, false) == ItemPickerJava.getActualSpawnChance(first, null, box, 0f, false) : "and off it again";
             assert seen.size() > rolls.size() && seen.contains(0f) : "the cases differ: " + seen.size();
             var unknown = new ItemPickerJava.ItemPickerItem();
             unknown.itemName = "loot.missing";
@@ -111,6 +127,20 @@ public final class LootOddsTest {
             LootOdds.guard.on = was;
             LootOdds.resetForTest();
         }
+    }
+
+    private static void rewritesApply() throws Exception {
+        ClassLoader cl = LootOddsTest.class.getClassLoader();
+        var cf = FastTransform.classFile(cl);
+        byte[] entry = LootOdds.entryField(cl.getResourceAsStream(LootOdds.ENTRY + ".class").readAllBytes(), cl);
+        assert entry != null && cf.parse(entry).fields().stream().anyMatch(f -> f.fieldName().equalsString(LootOdds.FIELD));
+        assert LootOdds.entryField(entry, cl) == null : "one field";
+        byte[] rolls = LootOdds.rolls(cl.getResourceAsStream(LootOdds.PICKER + ".class").readAllBytes(), cl);
+        assert rolls != null && cf.verify(rolls).isEmpty() : rolls == null ? "not applied" : cf.verify(rolls).toString();
+        int find = 0, begin = 0;
+        for (var m : cf.parse(rolls).methods()) if (m.code().isPresent()) for (var e : m.code().get())
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/LootOdds")) { if (i.name().equalsString("find")) find++; else begin++; }
+        assert find == 2 && begin == 2 : find + " " + begin;
     }
 
     private static Item item() {

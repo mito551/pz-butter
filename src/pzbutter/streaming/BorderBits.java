@@ -252,6 +252,7 @@ public final class BorderBits {
     static long prepared, used, computedByGame, noJob, checked, differ;
 
     static void init() {
+        WorldExit.join("handoffBorderBits", () -> { jobs.clear(); owner = null; joining = null; current = null; pending = -1; }).holds(jobs::size);
         check.on = Settings.enabled && Settings.flag("devBorderBitsCheck");
         guard.on = !check.on && Settings.enabled && Settings.flag("handoffBorderBits");
     }

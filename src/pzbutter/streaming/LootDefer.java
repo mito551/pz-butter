@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.ArrayList;
@@ -231,32 +228,13 @@ public final class LootDefer {
 
     /** ChunkLoaded: every randomizeBuilding(def) call is announced with the same def. */
     static byte[] rewriteStory(byte[] bytes, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(bytes, STORY);
-        if (m == null) return Miss.because("LootDefer.rewriteStory: not RandomizedBuildingBase");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("randomizeBuilding") && i.type().equalsString("(Lzombie/iso/BuildingDef;)V")) {
-                hits[0]++;
-                cb.dup().invokestatic(SELF, "beforeStory", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));
-            }
-            cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("ChunkLoaded"), ct);
-        return hits[0] == 4 ? out : Miss.because("LootDefer.rewriteStory: expected 4 randomizeBuilding calls, found " + hits[0]);
+        return Edit.in(bytes, loader, STORY, "ChunkLoaded", Edit.at(4, Edit.call(null, "randomizeBuilding", "(Lzombie/iso/BuildingDef;)V"),
+            (cb, e, _) -> cb.dup().invokestatic(SELF, "beforeStory", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V")).with(e)));
     }
 
     /** doBuildingStash: setAllExplored is its first change to a building that holds a stash. */
     static byte[] rewriteStash(byte[] bytes, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(bytes, STASH);
-        if (m == null) return Miss.because("LootDefer.rewriteStash: not StashSystem");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("setAllExplored") && i.owner().asInternalName().equals("zombie/iso/BuildingDef")) {
-                hits[0]++;
-                cb.invokestatic(SELF, "beforeStash", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Z)V"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("doBuildingStash"), ct);
-        return hits[0] == 1 ? out : Miss.because("LootDefer.rewriteStash: expected 1 setAllExplored call, found " + hits[0]);
+        return Edit.in(bytes, loader, STASH, "doBuildingStash", Edit.at(1, Edit.call("zombie/iso/BuildingDef", "setAllExplored", null),
+            (cb, _, _) -> cb.invokestatic(SELF, "beforeStash", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Z)V"))));
     }
 }

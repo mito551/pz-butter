@@ -1,10 +1,7 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
-import java.lang.constant.MethodTypeDesc;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
@@ -39,17 +36,7 @@ public final class HiddenVehicle {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("HiddenVehicle.rewrite: not BaseVehicle");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("renderVehicle") && i.owner().asInternalName().equals("zombie/iso/sprite/IsoSprite")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.HiddenVehicle"), "draw",
-                    MethodTypeDesc.ofDescriptor("(Lzombie/iso/sprite/IsoSprite;" + i.type().stringValue().substring(1)));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("render"), ct);
-        return hits[0] == 1 ? out : Miss.because("HiddenVehicle.rewrite: expected 1 renderVehicle, found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, "render", Edit.at(1, Edit.call("zombie/iso/sprite/IsoSprite", "renderVehicle", null), (cb, e, _) -> cb.invokestatic(
+            ClassDesc.of("pzbutter.HiddenVehicle"), "draw", ((InvokeInstruction) e).typeSymbol().insertParameterTypes(0, ClassDesc.of("zombie.iso.sprite.IsoSprite")))));
     }
 }

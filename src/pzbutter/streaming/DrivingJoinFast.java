@@ -1,14 +1,7 @@
 package pzbutter;
 
-import java.lang.classfile.ClassFile;
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.ClassTransform;
-import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Opcode;
-import java.lang.classfile.instruction.FieldInstruction;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
-import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 
 /**
@@ -127,41 +120,12 @@ public final class DrivingJoinFast {
     // ---- bytecode rewrites (body-only, addsFields = false) ----
 
     static byte[] rewriteChunkMap(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CHUNK_MAP)) return pzbutter.Miss.because("DrivingJoinFast.rewriteChunkMap: !m.thisClass().asInternalName().equals(CHUNK_MAP)");
-        if (Rewrites.method(m, "updateInternal", "()V") == null) return pzbutter.Miss.because("DrivingJoinFast.rewriteChunkMap: Rewrites.method(m, \"updateInternal\", \"()V\") == null");
-        ClassDesc djf = ClassDesc.of("pzbutter.DrivingJoinFast");
-        ClassDesc player = ClassDesc.of("zombie.characters.IsoPlayer");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD
-                    && f.owner().asInternalName().equals("zombie/characters/IsoPlayer")
-                    && f.name().equalsString("dirtyRecalcGridStackTime") && f.type().equalsString("F")) {
-                hits[0]++;
-                cb.invokestatic(djf, "setDirtyRecalc", MethodTypeDesc.of(ConstantDescs.CD_void, player, ConstantDescs.CD_float));
-            } else cb.with(e);
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            mm -> mm.methodName().equalsString("updateInternal") && mm.methodType().equalsString("()V"), ct));
-        return hits[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, CHUNK_MAP, "updateInternal()V", Edit.at(1, Edit.field(Opcode.PUTFIELD, "zombie/characters/IsoPlayer", "dirtyRecalcGridStackTime"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.DrivingJoinFast"), "setDirtyRecalc", MethodTypeDesc.ofDescriptor("(Lzombie/characters/IsoPlayer;F)V"))));
     }
 
     static byte[] rewritePolyMap(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(POLY_MAP)) return pzbutter.Miss.because("DrivingJoinFast.rewritePolyMap: !m.thisClass().asInternalName().equals(POLY_MAP)");
-        if (Rewrites.method(m, "addChunkToWorld", "(Lzombie/iso/IsoChunk;)V") == null) return pzbutter.Miss.because("DrivingJoinFast.rewritePolyMap: Rewrites.method(m, \"addChunkToWorld\", \"(Lzombie/iso/IsoChunk;)V\") == null");
-        ClassDesc djf = ClassDesc.of("pzbutter.DrivingJoinFast");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKEVIRTUAL
-                    && i.owner().asInternalName().equals("zombie/pathfind/PolygonalMap2$PMThread")
-                    && i.name().equalsString("wake") && i.type().equalsString("()V")) {
-                hits[0]++;
-                cb.invokestatic(djf, "wakePathfind", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object));
-            } else cb.with(e);
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            mm -> mm.methodName().equalsString("addChunkToWorld") && mm.methodType().equalsString("(Lzombie/iso/IsoChunk;)V"), ct));
-        return hits[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, POLY_MAP, "addChunkToWorld(Lzombie/iso/IsoChunk;)V", Edit.at(1, Edit.call("zombie/pathfind/PolygonalMap2$PMThread", "wake", "()V"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.DrivingJoinFast"), "wakePathfind", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"))));
     }
 }

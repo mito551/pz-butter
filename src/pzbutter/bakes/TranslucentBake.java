@@ -47,6 +47,7 @@ final class TranslucentBake {
     static boolean glassPerFrame, lightsPerFrame;
 
     static void init() {
+        WorldExit.join("translucentTilesInChunkTexture", spriteBits::clear).holds(spriteBits::size);
         ChunkPatches.translucentGuard.arm();
         glassPerFrame = Settings.flag("glassTilesPerFrame");
         lightsPerFrame = Settings.flag("translucentLightsPerFrame");
@@ -147,7 +148,7 @@ final class TranslucentBake {
 
     private static boolean hasCurtain(IsoGridSquare sq) {
         if (sq == null) return false;
-        var objects = sq.getObjects();
+        var objects = GridObjects.list(sq);
         for (int i = 0; i < objects.size(); i++) if (objects.get(i) instanceof IsoCurtain) return true;
         return false;
     }

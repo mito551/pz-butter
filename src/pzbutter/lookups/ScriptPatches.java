@@ -141,14 +141,14 @@ public final class ScriptPatches {
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) String name,
                                     @Patch.Argument(1) boolean defaultsToBase,
                                     @Patch.Local("r") Item r) {
-            if (!onceGuard.on) return false;
+            if (!onceGuard.on && !keptGuard.on && !missGuard.on) return false;   // findItemOnce is for clients only; the other two also run on servers
             try {
                 r = missGuard.on ? findMiss((ScriptManager) self, name, defaultsToBase)
                         : keptGuard.on ? findKept((ScriptManager) self, name, defaultsToBase)
                         : findOnce((ScriptManager) self, name, defaultsToBase);
                 return true;
             } catch (Throwable t) {
-                onceGuard.fail(t);
+                (missGuard.on ? missGuard : keptGuard.on ? keptGuard : onceGuard).fail(t);
                 return false;
             }
         }

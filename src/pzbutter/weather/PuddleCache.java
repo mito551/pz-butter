@@ -23,6 +23,7 @@ public final class PuddleCache {
 
     static void init() {
         on = Settings.flag("puddleCache");
+        WorldExit.join("puddleCache", PuddleCache::reset).off(() -> on = false).holds(STORE::size);
     }
 
     // ---- pure ----

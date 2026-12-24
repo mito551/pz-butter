@@ -34,7 +34,7 @@ public final class VehicleParkedSync {
     @Guarded("guard")
     public static void init() {
         guard.on = Rewrites.on(guard.name);   // a number key: Guard.arm reads it as a flag, which "15" is not
-        WorldExitCleanup.register(() -> { synchronized (state) { state.clear(); } });
+        WorldExit.join("vehicleParkedSyncSec", () -> { synchronized (state) { state.clear(); } }).holds(state::size);
     }
 
     /** Pure decision: sync when occupied, when the occupants changed, when never synced, or when the period passed. */

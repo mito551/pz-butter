@@ -22,7 +22,7 @@ public final class ZoneLists {
     @Guarded("guard")
     static void init() {
         if (ZONES == null || SIZE == null) return;
-        WorldExitCleanup.register(() -> Arrays.fill(steps, null));
+        WorldExit.join("metaZoneShare", () -> Arrays.fill(steps, null));
         guard.arm();
     }
 

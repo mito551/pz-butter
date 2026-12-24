@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 
@@ -36,16 +33,7 @@ public final class ServerQuitFast {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("ServerQuitFast.rewrite: not ServerMap");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/lang/Thread") && i.name().equalsString("sleep") && i.type().equalsString("(J)V")) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.ServerQuitFast"), "sleep", MethodTypeDesc.ofDescriptor("(J)V"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("QueuedQuit"), ct);
-        return hits[0] == 1 ? out : Miss.because("ServerQuitFast.rewrite: expected 1 sleep, found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, "QueuedQuit", Edit.at(1, Edit.call("java/lang/Thread", "sleep", "(J)V"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.ServerQuitFast"), "sleep", MethodTypeDesc.ofDescriptor("(J)V"))));
     }
 }

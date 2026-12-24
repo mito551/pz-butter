@@ -68,8 +68,8 @@ public final class EntityTagRepair {
     private static boolean claimed(IsoObject self, long id) {
         zombie.iso.IsoGridSquare sq = self.getSquare();
         if (sq == null) return true;   // cannot tell: leave the parts alone
-        for (int i = 0, n = sq.getObjects().size(); i < n; i++) {
-            IsoObject other = sq.getObjects().get(i);
+        for (int i = 0, n = GridObjects.list(sq).size(); i < n; i++) {
+            IsoObject other = GridObjects.list(sq).get(i);
             if (other == self || other == null || !other.hasComponents()) continue;
             MetaTagComponent t = other.getComponent(ComponentType.MetaTag);
             if (t != null && t.getStoredID() == id) return true;

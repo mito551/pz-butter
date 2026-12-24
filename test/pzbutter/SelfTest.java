@@ -37,6 +37,7 @@ public final class SelfTest {
         }
         var flags = java.util.List.of(args);
         boolean skipHeavy = flags.contains("--skip-heavy"), keepGoing = flags.contains("--keep-going");
+        lean = flags.contains("--lean");
         int failed = 0;
         for (String check : new String[] {"settingsDefaultsWritten", "settingsRead", "settingsGarbage", "revisionGatesOnKnownRevisions", "setFromUiValid", "setFromUiRejects", "setFromUiUnknownKey", "setValueFromUiNumber", "setValueFromUiMode", "rangesMatchSource", "settingsCache", "settingsMemoSeesPageWrite", "settingsEntry", "frameEnd", "frameInterval", "frameEnterTwice", "exitAdviceSuppresses", "openLogUnwritable", "frameLogRotates", "frameFailureDisables"}) {   // order matters: the last one switches the clock off
             var m = SelfTest.class.getDeclaredMethod(check);
@@ -54,10 +55,26 @@ public final class SelfTest {
         System.out.println("ok");
     }
 
+    /** --lean: the tests run on the player's version, where the developer code is taken out. */
+    static boolean lean;
+
+    /** The names this version has: a list of keys, or of key=value lines, without the developer keys taken out of the lean tree. */
+    static String[] known(String... names) {
+        return java.util.Arrays.stream(names).filter(n -> !lean || Keys.BY_NAME.containsKey(n.replaceAll("=.*", ""))).toArray(String[]::new);
+    }
+
+    /** A test, not the mod's code, asked for a class or method that only the developer version has. */
+    private static boolean developerOnly(Throwable t) {
+        if (!lean || !(t instanceof NoClassDefFoundError || t instanceof NoSuchMethodError || t instanceof NoSuchFieldError)) return false;
+        for (var f : t.getStackTrace()) if (f.getClassName().startsWith("pzbutter.")) return f.getClassName().replaceAll("\\$.*", "").endsWith("Test");
+        return false;
+    }
+
     private static int step(String name, java.lang.reflect.Method m, boolean keepGoing) throws Exception {
         try { m.invoke(null); return 0; }
         catch (java.lang.reflect.InvocationTargetException e) {
             Throwable t = e.getCause();
+            if (developerOnly(t)) { System.out.println("[SelfTest] " + name + ": stops at developer code: " + t.getMessage()); return 0; }
             if (!keepGoing) {
                 if (t instanceof Error x) throw x;
                 throw (Exception) t;

@@ -26,6 +26,7 @@ final class LightQueue {
         newBudget = Settings.num("lightingNewChunkBudget");
         backlog = 8;
         reset();
+        WorldExit.join("lightingBudget", LightQueue::reset).off(() -> { budget = newBudget = 0; flushOn = gateOn = false; }).holds(() -> { int n = 0; for (DirtyQueue d : queues) n += d.size(); return n; }).beforeToo();
     }
 
     static boolean active() { return budget > 0 || gateOn; }

@@ -33,6 +33,7 @@ final class Rewrites {
             Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
             Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog")),
             Map.entry("handoffLinkDefer", List.of("devRecalcDeferCheck")),
+            Map.entry("flatPairFast", List.of("devFlatPairCheck")),
             Map.entry("handoffPairMemo", List.of("devPairMemoCheck")),
             Map.entry("handoffBorderBits", List.of("devBorderBitsCheck")),
             Map.entry("separateEdgeBits", List.of("devEdgeBitsCheck")),
@@ -97,6 +98,21 @@ final class Rewrites {
         ALL.add(new R("uiUpdateOnce", FastTransform.UI_ELEMENT, false, UiUpdateOnce::rewrite));
         ALL.add(new R("itemIdRange", ItemIds.CLS, false, ItemIds::rewrite));
         ALL.add(new R("luaCompactTables", CompactTables.CLS, false, CompactTables::rewrite));
+        ALL.add(new R("lootOddsFast", LootOdds.ENTRY, true, LootOdds::entryField));
+        ALL.add(new R("lootOddsFast", LootOdds.PICKER, false, LootOdds::rolls));
+        for (String c : VboCursor.CLASSES) ALL.add(new R("vboQueueFast", c, false, (b, l) -> VboCursor.rewrite(b, l, c)));
+        ALL.add(new R("shaderResetFast", ShaderResetFast.CLS, false, ShaderResetFast::rewrite));
+        ALL.add(new R("downloadNoWait", DownloadDestroy.CLS, false, DownloadDestroy::rewrite));
+        ALL.add(new R("downloadDedupeFast", DownloadDedupe.CLS, false, DownloadDedupe::rewrite));
+        ALL.add(new R("downloadOneCopy", DownloadOneCopy.CLS, false, DownloadOneCopy::rewrite));
+        ALL.add(new R("playerDbBatch", PlayerDbBatch.CLS, false, PlayerDbBatch::rewrite));
+        ALL.add(new R("serverLosFast", LosColumns.CLS, false, LosColumns::rewrite));
+        for (String c : JobBracket.CLASSES) ALL.add(new R("chunkJobsOnce", c, false, (b, l) -> JobBracket.rewrite(b, l, c)));
+        ALL.add(new R("itemTexKept", ItemTexCache.CLS, false, ItemTexCache::rewrite));
+        ALL.add(new R("uniformScratch", UniformScratch.CLS, false, UniformScratch::rewrite));
+        ALL.add(new R("shadowBatch", ShadowBatch.CLS, false, ShadowBatch::rewrite));
+        ALL.add(new R("vehicleSaveBatch", VehicleBatch.CLS, false, VehicleBatch::rewrite));
+        ALL.add(new R("flatPairFast", FlatPair.CLS, false, FlatPair::rewrite));
         ALL.add(new R("renderJobPace", RenderJobPace.CLS, false, RenderJobPace::rewrite));
         ALL.add(new R("texDeleteLater", TexDeleteLater.THREAD, false, TexDeleteLater::rewriteThread));
         ALL.add(new R("texDeleteLater", TexDeleteLater.TEXTURE, false, TexDeleteLater::rewriteTexture));
@@ -419,11 +435,6 @@ final class Rewrites {
         return n;
     }
 
-    /** The class does not have the shape a rewrite expects: its message names the anchor and the count, and the class stays stock. */
-    static final class Mismatch extends RuntimeException {
-        Mismatch(String message) { super(message, null, false, false); }
-    }
-
     /**
      * Every call of {@code call} ({@code owner.name(desc)ret}, owner with slashes) in {@code method} (null: every method) of {@code cls}
      * becomes a call of the static {@code hookClass.hook}, which takes the receiver first (none for a static call), then the arguments.
@@ -434,22 +445,8 @@ final class Rewrites {
         var target = java.lang.constant.ClassDesc.of(hookClass.replace('/', '.'));
         var plain = java.lang.constant.MethodTypeDesc.ofDescriptor(desc);
         var withReceiver = plain.insertParameterTypes(0, java.lang.constant.ClassDesc.ofInternalName(owner));
-        java.util.function.Predicate<java.lang.classfile.CodeElement> anchor = e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i
-            && i.name().equalsString(name) && i.owner().asInternalName().equals(owner) && i.type().equalsString(desc);
-        java.util.function.Predicate<MethodModel> which = method == null ? x -> true : x -> x.methodName().equalsString(method);
-        return (bytes, loader) -> {
-            ClassModel m = parseAs(bytes, cls);
-            if (m == null) throw new Mismatch("wrong class: expected " + cls);
-            int found = 0;
-            for (MethodModel mm : m.methods()) if (which.test(mm) && mm.code().isPresent())
-                for (var e : mm.code().get().elementList()) if (anchor.test(e)) found++;
-            if (found != expected) throw new Mismatch("expected " + expected + " call of " + owner + "." + name + " in " + (method == null ? "any method" : method) + ", found " + found);
-            return apply(m, loader, which, (cb, e) -> {
-                if (!anchor.test(e)) { cb.with(e); return; }
-                var op = ((java.lang.classfile.instruction.InvokeInstruction) e).opcode();
-                cb.invokestatic(target, hook, op == java.lang.classfile.Opcode.INVOKESTATIC ? plain : withReceiver);
-            });
-        };
+        return (bytes, loader) -> Edit.in(bytes, loader, cls, method, Edit.at(expected, Edit.call(owner, name, desc),
+            (cb, e, _) -> cb.invokestatic(target, hook, ((java.lang.classfile.instruction.InvokeInstruction) e).opcode() == java.lang.classfile.Opcode.INVOKESTATIC ? plain : withReceiver)));
     }
 
     /** The class with {@code ct} applied to every method body {@code which} accepts (null: all). */

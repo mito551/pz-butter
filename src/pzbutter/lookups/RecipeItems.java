@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.ArrayList;
@@ -54,16 +51,10 @@ public final class RecipeItems {
 
     /** The first getAllItems call is the fluid walk, the second the drainable one, the third keeps the full list. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("RecipeItems.rewrite: not InputScript");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("getAllItems") && ++hits[0] <= 2)
-                cb.invokestatic(ClassDesc.of("pzbutter.RecipeItems"), hits[0] == 1 ? "fluid" : "drainable", MethodTypeDesc.ofDescriptor("(Lzombie/scripting/ScriptManager;)Ljava/util/ArrayList;"));
+        return Edit.in(classFile, loader, CLS, "OnPostWorldDictionaryInit", Edit.at(3, Edit.call(null, "getAllItems", null), (cb, e, n) -> {
+            if (n < 2) cb.invokestatic(ClassDesc.of("pzbutter.RecipeItems"), n == 0 ? "fluid" : "drainable", MethodTypeDesc.ofDescriptor("(Lzombie/scripting/ScriptManager;)Ljava/util/ArrayList;"));
             else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("OnPostWorldDictionaryInit"), ct);
-        return hits[0] == 3 ? out : Miss.because("RecipeItems.rewrite: expected 3 getAllItems calls, found " + hits[0]);
+        }));
     }
 
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "PostWorldDictionaryInit")

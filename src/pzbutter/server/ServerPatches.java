@@ -9,7 +9,7 @@ import zombie.inventory.ItemContainer;
 import zombie.iso.IsoCell;
 
 /**
- * Server tick log seams (Plan 15), inside GameServer.startServer's loop:
+ * Server tick log seams (Plan 15), inside the server's main loop (42.23: in GameServer.main, after startServer has returned; earlier: in startServer):
  *
  * <pre>
  *   2822  done check / System.nanoTime          tick start
@@ -58,17 +58,10 @@ public final class ServerPatches {
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisitedServer", methodName = "update")
-    @Uses({"serverTickLog", "serverLuaSample"})
+    @Uses({"serverTickLog", "serverLuaSample", "serverCellSpread"})
     public static class TickEnd {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { ServerTick.end(); }
-    }
-
-    @Patch(className = "zombie.network.GameServer", methodName = "startServer")
-    @Uses({"serverTickLog", "serverLuaSample"})
-    public static class StopOnExit {
-        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ServerTick.stop(); }
     }
 
     @Patch(className = "zombie.network.GameServer", methodName = "close")

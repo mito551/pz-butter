@@ -81,7 +81,7 @@ public final class FishNoise {
         chum = (TLongObjectHashMap<?>) field("chumPoints").get(null);
         disabled = (TLongIntHashMap) field("noiseFishPointDisabler").get(null);
         bound = true;
-        WorldExitCleanup.register(() -> { synchronized (FishNoise.class) { lastRun = Long.MIN_VALUE; } });
+        WorldExit.join("worldSoundFast", () -> { synchronized (FishNoise.class) { lastRun = Long.MIN_VALUE; } });
     }
 
     private static Field field(String name) throws ReflectiveOperationException {

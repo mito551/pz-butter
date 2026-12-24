@@ -113,6 +113,7 @@ public final class UpdateBatch {
     private static boolean failedOnce;
 
     static void init() {
+        WorldExit.join("entityUpdateParallel", () -> java.util.Arrays.fill(items, null)).holds(() -> WorldExit.filled(items));
         boolean wanted = Settings.enabled && Settings.flag("entityUpdateParallel");
         // 8b-2 F-SOUND: without emitterDefer the characters' sound tick would run on workers, which is not shown to be safe
         guard.on = wanted && Settings.flag("emitterDefer");

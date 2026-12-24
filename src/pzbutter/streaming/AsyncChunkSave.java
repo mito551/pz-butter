@@ -6,8 +6,6 @@ import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
-import java.lang.classfile.Opcode;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -155,24 +153,8 @@ public final class AsyncChunkSave {
     // ---- bytecode rewrites (body-only, addsFields = false) ----
 
     static byte[] rewriteStreamer(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WORLD_STREAMER)) return pzbutter.Miss.because("AsyncChunkSave.rewriteStreamer: !m.thisClass().asInternalName().equals(WORLD_STREAMER)");
-        if (Rewrites.method(m, "threadLoop", "()V") == null) return pzbutter.Miss.because("AsyncChunkSave.rewriteStreamer: Rewrites.method(m, \"threadLoop\", \"()V\") == null");
-        ClassDesc acs = ClassDesc.of("pzbutter.AsyncChunkSave");
-        ClassDesc csw = ClassDesc.of("zombie.iso.ChunkSaveWorker");
-        ClassDesc ic = ClassDesc.of("zombie.iso.IsoChunk");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKEVIRTUAL
-                    && i.owner().asInternalName().equals(CHUNK_SAVE)
-                    && i.name().equalsString("Update") && i.type().equalsString("(Lzombie/iso/IsoChunk;)V")) {
-                hits[0]++;
-                cb.invokestatic(acs, "onStreamerUpdate", MethodTypeDesc.of(ConstantDescs.CD_void, csw, ic));
-            } else cb.with(e);
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            mm -> mm.methodName().equalsString("threadLoop") && mm.methodType().equalsString("()V"), ct));
-        return hits[0] >= 1 ? out : pzbutter.Miss.because("AsyncChunkSave.rewriteStreamer: hits[0] == 0");
+        return Edit.in(classFile, loader, WORLD_STREAMER, "threadLoop()V", Edit.at(Edit.atLeast(1), Edit.call(CHUNK_SAVE, "Update", "(Lzombie/iso/IsoChunk;)V"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.AsyncChunkSave"), "onStreamerUpdate", MethodTypeDesc.ofDescriptor("(Lzombie/iso/ChunkSaveWorker;Lzombie/iso/IsoChunk;)V"))));
     }
 
     static byte[] rewriteSaveWorker(byte[] classFile, ClassLoader loader) {

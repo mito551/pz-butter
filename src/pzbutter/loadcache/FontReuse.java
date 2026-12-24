@@ -19,7 +19,7 @@ public final class FontReuse {
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("fontReuse");
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(() -> have = false); }
+    public static void init() { guard.arm(); WorldExit.join("fontReuse", () -> have = false); }
 
     /** What a font load depends on, compared with equals (no hash can collide): the language, the two options and every active "media/fonts/" entry with where it comes from. */
     static Object signature(String lang, boolean dyslexic, int size, Map<String, String> active) {

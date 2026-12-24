@@ -113,12 +113,14 @@ public final class BootDirPatches {
     }
 
     /** C-244: every file LuaManager actually runs, in order, while a LoadDirBase is open (the game empties its loadList before LoadDirBase returns). */
+    // @dev-begin bootSampler
     @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLuaInternal")
     @Uses({"bootSampler"})
     public static class LuaRunSeen {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String file) { BootDirPatches.luaSeen(file); }
     }
+    // @dev-end
 
     /** The table ends at the main menu: nothing is answered from an older walk while the user changes mods or joins a server. */
     public static void onMainMenu() {
@@ -221,12 +223,14 @@ public final class BootDirPatches {
         }
     }
 
+    // @dev-begin bootSampler
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
     @Uses({"bootSampler"})
     public static class LoadModHash {
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) String id) { BootDirPatches.listHash(self, id); }
     }
+    // @dev-end
 
     private static final java.util.Set<String> hashedEntries = new java.util.HashSet<>();
 

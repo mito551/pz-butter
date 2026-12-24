@@ -24,7 +24,10 @@ public final class FogMask {
     static volatile int frames = 30;
     private static volatile boolean broken;
 
-    static void init() { frames = Settings.num("fogMaskFrames"); }
+    static void init() {
+        frames = Settings.num("fogMaskFrames");
+        WorldExit.join("fogMaskCache", () -> java.util.Arrays.fill(TABLE, null)).holds(() -> WorldExit.filled(TABLE));
+    }
 
     /** The stock expression of renderRowsBehind. */
     interface Source { boolean covers(Object map, int x, int y, int z); }

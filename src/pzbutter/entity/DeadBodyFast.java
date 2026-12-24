@@ -20,7 +20,7 @@ public final class DeadBodyFast {
     @Guarded("guard")
     public static void init() {
         guard.arm();
-        WorldExitCleanup.register(() -> lastMinute = Long.MIN_VALUE);
+        WorldExit.join("deadBodyFast", () -> lastMinute = Long.MIN_VALUE);
     }
 
     /** skipOn for updateBodies. Never throws; a miss runs the stock pass. */

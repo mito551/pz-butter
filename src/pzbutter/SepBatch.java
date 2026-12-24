@@ -41,6 +41,7 @@ public final class SepBatch {
     private static final FrameBatch.Phase<ArrayList<Object>> PHASE = new FrameBatch.Phase<>(ArrayList::new);
 
     static void init() {
+        WorldExit.join("separateParallel", () -> Arrays.fill(keys, null)).holds(() -> WorldExit.filled(keys));
         boolean wanted = Settings.enabled && Settings.flag("separateParallel");
         // C-002: playerLosFast adds fields to IsoMovingObject; the retransform that follows may be refused ("attempted to change the schema")
         guard.on = wanted && !Settings.flag("playerLosFast");
@@ -109,6 +110,7 @@ public final class SepBatch {
                 boolean ok = k.scan(z[i], l);
                 b[i] = !ok;
                 out[i] = ok && !l.isEmpty() ? new ArrayList<>(l) : null;
+                l.clear();   // a worker's list must not keep the last zombies past the world
             });
         } finally {
             PHASE.ctx().clear();

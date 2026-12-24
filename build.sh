@@ -118,8 +118,17 @@ if (( ! DEV )); then
     cp "$HERE/mod/PZButter/42/media/pzbutter/lua-rules.txt" "$B/lean-classes/pzbutter/"
     "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/lean-classes"
     JARCLASSES="$B/lean-classes"
+    # the tests again, on what players get: the test classes without the full tree's classes, then the lean ones
+    if [[ -d "$B/test-classes/pzbutter" ]]; then
+        rm -rf "$B/lean-test"; cp -r "$B/test-classes" "$B/lean-test"
+        (cd "$B/classes" && find . -type f -print0) | (cd "$B/lean-test" && xargs -0 rm -f)
+        cp -r "$B/lean-classes/." "$B/lean-test/"
+        JOB=lean; mkdir -p "$TEST_TMP/$JOB/home" "$TEST_TMP/$JOB/tmp"
+        tj -ea -Dpz.game="$PZ_GAME" -cp "$B/lean-test:$CP" pzbutter.SelfTest --skip-heavy --keep-going --lean
+    fi
     echo "[build] lean tree compile and guard weave: $((SECONDS - t))s"
 fi
+(( ! DEV )) || python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src" "$B/keys.tsv"   # a DEV key missing in the manifest fails here too, not first in the release build
 echo "$( ((DEV)) && echo dev || echo lean )" > "$B/build-kind"
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$JARCLASSES" .

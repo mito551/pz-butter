@@ -145,8 +145,10 @@ final class RenderPrepTest {
     }
 
     static void keepSkipsOnlyCounted() {
+        WorldExit.only(() -> {
+        RenderPrep.init();
         var lv = new zombie.iso.fboRenderChunk.FBORenderLevels(0, null);
-        RenderPrep.reset();
+        WorldExit.left();
         assert !RenderPrep.keep(false, lv, 0, 0) : "no occlusion change: no count at all";
         assert RenderPrep.keep(true, lv, 0, 0) : "not counted: stock counts";
         try { var f = RenderPrep.class.getDeclaredField("DONE"); f.setAccessible(true); ((java.util.IdentityHashMap<Object, Long>[]) f.get(null))[0].put(lv, 1L << (2 + 32)); }
@@ -154,8 +156,9 @@ final class RenderPrepTest {
         assert !RenderPrep.keep(true, lv, 2, 0) : "counted level is skipped";
         assert RenderPrep.keep(true, lv, 0, 0) && RenderPrep.keep(true, lv, -2, 0) : "another level of the same chunk is not";
         assert RenderPrep.keep(true, lv, 2, 1) : "another player is not";
-        RenderPrep.reset();
+        WorldExit.left();
         assert RenderPrep.keep(true, lv, 2, 0) : "reset forgets";
+        });
     }
 
     static void batchFailureRecountsInline() {

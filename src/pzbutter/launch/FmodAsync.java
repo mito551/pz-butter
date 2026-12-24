@@ -1,12 +1,13 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
+import java.lang.classfile.Opcode;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 
 /** E14 fmodAsync (split from BootFast and BootRewrites, C-442). */
 public final class FmodAsync {
@@ -110,21 +111,9 @@ public final class FmodAsync {
 
     /** E14 (2/2): initShared joins FMOD (and builds the queued singletons) before ScriptManager.Load. */
     static byte[] fmodJoin(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("FmodAsync.fmodJoin: !m.thisClass().asInternalName().equals(Rewrites.GW)");
-        ClassDesc bf = ClassDesc.of("pzbutter.FmodAsync");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                if (seen[0] == 0 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
-                    && f.owner().asInternalName().equals("zombie/scripting/ScriptManager") && f.name().equalsString("instance")) {
-                    cb.invokestatic(bf, "fmodJoin", MethodTypeDesc.of(ConstantDescs.CD_void));
-                    seen[0]++;
-                }
-                cb.with(e);
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, Rewrites.GW, "initShared()V", Edit.at(Edit.atLeast(1), Edit.field(Opcode.GETSTATIC, "zombie/scripting/ScriptManager", "instance"), (cb, e, n) -> {
+            if (n == 0) cb.invokestatic(ClassDesc.of("pzbutter.FmodAsync"), "fmodJoin", MethodTypeDesc.of(ConstantDescs.CD_void));
+            cb.with(e);
+        }));
     }
 }

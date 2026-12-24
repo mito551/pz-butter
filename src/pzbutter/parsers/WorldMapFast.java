@@ -34,7 +34,7 @@ public final class WorldMapFast {
     static final String BINARY = "zombie/worldMap/WorldMapBinary", PYRAMID = "zombie/worldMap/FileTask_LoadImagePyramidTexture";
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(() -> { synchronized (WorldMapFast.class) { shared.clear(); } }); }   // intern holds the same lock
+    public static void init() { guard.arm(); WorldExit.join("worldMapFast", () -> { synchronized (WorldMapFast.class) { shared.clear(); } }).holds(shared::size); }   // intern holds the same lock
 
     // ---- (1) interning ----
     private static final WeakHashMap<Object, HashMap<Map<String, String>, WorldMapProperties>> shared = new WeakHashMap<>();

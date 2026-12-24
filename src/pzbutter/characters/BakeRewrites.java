@@ -4,6 +4,8 @@ import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeTransform;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -28,16 +30,8 @@ final class BakeRewrites {
 
     /** checkNewlyOnScreenChunks(int): RenderTopUp.tick(player) before the first instruction. */
     static byte[] topUp(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.iload(1);
-                cb.invokestatic(ClassDesc.of("pzbutter.RenderTopUp"), "tick", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int));
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, CELL, "checkNewlyOnScreenChunks", "(I)Z", ct);
-        return out;
+        return Edit.in(cf, loader, CELL, "checkNewlyOnScreenChunks(I)Z", Edit.start(cb -> cb.iload(1).invokestatic(ClassDesc.of("pzbutter.RenderTopUp"), "tick",
+            MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int))));
     }
 
     private static final ClassDesc ZR = ClassDesc.of("pzbutter.ZoomRetain"), LEVELS = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderLevels"),
@@ -89,22 +83,11 @@ final class BakeRewrites {
     }
 
     private static byte[] zoomLevel(byte[] cf, ClassLoader loader, String desc, int intSlot) {
-        int[] free = {0}, begin = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (call(e, "zombie/iso/fboRenderChunk/FBORenderLevels", "freeFBOsForLevel")) {
-                cb.aload(1); cb.iload(intSlot);
-                cb.invokestatic(ZR, free[0]++ == 0 ? "release" : "drop", MethodTypeDesc.of(ConstantDescs.CD_void, LEVELS, ConstantDescs.CD_int, CHUNK, ConstantDescs.CD_int));
-                return;
-            }
-            if (call(e, "zombie/iso/fboRenderChunk/FBORenderChunkManager", "beginRenderChunkLevel")) {
-                begin[0]++;
-                cb.invokestatic(ZR, "begin", MethodTypeDesc.of(ConstantDescs.CD_boolean, MGR, CHUNK, ConstantDescs.CD_int, ConstantDescs.CD_float, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean));
-                return;
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, CELL, "renderOneLevel", desc, ct);
-        return out != null && free[0] == 2 && begin[0] == 1 ? out : null;
+        return Edit.in(cf, loader, CELL, "renderOneLevel" + desc,
+            Edit.at(2, Edit.call("zombie/iso/fboRenderChunk/FBORenderLevels", "freeFBOsForLevel", null), (cb, _, n) -> cb.aload(1).iload(intSlot)
+                .invokestatic(ZR, n == 0 ? "release" : "drop", MethodTypeDesc.of(ConstantDescs.CD_void, LEVELS, ConstantDescs.CD_int, CHUNK, ConstantDescs.CD_int))),
+            Edit.at(1, Edit.call("zombie/iso/fboRenderChunk/FBORenderChunkManager", "beginRenderChunkLevel", null), (cb, _, _) -> cb.invokestatic(ZR, "begin",
+                MethodTypeDesc.of(ConstantDescs.CD_boolean, MGR, CHUNK, ConstantDescs.CD_int, ConstantDescs.CD_float, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean))));
     }
 
     /**
@@ -182,17 +165,8 @@ final class BakeRewrites {
 
     /** treeCutawayReach: every ireturn of isTranslucentTree becomes CutawayReach.filter(result, tree). */
     static byte[] reach(byte[] cf, ClassLoader loader) {
-        int[] seen = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.IRETURN) {
-                seen[0]++;
-                cb.aload(1);
-                cb.invokestatic(ClassDesc.of("pzbutter.CutawayReach"), "filter", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, CELL, "isTranslucentTree", "(Lzombie/iso/IsoObject;)Z", ct);
-        return out != null && seen[0] >= 2 ? out : null;
+        return Edit.in(cf, loader, CELL, "isTranslucentTree(Lzombie/iso/IsoObject;)Z", Edit.at(Edit.atLeast(2), new Edit.Spot("return", e -> e instanceof ReturnInstruction),
+            (cb, e, _) -> cb.aload(1).invokestatic(ClassDesc.of("pzbutter.CutawayReach"), "filter", MethodTypeDesc.ofDescriptor("(ZLjava/lang/Object;)Z")).with(e)));
     }
 
     /**
@@ -234,30 +208,16 @@ final class BakeRewrites {
 
     /** stencilMaskProgram: renderInternal gets ProgramGuards.beforeStencilMask() right before its IsoCell.drawStencilMask() call. */
     static byte[] stencilProgram(byte[] cf, ClassLoader loader) {
-        int[] seen = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (call(e, "zombie/iso/IsoCell", "drawStencilMask") && ((java.lang.classfile.instruction.InvokeInstruction) e).type().equalsString("()V")) {
-                seen[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.ProgramGuards"), "beforeStencilMask", MethodTypeDesc.of(ConstantDescs.CD_void));
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, CELL, "renderInternal", "()V", ct);
-        return out != null && seen[0] == 1 ? out : null;
+        return Edit.in(cf, loader, CELL, "renderInternal()V", Edit.at(1, Edit.call("zombie/iso/IsoCell", "drawStencilMask", "()V"),
+            (cb, e, _) -> cb.invokestatic(ClassDesc.of("pzbutter.ProgramGuards"), "beforeStencilMask", MethodTypeDesc.of(ConstantDescs.CD_void)).with(e)));
     }
 
     /** weatherNoGlGet: WeatherParticleDrawer.render's one GL11.glGetInteger(int) becomes ProgramGuards.getInteger(int). */
     static byte[] weatherProgram(byte[] cf, ClassLoader loader) {
-        int[] seen = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (call(e, "org/lwjgl/opengl/GL11", "glGetInteger") && ((java.lang.classfile.instruction.InvokeInstruction) e).type().equalsString("(I)I") && seen[0]++ == 0) {
-                cb.invokestatic(ClassDesc.of("pzbutter.ProgramGuards"), "getInteger", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int));
-                return;
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, "zombie/iso/weather/fx/WeatherParticleDrawer", "render", "()V", ct);
-        return out != null && seen[0] >= 1 ? out : null;
+        return Edit.in(cf, loader, "zombie/iso/weather/fx/WeatherParticleDrawer", "render()V", Edit.at(Edit.atLeast(1), Edit.call("org/lwjgl/opengl/GL11", "glGetInteger", "(I)I"), (cb, e, n) -> {
+            if (n == 0) cb.invokestatic(ClassDesc.of("pzbutter.ProgramGuards"), "getInteger", MethodTypeDesc.ofDescriptor("(I)I"));
+            else cb.with(e);
+        }));
     }
 
     private static final String LEVELS_CLS = "zombie/iso/fboRenderChunk/FBORenderLevels";
@@ -294,16 +254,8 @@ final class BakeRewrites {
 
     /** puddleCache (2/2), FBORenderLevels.clearCachedSquares(level): PuddleCache.invalidate(this, level) first. */
     static byte[] puddleClear(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.aload(0);
-                cb.iload(1);
-                cb.invokestatic(ClassDesc.of("pzbutter.PuddleCache"), "invalidate", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_int));
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, LEVELS_CLS, "clearCachedSquares", "(I)V", ct);
+        return Edit.in(cf, loader, LEVELS_CLS, "clearCachedSquares(I)V", Edit.start(cb -> cb.aload(0).iload(1).invokestatic(ClassDesc.of("pzbutter.PuddleCache"), "invalidate",
+            MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_int))));
     }
 
     private static final String PUDDLES_CLS = "zombie/iso/IsoPuddles";
@@ -313,23 +265,10 @@ final class BakeRewrites {
      * stock tail) and returns before the stock loop.
      */
     static byte[] puddleGeometry(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
         ClassDesc sr = ClassDesc.of("zombie.core.SpriteRenderer"), ring = ClassDesc.of("zombie.core.SpriteRenderer$RingBuffer");
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.iload(1);
-                cb.iload(2);
-                cb.invokestatic(ClassDesc.of("pzbutter.PuddleVbo"), "draw", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_int, ConstantDescs.CD_int));
-                cb.ifThen(b -> {
-                    b.getstatic(sr, "ringBuffer", ring);
-                    b.iconst_1();
-                    b.putfield(ring, "restoreVbos", ConstantDescs.CD_boolean);
-                    b.return_();
-                });
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, PUDDLES_CLS, "puddlesGeometry", "(II)V", ct);
+        return Edit.in(cf, loader, PUDDLES_CLS, "puddlesGeometry(II)V", Edit.start(cb -> cb.iload(1).iload(2)
+            .invokestatic(ClassDesc.of("pzbutter.PuddleVbo"), "draw", MethodTypeDesc.ofDescriptor("(II)Z"))
+            .ifThen(b -> b.getstatic(sr, "ringBuffer", ring).iconst_1().putfield(ring, "restoreVbos", ConstantDescs.CD_boolean).return_())));
     }
 
     /**
@@ -373,48 +312,33 @@ final class BakeRewrites {
 
     /** fogMaskCache (2/2): a cleared chunk level asks again. */
     static byte[] fogMaskClear(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.aload(0);
-                cb.iload(1);
-                cb.invokestatic(ClassDesc.of("pzbutter.FogMask"), "invalidate", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_int));
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, LEVELS_CLS, "clearCachedSquares", "(I)V", ct);
+        return Edit.in(cf, loader, LEVELS_CLS, "clearCachedSquares(I)V", Edit.start(cb -> cb.aload(0).iload(1).invokestatic(ClassDesc.of("pzbutter.FogMask"), "invalidate",
+            MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_int))));
     }
 
     /** fogPass, ImprovedFogDrawer.render(): a true from FogPass.render(this) ends the method before the stock per-rectangle draw. */
     static byte[] fogEntry(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        ClassDesc drawer = ClassDesc.of("zombie.iso.weather.fog.ImprovedFogDrawer");
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.aload(0);
-                cb.invokestatic(ClassDesc.of("pzbutter.FogPass"), "render", MethodTypeDesc.of(ConstantDescs.CD_boolean, drawer));
-                cb.ifThen(b -> b.return_());
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, "zombie/iso/weather/fog/ImprovedFogDrawer", "render", "()V", ct);
+        String cls = "zombie/iso/weather/fog/ImprovedFogDrawer";
+        return Edit.in(cf, loader, cls, "render()V", Edit.start(cb -> cb.aload(0)
+            .invokestatic(ClassDesc.of("pzbutter.FogPass"), "render", MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.ofInternalName(cls))).ifThen(b -> b.return_())));
     }
 
     // ---- Phase H ----
 
     private static final ClassDesc RP = ClassDesc.of("pzbutter.RenderPrep"), DRAWER = ClassDesc.of("zombie.vispoly.VisibilityPolygon2$Drawer");
 
-    /** visPolyAsync (1/3), FBORenderCell.performRenderTiles(PerPlayerRender, int, long): RenderPrep.visStart(player) before the first instruction. */
+    /**
+     * visPolyAsync (1/3), FBORenderCell.performRenderTiles: RenderPrep.visStart(player) before the first instruction. The player is local 1 in
+     * 42.23 (int player, long) and local 2 before it, where IsoCell$PerPlayerRender came first.
+     */
     static byte[] visEntry(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.iload(2);
-                cb.invokestatic(RP, "visStart", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int));
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, CELL, "performRenderTiles", "(Lzombie/iso/IsoCell$PerPlayerRender;IJ)V", ct);
+        byte[] out = visEntry(cf, loader, "(IJ)V", 1);
+        return out != null ? out : visEntry(cf, loader, "(Lzombie/iso/IsoCell$PerPlayerRender;IJ)V", 2);
+    }
+
+    private static byte[] visEntry(byte[] cf, ClassLoader loader, String desc, int playerSlot) {
+        return Edit.in(cf, loader, CELL, "performRenderTiles" + desc,
+            Edit.start(cb -> cb.iload(playerSlot).invokestatic(RP, "visStart", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int))));
     }
 
     /**
@@ -422,41 +346,14 @@ final class BakeRewrites {
      * RenderPrep.visJoin(drawer, player) says the worker computed it.
      */
     static byte[] visJoin(byte[] cf, ClassLoader loader) {
-        int[] n = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (call(e, "zombie/vispoly/VisibilityPolygon2$Drawer", "calculateVisibilityPolygon")) {
-                n[0]++;
-                cb.dup2();
-                cb.invokestatic(RP, "visJoin", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object, ConstantDescs.CD_int));
-                cb.ifThenElse(b -> b.pop2(), b -> b.with(e));
-                return;
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, "zombie/vispoly/VisibilityPolygon2", "renderMain", "(I)V", ct);
-        return out != null && n[0] == 1 ? out : null;
+        return Edit.in(cf, loader, "zombie/vispoly/VisibilityPolygon2", "renderMain(I)V", Edit.at(1, Edit.call("zombie/vispoly/VisibilityPolygon2$Drawer", "calculateVisibilityPolygon", null),
+            (cb, e, _) -> cb.dup2().invokestatic(RP, "visJoin", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;I)Z")).ifThenElse(b -> b.pop2(), b -> b.with(e))));
     }
 
     /** visPolyAsync (3/3), Drawer: each chunk.getRenderLevels(player) becomes RenderPrep.levels(chunk, player) (no render levels made on the worker). */
     static byte[] visWalk(byte[] cf, ClassLoader loader) {
-        int[] n = {0};
-        ClassDesc chunk = ClassDesc.of("zombie.iso.IsoChunk");
-        try {
-            ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals("zombie/vispoly/VisibilityPolygon2$Drawer")) return pzbutter.Miss.because("BakeRewrites.visWalk: !m.thisClass().asInternalName().equals(\"zombie/vispoly/VisibilityPolygon2$Drawer\")");
-            CodeTransform ct = (cb, e) -> {
-                if (call(e, "zombie/iso/IsoChunk", "getRenderLevels")) {
-                    n[0]++;
-                    cb.invokestatic(RP, "levels", MethodTypeDesc.of(LEVELS, chunk, ConstantDescs.CD_int));
-                    return;
-                }
-                cb.with(e);
-            };
-            byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
-            return n[0] == 2 ? out : null;
-        } catch (Throwable t) {
-            return pzbutter.Miss.because("BakeRewrites.visWalk: catch (Throwable t)");
-        }
+        return Edit.in(cf, loader, "zombie/vispoly/VisibilityPolygon2$Drawer", null, Edit.at(2, Edit.call("zombie/iso/IsoChunk", "getRenderLevels", null),
+            (cb, _, _) -> cb.invokestatic(RP, "levels", MethodTypeDesc.of(LEVELS, CHUNK, ConstantDescs.CD_int))));
     }
 
     /**
@@ -469,18 +366,12 @@ final class BakeRewrites {
     }
 
     private static byte[] countEntry(byte[] cf, ClassLoader loader, String desc, int playerSlot) {
-        int[] first = {0};
-        ClassDesc cell = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell"), per = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell$PerPlayerData"), list = ClassDesc.of("java.util.ArrayList");
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.aload(0); cb.getfield(cell, "perPlayerData", per.arrayType()); cb.iload(playerSlot); cb.aaload(); cb.getfield(per, "onScreenChunks", list);
-                cb.aload(0); cb.getfield(cell, "perPlayerData", per.arrayType()); cb.iload(playerSlot); cb.aaload(); cb.getfield(per, "occlusionChanged", ConstantDescs.CD_boolean);
-                cb.iload(playerSlot);
-                cb.invokestatic(RP, "countStart", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("java.util.ArrayList"), ConstantDescs.CD_boolean, ConstantDescs.CD_int));
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, CELL, "performRenderTiles", desc, ct);
+        ClassDesc cell = ClassDesc.ofInternalName(CELL), per = ClassDesc.ofInternalName(CELL + "$PerPlayerData"), list = ClassDesc.of("java.util.ArrayList");
+        return Edit.in(cf, loader, CELL, "performRenderTiles" + desc, Edit.start(cb -> {
+            cb.aload(0).getfield(cell, "perPlayerData", per.arrayType()).iload(playerSlot).aaload().getfield(per, "onScreenChunks", list);
+            cb.aload(0).getfield(cell, "perPlayerData", per.arrayType()).iload(playerSlot).aaload().getfield(per, "occlusionChanged", ConstantDescs.CD_boolean);
+            cb.iload(playerSlot).invokestatic(RP, "countStart", MethodTypeDesc.of(ConstantDescs.CD_void, list, ConstantDescs.CD_boolean, ConstantDescs.CD_int));
+        }));
     }
 
     /**
@@ -493,18 +384,9 @@ final class BakeRewrites {
     }
 
     private static byte[] countKeep(byte[] cf, ClassLoader loader, String desc, int levelsSlot, int playerSlot) {
-        int[] n = {0};
-        ClassDesc per = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell$PerPlayerData");
-        CodeTransform ct = (cb, e) -> {
-            cb.with(e);
-            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("occlusionChanged") && f.owner().asSymbol().equals(per)) {
-                n[0]++;
-                cb.aload(levelsSlot); cb.iload(2); cb.iload(playerSlot);
-                cb.invokestatic(RP, "keep", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, LEVELS, ConstantDescs.CD_int, ConstantDescs.CD_int));
-            }
-        };
-        byte[] out = on(cf, loader, CELL, "renderOneLevel", desc, ct);
-        return out != null && n[0] == 1 ? out : null;
+        return Edit.in(cf, loader, CELL, "renderOneLevel" + desc, Edit.at(1, Edit.field(Opcode.GETFIELD, CELL + "$PerPlayerData", "occlusionChanged"),
+            (cb, e, _) -> cb.with(e).aload(levelsSlot).iload(2).iload(playerSlot)
+                .invokestatic(RP, "keep", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, LEVELS, ConstantDescs.CD_int, ConstantDescs.CD_int))));
     }
 
     // ---- charDrawPrep ----
@@ -515,14 +397,9 @@ final class BakeRewrites {
 
     /** charDrawPrep (1/5), FBORenderCell.renderMovingObjects(): RenderPrep.charStart() first, RenderPrep.charFinish() before the renderQueued call. */
     static byte[] charEntry(byte[] cf, ClassLoader loader) {
-        int[] first = {0}, fin = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) cb.invokestatic(RP, "charStart", MethodTypeDesc.of(ConstantDescs.CD_void));
-            if (call(e, "zombie/core/SpriteRenderer", "renderQueued")) { fin[0]++; cb.invokestatic(RP, "charFinish", MethodTypeDesc.of(ConstantDescs.CD_void)); }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, CELL, "renderMovingObjects", "()V", ct);
-        return out != null && fin[0] == 1 ? out : null;
+        MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
+        return Edit.in(cf, loader, CELL, "renderMovingObjects()V", Edit.start(cb -> cb.invokestatic(RP, "charStart", v)),
+            Edit.at(1, Edit.call("zombie/core/SpriteRenderer", "renderQueued", null), (cb, e, _) -> cb.invokestatic(RP, "charFinish", v).with(e)));
     }
 
     /**
@@ -556,16 +433,8 @@ final class BakeRewrites {
 
     /** charDrawPrep (3/5), ModelInstance.updateLights(): returns at once when a worker already made this frame's update. */
     static byte[] charLights(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.aload(0);
-                cb.invokestatic(RP, "lightsDone", MethodTypeDesc.of(ConstantDescs.CD_boolean, MI));
-                cb.ifThen(b -> b.return_());
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, "zombie/core/skinnedmodel/model/ModelInstance", "updateLights", "()V", ct);
+        return Edit.in(cf, loader, "zombie/core/skinnedmodel/model/ModelInstance", "updateLights()V", Edit.start(cb -> cb.aload(0)
+            .invokestatic(RP, "lightsDone", MethodTypeDesc.of(ConstantDescs.CD_boolean, MI)).ifThen(b -> b.return_())));
     }
 
     /** The statics of one method read through a per-thread array: each getstatic of owner.name (names in order) becomes local[array][index]. */
@@ -703,19 +572,12 @@ final class BakeRewrites {
 
     /** hordeBatch, Model.SwapInstancedBasic(Model, int): the game's debug gate `Core.debug && zombieRenderInstanced.getValue()` becomes HordeBatch.swapOn(). */
     static byte[] hordeSwap(byte[] cf, ClassLoader loader) {
-        int[] dbg = {0}, opt = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("debug")
-                    && f.owner().asInternalName().equals("zombie/core/Core") && dbg[0]++ == 0) { cb.iconst_1(); return; }
-            if (call(e, "zombie/debug/BooleanDebugOption", "getValue") && opt[0]++ == 0) {
-                cb.pop();
-                cb.invokestatic(HB, "swapOn", MethodTypeDesc.of(ConstantDescs.CD_boolean));
-                return;
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, "zombie/core/skinnedmodel/model/Model", "SwapInstancedBasic", "(Lzombie/core/skinnedmodel/model/Model;I)Z", ct);
-        return out != null && dbg[0] >= 1 && opt[0] >= 1 ? out : null;
+        return Edit.in(cf, loader, "zombie/core/skinnedmodel/model/Model", "SwapInstancedBasic(Lzombie/core/skinnedmodel/model/Model;I)Z",
+            Edit.at(Edit.atLeast(1), Edit.field(Opcode.GETSTATIC, "zombie/core/Core", "debug"), (cb, e, n) -> { if (n == 0) cb.iconst_1(); else cb.with(e); }),
+            Edit.at(Edit.atLeast(1), Edit.call("zombie/debug/BooleanDebugOption", "getValue", null), (cb, e, n) -> {
+                if (n == 0) cb.pop().invokestatic(HB, "swapOn", MethodTypeDesc.of(ConstantDescs.CD_boolean));
+                else cb.with(e);
+            }));
     }
 
     /**
@@ -723,12 +585,7 @@ final class BakeRewrites {
      * drawn anywhere else must not be queued (HordeBatch.immediate), or its data is recycled before the next flush reads it.
      */
     static byte[] hordeWindow(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) cb.invokestatic(HB, "openWindow", MethodTypeDesc.of(ConstantDescs.CD_void));
-            cb.with(e);
-        };
-        return on(cf, loader, CELL, "renderMovingObjects", "()V", ct);
+        return Edit.in(cf, loader, CELL, "renderMovingObjects()V", Edit.start(cb -> cb.invokestatic(HB, "openWindow", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 
     // ---- cutawayFast ----
@@ -750,16 +607,8 @@ final class BakeRewrites {
 
     /** atlasBatch (1/2), SpriteRenderer.drawGeneric(drawer): AtlasBatch.queued(drawer) first. */
     static byte[] atlasQueue(byte[] cf, ClassLoader loader) {
-        int[] first = {0};
-        ClassDesc gd = ClassDesc.of("zombie.core.textures.TextureDraw$GenericDrawer");
-        CodeTransform ct = (cb, e) -> {
-            if (first[0]++ == 0) {
-                cb.aload(1);
-                cb.invokestatic(AB, "queued", MethodTypeDesc.of(ConstantDescs.CD_void, gd));
-            }
-            cb.with(e);
-        };
-        return on(cf, loader, "zombie/core/SpriteRenderer", "drawGeneric", "(Lzombie/core/textures/TextureDraw$GenericDrawer;)Lzombie/core/textures/TextureDraw;", ct);
+        return Edit.in(cf, loader, "zombie/core/SpriteRenderer", "drawGeneric(Lzombie/core/textures/TextureDraw$GenericDrawer;)Lzombie/core/textures/TextureDraw;",
+            Edit.start(cb -> cb.aload(1).invokestatic(AB, "queued", MethodTypeDesc.ofDescriptor("(Lzombie/core/textures/TextureDraw$GenericDrawer;)V"))));
     }
 
     /**
@@ -804,19 +653,11 @@ final class BakeRewrites {
      * Each swap is counted per method; any other count returns null.
      */
     static byte[] windCall(byte[] cf, ClassLoader loader, String cls, String method, String desc, int wind, int apply) {
-        ClassDesc wg = ClassDesc.of("pzbutter.WindGate"), obj = ClassDesc.of("zombie.iso.IsoObject"), fx = ClassDesc.of("zombie.iso.objects.ObjectRenderEffects");
-        int[] n = {0, 0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
-                    && i.owner().asInternalName().equals("zombie/iso/IsoObject") && i.type().equalsString("()Lzombie/iso/objects/ObjectRenderEffects;")) {
-                String name = i.name().stringValue();
-                if (name.equals("getWindRenderEffects")) { n[0]++; cb.invokestatic(wg, "wind", MethodTypeDesc.of(fx, obj)); return; }
-                if (name.equals("getObjectRenderEffectsToApply")) { n[1]++; cb.invokestatic(wg, "apply", MethodTypeDesc.of(fx, obj)); return; }
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, cls, method, desc, ct);
-        return out != null && n[0] == wind && n[1] == apply ? out : null;
+        ClassDesc wg = ClassDesc.of("pzbutter.WindGate");
+        String obj = "zombie/iso/IsoObject", none = "()Lzombie/iso/objects/ObjectRenderEffects;";
+        MethodTypeDesc hook = MethodTypeDesc.ofDescriptor("(Lzombie/iso/IsoObject;)Lzombie/iso/objects/ObjectRenderEffects;");
+        return Edit.in(cf, loader, cls, method + desc, Edit.at(wind, Edit.call(obj, "getWindRenderEffects", none), (cb, _, _) -> cb.invokestatic(wg, "wind", hook)),
+            Edit.at(apply, Edit.call(obj, "getObjectRenderEffectsToApply", none), (cb, _, _) -> cb.invokestatic(wg, "apply", hook)));
     }
 
     static final String HIGHLIGHT = "zombie/iso/fboRenderChunk/FBORenderObjectHighlight";

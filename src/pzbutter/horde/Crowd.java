@@ -104,7 +104,7 @@ public final class Crowd {
     }
 
     public static void init() {
-        HordeCore.onExit("render", () -> {
+        pzbutter.WorldExit.join("hordeRender", () -> {
             if (!pages.isEmpty()) free();
             cur = null; world = null; starved = false;
             java.util.Arrays.fill(cz, null); java.util.Arrays.fill(cs, null); nc = nImp = 0;

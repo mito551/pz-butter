@@ -763,14 +763,6 @@ public final class VpPatches {
         }
     }
 
-    @Patch(className = "viewpoint.render.KeptShell", methodName = "bytes")
-    public static class KeptBytes {
-        @Patch.OnExit
-        public static void exit(@Patch.Argument(0) Object shell, @Patch.Argument(1) int[] cells, @net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
-            try { ret = VpShellPack.onKeptBytes(shell, cells, ret); } catch (Throwable t) { VpShellPack.gate.fail(t); }
-        }
-    }
-
     @Patch(className = "viewpoint.render.KeptShell", methodName = "read")
     public static class KeptRead {
         @Patch.OnEnter(skipOn = true)

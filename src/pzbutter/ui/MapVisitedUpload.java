@@ -59,7 +59,7 @@ public final class MapVisitedUpload {
         BUF = Game.field(c, "textureBuffer", ByteBuffer.class);
         if (CHANGED != null && Y1 != null && Y2 != null && TEX != null && W != null && H != null && BUF != null) {
             guard.arm();
-            WorldExitCleanup.register(ROWS::clear);
+            WorldExit.join("mapVisitedPartial", ROWS::clear).holds(ROWS::size);
         }
     }
 

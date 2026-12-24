@@ -305,7 +305,7 @@ final class LuaUiTest {
 
     private static se.krka.kahlua.vm.LuaClosure closure(String file, int line) {
         Prototype p = new Prototype();
-        p.origin = new se.krka.kahlua.vm.ChunkOrigin(file, file, null);
+        Protos.name(p, file, file, null);
         p.lines = new int[] {line};
         return new se.krka.kahlua.vm.LuaClosure(p, null);
     }

@@ -30,7 +30,7 @@ final class StandDownTest {
 
     private static void onlyAReplacedEditedMethodStandsDown() {
         var editsA = new Rewrites.R("windGate", "p/T", false, (in, loader) -> cls(9, 2), List.of("logoSkip"));
-        var throwing = new Rewrites.R("windGate", "p/T", false, (in, loader) -> { throw new Rewrites.Mismatch("x"); }, List.of());
+        var throwing = new Rewrites.R("windGate", "p/T", false, (in, loader) -> { throw new IllegalStateException("x"); }, List.of());
         var log = new ArrayList<String>();
         java.util.function.Function<List<ModCompat.Target>, Set<String>> on =
             theirs -> ModCompat.replacedRewrites(List.of(editsA), theirs, name -> cls(1, 2), log::add);

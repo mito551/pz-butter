@@ -245,8 +245,8 @@ public final class WorldPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int p, @Patch.Argument(1) int gx1,
                                     @Patch.Argument(2) int gy1, @Patch.Argument(3) int gx2, @Patch.Argument(4) int gy2,
-                                    @Patch.Argument(5) int[] grid, @Patch.Local("v") Object v) {
-            v = onOccludingEnter(self, p, gx1, gy1, gx2, gy2, grid);
+                                    @Patch.Argument(5) Object grid, @Patch.Local("v") Object v) {
+            v = onOccludingEnter(self, p, gx1, gy1, gx2, gy2, (int[]) grid);
             return v != null;
         }
 

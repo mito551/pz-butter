@@ -2,16 +2,13 @@ package pzbutter;
 
 import java.lang.reflect.Field;
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /**
  * worldExitCleanupFix (audit M-06, M-09): static collections the game fills during play and never empties on leaving
- * the world keep their entries (squares, bodies, players, zones) reachable until the JVM exits. After IngameState.exit they
- * are cleared; caches added by other parts register their own clear with {@link #register}. A missing class, field or a
- * collection that is already null is skipped, so a changed game version runs stock.
+ * the world keep their entries (squares, bodies, players, zones) reachable until the JVM exits. At the {@link WorldExit} they
+ * are cleared. A missing class, field or a collection that is already null is skipped, so a changed game version runs stock.
  */
 @On(Threads.Kind.ANY)
 public final class WorldExitCleanup {
@@ -37,13 +34,13 @@ public final class WorldExitCleanup {
         new Target("zombie.iso.InstanceTracker", "InstanceGroups"),
     };
 
-    private static final List<Runnable> hooks = new CopyOnWriteArrayList<>();
     static volatile int cleared;
 
     private static Field soundParent;
 
     public static void init() {
         guard.arm();
+        WorldExit.join("worldExitCleanupFix", () -> { if (guard.on) for (Target t : TARGETS) clear(t); });
         try { soundParent = Game.fieldOf(Class.forName("fmod.fmod.FMODSoundEmitter$Sound"), "parent"); }
         catch (Throwable t) { Log.say("worldExitCleanupFix: sound parent: " + t); }
     }
@@ -68,16 +65,6 @@ public final class WorldExitCleanup {
         public static void exit(@Patch.This Object self) { WorldExitCleanup.forgetParent(self); }
     }
 
-    /** Other caches add their clear here; it runs on every world exit (also with this key off), in registration order, one throwing hook never stops the rest. */
-    public static void register(Runnable onWorldExit) { if (onWorldExit != null) hooks.add(onWorldExit); }
-
-    /** IngameState.exit, after the game's own: public (advice inlines it). The game's statics only with the key on; the hooks (other features' own state) always. */
-    @Guarded("guard")
-    public static void onWorldExit() {
-        if (guard.on) for (Target t : TARGETS) clear(t);
-        for (Runnable r : hooks) { try { r.run(); } catch (Throwable x) { Log.say("worldExitCleanupFix: hook " + x); } }
-    }
-
     static void clear(Target t) {
         try {
             Field f = Game.fieldOf(Class.forName(t.cls), t.field);
@@ -100,5 +87,5 @@ public final class WorldExitCleanup {
         return true;
     }
 
-    static void resetForTest() { hooks.clear(); cleared = 0; guard.rearm(); }
+    static void resetForTest() { cleared = 0; guard.rearm(); }
 }

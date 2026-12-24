@@ -22,7 +22,7 @@ public final class Cars {
 
     static final IdentityHashMap<AnimationPlayer, C> map = new IdentityHashMap<>(); static int born;
 
-    public static void init() { HordeCore.onExit("cars", Cars::clear); }
+    public static void init() { pzbutter.WorldExit.join("hordeCars", Cars::clear).holds(map::size); }
 
     static void clear() { map.clear(); }
 

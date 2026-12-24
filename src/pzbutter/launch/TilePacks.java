@@ -1,12 +1,12 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 
 /** E4 earlyTilePacks, E6 parallelDepthMaps (split from BootFast and BootRewrites, C-442). */
 public final class TilePacks {
@@ -138,21 +138,8 @@ public final class TilePacks {
 
     /** E4 earlyTilePacks (1/4): GameWindow.initShared registers the packs and starts the depth maps after SpriteModelManager.init (and after earlyModels, when on). */
     static byte[] earlyPacks(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(Rewrites.GW)) return pzbutter.Miss.because("TilePacks.earlyPacks: !m.thisClass().asInternalName().equals(Rewrites.GW)");
-        ClassDesc bf = ClassDesc.of("pzbutter.TilePacks");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                cb.with(e);
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("init") && i.owner().asInternalName().equals("zombie/spriteModel/SpriteModelManager")) {
-                    cb.invokestatic(bf, "earlyTilePacks", MethodTypeDesc.of(ConstantDescs.CD_void));
-                    seen[0]++;
-                }
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, Rewrites.GW, "initShared()V", Edit.at(1, Edit.call("zombie/spriteModel/SpriteModelManager", "init", null),
+            (cb, e, _) -> cb.with(e).invokestatic(ClassDesc.of("pzbutter.TilePacks"), "earlyTilePacks", MethodTypeDesc.of(ConstantDescs.CD_void))));
     }
 
     /** E4 (2/4): enter()'s eight LoadTexturePack calls become loadPackOnce, its three depth-manager inits become the guarded ones, and logic() runs the deferred finishes after its pump. */

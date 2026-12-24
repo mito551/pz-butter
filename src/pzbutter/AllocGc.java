@@ -46,7 +46,7 @@ final class AllocGc {
                 if (!(gc instanceof javax.management.NotificationEmitter e)) continue;
                 e.addNotificationListener((n, hb) -> {
                     try {
-                        if (!n.getType().equals(com.sun.management.GarbageCollectionNotificationInfo.GARBAGE_COLLECTION_NOTIFICATION)) return;
+                        if (deafForTest || !n.getType().equals(com.sun.management.GarbageCollectionNotificationInfo.GARBAGE_COLLECTION_NOTIFICATION)) return;
                         var info = com.sun.management.GarbageCollectionNotificationInfo.from((javax.management.openmbean.CompositeData) n.getUserData());
                         var gi = info.getGcInfo();
                         onGc(new GcEvent(info.getGcName(), info.getGcAction(), info.getGcCause(), System.currentTimeMillis() - gi.getDuration(), gi.getDuration()));
@@ -85,6 +85,8 @@ final class AllocGc {
             lastBytes[i] = b;
         }
     }
+
+    static volatile boolean deafForTest;   // a test that counts its own events: the JVM's real collections stay out
 
     /** Listener side. */
     static void onGc(GcEvent e) { queue.add(e); }

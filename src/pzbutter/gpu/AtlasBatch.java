@@ -26,7 +26,7 @@ public final class AtlasBatch {
     private static boolean owed, marked, flushMarked, flushOwed;                        // render thread: a quad skipped its tail and the next one has not paid it yet
     static long skipped, paid, skippedFlush;
 
-    static void init() { on = Settings.flag("atlasBatch"); flushOn = on && Settings.flag("atlasBatchFlush"); }
+    static void init() { on = Settings.flag("atlasBatch"); flushOn = on && Settings.flag("atlasBatchFlush"); WorldExit.join("atlasBatch", AtlasBatch::reset).off(() -> on = flushOn = false).holds(() -> SKIP.size() + FLUSH_SKIP.size()); }
 
     static boolean applied() {
         var a = FastTransform.applied;

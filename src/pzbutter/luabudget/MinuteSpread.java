@@ -23,7 +23,7 @@ public final class MinuteSpread {
     private static boolean replaying;
 
     @Guarded("guard")
-    static void init() { guard.arm(); }
+    static void init() { guard.arm(); WorldExit.join("luaMinuteSpread", MinuteSpread::reset).holds(Q::size).beforeToo(); }
 
     static boolean spreads(String event) { return "EveryOneMinute".equals(event) || "EveryTenMinutes".equals(event); }
 

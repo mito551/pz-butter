@@ -16,6 +16,10 @@ _Avoid_: early patch, preload hack
 A runtime circuit breaker that controls whether a feature is active and trips off automatically after repeated failures so hooks never crash the game.
 _Avoid_: flag, toggle, kill switch
 
+**World Exit**:
+The moment the game has left a world and torn it down, when every feature that kept objects of that world lets go of them.
+_Avoid_: world cleanup, exit hook, reset
+
 **Key**:
 A declared configuration entry defining a setting's name, type, default value, **Side** applicability, revision gate, and documentation.
 _Avoid_: knob, prop, option

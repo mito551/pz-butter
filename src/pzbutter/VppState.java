@@ -202,7 +202,8 @@ public final class VppState {
             }
         };
 
-        private static final IdentityHashMap<Object, float[]> memo = new IdentityHashMap<>();
+        private static final IdentityHashMap<Object, float[]> memo = new IdentityHashMap<>();   // one frame's characters
+        static { WorldExit.join("modViewpointPhysicsProps", memo::clear).off(() -> gate.off("world exit")).holds(memo::size); }
         private static int memoFrame;
 
         private static void roll() {

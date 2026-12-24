@@ -180,8 +180,8 @@ final class BootFastTest {
         Thread.sleep(300);
         for (int i = 0; i < LUA.length; i++) {
             String name = "chunk" + i + ".lua";
-            var stock = org.luaj.kahluafork.compiler.LexState.compile(new java.io.StringReader(LUA[i]).read(), new java.io.StringReader(LUA[i].isEmpty() ? "" : LUA[i].substring(1)), name, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
-            var fast = LuaPrecompile.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
+            var stock = GameCompat.compile(new java.io.StringReader(LUA[i]), name, null, null);
+            var fast = LuaPrecompile.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null, null).prototype;
             assert dump(stock).equals(dump(fast)) : "chunk " + i;
         }
         assert LuaPrecompile.precompileStats().startsWith(LUA.length + " hits") : LuaPrecompile.precompileStats();
@@ -194,7 +194,7 @@ final class BootFastTest {
         java.nio.file.Files.writeString(f, "return 1");
         LuaPrecompile.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
-        var p = LuaPrecompile.precompiledLoad(new java.io.StringReader("return 2"), "a.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
+        var p = LuaPrecompile.precompiledLoad(new java.io.StringReader("return 2"), "a.lua", null, null, null).prototype;
         assert java.util.Arrays.deepToString(p.constants).contains("2") : "the changed text is compiled as it is: " + java.util.Arrays.deepToString(p.constants);
         assert LuaPrecompile.precompileStats().startsWith("0 hits") : LuaPrecompile.precompileStats();
     }
@@ -207,8 +207,8 @@ final class BootFastTest {
         LuaPrecompile.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
         String stock, fast;
-        try { org.luaj.kahluafork.compiler.LexState.compile('l', new java.io.StringReader("ocal = = 1"), "bad.lua", null, se.krka.kahlua.vm.ChunkOrigin.NONE); stock = "no error"; } catch (Exception e) { stock = e.getClass().getName() + ": " + e.getMessage(); }
-        try { LuaPrecompile.precompiledLoad(new java.io.StringReader("local = = 1"), "bad.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE); fast = "no error"; } catch (Exception e) { fast = e.getClass().getName() + ": " + e.getMessage(); }
+        try { GameCompat.compile(new java.io.StringReader("local = = 1"), "bad.lua", null, null); stock = "no error"; } catch (Exception e) { stock = e.getClass().getName() + ": " + e.getMessage(); }
+        try { LuaPrecompile.precompiledLoad(new java.io.StringReader("local = = 1"), "bad.lua", null, null, null); fast = "no error"; } catch (Exception e) { fast = e.getClass().getName() + ": " + e.getMessage(); }
         assert stock.equals(fast) && !stock.equals("no error") : stock + " / " + fast;
     }
 
@@ -219,11 +219,11 @@ final class BootFastTest {
         java.nio.file.Files.writeString(f, "return 'same'");
         LuaPrecompile.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
-        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "other.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);   // another chunk name: a miss
+        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "other.lua", null, null, null);   // another chunk name: a miss
         assert LuaPrecompile.precompileStats().startsWith("0 hits") : LuaPrecompile.precompileStats();
-        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
+        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, null);
         assert LuaPrecompile.precompileStats().startsWith("1 hits") : LuaPrecompile.precompileStats();
-        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
+        LuaPrecompile.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, null);
         assert LuaPrecompile.precompileStats().startsWith("1 hits") : "a prototype is used once";
     }
 
@@ -343,6 +343,13 @@ final class BootFastTest {
             java.nio.file.Files.writeString(f, h2 + "\n", java.nio.file.StandardOpenOption.APPEND);
             FastTransform.resetVerifyCaches();
             assert FastTransform.verifyError(other, cl) == null : "a listed hash skips the verifier";
+            FastTransform.sums("a/B", good, other);
+            FastTransform.sums("a/B", other, good);   // a later retransform of the class does not count
+            String line = FastTransform.verifyLine();
+            assert line.startsWith("verify cache: 1 known from an earlier launch, 0 checked now; 1 classes, in ") : line;
+            FastTransform.resetVerifyCaches();
+            FastTransform.sums("a/B", good, other);
+            assert line.substring(line.indexOf("; ")).equals(FastTransform.verifyLine().substring(FastTransform.verifyLine().indexOf("; "))) : "the same bytes, the same sums";
         } finally {
             FastTransform.okFile = saved;
             FastTransform.resetVerifyCaches();

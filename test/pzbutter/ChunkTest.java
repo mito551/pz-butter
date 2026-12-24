@@ -415,9 +415,9 @@ final class ChunkTest {
                 if (r.nextInt(3) == 0) s.getProperties().set("collideW", "true");
                 if (r.nextInt(4) == 0) s.getProperties().set("windowN", "true");
                 if (r.nextInt(4) == 0) s.getProperties().set("windowW", "true");
-                if (r.nextInt(3) == 0) { FakeWindow w = new FakeWindow(); w.north = r.nextBoolean(); w.blocked = r.nextInt(4) != 0; s.getObjects().add(w); }
-                if (r.nextInt(4) == 0) { FakeDoor d = new FakeDoor(); d.north = r.nextBoolean(); d.blocked = r.nextInt(4) != 0; s.getObjects().add(d); }
-                if (r.nextInt(4) == 0) s.getObjects().add(new IsoObject((IsoCell) null));
+                if (r.nextInt(3) == 0) { FakeWindow w = new FakeWindow(); w.north = r.nextBoolean(); w.blocked = r.nextInt(4) != 0; GridObjects.list(s).add(w); }
+                if (r.nextInt(4) == 0) { FakeDoor d = new FakeDoor(); d.north = r.nextBoolean(); d.blocked = r.nextInt(4) != 0; GridObjects.list(s).add(d); }
+                if (r.nextInt(4) == 0) GridObjects.list(s).add(new IsoObject((IsoCell) null));
             }
             IsoGridSquare.GetSquare gs = (x, y, z) -> x >= 0 && y >= 0 && z >= 0 && x < 3 && y < 3 && z < 2 ? g[x][y][z] : null;
             java.util.List<IsoGridSquare> others = new java.util.ArrayList<>(all);
@@ -1132,7 +1132,7 @@ final class ChunkTest {
                 for (int z = 0; z < 2; z++) for (int i = 0; i < 64; i++) c.squares[z][i].chunk = c;
             zombie.iso.objects.IsoTree sTree = new zombie.iso.objects.IsoTree(), eTree = new zombie.iso.objects.IsoTree(), plain = new zombie.iso.objects.IsoTree();
             IsoGridSquare sq07 = a.getGridSquare(0, 7, 0), sq70 = a.getGridSquare(7, 0, 0), sq33 = a.getGridSquare(3, 3, 0);
-            sq07.getObjects().add(sTree); sq70.getObjects().add(eTree); sq33.getObjects().add(plain);
+            GridObjects.list(sq07).add(sTree); GridObjects.list(sq70).add(eTree); GridObjects.list(sq33).add(plain);
             java.util.function.Function<zombie.iso.objects.IsoTree, IsoGridSquare> rs = t ->
                 t == sTree ? south.getGridSquare(0, 0, 0) : t == eTree ? east.getGridSquare(0, 0, 0) : (IsoGridSquare) null;
             for (IsoChunk c : new IsoChunk[] {a, south, east, other}) c.getRenderLevels(0).clearDirty(0, 1f);
@@ -1177,7 +1177,7 @@ final class ChunkTest {
             assert !south.getRenderLevels(2).isDirty(0, 1f);
             // a chunk with no corner tree: only itself; a corner tree drawn into its own chunk adds nothing
             for (IsoChunk c : new IsoChunk[] {a, south, east}) for (int p = 0; p < 4; p++) c.getRenderLevels(p).clearDirty(0, 1f);
-            k.sq07().getObjects().remove(k.sTree());
+            GridObjects.list(k.sq07()).remove(k.sTree());
             ChunkTrees.invalidateTrees(a, t -> a.getGridSquare(7, 0, 0));
             ChunkTrees.baking(a, 0, 1f, 0);
             assert a.getRenderLevels(0).isDirty(0, 4096L, 1f) && !south.getRenderLevels(0).isDirty(0, 1f) && !east.getRenderLevels(0).isDirty(0, 1f);

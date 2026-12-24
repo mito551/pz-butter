@@ -68,6 +68,7 @@ public final class WindGate {
         try { guard.arm(); }
         catch (Throwable t) { guard.on = false; }
         reset();
+        WorldExit.join("windGate", WindGate::reset).holds(POOL_OF::size);
     }
 
     /** Test and bench seam: the two pools' entries (replaces the game's arrays; marks the pools resolved). */

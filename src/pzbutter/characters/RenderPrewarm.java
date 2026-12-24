@@ -18,6 +18,7 @@ final class RenderPrewarm {
         on = Settings.flag("renderPrewarm");
         outlines = Settings.flag("renderPrewarmOutlines");
         done = false;
+        WorldExit.join("renderPrewarm", RenderPrewarm::reset).off(() -> on = false);
     }
 
     static boolean ready(boolean enabled, boolean alreadyDone, boolean world, boolean cell) { return enabled && !alreadyDone && world && cell; }

@@ -353,10 +353,10 @@ final class ChunkShimTest {
             IsoGridSquare north = new IsoGridSquare(null, null, 3, 2, 0);
             sq.setAdjacentSquare(zombie.iso.IsoDirections.N, north);
             for (IsoGridSquare holder : new IsoGridSquare[] {sq, north}) {
-                holder.getObjects().add(curtain);
+                GridObjects.list(holder).add(curtain);
                 assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent : "glass by a curtain stays per frame: y=" + holder.y;
                 assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor : "only glass is held back";
-                holder.getObjects().remove(curtain);
+                GridObjects.list(holder).remove(curtain);
             }
             assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor : "no curtain, baked again";
             // a window stays per frame under the new keys too (the window rule is not one of the keys)

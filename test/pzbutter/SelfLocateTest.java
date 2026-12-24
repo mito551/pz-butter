@@ -14,18 +14,24 @@ final class SelfLocateTest {
         Path jar = Files.createTempFile("asker", ".jar");
         try (var out = new JarOutputStream(Files.newOutputStream(jar))) {
             out.putNextEntry(new JarEntry("Asker.class"));
-            out.write(bytes(SelfLocateTest.class));
+            out.write(bytes(Asker.class));
             out.closeEntry();
         }
         Map<String, byte[]> got = new HashMap<>();
-        got.put("self", bytes(SelfLocateTest.class));
+        got.put("self", bytes(Asker.class));
         got.put("java/util/HashMap", bytes(HashMap.class));
+        got.put("java/util/TreeMap", bytes(java.util.TreeMap.class));
         got.put("java/util/ArrayList", bytes(java.util.ArrayList.class));
         WovenJar.dropSelfLocating(got, Set.of(jar));
         assert got.keySet().equals(Set.of("java/util/ArrayList")) : got.keySet();
     }
 
-    static Object asks() { return HashMap.class.getProtectionDomain().getCodeSource(); }
+    /** Its own class, so that the names this test checks are not among its texts. */
+    static final class Asker {
+        static Object asks() { return HashMap.class.getProtectionDomain().getCodeSource(); }
+
+        static Object asksByName() throws Exception { return Class.forName("java.util.TreeMap").getProtectionDomain().getCodeSource(); }
+    }
 
     private static byte[] bytes(Class<?> c) throws Exception {
         try (var in = ClassLoader.getSystemResourceAsStream(c.getName().replace('.', '/') + ".class")) {

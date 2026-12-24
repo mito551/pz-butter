@@ -1,15 +1,13 @@
 package pzbutter.horde;
 
-// Adapted from pz-horde (MIT License, Copyright (c) 2026 holydrug).
-import java.lang.classfile.ClassFile;
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.ClassTransform;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
-import java.lang.constant.MethodTypeDesc;
 import java.util.ArrayList;
 import java.util.List;
+import pzbutter.Edit;
+
+// Adapted from pz-horde (MIT License, Copyright (c) 2026 holydrug).
 
 /** The perf module's call-site swaps (pz-horde's Patches.call ops): every invocation of one game method inside one caller's body
  *  becomes an invokestatic whose first argument is the call's receiver. The original method elsewhere stays as it is. */
@@ -31,30 +29,11 @@ public final class HordePerfRewrites {
         new Swap("zombie/iso/objects/IsoMannequin", "render", "setModelData", "pzbutter.horde.Dolls", "set"));
 
     public static byte[] swap(byte[] cf, ClassLoader loader, Swap s) {
-        try {
-            ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(s.cls())) return pzbutter.Miss.because("HordePerfRewrites.swap: !m.thisClass().asInternalName().equals(s.cls())");
-            int[] n = {0};
-            byte[] out = pzbutter.FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-                x -> x.methodName().equalsString(s.method()) && x.code().isPresent(),
-                (b, e) -> {
-                    if (e instanceof InvokeInstruction i && i.name().stringValue().equals(s.calleeName()) && i.opcode() != Opcode.INVOKESTATIC
-                        && (s.owner() == null || i.owner().asInternalName().equals(s.owner()))) {
-                        // (receiver, args...) -> static(receiver, args...), the return type stays
-                        ClassDesc recv = ClassDesc.ofInternalName(i.owner().asInternalName());
-                        MethodTypeDesc mt = i.typeSymbol();
-                        List<ClassDesc> ps = new ArrayList<>();
-                        ps.add(recv);
-                        for (int k = 0; k < mt.parameterCount(); k++) ps.add(mt.parameterType(k));
-                        b.invokestatic(ClassDesc.of(s.target()), s.targetName(), MethodTypeDesc.of(mt.returnType(), ps), false);
-                        n[0]++;
-                    } else b.with(e);
-                }));
-            return n[0] > 0 ? out : null;
-        } catch (Throwable t) {
-            if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
-            return pzbutter.Miss.because("HordePerfRewrites.swap: catch (Throwable t)");
-        }
+        return Edit.in(cf, loader, s.cls(), s.method(), Edit.at(Edit.atLeast(1), new Edit.Spot("call of " + s.calleeName(), e -> e instanceof InvokeInstruction i
+            && i.name().equalsString(s.calleeName()) && i.opcode() != Opcode.INVOKESTATIC && (s.owner() == null || i.owner().asInternalName().equals(s.owner()))), (cb, e, _) -> {
+                var i = (InvokeInstruction) e;   // (receiver, args...) -> static(receiver, args...), the return type stays
+                cb.invokestatic(ClassDesc.of(s.target()), s.targetName(), i.typeSymbol().insertParameterTypes(0, ClassDesc.ofInternalName(i.owner().asInternalName())));
+            }));
     }
 
     /** One rewrite fn per swap, keyed by the swap's class. */

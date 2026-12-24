@@ -83,6 +83,7 @@ public final class JoinSteps {
         maxFramePct = 25;
         edgeFirst = Settings.flag("luaLoadEdgeFirst");
         reset();
+        WorldExit.join("luaLoadStream", JoinSteps::reset).off(() -> on = false).holds(parked::size).beforeToo();
     }
 
     /** First frame a chunk has waited since the queue was last empty (-1: none waits). */
