@@ -31,3 +31,9 @@ assert(ran == 2, "on foot: nothing")
 local two = { getVehicle = function() return player.other end }
 player.other = car("carA") dispatch(two) dispatch(player)
 assert(ran == 3, "each player has a plan of their own")
+
+-- the real table: no handler taken over by it has anything to do on foot, so the walking player costs the vehicle check alone
+dofile("mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/ki5table.lua")
+for _, r in ipairs(PZButter.Ki5Table) do
+    assert(r.kind == "unchecked" or r.onFoot == "none" or #r.types > 0, r.id .. " would run on foot")
+end

@@ -81,8 +81,8 @@ PZButter.Ki5Table = {
     {id="damnlib:42.13/media/lua/client/DAMN_Client.lua:29", name="DAMN.inVehicleUpdateTask", kind="unchecked", types={}, onFoot="unchecked", last=71},
     {id="damnlib:42.17/media/lua/client/DAMN_Client.lua:29", name="DAMN.inVehicleUpdateTask", kind="unchecked", types={}, onFoot="unchecked", last=71},
     {id="damnlib:42.20/media/lua/client/DAMN_Client.lua:29", name="DAMN.inVehicleUpdateTask", kind="unchecked", types={}, onFoot="unchecked", last=71},
-    {id="damnlib:42.20/media/lua/client/Fixes/DAMN_DepthSortingBase.lua:14", name="DAMN.DepthSorting.QueueOpenTop", kind="every", types={}, onFoot="unchecked", last=18},
+    {id="damnlib:42.20/media/lua/client/Fixes/DAMN_DepthSortingBase.lua:14", name="DAMN.DepthSorting.QueueOpenTop", kind="every", types={}, onFoot="none", last=18},
     {id="damnlib:media/lua/client/DAMN_Client.lua:29", name="DAMN.inVehicleUpdateTask", kind="unchecked", types={}, onFoot="unchecked", last=71},
-    {id="damnlib:media/lua/client/Fixes/DAMN_DepthSortingBase.lua:14", name="DAMN.DepthSorting.QueueOpenTop", kind="every", types={}, onFoot="unchecked", last=18},
-    {id="damnlibGlass:media/lua/client/Fixes/DAMN_DepthSorting.lua:279", name="DAMN.DepthSorting.QueueGlass", kind="every", types={}, onFoot="unchecked", last=283},
+    {id="damnlib:media/lua/client/Fixes/DAMN_DepthSortingBase.lua:14", name="DAMN.DepthSorting.QueueOpenTop", kind="every", types={}, onFoot="none", last=18},
+    {id="damnlibGlass:media/lua/client/Fixes/DAMN_DepthSorting.lua:279", name="DAMN.DepthSorting.QueueGlass", kind="every", types={}, onFoot="none", last=283},
 }
