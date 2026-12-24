@@ -9,7 +9,7 @@ import se.krka.kahlua.integration.LuaCaller;
 import zombie.Lua.Event;
 
 /**
- * luajitCoord, F-027: pz-luajit runs all handlers of an event in one native call, so luaBudget, luaTickHz, luaZombieLod and the mod event
+ * luajitCoord, F-027: pz-luajit runs all handlers of an event in one native call, so luaBudget, luaZombieLod and the mod event
  * filters never see a handler. Calling them one by one brings those back but costs a crossing per handler. Which one is faster depends on
  * the event, so it is measured: where a rule or filter could skip something, both ways run in turns for a few seconds, the faster one
  * stays, and the choice is checked again later. Every other event goes to pz-luajit untouched. Main thread only.
@@ -108,7 +108,7 @@ final class LuaSplit {
     private static boolean wanted(Plan p) {
         if (p.filtered) return true;
         for (LuaBudget.Rule r : p.rules) if (!r.off && (r.over || r.intervalMs > 0)) return true;
-        return "OnZombieUpdate".equals(p.event.name) ? LuaZombie.on : LuaTick.guard.on && !"OnCharacterCollide".equals(p.event.name);
+        return LuaZombie.on && "OnZombieUpdate".equals(p.event.name);
     }
 
     /** Which of two ways is faster: they take turns in blocks of frames, the middle block of each counts, the winner stays for a while. */
