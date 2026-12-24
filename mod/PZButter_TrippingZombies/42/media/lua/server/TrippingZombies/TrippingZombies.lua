@@ -266,11 +266,13 @@ local SCAN_TICKS = 6
 
 -- PZ Butter: TZ-1 - cadences as tick stamps, one parallel table per cadence. The four counters
 -- this file used to write into every zombie's SAVED ModData on every tick become due-tick stamps:
--- nothing is written while a cadence runs, and getModData leaves the per-tick path entirely. `tick`
--- advances once per game tick (OnTick, the same clock OnZombieUpdate fires on), so a stamp due at
--- tick + n elapses at exactly the tick the countdown would have reached zero. A missing entry means
--- every cadence is due - the same "or 0" the original used for a fresh or pooled zombie.
+-- no ModData is written while a cadence runs, and getModData leaves the per-tick path entirely. The stamps are in the
+-- zombie's OWN updates (tzOwn), as the original's countdowns were: the game updates a zombie farther away only every 2nd to
+-- 16th tick, and in game ticks such a zombie was scanned on every update and rolled up to 16 times as often. A missing
+-- entry means every cadence is due - the same "or 0" the original used for a fresh or pooled zombie.
+-- `tick` counts game ticks (OnTick), for the half second of tzNo.
 local tick = 0
+local tzOwn, tzStep = {}, 1   -- tzStep: updates per call, 6 while PZ Butter calls the handler once in 6 (zombieStride)
 local tzCd, tzBump, tzScan, tzRoll, tzUnstickActive = {}, {}, {}, {}, {}
 local tzNo = {}   -- TZ-6: collider refused by canTrip, not asked again until this tick
 -- TZ-6: half a second in ticks. A tick is a frame on a client (measured once a second); a server ticks at its tick rate.
@@ -291,10 +293,19 @@ local function updateRefuseTicks()
     end
 end
 -- PZ Butter: TZ-4 - tell PZ Butter (pzbZombieQuiet, core key zombieStride) that this zombie's OnCharacterCollide
--- handler returns at the stamp checks until `due`, so it can skip the Lua call itself. Absent function = no skip.
-local function tzQuiet(z, due)
-    -- `due - tick` is in ticks: the Java side counts frames on a client and game ticks on a dedicated server
-    if pzbZombieQuiet then pzbZombieQuiet(z, due - tick) end
+-- handler returns at the stamp checks for the next `n` ticks, so it can skip the Lua call itself. Absent function = no skip.
+local function tzQuiet(z, n)
+    -- n own updates take n ticks or more. The Java side counts frames on a client and game ticks on a dedicated server
+    if pzbZombieQuiet then pzbZombieQuiet(z, n) end
+end
+-- Sets a cadence stamp n of the zombie's updates ahead; the collide handler is quiet for as long
+local function tzStamp(t, z, n)
+    t[z] = (tzOwn[z] or 0) + n
+    tzQuiet(z, n)
+end
+local function tzWaits(t, z)
+    local due = t[z]
+    return due ~= nil and (tzOwn[z] or 0) < due
 end
 
 -- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies beyond the
@@ -306,6 +317,10 @@ end
 local tzFarX, tzFarY, tzFarN = {}, {}, 0
 Events.OnTick.Add(function()
     tick = tick + 1
+    if tick % 60 == 1 then
+        local set = pzbZombieHot and PZButter and PZButter.setting
+        tzStep = set and set("luaBudget") and set("zombieStride") and 6 or 1
+    end
     updateRefuseTicks()
     pcall(function()
         local n = 0
@@ -2023,8 +2038,7 @@ local function stepPending(zombie, p)
                         and (SB.ragdollChance >= 100 or ZombRand(100) < SB.ragdollChance)
         fall(zombie, p.side, ragdoll, p.kind, p.isShot, true)
         -- PZ Butter: TZ-1 - stamp instead of ModData
-        tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
-        tzQuiet(zombie, tzCd[zombie])
+        tzStamp(tzCd, zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
         return true
     end
 
@@ -2114,8 +2128,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
     if glancing then
         zombie:setBumpType(ZombRand(2) == 0 and "left" or "right")
         -- PZ Butter: TZ-1 - stamp instead of ModData
-        tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
-        tzQuiet(zombie, tzCd[zombie])
+        tzStamp(tzCd, zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
         return
     end
 
@@ -2230,8 +2243,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
     -- the endless dogpile loop players reported. One extra full window on top
     -- roughly covers the time spent down.
     -- PZ Butter: TZ-1 - stamp instead of ModData
-    tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
-    tzQuiet(zombie, tzCd[zombie])
+    tzStamp(tzCd, zombie, TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1))
 end
 
 --=============================================================================
@@ -2516,6 +2528,8 @@ local function onZombieUpdate(zombie)
     end
 
     if not SB.enabled or SB.compatibilityOnly then return end
+    local own = (tzOwn[zombie] or 0) + (tzHot[zombie] and 1 or tzStep)   -- PZ Butter: TZ-1 - this zombie's updates so far
+    tzOwn[zombie] = own
 
     -- THREE separate counters, all ticked here because this is the only handler
     -- that runs every frame. Keeping them separate matters:
@@ -2554,12 +2568,12 @@ local function onZombieUpdate(zombie)
     -- PZ Butter: TZ-4 - the cadence gates are plain stamp reads: when neither the scan nor the roll is due
     -- the rest of this handler does nothing, so the far check (2 Java calls) only runs when one is
     local scanDue, rollDue = tzScan[zombie], tzRoll[zombie]
-    local scanNow = scanDue == nil or tick >= scanDue
-    if not scanNow and rollDue ~= nil and tick < rollDue then return end
+    local scanNow = scanDue == nil or own >= scanDue
+    if not scanNow and rollDue ~= nil and own < rollDue then return end
     if tzFar(zombie) then return end
 
     local cdDue = tzCd[zombie]
-    local cd = (cdDue ~= nil) and math.max(0, cdDue - tick) or 0
+    local cd = (cdDue ~= nil) and math.max(0, cdDue - own) or 0
 
     -- Cheap gate: a zombie is mid-cadence ~99% of ticks, so for almost every call
     -- we do a few integer decrements and bail. The pricier eligibility checks
@@ -2571,7 +2585,7 @@ local function onZombieUpdate(zombie)
     -- PZ Butter: TZ-1 - the scan cadence is a stamp; the ModData read the scans need happens
     -- here, once per SCAN_TICKS, instead of every tick
     if scanNow then
-        tzScan[zombie] = tick + SCAN_TICKS
+        tzScan[zombie] = own + SCAN_TICKS
         local md = zombie:getModData()
 
         -- the forward carry is gone; drop its state from older saves and pooled zombies
@@ -2628,11 +2642,11 @@ local function onZombieUpdate(zombie)
     end
 
     -- PZ Butter: TZ-1 - the roll cadence is a stamp; no write while it runs
-    if rollDue ~= nil and tick < rollDue then return end
+    if rollDue ~= nil and own < rollDue then return end
 
     -- window elapsed: set the next one now (so an ineligible zombie backs off and
     -- doesn't re-run the checks every tick), then test eligibility once
-    tzRoll[zombie] = tick + ZombRand(TICK_MIN, TICK_MAX + 1)
+    tzRoll[zombie] = own + ZombRand(TICK_MIN, TICK_MAX + 1)
     if cd > 0 then return end            -- still recovering from its last trip
     if not canTrip(zombie) then return end
 
@@ -2679,14 +2693,11 @@ local function onPlayerBump(player, zombie)
     end
 
     -- PZ Butter: TZ-1 - stamp reads instead of ModData
-    local cdDue, bumpDue = tzCd[zombie], tzBump[zombie]
-    if cdDue ~= nil and tick < cdDue then return end
-    if bumpDue ~= nil and tick < bumpDue then return end
+    if tzWaits(tzCd, zombie) or tzWaits(tzBump, zombie) then return end
 
     if not canTrip(zombie, true) then return end
 
-    tzBump[zombie] = tick + ZombRand(TICK_MIN, TICK_MAX + 1)
-    tzQuiet(zombie, tzBump[zombie])
+    tzStamp(tzBump, zombie, ZombRand(TICK_MIN, TICK_MAX + 1))
     if ZombRand(100) >= chance then return end
 
     if zombie.setBumpType then zombie:setBumpType("") end
@@ -2702,9 +2713,9 @@ local function onCharacterCollide(collider, collidedWith)
     -- PZ Butter: TZ-3 - stamp keys are zombies only, so a live stamp on the collider means every branch below
     -- would return: skip the instanceof/getX/getY crossings for the common crowd-contact event
     -- PZ Butter: TZ-1 - stamp reads instead of ModData
-    local cdDue, bumpDue = tzCd[collider], tzBump[collider]
-    if cdDue ~= nil and tick < cdDue then tzWhy = "cooldown" return end   -- still recovering from a trip
-    if bumpDue ~= nil and tick < bumpDue then tzWhy = "waiting" return end   -- rolled too recently
+    local cdDue, bumpDue, own = tzCd[collider], tzBump[collider], tzOwn[collider] or 0
+    if cdDue ~= nil and own < cdDue then tzWhy = "cooldown" return end   -- still recovering from a trip
+    if bumpDue ~= nil and own < bumpDue then tzWhy = "waiting" return end   -- rolled too recently
     local noDue = tzNo[collider]
     if noDue ~= nil and tick < noDue then tzWhy = "refused" return end
 
@@ -2745,7 +2756,7 @@ local function onCharacterCollide(collider, collidedWith)
     if not canTrip(collider) then
         tzWhy = "cantrip"
         tzNo[collider] = tick + refuseTicks
-        tzQuiet(collider, tzNo[collider])
+        tzQuiet(collider, refuseTicks)
         return
     end
 
@@ -2756,8 +2767,7 @@ local function onCharacterCollide(collider, collidedWith)
     local mult, glancing = bumpImpact(collider, collidedWith, speedType)
 
     -- PZ Butter: TZ-1 - stamp write instead of ModData
-    tzBump[collider] = tick + ZombRand(TICK_MIN, TICK_MAX + 1)
-    tzQuiet(collider, tzBump[collider])
+    tzStamp(tzBump, collider, ZombRand(TICK_MIN, TICK_MAX + 1))
     tzWhy = "rolled"
     if ZombRand(100) < chance * mult then
         tzWhy = "tripped"
@@ -2886,6 +2896,7 @@ end
 local function onZombieDead(zombie)
     if not zombie then return end
     -- PZ Butter: TZ-1 - release the cadence stamps with the body
+    tzOwn[zombie] = nil
     tzNo[zombie], tzCd[zombie], tzBump[zombie], tzScan[zombie], tzRoll[zombie], tzUnstickActive[zombie]
         = nil, nil, nil, nil, nil, nil
     if tzHot[zombie] then tzHot[zombie] = nil; pzbZombieHot(zombie, false) end   -- PZ Butter: TZ-2

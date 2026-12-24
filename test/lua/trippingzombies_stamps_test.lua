@@ -95,7 +95,8 @@ local function fire(event, ...)
     for _, fn in ipairs(Events[event].cbs) do fn(...) end
 end
 
-local function run(path, withBumps)
+local function run(path, withBumps, every, ticks)
+    every = every or 1
     freshGlobals(withBumps)
     loadFile(path)
     -- the file loads its sandbox at OnGameStart
@@ -103,11 +104,11 @@ local function run(path, withBumps)
     local zs = {}
     for i = 1, ZOMBIES do zs[i] = makeZombie(i) end
     local bumps = withBumps and { makeZombie(101), makeZombie(102) } or nil
-    for t = 1, TICKS do
+    for t = 1, ticks or TICKS do
         TICKNO = t
         fire("OnTick")
         for i = 1, ZOMBIES do
-            fire("OnZombieUpdate", zs[i])
+            if (t + i) % every == 0 then fire("OnZombieUpdate", zs[i]) end
         end
         if bumps and t % 3 == 0 then
             fire("OnCharacterCollide", bumps[1], bumps[2])
@@ -143,6 +144,17 @@ for _, e in ipairs(mine.md) do
 end
 assert(scanTicks >= math.floor(TICKS / 6) * ZOMBIES * 0.9, "scan-schedule reads present, got " .. scanTicks)
 assert(#mine.md < TICKS * ZOMBIES * 0.25, "fix reads ModData far less than every tick, got " .. #mine.md)
+
+-- A zombie farther away is updated only every 2nd to 16th tick, and the original counts the zombie's own updates: same trips, and no more
+-- scans than one in 6 of its updates. (Counted in game ticks, a zombie at every 8th tick was scanned each time and rolled 8 times as often.)
+for _, every in ipairs({ 2, 8, 16 }) do
+    local ticks = 1500 * every
+    local o, m = run(ORIG, false, every, ticks), run(MINE, false, every, ticks)
+    assert(#o.log >= 20, "trips to compare at every " .. every .. ": " .. #o.log)
+    assert(same(o.log, m.log), "zombies updated every " .. every .. " ticks trip as in the original: " .. #o.log .. " trips, ours " .. #m.log)
+    local updates = math.floor(ticks / every) * ZOMBIES
+    assert(#m.md <= updates / 6 * 1.2 + ZOMBIES * 2, "scans at every " .. every .. ": " .. #m.md .. " of " .. updates .. " updates")
+end
 
 -- getModData leaves the per-tick path: one zombie, 30 ticks, no trips, reads only on
 -- the scan schedule (ticks 1, 7, 13, 19, 25; the first roll window opens at tick 1 too)
