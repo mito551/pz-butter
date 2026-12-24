@@ -3,18 +3,23 @@ if not (PZButter and PZButter.smooth and PZButter.smooth.horsemod) then return e
 local function say(text) print("[PZButter_HorseMod] " .. text) end
 
 -- retrieveNewHorses looks at one eighth of the cell's animals per tick. Here a whole pass (eight calls) is made when
--- the number of animals changed, and otherwise once every 60 ticks.
+-- the number of animals changed, and otherwise about once every 60 ticks.
 local ok, Manager = pcall(require, "HorseMod/HorseManager")
 local M = ok and type(Manager) == "table" and Manager or HorseManager
 if M and type(M.retrieveNewHorses) == "function" then
     if not M.pzbDone then
         M.pzbDone = true
+        -- getAnimals walks every moving object of the cell and makes a new list, so the number is asked for every 8th tick only:
+        -- the mod itself needs eight ticks for one pass, so no horse is found later than before.
         local EVERY, SLICES = 60, 8
         local retrieve = M.retrieveNewHorses
-        local seen, wait = -1, 0
+        local seen, wait, look = -1, 0, 0
         M.retrieveNewHorses = function()
+            look = look - 1
+            if look > 0 then return end
+            look = SLICES
             local size = getCell():getAnimals():size()
-            wait = wait - 1
+            wait = wait - SLICES
             if size == seen and wait > 0 then return end
             seen, wait = size, EVERY
             for _ = 1, math.min(SLICES, size) do retrieve() end

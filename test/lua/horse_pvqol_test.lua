@@ -30,9 +30,9 @@ assert(Q.isDayZUiOpen() == true and asks == 5, "drift permanently restores the s
 PZButter = { smooth = { horsemod = true } }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/HorseMod/PZB_Horse.lua")
 HorseManager.retrieveNewHorses(); assert(calls == 8, "first sight: a whole pass")
-for _ = 1, 59 do HorseManager.retrieveNewHorses() end
-assert(calls == 8, "unchanged: nothing for 59 ticks")
-HorseManager.retrieveNewHorses(); assert(calls == 16, "the 60th tick")
-animals = 3; HorseManager.retrieveNewHorses(); assert(calls == 19, "changed: three slices cover three animals")
-animals = 0; HorseManager.retrieveNewHorses(); assert(calls == 19)
+for _ = 1, 63 do HorseManager.retrieveNewHorses() end
+assert(calls == 8, "unchanged: nothing for 63 ticks")
+HorseManager.retrieveNewHorses(); assert(calls == 16, "the 64th tick")
+animals = 3; for _ = 1, 8 do HorseManager.retrieveNewHorses() end assert(calls == 19, "changed: three slices cover three animals, within eight ticks")
+animals = 0; for _ = 1, 8 do HorseManager.retrieveNewHorses() end assert(calls == 19)
 say("horse_pvqol_test ok")
