@@ -166,7 +166,7 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 
 | Command | What it does |
 |---|---|
-| `./build.sh` | Compiles, runs the self-tests (`test/pzbutter/SelfTest.java`) and builds `build/PZButter.jar`. |
+| `./build.sh` | Compiles, runs the self-tests (`test/pzbutter/SelfTest.java`) on the version it builds, and builds `build/PZButter.jar`. `--dev` builds and tests the developer version, `--both` tests both. |
 | `./bench.sh` | Microbenchmark of the frame clock's per-frame cost. |
 | `tools/run.sh … --add-mod ID` | One measured run with mod `ID` added to the list and to the save's copy (repeatable). An A/B of a mod patch is `tools/ab.py … --arm-run-args on="--add-mod PZButter_<Target>"`. |
 | `python3 tools/bench.py NAME` | Runs a benchmark definition (default `~/Zomboid/pzbutter/bench/NAME.properties`) for its repeats. `--dry-run` prints the `run.sh` commands instead. A definition names `save`, `label`, `path` (`stand`, `walk:<route>`, `drive:<route>`, `pan:<file>`), `settle` (`auto` or seconds), `warmupSec`, `measureSec`, `repeats`, and optional `spawn`, `hour`, `weather`, `scene`, `list`, `frozen`, `set.<key>=<value>`. Fewer than 5 repeats needs `frozen=true`; multiplayer saves are refused. There is no switch that stops zombies moving, so `frozen=true` is only for saves without zombies. `bench-example.properties` is a commented dense-city walk. |

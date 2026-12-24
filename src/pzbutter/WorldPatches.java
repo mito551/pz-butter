@@ -22,7 +22,7 @@ public final class WorldPatches {
     static final Guard fastGuard = new Guard("cutawayFast");
     static final Guard splashGuard = new Guard("rainSplashesFast");
     static final Guard maskGuard = new Guard("weatherMaskIdleSkip");
-    public static final Guard doorGuard = new Guard("doorToggleNpeGuard");
+    public static final Guard doorGuard = Guard.auto("doorToggleNpeGuard");
 
     /**
      * FBORenderCell.hasAnyDirtyChunkTextures entry: the answer when occlusionSkipLightingOnly or (with bakeScheduler)
@@ -159,11 +159,6 @@ public final class WorldPatches {
         if (!(t instanceof NullPointerException)) return false;
         String m = String.valueOf(t.getMessage());
         return m.contains("isLocalPlayer()") && m.contains("because") && m.contains("is null");
-    }
-
-    @Guarded("doorGuard")
-    static void initDoorNpe() {
-        doorGuard.arm();
     }
 
     /** ShaderUnit.preProcessShaderFile exit: the file's text, includes already inlined, goes through ShaderEdits (early-Z for puddles and fog). */

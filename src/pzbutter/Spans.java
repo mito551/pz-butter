@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLongArray;
  * Frame-local time spans. The main thread keeps up to 256 spans per frame in fixed arrays; each producer thread owns a 1024-slot ring drained by the main thread.
  */
 public final class Spans {
-    public static final Guard guard = new Guard("spikeSpans");
+    public static final Guard guard = Guard.auto("spikeSpans");
 
     public static final int GC = 0, CHUNK = 1, LIGHTING = 2, SHADER = 3, TEXTURE = 4, GL_UPLOAD = 5, MODEL = 6,
             LUA = 7, UI = 8, CONTEXT = 9, ENTITY = 10, PATHFIND = 11, CONTAINER = 12, SAVE = 13, N = 14;
@@ -41,8 +41,6 @@ public final class Spans {
     });
 
     private Spans() {}
-
-    static void init() { guard.arm(); }
 
     public static void add(int category, long startNs, long endNs) {
         if (!guard.on || category < 0 || category >= N) return;   // called from hooks: never throws

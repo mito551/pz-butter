@@ -60,7 +60,6 @@ final class ZombieTest {
         entityTimingWritesEntityOut();
         entityTimingShimsCountPhases();
         timingHoldersTargetStock();
-        frameHolderEndsEntityTiming();
         zombieStatsLine();
         zombieStatsCadence();
         zombieStatsAnimLine();
@@ -829,10 +828,10 @@ final class ZombieTest {
             ZombiePatches.onSchedEnter(EntityTiming.POSTUPDATE);
             ZombiePatches.onSchedExit(EntityTiming.POSTUPDATE);
             assert EntityTiming.frameTotal(EntityTiming.UPDATE) >= 0 && EntityTiming.frameTotal(EntityTiming.POSTUPDATE) >= 0;
-            ZombiePatches.onFrameEnd();
+            FrameEnd.run();
             assert EntityTiming.samples() == 1;
             // another thread: nothing is recorded
-            Thread t = new Thread(() -> { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); ZombiePatches.onSchedExit(EntityTiming.UPDATE); ZombiePatches.onFrameEnd(); });
+            Thread t = new Thread(() -> { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); ZombiePatches.onSchedExit(EntityTiming.UPDATE); FrameEnd.run(); });
             t.start(); t.join(5000);
             assert !t.isAlive() && EntityTiming.samples() == 1;
             // cull and sight timing through their own shims, with every other cull key off
@@ -840,16 +839,16 @@ final class ZombieTest {
             ZombiePatches.onCullEnter(); assert !ZombieLod.inCull();
             ZombiePatches.onCullExit();
             ZombiePatches.onLosEnter(null); ZombiePatches.onLosExit();                     // a null player with playerLosFast off is not read
-            ZombiePatches.onFrameEnd();
+            FrameEnd.run();
             assert EntityTiming.samples() == 2;
             // key off in the middle: the exit of a call whose entry was timed leaves no stray depth
             ZombiePatches.onSchedEnter(EntityTiming.UPDATE);
             EntityTiming.guard.on = false;
             ZombiePatches.onSchedExit(EntityTiming.UPDATE);
             EntityTiming.guard.on = true;
-            ZombiePatches.onFrameEnd();                                                     // clears the open phase
+            FrameEnd.run();                                                     // clears the open phase
             ZombiePatches.onSchedEnter(EntityTiming.UPDATE); ZombiePatches.onSchedExit(EntityTiming.UPDATE);
-            ZombiePatches.onFrameEnd();
+            FrameEnd.run();
             assert EntityTiming.samples() == 4;
         } finally { FrameClock.mainThread = saved; EntityTiming.resetForTest(); ZombieLod.resetForTest(); }
     }
@@ -873,16 +872,7 @@ final class ZombieTest {
         }
         for (String k : new String[] {"ZombiePatches.SchedStart", "ZombiePatches.SchedUpdate", "ZombiePatches.SchedPost"})
             assert java.util.Arrays.asList(ModCompat.KEYS.get(k)).contains("entityTiming") : k;
-        assert java.util.Arrays.asList(ModCompat.KEYS.get("Patches.Frame")).contains("entityTiming");
-    }
-
-    /** Mine: the frame holder's exit ends with the entityTiming call (the class file calls it; the order is the source's). */
-    static void frameHolderEndsEntityTiming() throws Exception {
-        String src = java.nio.file.Files.readString(new java.io.File(System.getProperty("user.dir"), "src/pzbutter/Patches.java").toPath());
-        int exit = src.indexOf("public static void exit()");
-        assert exit > 0 && src.indexOf("ZombiePatches.onFrameEnd();", exit) > 0;
-        String line = src.substring(exit, src.indexOf('\n', exit)).replace("/*@dev*/ ", "").replace(" /*@end*/", "");   // lean-build markers
-        assert line.trim().endsWith("if (Census.guard.on) Census.frameEnd(System.nanoTime()); }") : line;
+        assert HolderKeys.frameEnd().contains("entityTiming");
     }
 
     // ---- the once-a-minute zombies line ----
@@ -963,7 +953,7 @@ final class ZombieTest {
         SelfTest.load("enabled=true\nplayerLosFast=false\nzombieCullSortFast=false\n");
         java.util.List<String> got = new java.util.ArrayList<>();
         ZombieStats.out = got::add;
-        ZombiePatches.onFrameEnd();
+        FrameEnd.run();
         ZombiePatches.losGuard.on = false; CullSort.guard.on = false; AnimSkip.distGuard.on = false; AnimSkip.offGuard.on = false;   // these default on now
         ZombieStats.init();
         assert !ZombieStats.guard.on;
@@ -972,12 +962,10 @@ final class ZombieTest {
         assert ZombieStats.guard.on;
         Thread saved = FrameClock.mainThread;
         try {
-            FrameClock.mainThread = null;
-            ZombiePatches.onFrameEnd();                           // not the game thread: no baseline
-            ZombieLod.capped = 5;
             FrameClock.mainThread = Thread.currentThread();
-            ZombiePatches.onFrameEnd();                           // the baseline (real nanoTime; the minute does not elapse here)
-            ZombiePatches.onFrameEnd();
+            ZombieLod.capped = 5;
+            FrameEnd.run();                           // the baseline (real nanoTime; the minute does not elapse here)
+            FrameEnd.run();
             assert got.isEmpty();
         } finally { FrameClock.mainThread = saved; }
         ZombieStats.resetForTest(); ZombieLod.resetForTest(); EntityTiming.resetForTest();
@@ -993,7 +981,7 @@ final class ZombieTest {
         ZombiePatches.onLosEnter(null); ZombiePatches.onLosExit();
         assert ZombiePatches.onCullCompare(null, null, null) == CullSort.NO_ANSWER;
         assert ZombiePatches.onStatsGet(null, null) == -1;
-        ZombiePatches.onSchedEnter(0); ZombiePatches.onSchedExit(0); ZombiePatches.onFrameEnd();
+        ZombiePatches.onSchedEnter(0); ZombiePatches.onSchedExit(0); FrameEnd.run();
         assert EntityTiming.samples() == 0 && EntityTiming.frameTotal(0) == 0;
         assert zombie.core.PerformanceSettings.numberZombiesBlended == 20;
         // enabled=false answers the same through the inits

@@ -323,13 +323,13 @@ final class ChunkTest {
 
     static void edgeKeyOffByDefault() {
         SelfTest.load("enabled=true\n");
-        EdgeTest.init();
+        ChunkPatches.edgeGuard.arm();
         assert !ChunkPatches.edgeGuard.on;
         SelfTest.load("enabled=true\nedgeTestFast=true\n");
-        EdgeTest.init();
+        ChunkPatches.edgeGuard.arm();
         assert ChunkPatches.edgeGuard.on;
         SelfTest.load("enabled=false\nedgeTestFast=true\n");
-        EdgeTest.init();
+        ChunkPatches.edgeGuard.arm();
         assert !ChunkPatches.edgeGuard.on;
     }
 
@@ -650,6 +650,16 @@ final class ChunkTest {
 
         assert BakeHold.pricedUs(2000, 8, 8) == 2000 && BakeHold.pricedUs(2000, 4, 8) == 1000 && BakeHold.pricedUs(2000, 12, 8) == 3000;
         assert BakeHold.pricedUs(2000, 0, 8) == 0;
+
+        int[] free = new int[4];   // bakeBudgetSlack at a 60 fps cap: 15 ms may be used
+        double cap = 1000 / 60.0;
+        assert BakeHold.slackUs(cap, 10, 0, free, 0) == 500 : "three frames unknown: the least";
+        BakeHold.slackUs(cap, 10, 0, free, 1); BakeHold.slackUs(cap, 10, 0, free, 2);
+        assert Math.abs(BakeHold.slackUs(cap, 10, 0, free, 3) - 5000) <= 1 : "5 ms were free in each of the last four frames";
+        assert Math.abs(BakeHold.slackUs(cap, 12, 2000, free, 4) - 5000) <= 1 : "the redraws' own time does not count as load";
+        assert BakeHold.slackUs(cap, 20, 0, free, 5) == 500 && BakeHold.slackUs(cap, 10, 0, free, 6) == 500 : "one heavy frame closes it for four";
+        for (int f = 7; f < 11; f++) BakeHold.slackUs(cap, 1, 0, free, f);
+        assert BakeHold.slackUs(cap, 1, 0, free, 11) == (int) (cap * 500) : "at most half the cap";
         BakePrice.reset();
     }
 
@@ -1399,7 +1409,7 @@ final class ChunkTest {
 
     static void fboChunkContains() throws Exception {
         SelfTest.load("enabled=true\n");
-        ChunkPatches.initFboChunkMisc();
+        ChunkPatches.fboGuard.arm();
         check("fboChunkMisc defaults off", !ChunkPatches.fboGuard.on);
         // PZArrayList is in the early 42.x builds only; later 42.22 builds use a plain List, and the patch has nothing to match there
         Class<?> pza;
@@ -1419,7 +1429,7 @@ final class ChunkTest {
         check("guard off: stock still answers", (Boolean) has.invoke(list, "x"));
 
         SelfTest.load("enabled=true\nfboChunkMisc=true\n");
-        ChunkPatches.initFboChunkMisc();
+        ChunkPatches.fboGuard.arm();
         check("template enables the guard", ChunkPatches.fboGuard.on);
         String a1 = new StringBuilder("a").toString();
         String a2 = new StringBuilder("a").toString();
@@ -1444,7 +1454,7 @@ final class ChunkTest {
      * StateMachine.getMinimumSimulationLevel re-implemented as indexed loops, differential vs stock. */
     static void indexedHotLoops() throws Exception {
         SelfTest.load("enabled=true\n");
-        ChunkPatches.initHotLoops();
+        ChunkPatches.hotLoopsGuard.arm();
         check("indexedHotLoops defaults off", !ChunkPatches.hotLoopsGuard.on);
         IsoCell cell = (IsoCell) bare(IsoCell.class);
         write(cell, "stencilAreas", new java.util.ArrayList<>());
@@ -1452,7 +1462,7 @@ final class ChunkTest {
         check("guard off: stock answers empty list", !cell.isInStencil(25f, 25f));
 
         SelfTest.load("enabled=true\nindexedHotLoops=true\n");
-        ChunkPatches.initHotLoops();
+        ChunkPatches.hotLoopsGuard.arm();
         check("template enables the chunk guard", ChunkPatches.hotLoopsGuard.on);
         ZombiePatches.init();
         check("template enables the zombie guard", ZombiePatches.hotLoopsGuard.on);
@@ -1529,7 +1539,7 @@ final class ChunkTest {
             ZombiePatches.simLevel(sm) == sm.getMinimumSimulationLevel());
 
         SelfTest.load("enabled=true\n");
-        ChunkPatches.initHotLoops();
+        ChunkPatches.hotLoopsGuard.arm();
         ZombiePatches.init();
         check("guards back off by default", !ChunkPatches.hotLoopsGuard.on && !ZombiePatches.hotLoopsGuard.on);
     }

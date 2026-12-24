@@ -10,7 +10,7 @@ import java.util.Arrays;
 public final class ZeroAllocArena {
     private ZeroAllocArena() {}
 
-    static final Guard guard = new Guard("zeroAllocArena");
+    static final Guard guard = Guard.auto("zeroAllocArena");
 
     static final class FrameSlab {
         private static final int MAX_ARGS = 9;
@@ -86,10 +86,6 @@ public final class ZeroAllocArena {
     }
 
     private static final ThreadLocal<FrameSlab> TL = ThreadLocal.withInitial(FrameSlab::new);
-
-    static void init() {
-        guard.arm();
-    }
 
     static FrameSlab current() { return TL.get(); }
 

@@ -23,7 +23,7 @@ import zombie.core.textures.TextureCombiner;
 final class SmartRelease {
     private SmartRelease() {}
 
-    static final Guard guard = new Guard("smartTextureRelease");
+    static final Guard guard = Guard.auto("smartTextureRelease");
 
     /** Whether a texture is already in its pool's free list. Tests swap it. */
     static Predicate<Texture> pooled = SmartRelease::inPool;
@@ -32,8 +32,6 @@ final class SmartRelease {
 
     /** Old results given back, and old results left in the pool (already there). */
     static long released, skipped;
-
-    static void init() { guard.arm(); }
 
     /** TextureCombiner.getFBO(II), private: the pool entry of one size, or null. */
     private static MethodHandle getFBO;

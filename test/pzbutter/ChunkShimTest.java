@@ -199,6 +199,8 @@ final class ChunkShimTest {
         hl.invalidateLevel(0, 1024);                                                   // redraw dirt, held this frame
         BakeHold.PairState st = BakeHold.state(heldRedraw, 0, 0);
         st.planFrame = 50; st.held = true;
+        assert LightChecks.anyDirty(new ArrayList<>(List.of(heldRedraw)), 0, -1L, true, 1f, 50) : "held, but its squares were never counted: it counts (C-376)";
+        hl.setRenderedSquaresCount(0, 5); hl.setRenderedSquaresCount(1, 5);
         ArrayList<IsoChunk> a = new ArrayList<>(List.of(lightOnly)), b = new ArrayList<>(List.of(heldRedraw)),
             ab = new ArrayList<>(List.of(lightOnly, heldRedraw)), none = new ArrayList<>();
         long nonLight = LightChecks.NON_LIGHT;
@@ -243,6 +245,7 @@ final class ChunkShimTest {
             IsoChunk lightOnly = ChunkTest.holdChunk(0, 0, true), heldRedraw = ChunkTest.holdChunk(1, 0, true);
             lightOnly.getRenderLevels(0).invalidateLevel(0, 32);
             heldRedraw.getRenderLevels(0).invalidateLevel(0, 1024);
+            heldRedraw.getRenderLevels(0).setRenderedSquaresCount(0, 5);
             BakeHold.PairState st = BakeHold.state(heldRedraw, 0, 0);
             FrameClock.on = true; FrameClock.frameNo = 50;
             st.planFrame = 50; st.held = true;

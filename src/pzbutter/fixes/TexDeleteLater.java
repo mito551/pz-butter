@@ -15,15 +15,12 @@ import java.util.function.LongSupplier;
 public final class TexDeleteLater {
     private TexDeleteLater() {}
 
-    public static final Guard guard = new Guard("texDeleteLater");
+    public static final Guard guard = Guard.auto("texDeleteLater");
     static final String TEXTURE = "zombie/core/textures/TextureID", THREAD = "zombie/core/opengl/RenderThread";
     static final long WAIT_NS = 500_000_000L;
 
     private record Batch(long at, int[] names) {}
     private static final ArrayDeque<Batch> waiting = new ArrayDeque<>();
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** In place of GL11.glDeleteTextures(IntBuffer), on the render thread. Public: the rewritten classes call it. */
     public static void delete(IntBuffer names) {

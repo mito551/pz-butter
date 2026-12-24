@@ -11,14 +11,9 @@ package pzbutter;
 public final class LoadFixes {
     private LoadFixes() {}
 
-    public static final Guard idGuard = new Guard("skipIdChecks");
+    public static final Guard idGuard = Guard.auto("skipIdChecks");
 
-    public static final Guard noLoadFadeGuard = new Guard("noLoadFade");
-
-    static void init() {
-        idGuard.arm();
-        noLoadFadeGuard.arm();
-    }
+    public static final Guard noLoadFadeGuard = Guard.auto("noLoadFade");
 
     /** True when the walk is skipped: the game is not in debug. */
     static boolean skipIdCheck(boolean debug) {

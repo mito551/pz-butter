@@ -13,11 +13,8 @@ import zombie.gameStates.GameLoadingState;
 public final class PhysicsEarly {
     private PhysicsEarly() {}
 
-    public static final Guard guard = new Guard("physicsMeshEarly");
+    public static final Guard guard = Guard.auto("physicsMeshEarly");
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("physicsMeshEarly");
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     @Guarded("guard")
     public static void queue() {

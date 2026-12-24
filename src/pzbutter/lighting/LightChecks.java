@@ -104,7 +104,7 @@ final class LightChecks {
     /**
      * FBORenderCell.hasAnyDirtyChunkTextures for player p: the same walk over the on-screen chunks, asking each on-screen
      * level for dirt in {@code mask} (-1: any dirt, as stock asks). With {@code skipHeld} a level whose pair waits this
-     * frame (bakeScheduler) does not count. Null when a handle is missing (the stock method then runs).
+     * frame (bakeScheduler) does not count, if it has a square count to draw by. Null when a handle is missing (the stock method then runs).
      */
     static Boolean anyDirty(Object cell, int p, long mask, boolean skipHeld) {
         ArrayList<?> chunks = onScreen(cell, p);
@@ -120,7 +120,8 @@ final class LightChecks {
             for (int lvl = c.minLevel; lvl <= c.maxLevel; lvl++) {
                 if (!levels.isOnScreen(lvl)) continue;
                 if (!(mask == -1L ? levels.isDirty(lvl, zoom) : levels.isDirty(lvl, mask, zoom))) continue;
-                if (skipHeld && !BakeHold.countsLevel(c, p, lvl, frame)) continue;
+                // F-021: a waiting level with no counted squares must be counted again: stock draws nothing of it and frees its texture (C-376)
+                if (skipHeld && levels.getRenderedSquaresCount(lvl) > 0 && !BakeHold.countsLevel(c, p, lvl, frame)) continue;
                 return Boolean.TRUE;
             }
         }

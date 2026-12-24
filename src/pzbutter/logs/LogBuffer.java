@@ -18,10 +18,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class LogBuffer {
     private LogBuffer() {}
 
-    public static final Guard guard = new Guard("logFileBuffer");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("logFileBuffer");
 
     static final String CLS = "zombie/core/logger/ZLogger";
     static final int BYTES = 64 * 1024;

@@ -22,13 +22,10 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class MpStreamWake {
     private MpStreamWake() {}
 
-    public static final Guard guard = new Guard("mpStreamWakeFast");
+    public static final Guard guard = Guard.auto("mpStreamWakeFast");
     static final String CLS = "zombie/iso/WorldStreamer";
     static final int READ_BUF = 32768;
     private static final LongAdder WORK = Work.counter("mpStreamWakeFast");
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     /** A chunk answer arrived from the server: wake the streamer like a local job does. */
     @Guarded(value = "guard", check = true)

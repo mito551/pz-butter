@@ -14,14 +14,9 @@ import zombie.core.skinnedmodel.model.ModelInstance;
  */
 @On(Threads.Kind.ANY)
 public final class ModelPatches {
-    public static final Guard guard = new Guard("nullModelGuard");
+    public static final Guard guard = Guard.auto("nullModelGuard");
 
     private ModelPatches() {}
-
-    @Guarded("guard")
-    static void init() {
-        guard.arm();
-    }
 
     /**
      * The list without null-model instances, or null when nothing needs copying. Never writes the stock list.
@@ -108,12 +103,7 @@ public final class ModelPatches {
     // actiongroups folders; a missing folder throws NoSuchFileException that the callers catch and log with a
     // stack. A folder that does not exist has no .xml files, so hand back an empty list instead of the walk.
 
-    public static final Guard animFolderGuard = new Guard("animFolderMissing");
-
-    @Guarded("animFolderGuard")
-    static void initAnimFolder() {
-        animFolderGuard.arm();
-    }
+    public static final Guard animFolderGuard = Guard.auto("animFolderMissing");
 
     /** True when the walk target does not exist (null or a broken path stays stock). */
     public static boolean skipFolder(java.nio.file.Path dir) {
@@ -149,12 +139,7 @@ public final class ModelPatches {
     // ---- animFolderScope (SPEC 6.x): one AnimationSet.Load call memoizes which state rels exist per walk root;
     // root passes for rels the dirs pass never saw are skipped (the stock dirs visitor itself did the isDirectory check). ----
 
-    public static final Guard scopeGuard = new Guard("animFolderScope");
-
-    @Guarded("scopeGuard")
-    static void initAnimScope() {
-        scopeGuard.arm();
-    }
+    public static final Guard scopeGuard = Guard.auto("animFolderScope");
 
     static volatile boolean animScopeWindow;
     static java.util.HashMap<String, java.util.HashSet<String>> animScopeMemo;
@@ -359,12 +344,7 @@ public final class ModelPatches {
 
     // ---- characterMaskLookup: count/fromInt answer from a seeded table ----
 
-    public static final Guard maskGuard = new Guard("characterMaskLookup");
-
-    @Guarded("maskGuard")
-    static void initMask() {
-        maskGuard.arm();
-    }
+    public static final Guard maskGuard = Guard.auto("characterMaskLookup");
 
     /** The enum's constants, read once. Stock values() clones the backing array on every call. */
     public static volatile zombie.core.skinnedmodel.model.CharacterMask.Part[] PARTS;
@@ -432,12 +412,7 @@ public final class ModelPatches {
 
     // ---- modelPathCache: processModelFileName normalises each input once (SPEC 6.x) ----
 
-    public static final Guard pathGuard = new Guard("modelPathCache");
-
-    @Guarded("pathGuard")
-    static void initPath() {
-        pathGuard.arm();
-    }
+    public static final Guard pathGuard = Guard.auto("modelPathCache");
 
     private static final java.util.concurrent.ConcurrentHashMap<String, String> PATHS = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -491,12 +466,7 @@ public final class ModelPatches {
 
     // ---- animTransformPool: pooled Matrix4f elements for model/skin transform sizing (SPEC 6.8) ----
 
-    public static final Guard atpGuard = new Guard("animTransformPool");
-
-    @Guarded("atpGuard")
-    static void initATP() {
-        atpGuard.arm();
-    }
+    public static final Guard atpGuard = Guard.auto("animTransformPool");
 
     private static final Object POOL_LOCK = new Object();
     private static final java.util.ArrayDeque<org.lwjgl.util.vector.Matrix4f> TRANSFORM_POOL = new java.util.ArrayDeque<>();

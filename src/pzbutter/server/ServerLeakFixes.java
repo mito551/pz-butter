@@ -17,10 +17,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  */
 @On(Threads.Kind.ANY)
 public final class ServerLeakFixes {
-    public static final Guard guard = new Guard("serverDisconnectLeakFix");
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("serverDisconnectLeakFix");
 
     /** Removes {@code conn} from every connection-keyed map and from nzList (under lock). Idempotent, null-safe. Its players: {@link #purgePlayer}. */
     static void purge(Object conn, List<Map<?, ?>> connMaps, Collection<?> nzList, Object lock, Function<Object, Object> connOf) {

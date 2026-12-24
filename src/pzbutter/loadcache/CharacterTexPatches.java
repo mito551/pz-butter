@@ -22,12 +22,7 @@ import zombie.core.textures.TextureCombinerShaderParam;
 public final class CharacterTexPatches {
     private CharacterTexPatches() {}
 
-    public static final Guard guard = new Guard("characterTexturePaths");
-
-    @Guarded("guard")
-    static void init() {
-        guard.arm();
-    }
+    public static final Guard guard = Guard.auto("characterTexturePaths");
 
     // once-per-(array, part) string caches. Identity keyed: a replaced mask array
     // simply starts a new cache entry.

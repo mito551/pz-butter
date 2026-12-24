@@ -16,7 +16,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 @On(Threads.Kind.ANY)
 public final class LightingPatches {
 
-    public static final Guard guard = new Guard("lightVisionOnce");
+    public static final Guard guard = Guard.auto("lightVisionOnce");
 
     /** One updateChunk call per thread: while active, the memo answers vision
      * questions; other callers (LosUtil paths, workers) see no memo at all. */
@@ -24,11 +24,6 @@ public final class LightingPatches {
             ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final ThreadLocal<IdentityHashMap<Object, HashMap<Long, Object>>> MEMO =
             ThreadLocal.withInitial(IdentityHashMap::new);
-
-    @Guarded("guard")
-    static void init() {
-        guard.arm();
-    }
 
     @Guarded("guard")
     public static void windowBegin() {

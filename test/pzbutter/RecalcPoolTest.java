@@ -18,7 +18,7 @@ final class RecalcPoolTest {
         drainBeforeClear();
         chunkRewrite();
         streamerRewrite();
-        chunkDumpInert();
+        if (!SelfTest.lean) chunkDumpInert();
     }
 
     static void widthsAuto() {

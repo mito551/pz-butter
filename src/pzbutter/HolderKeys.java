@@ -98,7 +98,7 @@ final class HolderKeys {
 
     private static final Map<String, Map<String, String>> GUARDS = new HashMap<>();
 
-    /** The constant name given to {@code new Guard(...)} that is stored into owner.field; null when it is computed. */
+    /** The constant name given to {@code new Guard(...)} or {@code Guard.auto(...)} that is stored into owner.field; null when it is computed. */
     private static String guardName(String owner, String field) {
         return GUARDS.computeIfAbsent(owner, HolderKeys::guardsOf).get(field);
     }
@@ -109,10 +109,12 @@ final class HolderKeys {
         if (m == null) return out;
         for (MethodModel mm : m.methods()) {
             if (!mm.methodName().equalsString("<clinit>") || mm.code().isEmpty()) continue;
-            String name = null;
+            String name = null, text = null;
             boolean afterNew = false;
             for (CodeElement e : mm.code().get()) {
+                if (e instanceof ConstantInstruction.LoadConstantInstruction ldc && ldc.constantValue() instanceof String s) text = s;
                 if (e instanceof NewObjectInstruction n && n.className().asInternalName().equals("pzbutter/Guard")) { afterNew = true; name = null; }
+                else if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/Guard") && i.name().equalsString("auto")) { afterNew = true; name = text; }
                 else if (afterNew && name == null && e instanceof ConstantInstruction.LoadConstantInstruction ldc && ldc.constantValue() instanceof String s) name = s;
                 else if (e instanceof FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTSTATIC && afterNew) {
                     if (f.typeSymbol().descriptorString().equals("Lpzbutter/Guard;") && name != null) out.put(f.name().stringValue(), name);
@@ -121,6 +123,47 @@ final class HolderKeys {
             }
         }
         return out;
+    }
+
+    /** The keys of every guard handed to {@link FrameEnd#join}, anywhere in the mod: what stops working when another mod replaces the frame step. */
+    static Set<String> frameEnd() {
+        Set<String> out = new java.util.TreeSet<>();
+        for (String cls : ownClasses()) {
+            ClassModel m = model(cls);
+            if (m == null) continue;
+            for (MethodModel mm : m.methods()) {
+                if (!mm.methodName().equalsString("<clinit>") || mm.code().isEmpty()) continue;
+                Set<String> guards = new HashSet<>();
+                for (CodeElement e : mm.code().get()) {
+                    if (e instanceof FieldInstruction f && f.typeSymbol().descriptorString().equals("Lpzbutter/Guard;")) {
+                        if (f.opcode() == java.lang.classfile.Opcode.PUTSTATIC) guards.clear();
+                        else guards.add(String.valueOf(guardName(f.owner().asInternalName(), f.name().stringValue())));
+                    } else if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().startsWith("pzbutter/") && !i.owner().asInternalName().equals("pzbutter/Guard")) {
+                        if (i.owner().asInternalName().equals("pzbutter/FrameEnd")) out.addAll(guards.stream().filter(Keys.BY_NAME::containsKey).toList());
+                        guards.clear();
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Internal names of the mod's own classes. */
+    private static java.util.List<String> ownClasses() {
+        java.nio.file.Path own = ModCompat.ownJar();
+        if (own == null) return java.util.List.of();
+        java.util.List<String> names;
+        try {
+            if (java.nio.file.Files.isDirectory(own)) {
+                try (var w = java.nio.file.Files.walk(own.resolve("pzbutter"))) { names = w.map(p -> own.relativize(p).toString().replace('\\', '/')).toList(); }
+            } else {
+                try (var j = new java.util.jar.JarFile(own.toFile())) { names = j.stream().map(java.util.zip.ZipEntry::getName).toList(); }
+            }
+        } catch (java.io.IOException e) {
+            Log.say("modCompat: cannot read " + own + ": " + e);
+            return java.util.List.of();
+        }
+        return names.stream().filter(n -> n.startsWith("pzbutter/") && n.endsWith(".class")).map(n -> n.substring(0, n.length() - 6)).toList();
     }
 
     private static ClassModel model(String internal) {

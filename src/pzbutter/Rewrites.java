@@ -353,6 +353,8 @@ final class Rewrites {
         ALL.add(new R("noLoadingScreen", Rewrites.GW, false, LoadScreen::noLoadTick));
         ALL.add(new R("noLoadingScreen", "zombie/iso/LightingJNI", false, LoadScreen::litCount));
         ALL.add(new R("itemParamSwitch", ItemParams.ITEM, false, ItemParams::itemParam));
+        ALL.add(new R("outlineBox", OutlineBox.OUTLINES, false, OutlineBox::outlines));
+        ALL.add(new R("outlineBox", OutlineBox.SLOT, false, OutlineBox::slot));
         ALL.add(new R("mipmapArrays", MipArrays.IMAGEDATA, false, MipArrays::mipmaps));
         ALL.add(new R("luaPrecompile", LuaPrecompile.LUACOMP, false, LuaPrecompile::precompileLoad));
         ALL.add(new R("luaPrecompile", Rewrites.GW, false, LuaPrecompile::precompileStart));
@@ -384,6 +386,7 @@ final class Rewrites {
         ALL.add(new R("chunkPreRead", ChunkPreRead.ISO_CHUNK, false, ChunkPreRead::rewrite));
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.CHUNK_MAP, false, DrivingJoinFast::rewriteChunkMap));
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.POLY_MAP, false, DrivingJoinFast::rewritePolyMap));
+        ALL.add(new R("modViewpoint", VpTableMiss.CLS, false, VpTableMiss::rewrite));   // F-028
         ALL.add(new R("modMegapack", ModMegapack.INDIE_LOADER, false, ModMegapack::rewrite));
         ALL.add(new R("mipTailStreaming", MipTailStreaming.TEXTURE_ID, false, MipTailStreaming::rewrite));
         ALL.add(new R("ghostChunk", GhostChunk.ISO_CHUNK, false, GhostChunk::rewrite));

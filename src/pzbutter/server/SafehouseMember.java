@@ -14,11 +14,8 @@ import zombie.network.packets.INetworkPacket;
 public final class SafehouseMember {
     private SafehouseMember() {}
 
-    public static final Guard guard = new Guard("safehouseSecondMember");
+    public static final Guard guard = Guard.auto("safehouseSecondMember");
     static final String CLS = "zombie/network/anticheats/AntiCheatSafeHouseMember";
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     static boolean member(String name, String owner, List<String> players) {
         return name != null && (name.equals(owner) || players != null && players.contains(name));

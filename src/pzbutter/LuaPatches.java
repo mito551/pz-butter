@@ -511,12 +511,6 @@ public final class LuaPatches {
         try { LuaFiles.beforeRead(name); } catch (Throwable t) { LuaFiles.guard.fail(t); }
     }
 
-    /** GameWindow.frameStep exit: write the held files whose window ended. */
-    public static void onFrameEndFiles() {
-        if (!LuaFiles.active()) return;
-        try { LuaFiles.tick(System.nanoTime()); } catch (Throwable t) { LuaFiles.guard.fail(t); }
-    }
-
     @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "getFileWriter")
     @Uses({"logs"})
     public static class FileWriter {

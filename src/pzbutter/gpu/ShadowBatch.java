@@ -20,11 +20,9 @@ import zombie.core.opengl.VBORenderer;
 public final class ShadowBatch {
     private ShadowBatch() {}
 
-    public static final Guard guard = new Guard("shadowBatch");
+    public static final Guard guard = Guard.auto("shadowBatch");
     static final String CLS = "zombie/iso/fboRenderChunk/FBORenderShadows", VBO = "zombie/core/opengl/VBORenderer";
     private static final LongAdder WORK = Work.counter("shadowBatch");
-
-    static void init() { guard.arm(); }
 
     // render thread, one FBORenderShadows.render at a time
     private static final Matrix4f inverse = new Matrix4f(), relative = new Matrix4f();

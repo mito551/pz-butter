@@ -9,7 +9,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class LuaChecksumSkip {
     private LuaChecksumSkip() {}
 
-    public static final Guard guard = new Guard("luaChecksumSkip");
+    public static final Guard guard = Guard.auto("luaChecksumSkip");
     private static final java.util.concurrent.atomic.AtomicBoolean said = new java.util.concurrent.atomic.AtomicBoolean();
 
     static boolean decide(boolean on, boolean client, boolean serverChecks) { return on && client && !serverChecks; }

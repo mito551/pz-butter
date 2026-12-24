@@ -3,15 +3,17 @@
 # --quick skips every test and check (compile, guard weave, jar, sign): for trying a change, not for committing it.
 # --dev ships the full jar (developer and harness code included, the tests' own tree); without it the jar is the lean user build:
 # tools/devsplit.py strips what tools/dev-manifest.txt names, the stripped tree is compiled and guard-woven again, and that is what ships (C-346).
+# The tests run on the tree that ships; --both (GitHub, every push) tests the full tree as well.
 set -euo pipefail
-QUICK=0 INSTALL=0 DEV=0
+QUICK=0 INSTALL=0 DEV=0 BOTH=0
 for a in "$@"; do
     case "$a" in
         --quick) QUICK=1 ;;
         --install) INSTALL=1 ;;
         --dev) DEV=1 ;;
+        --both) BOTH=1 ;;
         test) ;;   # the default already tests
-        *) echo "usage: build.sh [--quick] [--dev] [--install]" >&2; exit 2 ;;
+        *) echo "usage: build.sh [--quick] [--dev | --both] [--install]" >&2; exit 2 ;;
     esac
 done
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
@@ -46,6 +48,24 @@ fi
 # Plan 38b D2: @Guarded methods get their guard check and catch-all woven in, in both outputs (tests run what ships)
 "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "${WOVEN[@]}"
 echo "[build] compile and guard weave: ${SECONDS}s"
+if (( ! QUICK )); then   # every key, for the strip below and the Python tools
+    "$JDK/bin/java" -Duser.home="$B/no-home" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
+fi
+JARCLASSES="$B/classes"
+if (( ! DEV )); then
+    # C-346: the lean tree. What ships is the stripped tree, compiled and guard-woven on its own.
+    t=$SECONDS
+    rm -rf "$B/lean-classes"
+    python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src" "$B/keys.tsv"
+    mapfile -t LSRC < <(find "$B/lean-src" -name '*.java')
+    "$JDK/bin/javac" --release 25 -cp "$B/pz-open.jar:$ZB_JAR" -d "$B/lean-classes" "${LSRC[@]}"
+    "$JDK/bin/java" "$HERE/tools/HordeStub.java" open "$PZ_GAME/projectzomboid.jar" "$B/lean-classes" "$B/lean-classes/pzbutter/horde-open.txt"
+    cp "$HERE"/src/pzbutter/workers-*.txt "$HERE"/src/pzbutter/*.comp "$B/lean-classes/pzbutter/"
+    cp "$HERE/mod/PZButter/42/media/pzbutter/lua-rules.txt" "$B/lean-classes/pzbutter/"
+    "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/lean-classes"
+    JARCLASSES="$B/lean-classes"
+    echo "[build] lean tree compile and guard weave: $((SECONDS - t))s"
+fi
 if (( QUICK )); then echo "quick build: tests and checks skipped"; else
 "$JDK/bin/java" "$HERE/tools/Footprints.java" --selftest   # Plan 38b F1 (the full table: tools/footprints.sh, offline)
 mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* "$B/test-classes/pzbutter/golden/"
@@ -64,15 +84,30 @@ job() {   # job <name> <function> [args]: names are lowercase (BootDirPatchesTes
     ( JOB="$n"; export TMPDIR="$TEST_TMP/$n/tmp"; SECONDS=0; rc=0; "$f" "$@" || rc=$?; echo "[build] $n: ${SECONDS}s"; exit $rc ) >"$JOBS/$n.log" 2>&1 &
     JOB_NAMES+=("$n") JOB_PIDS+=($!)
 }
-job_selftest() { tj -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest --skip-heavy; }
-job_heavy() { tj -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest "$1"; }   # SelfTest.HEAVY: the slow classes, one JVM each
+# the tests of one tree: <its test classes> [--lean]
+job_selftest() { local c="$1"; shift; tj -ea -Dpz.game="$PZ_GAME" -cp "$c:$CP" pzbutter.SelfTest --skip-heavy --keep-going "$@"; }
+job_heavy() { local c="$1"; shift; tj -ea -Dpz.game="$PZ_GAME" -cp "$c:$CP" pzbutter.SelfTest "$@"; }   # SelfTest.HEAVY: the slow classes, one JVM each
 # every hook woven by the real ZombieBuddy onto the game jar (own JVM: it rewrites loaded game classes)
-job_weavecheck() { tj -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck; }
+job_weavecheck() { tj -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$1:$CP" pzbutter.WeaveCheck; }
+tree_jobs() {   # tree_jobs <name prefix> <its test classes> [--lean]
+    local p="$1" c="$2" t; shift 2
+    job "${p}selftest" job_selftest "$c" "$@"
+    for t in $HEAVY_LIST; do job "${p}selftest-${t,,}" job_heavy "$c" "$t" "$@"; done
+    job "${p}weavecheck" job_weavecheck "$c"
+}
+fail=0
+finish_jobs() {   # waits for the running jobs and prints their output in order
+    local i
+    for i in "${!JOB_NAMES[@]}"; do
+        wait "${JOB_PIDS[$i]}" || fail=1
+        cat "$JOBS/${JOB_NAMES[$i]}.log"
+    done
+    JOB_NAMES=() JOB_PIDS=()
+}
 job_light() {
     "$HERE"/tools/test_lua.sh || return 1
     "$HERE"/tools/test_casefs.sh || return 1
-    # the Python tools read these, never Java source: every key, the coordination tables' sides, the patch targets
-    tj -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv" || return 1
+    # the Python tools read these and keys.tsv, never Java source: the coordination tables' sides, the patch targets
     tj -cp "$B/test-classes:$CP" pzbutter.Dump coord > "$B/coord-sides.tsv" || return 1
     tj -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv" || return 1
     python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py' || return 1
@@ -85,17 +120,18 @@ job_light() {
     (( ${#fm[@]} == 0 )) || python3 "$HERE/tools/fixmods.py" "${inst[@]}" "${fm[@]}" || return 1
     "$HERE"/tools/test_workshop.sh
 }
-job selftest job_selftest
 mkdir -p "$TEST_TMP/list/home" "$TEST_TMP/list/tmp"; JOB=list
 HEAVY_LIST=$(tj -ea -cp "$B/test-classes:$CP" pzbutter.SelfTest --heavy); [[ -n "$HEAVY_LIST" ]] || { echo "SelfTest --heavy printed no names" >&2; exit 1; }
-for t in $HEAVY_LIST; do job "selftest-${t,,}" job_heavy "$t"; done
-job weavecheck job_weavecheck
 job light job_light
-fail=0
-for i in "${!JOB_NAMES[@]}"; do
-    wait "${JOB_PIDS[$i]}" || fail=1
-    cat "$JOBS/${JOB_NAMES[$i]}.log"
-done
+if (( ! DEV )); then   # what players get: the test classes without the full tree's classes, then the lean ones
+    rm -rf "$B/lean-test"; cp -r "$B/test-classes" "$B/lean-test"
+    (cd "$B/classes" && find . -type f -print0) | (cd "$B/lean-test" && xargs -0 rm -f)
+    cp -r "$B/lean-classes/." "$B/lean-test/"
+    tree_jobs lean- "$B/lean-test" --lean
+    (( ! BOTH )) || finish_jobs   # one tree after the other: each fills the memory
+fi
+if (( DEV || BOTH )); then tree_jobs "" "$B/test-classes"; fi
+finish_jobs
 (( fail == 0 )) || { echo "build: a test phase failed (see above)" >&2; exit 1; }
 [[ -d "${PZ_GAME%/common/*}/workshop/content/108600/3809306528" ]] && { t=$SECONDS; "$HERE"/tools/addon_weave.sh; echo "[build] addon_weave: $((SECONDS - t))s"; }
 fi
@@ -104,29 +140,6 @@ echo "[build] all tests and checks done at ${SECONDS}s"
 # Linux native: the case-insensitive file name shim (C-319), used with LD_PRELOAD (docs: tools/native/casefs.c); not part of the mod
 if [[ "$(uname -s)" == Linux ]] && command -v gcc >/dev/null 2>&1; then
     mkdir -p "$B/native" && gcc -shared -fPIC -O2 -o "$B/native/casefs.so" "$HERE/tools/native/casefs.c" && echo "built $B/native/casefs.so"
-fi
-JARCLASSES="$B/classes"
-if (( ! DEV )); then
-    # C-346: the lean tree. The tests above ran on the full tree; what ships is the stripped tree, compiled and guard-woven on its own.
-    t=$SECONDS
-    rm -rf "$B/lean-classes"
-    python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src" "$B/keys.tsv"
-    mapfile -t LSRC < <(find "$B/lean-src" -name '*.java')
-    "$JDK/bin/javac" --release 25 -cp "$B/pz-open.jar:$ZB_JAR" -d "$B/lean-classes" "${LSRC[@]}"
-    "$JDK/bin/java" "$HERE/tools/HordeStub.java" open "$PZ_GAME/projectzomboid.jar" "$B/lean-classes" "$B/lean-classes/pzbutter/horde-open.txt"
-    cp "$HERE"/src/pzbutter/workers-*.txt "$HERE"/src/pzbutter/*.comp "$B/lean-classes/pzbutter/"
-    cp "$HERE/mod/PZButter/42/media/pzbutter/lua-rules.txt" "$B/lean-classes/pzbutter/"
-    "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/lean-classes"
-    JARCLASSES="$B/lean-classes"
-    # the tests again, on what players get: the test classes without the full tree's classes, then the lean ones
-    if [[ -d "$B/test-classes/pzbutter" ]]; then
-        rm -rf "$B/lean-test"; cp -r "$B/test-classes" "$B/lean-test"
-        (cd "$B/classes" && find . -type f -print0) | (cd "$B/lean-test" && xargs -0 rm -f)
-        cp -r "$B/lean-classes/." "$B/lean-test/"
-        JOB=lean; mkdir -p "$TEST_TMP/$JOB/home" "$TEST_TMP/$JOB/tmp"
-        tj -ea -Dpz.game="$PZ_GAME" -cp "$B/lean-test:$CP" pzbutter.SelfTest --skip-heavy --keep-going --lean
-    fi
-    echo "[build] lean tree compile and guard weave: $((SECONDS - t))s"
 fi
 (( ! DEV )) || python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src" "$B/keys.tsv"   # a DEV key missing in the manifest fails here too, not first in the release build
 echo "$( ((DEV)) && echo dev || echo lean )" > "$B/build-kind"

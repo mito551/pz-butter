@@ -15,10 +15,7 @@ import java.lang.classfile.instruction.InvokeInstruction;
 public final class UiUpdateOnce {
     private UiUpdateOnce() {}
 
-    public static final Guard guard = new Guard("uiUpdateOnce");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("uiUpdateOnce");
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(classFile, FastTransform.UI_ELEMENT);

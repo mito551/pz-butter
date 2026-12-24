@@ -10,7 +10,7 @@ import java.util.function.ToLongFunction;
 public final class VehicleZones {
     private VehicleZones() {}
 
-    public static final Guard guard = new Guard("loaderCpuFixes");
+    public static final Guard guard = Guard.auto("loaderCpuFixes");
 
     /** Key for the compared fields (x, y, h, w) of one zone. */
     record Key(long xy, long wh) {}
@@ -32,10 +32,6 @@ public final class VehicleZones {
         }
         zones.clear();
         zones.addAll(kept);
-    }
-
-    static void init() {
-        guard.arm();
     }
 
     static void resetForTest() {

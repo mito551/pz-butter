@@ -16,7 +16,7 @@ import java.util.function.UnaryOperator;
 public final class PathCase {
     private PathCase() {}
 
-    public static final Guard guard = new Guard("xmlPathCase");
+    public static final Guard guard = Guard.auto("xmlPathCase");
     static final java.util.Set<String> BLOCKED = java.util.Set.of("gunsofmarz", "marzguns", "hbammocraft", "hbtacreload", "hbvcefb42", "zhbvcef");
     private static final AtomicLong exact = new AtomicLong(), caseless = new AtomicLong(), unresolved = new AtomicLong();
 

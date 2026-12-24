@@ -20,7 +20,7 @@ import zombie.core.textures.ImageData;
 public final class LoaderMips {
     private LoaderMips() {}
 
-    public static final Guard guard = new Guard("mipsOnLoader");
+    public static final Guard guard = Guard.auto("mipsOnLoader");
 
     private static final int CONFLICT = -1, LIMIT_FLAGS = 384;
 
@@ -149,6 +149,7 @@ public final class LoaderMips {
     /** At world exit: the applied line, once a load was looked at. */
     static void report() {
         if (built.get() + notMipPath.get() + oversize.get() + noFlags.get() > 0) Log.say(stats());
+        if (MipArrays.LEVELS.sum() > 0) Log.say(MipArrays.stats());
     }
 
     static void resetForTest() {

@@ -8,10 +8,7 @@ import java.lang.constant.MethodTypeDesc;
 public final class NetSendNow {
     private NetSendNow() {}
 
-    public static final Guard guard = new Guard("netSendNow");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("netSendNow");
 
     static final String CLS = "zombie/core/raknet/UdpConnection";
 

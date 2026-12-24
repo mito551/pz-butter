@@ -16,11 +16,8 @@ import java.util.Map;
 public final class CompactTables {
     private CompactTables() {}
 
-    public static final Guard guard = new Guard("luaCompactTables");
+    public static final Guard guard = Guard.auto("luaCompactTables");
     static final String CLS = "se/krka/kahlua/j2se/J2SEPlatform";
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** The store of a new table. Public: the rewritten class calls it. */
     public static Map<Object, Object> store() { return guard.on ? new LuaTableMap() : new LinkedHashMap<>(); }

@@ -15,10 +15,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class TileValues {
     private TileValues() {}
 
-    public static final Guard guard = new Guard("tilePropertySet");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("tilePropertySet");
 
     static final String CLS = "zombie/iso/IsoWorld";
     static final int MIN = 16;   // shorter lists are searched as before

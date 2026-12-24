@@ -15,11 +15,9 @@ import zombie.network.ServerMap;
 public final class LosColumns {
     private LosColumns() {}
 
-    public static final Guard guard = new Guard("serverLosFast");
+    public static final Guard guard = Guard.auto("serverLosFast");
     static final String CLS = "zombie/network/ServerLOS$LOSThread";
     private static final LongAdder WORK = Work.counter("serverLosFast");
-
-    static void init() { guard.arm(); }
 
     // the LOS thread only
     private static IsoChunk chunk;

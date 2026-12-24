@@ -10,11 +10,8 @@ import zombie.core.skinnedmodel.population.OutfitManager;
 public final class ZoneOutfit {
     private ZoneOutfit() {}
 
-    public static final Guard guard = new Guard("zoneOutfitFallback");
+    public static final Guard guard = Guard.auto("zoneOutfitFallback");
     static final String CLS = "zombie/characters/ZombiesZoneDefinition";
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** Public: the rewritten class calls both. */
     public static Outfit female(OutfitManager m, String name) { Outfit o = m.FindFemaleOutfit(name); return o != null ? o : random(m, true); }

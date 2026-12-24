@@ -26,7 +26,7 @@ import java.util.List;
 public final class MissingFileFast {
     private MissingFileFast() {}
 
-    public static final Guard guard = new Guard("missingFileFast");
+    public static final Guard guard = Guard.auto("missingFileFast");
     static final List<String> CLASSES = List.of("zombie/ZomboidFileSystem", "zombie/core/skinnedmodel/population/ClothingDecals",
         "zombie/core/skinnedmodel/population/HairStyles", "zombie/core/skinnedmodel/population/BeardStyles", "zombie/core/skinnedmodel/population/VoiceStyles");
 
@@ -48,9 +48,6 @@ public final class MissingFileFast {
         } catch (Throwable ignored) { }
         return " (No such file or directory)";
     }
-
-    @Guarded("guard")
-    public static void init() { guard.arm(); }
 
     /** {@code new FileInputStream(path)}; the message of a missing file is the JDK's own. */
     public static FileInputStream open(String path) throws FileNotFoundException { return open(path, null); }

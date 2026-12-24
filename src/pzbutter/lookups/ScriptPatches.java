@@ -16,12 +16,7 @@ import zombie.scripting.objects.ScriptModule;
 public final class ScriptPatches {
     private ScriptPatches() {}
 
-    public static final Guard onceGuard = new Guard("findItemOnce");
-
-    @Guarded("onceGuard")
-    static void initOnce() {
-        onceGuard.arm();
-    }
+    public static final Guard onceGuard = Guard.auto("findItemOnce");
 
     static Field itemsField;
 
@@ -51,7 +46,7 @@ public final class ScriptPatches {
     // the generation counter moves (bumped by every writer of the tables the lookup reads) or
     // when the item or module counts change.
 
-    public static final Guard keptGuard = new Guard("findItemKept");
+    public static final Guard keptGuard = Guard.auto("findItemKept");
     static volatile long gen;
     static final Object MISS = new Object();
     record Key(String name, boolean base) {}
@@ -61,11 +56,6 @@ public final class ScriptPatches {
             new java.util.concurrent.ConcurrentHashMap<>();
     static Field allScriptsField;
     public static final Object LOCK = new Object();
-
-    @Guarded("keptGuard")
-    static void initKept() {
-        keptGuard.arm();
-    }
 
     static ScriptBucketCollection<?> itemsMemo(ScriptManager m) throws Exception {
         ScriptBucketCollection<?> got = itemsMemo.get(m);
@@ -107,12 +97,7 @@ public final class ScriptPatches {
     // ---- findItemMiss: a name without an item is remembered per generation (the script-reload hooks bump it);
     // hits are never stored. With findItemKept on, its memo already keeps misses and this stays out of the way. ----
 
-    public static final Guard missGuard = new Guard("findItemMiss");
-
-    @Guarded("missGuard")
-    static void initMiss() {
-        missGuard.arm();
-    }
+    public static final Guard missGuard = Guard.auto("findItemMiss");
 
     record Miss(long gen, Object item) {}
 

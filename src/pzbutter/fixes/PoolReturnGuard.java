@@ -8,10 +8,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class PoolReturnGuard {
     private PoolReturnGuard() {}
 
-    public static final Guard guard = new Guard("poolReturnGuard");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("poolReturnGuard");
 
     private static final AtomicInteger said = new AtomicInteger();
 

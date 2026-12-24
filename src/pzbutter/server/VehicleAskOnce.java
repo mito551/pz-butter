@@ -9,14 +9,12 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class VehicleAskOnce {
     private VehicleAskOnce() {}
 
-    public static final Guard guard = new Guard("vehicleAskOnce");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); WorldExit.join("vehicleAskOnce", VehicleAskOnce::reset).holds(asked::size); }
+    public static final Guard guard = Guard.auto("vehicleAskOnce");
 
     static final short POSITION = 2;
     static final long AGAIN_MS = 350;
     private static final HashMap<Short, Long> asked = new HashMap<>();   // vehicle id -> last question; at most one entry per id
+    static { WorldExit.join("vehicleAskOnce", VehicleAskOnce::reset).holds(asked::size); }
     private static final LongAdder WORK = Work.counter("vehicleAskOnce");
 
     static synchronized boolean ask(short id, short flag, long nowMs) {

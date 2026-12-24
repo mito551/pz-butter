@@ -116,8 +116,9 @@ final class SlackWorkTest {
         SlackWork.register(new P(c, 1, 1));
         SlackWork.frameEnd();
         SlackWork.run(10_000_000, 8_000_000, () -> 0L);
+        assert SlackWork.stats().equals("slackWork: 1 jobs in 1 frames (0 forced), 0 ended past the frame's time, 0 of them by over 1 ms") : SlackWork.stats();
         SlackWork.reset();
-        assert SlackWork.frame() == 0 && !SlackWork.active() : "reset";
+        assert SlackWork.jobs == 0 && SlackWork.frame() == 0 && !SlackWork.active() : "reset";
         P p = new P(c, 1, 1);
         SlackWork.run(10_000_000, 8_000_000, () -> 0L);
         assert p.ran == 0 : "producers gone";

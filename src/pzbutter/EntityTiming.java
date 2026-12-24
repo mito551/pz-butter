@@ -15,6 +15,7 @@ final class EntityTiming {
     private EntityTiming() {}
 
     static final Guard guard = new Guard("entityTiming");
+    static { FrameEnd.join(guard, now -> { if (on()) frameEnd(now, System.currentTimeMillis(), FrameClock.frameNo); }); }
 
     static boolean on() { return guard.on || Spans.guard.on; }
 

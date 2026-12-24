@@ -15,15 +15,15 @@ import zombie.Lua.Event;
 public final class MinuteSpread {
     private MinuteSpread() {}
 
-    static final Guard guard = new Guard("luaMinuteSpread");
+    static final Guard guard = Guard.auto("luaMinuteSpread");
+    static { FrameEnd.join(guard, now -> frameEnd()); }
     static final long BUDGET_NS = 1_500_000L;
 
     private record Waiting(String event, Runnable run) {}
     private static final ArrayDeque<Waiting> Q = new ArrayDeque<>();
     private static boolean replaying;
 
-    @Guarded("guard")
-    static void init() { guard.arm(); WorldExit.join("luaMinuteSpread", MinuteSpread::reset).holds(Q::size).beforeToo(); }
+    static { WorldExit.join("luaMinuteSpread", MinuteSpread::reset).holds(Q::size).beforeToo(); }
 
     static boolean spreads(String event) { return "EveryOneMinute".equals(event) || "EveryTenMinutes".equals(event); }
 

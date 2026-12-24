@@ -234,6 +234,7 @@ public final class ArchTest {
 
     static void featuresAfter() {
         check(Features.ALL.get(0).name().equals("ModCompat"), "first row");
+        check(Features.ALL.get(1).name().equals("Guard.armAll"), "second row: later inits may read any auto guard");
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Features.Feature f : Features.ALL) {
             for (String a : f.after()) check(seen.contains(a), f.name() + " is after " + a + " which is not earlier");
@@ -453,6 +454,37 @@ public final class ArchTest {
         check(threw, "armRejectsNonKey");
     }
 
+    /** Guard.auto waits for armAll (ModCompat may still take keys back), then reads its key when it is built. */
+    static void autoGuards() {
+        SelfTest.load("enabled=true\ncursorLatch=true\n");
+        var all = java.util.List.copyOf(Guard.ALL);
+        var on = all.stream().filter(g -> g.on).toList();
+        try {
+            Guard early = Guard.auto("cursorLatch"), held = new Guard("cursorLatch");
+            check(!early.on, "built before armAll: waits");
+            Guard.armAll();
+            check(early.on && !held.on, "armAll switches on the auto guard and leaves the held one");
+            check(Guard.auto("cursorLatch").on, "built after armAll: on at once");
+            Guard[] inside = new Guard[1];
+            capture(() -> Features.run("boom", () -> { inside[0] = Guard.auto("cursorLatch"); throw new IllegalStateException("x"); }));
+            check(inside[0].on, "a failing init leaves the guard of a class it only loaded");
+            Settings.force(java.util.List.of("cursorLatch"));
+            check(!Guard.auto("cursorLatch").on, "a key another mod took back stays off");
+        } finally {
+            Guard.notReady();
+            for (Guard g : all) if (!on.contains(g)) g.on = false;
+            Guard.ALL.retainAll(all);
+            SelfTest.load("enabled=true\n");
+        }
+    }
+
+    static void offGuardSaysRepeatedFailures() {
+        Guard g = new Guard("counts only");
+        String out = capture(() -> { for (int i = 0; i < 12; i++) g.fail(new RuntimeException("e")); });
+        check(out.equals("[PZButter] counts only: repeated failures: java.lang.RuntimeException: e" + System.lineSeparator()), "one line, not silence: " + out);
+        Guard.ALL.remove(g);
+    }
+
     static void chunkPacerLineIgnoresLocale() {
         Locale old = Locale.getDefault();
         Locale.setDefault(Locale.GERMANY);
@@ -565,6 +597,8 @@ public final class ArchTest {
         emptyBlockHasNoBlankLine();
         armReadsItsKey();
         armRejectsNonKey();
+        autoGuards();
+        offGuardSaysRepeatedFailures();
         deliveryWrongThreadIsNoop();
         targetModes();
         keysOfReadsOwnOrOuter();

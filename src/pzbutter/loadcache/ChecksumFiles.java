@@ -13,10 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ChecksumFiles {
     private ChecksumFiles() {}
 
-    public static final Guard guard = new Guard("checksumReadOnce");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("checksumReadOnce");
 
     static final String CLS = "zombie/network/NetChecksum$Checksummer";
     static final int MAX_FILES = 12_000, MAX_BYTES = 256 * 1024;

@@ -10,6 +10,7 @@ public final class Quality {
     private Quality() {}
 
     public static final Guard guard = new Guard("qualityGovernor", Quality::onTripRestore);
+    static { FrameEnd.join(guard, now -> onFrame()); }
 
     private static final long INTERVAL_MS = 1000;
 

@@ -25,7 +25,7 @@ import zombie.ui.UIManager;
  * renders are counted over all windows). With uiCensus, the census lines follow the window lines.
  */
 final class UiTiming {
-    static final Guard guard = new Guard("uiTiming");
+    static final Guard guard = Guard.auto("uiTiming");
     static java.util.function.LongSupplier clock = System::nanoTime;
     private static final int MAX_DEPTH = 64;
     private static final long WINDOW_NS = 60_000_000_000L;
@@ -51,8 +51,6 @@ final class UiTiming {
     private static final Window window = new Window(WINDOW_NS);
 
     private UiTiming() {}
-
-    static void init() { guard.arm(); }
 
     static boolean on() { return guard.on || Spans.guard.on; }
 

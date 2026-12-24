@@ -28,7 +28,7 @@ import java.util.Map;
 public final class BootSnapshot {
     private BootSnapshot() {}
 
-    static final Guard guard = new Guard("bootSnapshot");
+    static final Guard guard = Guard.auto("bootSnapshot");
 
     private static final int MAGIC = 0x505A4253; // "PZBS"
     private static final int VERSION = 1;
@@ -37,10 +37,6 @@ public final class BootSnapshot {
     static volatile Path workshopAcfPath;
 
     record SavedRoot(String rootKey, String fingerprint, BootDirs.Table table) {}
-
-    static void init() {
-        guard.arm();
-    }
 
     static Path defaultPath() {
         Path p = snapshotPath;

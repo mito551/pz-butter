@@ -16,10 +16,7 @@ import zombie.scripting.objects.ItemType;
 public final class RecipeItems {
     private RecipeItems() {}
 
-    public static final Guard guard = new Guard("recipeItemLists");
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
+    public static final Guard guard = Guard.auto("recipeItemLists");
 
     static final String CLS = "zombie/scripting/entity/components/crafting/InputScript";
     private static volatile Thread owner;   // the thread inside PostWorldDictionaryInit

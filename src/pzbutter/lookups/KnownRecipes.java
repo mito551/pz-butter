@@ -13,11 +13,8 @@ import java.util.List;
 public final class KnownRecipes {
     private KnownRecipes() {}
 
-    public static final Guard guard = new Guard("knownRecipesIndex");
+    public static final Guard guard = Guard.auto("knownRecipesIndex");
     static final String CLS = "zombie/characters/IsoGameCharacter";
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** The character's empty list, on its way into the field. Public: the rewritten class calls it. */
     public static List<String> wrap(List<String> l) {

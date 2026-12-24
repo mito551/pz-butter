@@ -9,7 +9,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class GrassTrailGuard {
     private GrassTrailGuard() {}
 
-    public static final Guard guard = new Guard("grassTrailGuard");
+    public static final Guard guard = Guard.auto("grassTrailGuard");
     /** No map reaches this, and every int bound made from it is far from wrapping. */
     static final float LIMIT = 1e7f;
     private static final java.util.concurrent.atomic.AtomicLong dropped = new java.util.concurrent.atomic.AtomicLong();

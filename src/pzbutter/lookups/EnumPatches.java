@@ -16,12 +16,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class EnumPatches {
     private EnumPatches() {}
 
-    public static final Guard guard = new Guard("enumParseCache");
-
-    @Guarded("guard")
-    static void init() {
-        guard.arm();
-    }
+    public static final Guard guard = Guard.auto("enumParseCache");
 
     static final ConcurrentHashMap<Class<?>, HashMap<String, Object>> NAME = new ConcurrentHashMap<>();
     static final ConcurrentHashMap<Class<?>, HashMap<String, Object>> FIELD = new ConcurrentHashMap<>();

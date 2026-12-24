@@ -10,11 +10,8 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class AnimRecorderIdle {
     private AnimRecorderIdle() {}
 
-    public static final Guard guard = new Guard("animRecorderIdle");
+    public static final Guard guard = Guard.auto("animRecorderIdle");
     private static volatile boolean used;
-
-    @Guarded("guard")
-    static void init() { guard.arm(); }
 
     /** Something switched a recorder on or off: from here on the game answers. */
     public static void used() { used = true; }

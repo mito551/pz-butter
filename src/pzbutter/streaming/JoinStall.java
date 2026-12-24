@@ -10,7 +10,7 @@ import zombie.ui.UIFont;
 public final class JoinStall {
     private JoinStall() {}
 
-    static final Guard guard = new Guard("joinProgressBar");
+    static final Guard guard = Guard.auto("joinProgressBar");
     static final long STALL_MS = 5_000;
     private static volatile long lastChunkMs;
 

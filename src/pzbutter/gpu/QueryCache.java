@@ -8,13 +8,11 @@ package pzbutter;
  * the same four-way test only after the caller has paid for the trip).
  */
 public final class QueryCache {
-    public static final Guard guard = new Guard("queryCache");
+    public static final Guard guard = Guard.auto("queryCache");
 
     /** -1 not yet known, 0 false, 1 true. */
     static volatile int texCompression = -1;
     static long served, displayModeSkipped;
-
-    public static void init() { guard.arm(); }
 
     /** True once the stock answer is kept (skipOn for allowOptionTextureCompression). */
     @Guarded("QueryCache.guard")

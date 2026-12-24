@@ -230,10 +230,10 @@ public final class TexTest {
 
         // guard wiring: default template leaves it off, the key turns it on
         SelfTest.load("enabled=true\ncharacterTexturePaths=true\n");
-        CharacterTexPatches.init();
+        CharacterTexPatches.guard.arm();
         check("guard on", CharacterTexPatches.guard.on);
         SelfTest.load("enabled=true\n");
-        CharacterTexPatches.init();
+        CharacterTexPatches.guard.arm();
         check("guard default off", !CharacterTexPatches.guard.on);
     }
 }

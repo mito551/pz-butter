@@ -256,6 +256,7 @@ final class ModCompat {
         for (String[] c : conflicts(ours, theirs)) {
             String[] held = HolderKeys.narrow(c[0], KEYS.get(c[0]));   // the parts the bytecode reads, read now: only a conflict pays for it
             if (held == null) held = new String[0];
+            if (c[0].equals("Patches.Frame")) held = java.util.stream.Stream.concat(java.util.Arrays.stream(held), HolderKeys.frameEnd().stream()).distinct().toArray(String[]::new);
             String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
             lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": "
                 + (held.length == 0 ? "no key" : String.join(", ", held)));
