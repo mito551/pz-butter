@@ -380,10 +380,8 @@ public final class Settings {
         String mk = "$horde:" + module;
         Object c = memo.get(mk);
         if (c instanceof Boolean b) return b;
-        boolean res;
-        if (explicit(module)) res = flag(module);
-        else {
-            res = flag(module);
+        boolean res = flag(module);
+        if (!explicit(module)) {
             List<String> aliases = HORDE_ALIASES.get(module);
             if (aliases != null)
                 for (String a : aliases) {

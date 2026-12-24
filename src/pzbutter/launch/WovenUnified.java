@@ -25,12 +25,11 @@ import java.util.zip.Deflater;
 /**
  * Builds one unified, unsigned, STORED (uncompressed) JVM bytecode jar combining:
  *  1. Post-weave class overrides (PZ Butter + ZombieBuddy advice + LuaJit runtime + optional pz-luajit shadows)
- *  2. Baked Lua bundle classes & serialized Prototype resources
- *  3. Untouched game classes/resources from projectzomboid.jar (signatures stripped, clean 93-byte MANIFEST.MF)
- *  4. Approved non-self-locating Java mod jars (merging META-INF/services/*, skipping signatures/module-info)
+ *  2. Untouched game classes/resources from projectzomboid.jar (signatures stripped, clean 93-byte MANIFEST.MF)
+ *  3. Approved non-self-locating Java mod jars (merging META-INF/services/*, skipping signatures/module-info)
  *
  * Self-locating mod jars (classes reading getProtectionDomain().getCodeSource() to find sibling mod files) stay
- * separate on the launcher classpath so their code-source lookups remain exact.
+ * separate on the launcher classpath so their code-source lookups remain exact. Baked Lua joins later, through copyWithAdditions.
  */
 final class WovenUnified {
     private WovenUnified() {}
@@ -55,14 +54,12 @@ final class WovenUnified {
 
     /**
      * Writes a unified STORED jar to {@code outJar} atomically via {@code .part}.
-     * Precedence: wovenOverrides > luaEntries > gameJar > safeModJars.
-     * {@code luaEntries} keys are full jar entry paths (e.g. "pzbutter/LuaBundle_abc.class" or "pzbutter/luaproto/index.bin").
+     * Precedence: wovenOverrides > gameJar > safeModJars.
      */
     static Result build(
             Path outJar,
             Path gameJar,
             Map<String, byte[]> wovenOverrides,
-            Map<String, byte[]> luaEntries,
             Collection<Path> candidateModJars) throws IOException {
         Files.createDirectories(outJar.getParent());
         Path part = outJar.resolveSibling(outJar.getFileName() + ".part");
@@ -102,28 +99,17 @@ final class WovenUnified {
                 }
             }
 
-            // 3. Baked Lua bundle classes & prototype resources
-            if (luaEntries != null) {
-                for (var e : new TreeMap<>(luaEntries).entrySet()) {
-                    String entryName = e.getKey();
-                    if (written.add(entryName)) {
-                        writeBytes(out, entryName, e.getValue());
-                        count++;
-                    }
-                }
-            }
-
-            // 4. Stock game jar (signatures stripped, clean manifest already written, woven classes skipped)
+            // 3. Stock game jar (signatures stripped, clean manifest already written, woven classes skipped)
             if (gameJar != null && Files.isRegularFile(gameJar)) {
                 count += copyJar(gameJar, out, written, services, buf, false);
             }
 
-            // 5. Safe approved Java mod jars (module-info skipped, META-INF/services merged)
+            // 4. Safe approved Java mod jars (module-info skipped, META-INF/services merged)
             for (Path modJar : mergedMods) {
                 count += copyJar(modJar, out, written, services, buf, true);
             }
 
-            // 6. Merged META-INF/services/* providers
+            // 5. Merged META-INF/services/* providers
             for (var e : services.entrySet()) {
                 if (written.add(e.getKey())) {
                     writeBytes(out, e.getKey(), e.getValue().toString().getBytes(StandardCharsets.UTF_8));
@@ -159,11 +145,7 @@ final class WovenUnified {
                 JarEntry e = en.nextElement();
                 String name = e.getName();
                 if (e.isDirectory() || (dropEntries != null && dropEntries.contains(name)) || !written.add(name)) continue;
-                out.putNextEntry(new JarEntry(name));
-                try (InputStream in = jf.getInputStream(e)) {
-                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                }
-                out.closeEntry();
+                copyEntry(jf, e, out, buf);
             }
         } catch (IOException | RuntimeException e) {
             try { Files.deleteIfExists(part); } catch (IOException ignored) { }
@@ -208,15 +190,19 @@ final class WovenUnified {
                     continue;
                 }
                 if (!written.add(name)) continue;
-                out.putNextEntry(new JarEntry(name));
-                try (InputStream in = jf.getInputStream(e)) {
-                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                }
-                out.closeEntry();
+                copyEntry(jf, e, out, buf);
                 added++;
             }
         }
         return added;
+    }
+
+    private static void copyEntry(JarFile from, JarEntry e, JarOutputStream out, byte[] buf) throws IOException {
+        out.putNextEntry(new JarEntry(e.getName()));
+        try (InputStream in = from.getInputStream(e)) {
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+        }
+        out.closeEntry();
     }
 
     private static void writeBytes(JarOutputStream out, String entryName, byte[] data) throws IOException {

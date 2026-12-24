@@ -7,7 +7,7 @@ import java.util.WeakHashMap;
  * C9 luaZombieLod: handlers of OnZombieUpdate run at a rate that depends on how much the zombie matters. Tier 0 (near a live local
  * player) runs every update, tier 1 (on screen) at about 10 Hz, tier 2 (off screen) at about 4 Hz; the phases are spread over the
  * zombies and handlers, and a time budget stretches tiers 1 and 2. A handler the game or the project knows needs every frame
- * (KNOWN, luaZombieExempt) and a handler seen changing a zombie (luaZombieWriters=learn) for luaZombieHotMs keep full rate.
+ * (KNOWN, luaZombieExempt) keeps full rate, and so does every handler for a zombie that has a target.
  * The decision is LuaPatches.onCall's skip, so the event dispatch, the profiler and the other Lua keys are untouched. Main thread only.
  */
 public final class LuaZombie {
@@ -17,9 +17,8 @@ public final class LuaZombie {
     static final Guard guard = new Guard("luaZombieLod", () -> on = false);
     static { FrameEnd.join(guard, now -> { if (on) frameEnd(now); }); }
     private static int near = 12;
-    private static long budgetNs = 2_000_000L, hotNs = 1_000_000_000L;
+    private static long budgetNs = 2_000_000L;
     private static final class Cfg {
-        static final boolean LEARN = !"off".equalsIgnoreCase(Settings.text("luaZombieWriters"));
         static final String[] EXEMPT = Arrays.stream(Settings.text("luaZombieExempt").split(",")).map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);
     }
     /** Mod folders whose OnZombieUpdate handlers need every update (FullBookcases' handler, all of HopOverIt_ZombieTopple). */
@@ -33,7 +32,6 @@ public final class LuaZombie {
         rsOn = on && Settings.flag("luaZombieReadSkip");
         near = 12;
         budgetNs = 2000 * 1000L;
-        hotNs = 1000 * 1_000_000L;
         share = Settings.flag("luaZombieCostShare");
         reset();
     }
@@ -91,7 +89,7 @@ public final class LuaZombie {
     private static int evTop;
     /** windowNs: what its deferred calls cost this window; fullNs: a frame's cost at no stretch (smoothed); periods: its own, when shared. */
     static final class H {
-        int id; boolean exempt; long hotUntilNs; long windowNs; double fullNs, stretch = 1; int[] periods;
+        int id; boolean exempt; long windowNs; double fullNs, stretch = 1; int[] periods;
         // luaZombieReadSkip: learned runs, whether every Java call so far was a read of the zombie, and the last run's outcome per zombie
         int learnedRuns, skipsSinceCheck;
         boolean readOnly, disabled;
@@ -107,7 +105,7 @@ public final class LuaZombie {
     private static int sampleCounter;
     // the call in flight: a handler we let run
     private static int depth, pendDepth;
-    private static H pendH; private static Object pendZ; private static long pendStart; private static int pendTier; private static long pendSnap;
+    private static H pendH; private static long pendStart;
     // game-time compensation of the call in flight: GameTime.perObjectMultiplier before the call, NaN when not scaled
     private static float pendPom = Float.NaN;
 
@@ -118,7 +116,7 @@ public final class LuaZombie {
         frame = 0; frameNs = prevNs = winStartNs = 0; deferredNs = 0; winFrames = 0;
         fps = 60; stretch = 1; periodsNow = periods(1, 60);
         evTop = 0; depth = 0; handlers.clear(); cachedZ = null; cachedFrame = -1; sampleCounter = 0;
-        rsH = null; rsZ = null; readSkips = readQualified = readDisabled = 0; pendH = null; pendZ = null; nextId = 0; main = null; pendPom = Float.NaN;
+        rsH = null; rsZ = null; readSkips = readQualified = readDisabled = 0; pendH = null; nextId = 0; main = null; pendPom = Float.NaN;
     }
 
     public static void frameEnd(long nowNs) {
@@ -358,6 +356,5 @@ public final class LuaZombie {
         long ran = (System.nanoTime() - pendStart) << 4;   // 1-in-16 sampled
         deferredNs += ran;
         h.windowNs += ran;
-        pendZ = null;
     }
 }

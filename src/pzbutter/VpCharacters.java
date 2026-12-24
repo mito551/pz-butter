@@ -104,9 +104,7 @@ public final class VpCharacters {
         try {
             if (poseClass == null) bind(((Enum<?>) answer).getDeclaringClass());
             if (answer != playerPose) return answer;
-            boolean throttled = VpLadders.throttle() > 0;
-            if (distance < (throttled ? THROTTLE_TILES : THIN_TILES)) return answer;
-            if (!thin(distance, frame, System.identityHashCode(z), throttled) || busy(z)) return answer;
+            if (!thin(distance, frame, System.identityHashCode(z), VpLadders.throttle() > 0) || busy(z)) return answer;
             // Viewpoint's own conditions for LAST: it keeps a render, for this model slot, and no texture is being built
             Object render = kept.invokeExact((zombie.characters.IsoGameCharacter) z);
             if (render == null || keptSlot.get(render) != slot || z.getTextureCreator() != null) return answer;
@@ -129,8 +127,7 @@ public final class VpCharacters {
             .findStatic(rate, "kept", MethodType.methodType(data, zombie.characters.IsoGameCharacter.class))
             .asType(MethodType.methodType(Object.class, zombie.characters.IsoGameCharacter.class));
         keptSlot = MethodHandles.privateLookupIn(data, MethodHandles.lookup())
-            .findVarHandle(data, "modelSlot", Class.forName("zombie.core.skinnedmodel.model.ModelInstance", false, data.getClassLoader()).getClassLoader() == null
-                ? Object.class : data.getDeclaredField("modelSlot").getType());
+            .findVarHandle(data, "modelSlot", data.getDeclaredField("modelSlot").getType());
         poseClass = poses;
     }
 

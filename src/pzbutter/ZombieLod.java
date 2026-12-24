@@ -112,8 +112,7 @@ final class ZombieLod {
             int k = Math.min(frames, WIN);
             double price = (totalNs / 1e6) / models;
             double now = (double) models / denomFrames;
-            if (frames < WIN) System.arraycopy(win, 0, scratch, 0, k);
-            else System.arraycopy(win, 0, scratch, 0, WIN);
+            System.arraycopy(win, 0, scratch, 0, k);
             double median = select(scratch, 0, k - 1, k / 2);
             double target = now + (Gov.DOWN * budgetMs - median) / price;
             target = Math.max(min3d, Math.min(510, target));

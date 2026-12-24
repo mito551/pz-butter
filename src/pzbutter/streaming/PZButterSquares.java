@@ -205,23 +205,6 @@ public final class PZButterSquares {
         try { on = Settings.enabled; helper = Settings.flag("squareFlagsHelper"); } catch (Throwable t) { on = false; }
     }
 
-    /** squareFlagsHelper's two bits. Off: both are set on every square, so their handlers run everywhere, as stock. */
-    static int extraBits(boolean helper, boolean staticMovers, boolean container) {
-        if (!helper) return MASK_STATIC_MOVERS | MASK_CONTAINER;
-        return (staticMovers ? MASK_STATIC_MOVERS : 0) | (container ? MASK_CONTAINER : 0);
-    }
-
-    /** The mask from five facts about a square. */
-    static int bits(boolean door, boolean window, boolean vehicle, int worldItems, int specialObjects) {
-        int m = 0;
-        if (door) m |= MASK_DOOR;
-        if (window) m |= MASK_WINDOW;
-        if (vehicle) m |= MASK_VEHICLE;
-        if (worldItems > 0) m |= MASK_WORLD_ITEMS;
-        if (specialObjects > 0) m |= MASK_SPECIAL;
-        return m;
-    }
-
     /**
      * Evaluates only the mask bits present in {@code want} (-1 = all bits). Broken/uninitialised squares fail safe to {@link #all()}.
      */

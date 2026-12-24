@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import se.krka.kahlua.vm.KahluaThread;
 import se.krka.kahlua.vm.LuaCallFrame;
 import se.krka.kahlua.vm.Prototype;
@@ -19,7 +18,6 @@ import se.krka.kahlua.vm.Prototype;
 public interface LuaBundle {
     void runFn(int fnIdx, KahluaThread t, LuaCallFrame f);
     boolean hasFn(int fnIdx);
-    int count();
 
     /** Lazy per-file bundle loader: defers Class.forName until the first function in that file is actually called. */
     final class LazyRef {
@@ -54,12 +52,6 @@ public interface LuaBundle {
         private final LazyRef ref;
         private final int fnIdx;
 
-        public Entry(LuaBundle bundle, int fnIdx) {
-            this.bundle = bundle;
-            this.ref = null;
-            this.fnIdx = fnIdx;
-        }
-
         Entry(LazyRef ref, int fnIdx) {
             this.ref = ref;
             this.fnIdx = fnIdx;
@@ -68,7 +60,6 @@ public interface LuaBundle {
         @Override public void run(KahluaThread t, LuaCallFrame f) {
             LuaBundle b = this.bundle;
             if (b == null) {
-                if (ref == null) return;
                 b = ref.get();
                 if (b == null || !b.hasFn(fnIdx)) {
                     LuaJit.setJit(f.closure.prototype, LuaJit.NEVER);
@@ -80,29 +71,10 @@ public interface LuaBundle {
         }
     }
 
-    /** Binds every compiled function of {@code root} directly into {@link LuaJit.T} in depth-first flatten order. */
-    static int bindTree(Prototype root, LuaBundle bundle) {
-        if (root == null || bundle == null) return 0;
-        List<Prototype> all = LuaBake.flatten(root);
-        int limit = Math.min(all.size(), bundle.count());
-        int bound = 0;
-        for (int i = 0; i < limit; i++) {
-            if (bundle.hasFn(i)) {
-                LuaJit.setJit(all.get(i), new Entry(bundle, i));
-                bound++;
-            }
-        }
-        return bound;
-    }
-
     /** Lazily binds every Prototype in {@code root} to {@code ref} without triggering {@code Class.forName} at boot. */
-    static int bindTreeLazy(Prototype root, LazyRef ref) {
-        if (root == null || ref == null) return 0;
+    static void bindTreeLazy(Prototype root, LazyRef ref) {
         List<Prototype> all = LuaBake.flatten(root);
-        for (int i = 0; i < all.size(); i++) {
-            LuaJit.setJit(all.get(i), new Entry(ref, i));
-        }
-        return all.size();
+        for (int i = 0; i < all.size(); i++) LuaJit.setJit(all.get(i), new Entry(ref, i));
     }
 
     /** Index of baked per-file bundles stored inside {@code woven.jar} under {@code pzbutter/luabundle/index.tsv}. */
@@ -116,7 +88,6 @@ public interface LuaBundle {
 
         private static volatile Map<String, Item> items;
         private static final ConcurrentHashMap<String, LuaBundle> loaded = new ConcurrentHashMap<>();
-        private static final AtomicInteger protoHits = new AtomicInteger(), boundFns = new AtomicInteger();
         /** Test seam: explicit loader and generation override; null uses LuaJitCache.loader + LuaJitCache.generation(). */
         static volatile ClassLoader testLoader;
         static volatile String testGen;
@@ -126,14 +97,9 @@ public interface LuaBundle {
         static void reset() {
             items = null;
             loaded.clear();
-            protoHits.set(0);
-            boundFns.set(0);
             testLoader = null;
             testGen = null;
         }
-
-        static int hits() { return protoHits.get(); }
-        static int boundFunctions() { return boundFns.get(); }
 
         private static ClassLoader activeLoader() {
             ClassLoader l = testLoader;
@@ -176,11 +142,6 @@ public interface LuaBundle {
             return preKey.replace('\t', '_').replace('\n', '_').replace('\r', '_');
         }
 
-        static boolean has(String preKey) {
-            if (preKey == null || LuajitCoord.active()) return false;
-            return ensure().containsKey(indexKey(preKey));
-        }
-
         /**
          * Loads a pre-parsed {@link Prototype} tree from {@code woven.jar}, stamps {@code origin},
          * and when {@code bindJit} is true, binds all its compiled functions in {@link LuaJit.T}.
@@ -201,10 +162,7 @@ public interface LuaBundle {
             Prototype p = LuaProtoCodec.decode(protoBytes);
             if (p == null) return null;
             GameCompat.stamp(p, origin);
-            protoHits.incrementAndGet();
-            if (bindJit && item.bundleClass() != null && !item.bundleClass().isEmpty()) {
-                boundFns.addAndGet(bindTreeLazy(p, new LazyRef(cl, item.bundleClass())));
-            }
+            if (bindJit && !item.bundleClass().isEmpty()) bindTreeLazy(p, new LazyRef(cl, item.bundleClass()));
             return p;
         }
 

@@ -81,7 +81,7 @@ final class SmartRelease {
     private static final ArrayDeque<Held> held = new ArrayDeque<>();
     private static volatile int heldCount;
     /** Old results given back late, and dropped from the wait because destroy had already given them back. */
-    static long heldReleased, heldDropped, poolTrimmed;
+    static long heldReleased, heldDropped;
 
     /** The calculate entry: the old result leaves the object and goes to the pool (at once, or after the hold), unless it is already there. */
     static void beforeCalculate(SmartTexture st) {
@@ -136,7 +136,7 @@ final class SmartRelease {
                 ArrayDeque<Texture> q = (ArrayDeque<Texture>) texturesOf.get(pool.get(i));
                 while (q != null && q.size() > POOL_KEEP_FLOOR && freed < MAX_TRIM_PER_TICK) {
                     Texture tex = q.pollFirst();
-                    if (tex != null) { tex.destroy(); poolTrimmed++; freed++; }
+                    if (tex != null) { tex.destroy(); freed++; }
                 }
             }
         } catch (Throwable ignored) {}
@@ -146,7 +146,7 @@ final class SmartRelease {
     static void resetForTest() {
         pooled = SmartRelease::inPool;
         release = t -> TextureCombiner.instance.releaseTexture(t);
-        released = skipped = heldReleased = heldDropped = poolTrimmed = 0;
+        released = skipped = heldReleased = heldDropped = 0;
         trimTick = 0;
         now = System::nanoTime;
         instancedOn = () -> HordeBatch.on;

@@ -19,7 +19,7 @@ public final class ZState {
     public int modelAt = -100;
     public Object r, a, s;
 
-    /** The horde$ field access; null until the rewrite has added the field (test seam). */
+    /** Stands in for the horde$ field in tests. */
     public interface Field { Object get(Object zombie); void set(Object zombie, Object value); }
 
     /** Static-final VarHandle holder for production IsoZombie.horde$ so C2 constant-folds ZState.of() to a single field load. */
@@ -36,15 +36,7 @@ public final class ZState {
 
     /** Finds the rewrite's field once; false (with one log line) while the game ran without a signed preload start. */
     public static boolean initField() {
-        VarHandle h = Live.H;
-        if (h != null) {
-            field = new Field() {
-                public Object get(Object z) { return h.get(z); }
-                public void set(Object z, Object v) { h.set(z, v); }
-            };
-            useLive = true;
-            return true;
-        }
+        if (Live.H != null) { useLive = true; return true; }
         pzbutter.Log.say("horde: IsoZombie.horde$ is missing (the game started without the field rewrite); the crowd engine stays off this session");
         return false;
     }
@@ -60,29 +52,25 @@ public final class ZState {
         if (zombie == null) return null;
         if (useLive) {
             Object o = Live.H.get(zombie);
-            return o instanceof ZState z ? z : makeLive(zombie);
+            if (o instanceof ZState z) return z;
+            ZState n = fresh(zombie);
+            Live.H.set(zombie, n);
+            return n;
         }
         Field f = field;
         if (f == null) return null;
         Object o = f.get(zombie);
-        return o instanceof ZState z ? z : make(zombie, f);
-    }
-
-    private static ZState makeLive(Object zombie) {
-        ZState n = new ZState();
-        try {
-            if (zombie instanceof zombie.characters.IsoZombie z) { n.sx = z.getX(); n.sy = z.getY(); n.sz = z.getZ(); }
-        } catch (Throwable ignored) {}
-        Live.H.set(zombie, n);
+        if (o instanceof ZState z) return z;
+        ZState n = fresh(zombie);
+        f.set(zombie, n);
         return n;
     }
 
-    private static ZState make(Object zombie, Field f) {
+    private static ZState fresh(Object zombie) {
         ZState n = new ZState();
         try {
             if (zombie instanceof zombie.characters.IsoZombie z) { n.sx = z.getX(); n.sy = z.getY(); n.sz = z.getZ(); }
         } catch (Throwable ignored) {}
-        f.set(zombie, n);
         return n;
     }
 

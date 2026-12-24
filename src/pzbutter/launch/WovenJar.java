@@ -196,7 +196,7 @@ public final class WovenJar {
 
     /**
      * The luaJit runtime classes of this PZ Butter jar, to be saved in the woven jar so the AOT cache can hold them (C-172 Task 6):
-     * LuaJit, LuaJitCompiled, LuaJitOps, LuaJitCache and their nested classes. LuaJitCompiler (Class-File API, cache misses only) and
+     * the classes named below and their nested ones. LuaJitCompiler (Class-File API, cache misses only) and
      * LuaJitRewrite stay out.
      */
     static Map<String, byte[]> jitRuntime(Path ownJar) throws IOException {
@@ -205,7 +205,7 @@ public final class WovenJar {
             for (var en = j.entries(); en.hasMoreElements(); ) {
                 JarEntry e = en.nextElement();
                 String n = e.getName();
-                if (!n.endsWith(".class") || !(n.startsWith("pzbutter/LuaJit") || n.startsWith("pzbutter/LuaBundle") || n.startsWith("pzbutter/LuaProtoCodec"))) continue;
+                if (!n.endsWith(".class")) continue;
                 String base = n.substring(0, n.length() - 6), top = base.contains("$") ? base.substring(0, base.indexOf('$')) : base;
                 if (!java.util.Set.of("pzbutter/LuaJit", "pzbutter/LuaJitCompiled", "pzbutter/LuaJitOps", "pzbutter/LuaJitCache", "pzbutter/LuaBundle", "pzbutter/LuaProtoCodec").contains(top)) continue;
                 try (var in = j.getInputStream(e)) { out.put(base, in.readAllBytes()); }
@@ -291,25 +291,19 @@ public final class WovenJar {
             if (!entry.endsWith(".jar") || isWovenName(Path.of(entry).getFileName().toString())) continue;
             paths.add(Path.of(entry));
         }
-        final JarFile[] opened = new JarFile[paths.size()];
-        final boolean[] tried = new boolean[paths.size()];
+        var opened = new HashMap<Path, JarFile>();   // null: cannot be opened, or being opened further up this thread's stack
         return name -> {
-            String entryName = name + ".class";
-            for (int i = 0; i < paths.size(); i++) {
-                JarFile j = opened[i];
-                if (j == null) {
-                    if (tried[i]) continue;
-                    synchronized (opened) {
-                        j = opened[i];
-                        if (j == null && !tried[i]) {
-                            tried[i] = true;
-                            try { j = opened[i] = new JarFile(paths.get(i).toFile(), false); }
-                            catch (Exception x) { Log.say("wovenJar: " + paths.get(i) + ": " + x); continue; }
-                        }
+            for (Path p : paths) {
+                JarFile j;
+                synchronized (opened) {
+                    if (!opened.containsKey(p)) {
+                        opened.put(p, null);
+                        try { opened.put(p, new JarFile(p.toFile(), false)); }
+                        catch (Exception x) { Log.say("wovenJar: " + p + ": " + x); }
                     }
-                    if (j == null) continue;
+                    j = opened.get(p);
                 }
-                JarEntry e = j.getJarEntry(entryName);
+                JarEntry e = j == null ? null : j.getJarEntry(name + ".class");
                 if (e == null) continue;
                 try (var in = j.getInputStream(e)) { return in.readAllBytes(); }
                 catch (IOException io) { return null; }
@@ -712,7 +706,7 @@ public final class WovenJar {
         Set<Path> mergedMods = Set.of();
         if (unify) {
             List<Path> candidateMods = Settings.flag("wovenJarMods") ? ModJars.forLauncher(jar.getParent()) : List.of();
-            WovenUnified.Result res = WovenUnified.build(jar, game, got, null, candidateMods);
+            WovenUnified.Result res = WovenUnified.build(jar, game, got, candidateMods);
             mergedMods = res.mergedModJars();
             Log.say("wovenJar: unified jar built (" + res.entryCount() + " entries, " + mergedMods.size()
                 + " mod jar(s) merged, " + res.separateModJars().size() + " self-locating kept separate)");

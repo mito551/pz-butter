@@ -53,18 +53,21 @@ final class WovenJarTest {
         Path input = Files.write(dir.resolve("in.jar"), new byte[] {1, 2, 3});
         Path jar = dir.resolve("woven.jar"), list = dir.resolve("woven.txt");
         WovenManifest.write(jar, list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(input), null, input, null);
-        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}));
-        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLbbbb", new byte[] {6}));
+        jar = WovenManifest.addLuaEntriesNext(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}), null, false);
+        list = dir.resolve("woven-2.txt");
+        jar = WovenManifest.addLuaEntriesNext(jar, list, Map.of("pzbutter/LuaJitLbbbb", new byte[] {6}), null, false);
+        list = dir.resolve("woven.txt");
         check(WovenManifest.luaClasses(list).equals(Set.of("pzbutter/LuaJitLaaaa", "pzbutter/LuaJitLbbbb")), "both Lua classes are named");
         var m = WovenManifest.read(list);
         check(m.classes().equals(Set.of("zombie/A")), "only the game class is served: " + m.classes());
         check(WovenManifest.stale(m) == null, "still fresh");
-        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLcccc", new byte[] {7}), true);
+        jar = WovenManifest.addLuaEntriesNext(jar, list, Map.of("pzbutter/LuaJitLcccc", new byte[] {7}), null, true);
+        list = dir.resolve("woven-2.txt");
         check(WovenManifest.luaClasses(list).equals(Set.of("pzbutter/LuaJitLcccc")), "dropOld: only the new compiler generation's class stays");
         try (var z = new java.util.jar.JarFile(jar.toFile())) {
             check(z.getEntry("pzbutter/LuaJitLaaaa.class") == null && z.getEntry("pzbutter/LuaJitLcccc.class") != null && z.getEntry("zombie/A.class") != null, "the game class stays, the old Lua classes are gone");
         }
-        WovenManifest.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}, "pzbutter/LuaJitLbbbb", new byte[] {6}));
+        jar = WovenManifest.addLuaEntriesNext(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}, "pzbutter/LuaJitLbbbb", new byte[] {6}), null, false);
         try (var z = new java.util.jar.JarFile(jar.toFile())) {
             check(z.getEntry("zombie/A.class") != null && z.getEntry("pzbutter/LuaJitLaaaa.class") != null && z.getEntry("pzbutter/LuaJitLbbbb.class") != null, "all three entries");
         }
@@ -665,8 +668,7 @@ final class WovenJarTest {
             out.putNextEntry(new java.util.jar.JarEntry("mod/SelfLoc.class")); out.write("...getCodeSource...".getBytes()); out.closeEntry();
         }
         Path unified = dir.resolve("woven.jar");
-        WovenUnified.Result res = WovenUnified.build(unified, game, Map.of("zombie/Overridden", new byte[] {42}),
-            Map.of("pzbutter/luabundle/index.tsv", "gen\tg\n".getBytes()), List.of(safeMod, selfLocMod));
+        WovenUnified.Result res = WovenUnified.build(unified, game, Map.of("zombie/Overridden", new byte[] {42}), List.of(safeMod, selfLocMod));
         check(res.mergedModJars().equals(Set.of(safeMod.toAbsolutePath())), "safe mod merged: " + res.mergedModJars());
         check(res.separateModJars().equals(List.of(selfLocMod.toAbsolutePath())), "self-locating mod kept separate: " + res.separateModJars());
         try (var jf = new java.util.jar.JarFile(unified.toFile())) {
@@ -675,7 +677,6 @@ final class WovenJarTest {
             check(jf.getEntry("mod/SelfLoc.class") == null, "self-locating mod absent from unified jar");
             check(jf.getEntry("mod/Safe.class") != null, "safe mod present");
             check(jf.getEntry("zombie/Stock.class") != null, "stock game class present");
-            check(jf.getEntry("pzbutter/luabundle/index.tsv") != null, "lua resource present");
             try (var in = jf.getInputStream(jf.getEntry("zombie/Overridden.class"))) {
                 check(java.util.Arrays.equals(in.readAllBytes(), new byte[] {42}), "woven override takes precedence");
             }

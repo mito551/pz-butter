@@ -134,7 +134,7 @@ final class LuaBakeTest {
         // Load bundle and verify execution of split function matches stock Kahlua
         Class<?> cls = java.lang.invoke.MethodHandles.lookup().defineClass(cf.classBytes());
         LuaBundle bundle = (LuaBundle) cls.getDeclaredConstructor().newInstance();
-        check(bundle.count() == 3 && bundle.hasFn(0) && bundle.hasFn(1) && bundle.hasFn(2), "all 3 functions present in bundle");
+        check(bundle.hasFn(0) && bundle.hasFn(1) && bundle.hasFn(2) && !bundle.hasFn(3), "all 3 functions present in bundle");
         var p = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
         var env = p.newTable(); se.krka.kahlua.stdlib.BaseLib.register(env);
         var th = new se.krka.kahlua.vm.KahluaThread(p, env);
@@ -142,7 +142,7 @@ final class LuaBakeTest {
         var bigClosure = (se.krka.kahlua.vm.LuaClosure) stock[1];
         Object expected = stock[2];
         // Bind helper into LuaJit.T so inline CALL inside split big() invokes bundled helper too
-        LuaBundle.bindTree(root, bundle);
+        LuaBundle.bindTreeLazy(root, new LuaBundle.LazyRef(cls.getClassLoader(), cf.internalName()));
         var cfFrame = th.currentCoroutine.pushNewCallFrame(bigClosure, null, 0, 0, 1, false, false);
         cfFrame.pc = 0;
         th.currentCoroutine.setTop(bigClosure.prototype.maxStacksize);
@@ -180,10 +180,9 @@ final class LuaBakeTest {
         try (var cl = new java.net.URLClassLoader(new java.net.URL[] {jar.toUri().toURL()}, LuaBakeTest.class.getClassLoader())) {
             LuaBundle.Index.testLoader = cl;
             LuaBundle.Index.testGen = "testgen1";
-            check(LuaBundle.Index.has(preKey), "index found preKey");
             Prototype loaded = LuaBundle.Index.loadAndBind(preKey, null, true);
-            check(loaded != null && LuaBundle.Index.hits() == 1 && LuaBundle.Index.boundFunctions() == 2,
-                "zero-parse load + 2 functions bound: hits=" + LuaBundle.Index.hits() + " bound=" + LuaBundle.Index.boundFunctions());
+            check(loaded != null, "loaded without parsing");
+            check(LuaBundle.Index.loadAndBind("another file", null, true) == null, "a file the index does not name is parsed as usual");
             check(LuaJit.compiledFast(loaded) instanceof LuaBundle.Entry, "root pre-bound in LuaJit.T");
             check(LuaJit.compiledFast(loaded.prototypes[0]) instanceof LuaBundle.Entry, "nested fn pre-bound in LuaJit.T");
         } finally {

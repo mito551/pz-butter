@@ -34,7 +34,6 @@ public final class HookSafety {
     static final Set<String> ADVICE = Set.of("Lnet/bytebuddy/asm/Advice$OnMethodEnter;", "Lnet/bytebuddy/asm/Advice$OnMethodExit;");
     static final String NONE = "Lnet/bytebuddy/asm/Advice$NoExceptionHandler;";
     private static final ClassFile CF = ClassFile.of();
-    private static final byte[] ADVICE_PREFIX = "Lnet/bytebuddy/asm/Advice$OnMethod".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
     private static final ThreadLocal<Boolean> inner = ThreadLocal.withInitial(() -> false);
     private static final java.util.Map<ClassLoader, net.bytebuddy.dynamic.ClassFileLocator> LOCATORS =
         java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -98,7 +97,8 @@ public final class HookSafety {
 
     /** The class with {@code suppress = Throwable} on every ByteBuddy advice annotation that has none (or NoExceptionHandler); null when nothing changes. */
     static byte[] addSuppress(byte[] b) {
-        if (b == null || !cpHasAdvice(b)) return pzbutter.Miss.because("HookSafety.addSuppress: !any");
+        // most classes carry no advice annotation: its name as plain text is a cheaper question than a parse
+        if (b == null || !new String(b, java.nio.charset.StandardCharsets.ISO_8859_1).contains("Lnet/bytebuddy/asm/Advice$OnMethod")) return pzbutter.Miss.because("HookSafety.addSuppress: !any");
         var cm = CF.parse(b);
         boolean any = cm.methods().stream().anyMatch(m -> m.findAttribute(java.lang.classfile.Attributes.runtimeVisibleAnnotations())
             .map(a -> a.annotations().stream().anyMatch(HookSafety::needsSuppress)).orElse(false));
@@ -110,38 +110,6 @@ public final class HookSafety {
                 mb.with(RuntimeVisibleAnnotationsAttribute.of(out));
             } else mb.with(me);
         }));
-    }
-
-    /** Zero-alloc constant-pool UTF8 scan: skips full ClassFile.parse on 99% of classes that carry no ByteBuddy advice annotation. */
-    private static boolean cpHasAdvice(byte[] b) {
-        int len = b.length;
-        if (len < 10) return false;
-        int cpCount = ((b[8] & 0xFF) << 8) | (b[9] & 0xFF);
-        int pos = 10;
-        byte[] pfx = ADVICE_PREFIX;
-        int pfxLen = pfx.length;
-        for (int i = 1; i < cpCount; i++) {
-            if (pos >= len) return true;
-            int tag = b[pos++] & 0xFF;
-            switch (tag) {
-                case 1 -> {
-                    if (pos + 2 > len) return true;
-                    int ulen = ((b[pos] & 0xFF) << 8) | (b[pos + 1] & 0xFF);
-                    pos += 2;
-                    if ((ulen == 39 || ulen == 40) && pos + ulen <= len && b[pos] == 'L' && b[pos + 1] == 'n'
-                            && java.util.Arrays.equals(b, pos, pos + pfxLen, pfx, 0, pfxLen)) {
-                        return true;
-                    }
-                    pos += ulen;
-                }
-                case 7, 8, 16, 19, 20 -> pos += 2;
-                case 3, 4, 9, 10, 11, 12, 17, 18 -> pos += 4;
-                case 5, 6 -> { pos += 8; i++; }
-                case 15 -> pos += 3;
-                default -> { return true; }
-            }
-        }
-        return false;
     }
 
     static boolean needsSuppress(Annotation an) {

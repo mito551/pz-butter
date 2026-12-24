@@ -329,7 +329,7 @@ final class WorldTest {
 
     // squares in chunks 0,0,1,2: chunk 0 same flags, chunk 1 north->west, chunk 2 new cut square
     static void changedChunksOnlyWhereFlagsDiffer() {
-        boolean[] c = Cutaways.changedChunks(new int[] {0, 0, 1, 2}, new int[] {1, 2, 1, 0}, new int[] {1, 2, 2, 1}, 3);
+        boolean[] c = Cutaways.changedChunks(4, new int[] {0, 0, 1, 2, 0}, new int[] {1, 2, 1, 0, 1}, new int[] {1, 2, 2, 1, 2}, 3);   // the fifth entry is an older visit's
         assert !c[0] && c[1] && c[2];
     }
 

@@ -53,7 +53,7 @@ public final class VppPatches {
                                     @Patch.Local("v") float v, @Patch.Local("s") boolean s) {
             try {
                 if (!VppState.StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) { v = Float.NaN; return false; }
-                v = VppState.StepMemo.getPrimitive(c, c.getX(), c.getY(), c.getZ(), vanilla);
+                v = VppState.StepMemo.get(c, c.getX(), c.getY(), c.getZ(), vanilla);
                 s = !Float.isNaN(v) && VppState.StepMemo.check.proven();
                 return s;
             } catch (Throwable t) { VppState.StepMemo.gate.fail(t); v = Float.NaN; return false; }

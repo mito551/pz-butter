@@ -22,7 +22,7 @@ public final class FboPoolTrim {
     /** Frame a chunk was first seen in the pool; only pooled chunks are in it. */
     static final IdentityHashMap<Object, Long> seen = new IdentityHashMap<>();
     private static final java.util.Set<Object> live = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-    static long lastTick = Long.MIN_VALUE, lastSeenFrame = Long.MIN_VALUE;
+    static long lastTick = Long.MIN_VALUE;
     /** Chunks kept per bucket: the floor, or more while renderChunkTopUp wants more free ones. */
     static int keep = MIN_KEEP_PER_BUCKET;
     private static java.lang.invoke.VarHandle STORE;
@@ -35,7 +35,7 @@ public final class FboPoolTrim {
         WorldExit.join("fboPoolTrimFix", FboPoolTrim::clear);
     }
 
-    static void clear() { seen.clear(); lastTick = lastSeenFrame = Long.MIN_VALUE; keep = MIN_KEEP_PER_BUCKET; }
+    static void clear() { seen.clear(); lastTick = Long.MIN_VALUE; keep = MIN_KEEP_PER_BUCKET; }
 
     /** Notes which pooled chunks are new at {@code frame} and forgets those that left the pool (reused). */
     static <T> void touch(Map<Integer, ? extends List<T>> store, long frame) {
@@ -69,7 +69,6 @@ public final class FboPoolTrim {
         long f = FrameClock.frameNo;
         if (f - lastTick < TICK_FRAMES) return;
         lastTick = f;
-        lastSeenFrame = f;
         var store = (Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>>) STORE.get(manager);
         touch(store, f);
         keep = Math.max(MIN_KEEP_PER_BUCKET, RenderTopUp.target);   // renderChunkTopUp keeps that many free per size: do not destroy what it made
