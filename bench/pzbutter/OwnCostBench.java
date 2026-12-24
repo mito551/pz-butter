@@ -31,7 +31,7 @@ import zombie.vehicles.VehicleParts;
  * game objects. Arms: original (no patch), shipped (the patch before this branch), new. Two parts per target:
  *   replay  the same seeded random events on every arm; the traces of all stats and saved tables must be equal
  *   time    median ns per update when nothing happens, and with something happening every 50th update
- * Usage: ./bench.sh . owncost [gs|etw|etwcrowd|damn|skully|smb ...]   env SEED=n repeats a replay
+ * Usage: ./bench.sh . owncost [gs|etw|etwcrowd|damn|skully|smb|xeg|ping ...]   env SEED=n repeats a replay
  */
 public final class OwnCostBench {
     static final Path REPO = Path.of(System.getProperty("repo", "."));
@@ -637,14 +637,78 @@ public final class OwnCostBench {
         public void trace(StringBuilder out) { dump(texts, out, 0); }
     }
 
+    // ---- Xen's Enhanced GUI cursor and Ping Items' tick handler: the mods' own files, small stand-ins for the game's calls ----
+
+    static final class Xeg implements Target {
+        Object tick;
+
+        public void start(String arm) throws Exception {
+            world();
+            Path mod = WORKSHOP.resolve("3819012597/mods/XensEnhancedGUI/42/media/lua/client/XEG");
+            required.put("XEG/XEG_Core", Boolean.TRUE);
+            required.put("XEG/XEG_Cursor", Boolean.TRUE);
+            lua("""
+                CFG = { cursorOn = true, cursorSize = 2, cursorColour = 1, cursorBusy = true } BUSY = false SHOWN = {}
+                local function rgb(a) return { r = a, g = a, b = a } end
+                XEG = { version = "1.1.3", Config = { get = function(k) return CFG[k] end }, T = { accent = rgb(0.1), text = rgb(0.4), base = rgb(0) } }
+                Mouse = { isCursorVisible = function() return true end, setCursorVisible = function() end }
+                local core = { getOptionUIFBO = function() return false end, getOptionUIRenderFPS = function() return 60 end,
+                    getOptionLockCursorToWindow = function() return false end, getScreenHeight = function() return 1080 end }
+                getCore = function() return core end
+                getTexture = function() return core end
+                getSpecificPlayer = function() return core end
+                CLOCK = 0 getTimestampMs = function() return CLOCK end
+                ISTimedActionQueue = { isPlayerDoingAction = function() return BUSY end }
+                XEGCursor = { broken = function() return false end, reset = function() end, show = function(s, r, g, b, tr, tg, tb, br, bg, bb, frame) SHOWN.size = s SHOWN.red = r SHOWN.frame = frame end }
+                """);
+            run(mod.resolve("XEG_Cursor.lua"));
+            if (!arm.equals("original")) run(REPO.resolve("mod/PZButter_XensEnhancedGUI/42/media/lua/client/XEG/PZB_XEG_Cursor.lua"));
+            tick = lua("return function() CLOCK = CLOCK + 33 XEG.Cursor.onTick() end")[1];
+        }
+
+        public void event(Random r) throws Exception { lua("BUSY = not BUSY"); }
+
+        public void update() { call(tick); }
+
+        public void trace(StringBuilder out) { dump((KahluaTable) LuaManager.env.rawget("SHOWN"), out, 0); }
+    }
+
+    static final class Ping implements Target {
+        Object tick;
+
+        public void start(String arm) throws Exception {
+            world();
+            Path mod = WORKSHOP.resolve("3776262249/mods/PingItemsFriends/common/media/lua/client/WorldPing_Client.lua");
+            for (String m : new String[] { "WorldPing/WorldPing_Shared", "WorldPing/SandboxOptions", "WorldPing_Keybind", "WorldPing_UI", "WorldPing_Chat" }) required.put(m, Boolean.TRUE);
+            lua("""
+                DOWN = false CLOCK = 0 local b = { keyboardCode = 34 }
+                isKeyDown = function(k) return DOWN and k == 34 end isMouseButtonDown = function() return false end isCtrlKeyDown = function() return false end
+                WorldPing = { nowMs = function() return CLOCK end, clamp = function(v) return v end, ClientOptions = { getPingBinding = function() return b end },
+                    UI = { cancelWheel = function() end }, NET_MODULE = "x", COMMAND_RECEIVE = "y" }
+                """);
+            run(mod);
+            if (!arm.equals("original")) {
+                run(REPO.resolve("mod/PZButter_PingItemsFriends/42/media/lua/client/PZB_PingItemsFriends_Tick.lua"));
+                lua("fire('OnGameStart')");
+            }
+            tick = LuaManager.env.rawget("fire");
+        }
+
+        public void event(Random r) throws Exception { lua("DOWN = not DOWN"); }
+
+        public void update() { call(tick, "OnTick"); }
+
+        public void trace(StringBuilder out) { try { out.append(lua("return tostring(WorldPing.Client.bindingWasSatisfied)")[1]); } catch (Exception e) { throw new IllegalStateException(e); } }
+    }
+
     static Target target(String name) {
-        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "etwcrowd" -> new Etw(true); default -> new Etw(false); };
+        return switch (name) { case "gs" -> new Gs(); case "damn" -> new Damn(); case "skully" -> new Skully(); case "smb" -> new Smb(); case "xeg" -> new Xeg(); case "ping" -> new Ping(); case "etwcrowd" -> new Etw(true); case "etw" -> new Etw(false); default -> throw new IllegalArgumentException("no target " + name); };
     }
 
     static void replay(String name, long seed, int steps) throws Exception {
         String[] first = null;
         for (String arm : ARMS) {
-            if (List.of("damn", "skully", "smb").contains(name) && arm.equals("shipped")) continue;   // no shipped patch, or one that worked another way
+            if (List.of("damn", "skully", "smb", "xeg", "ping").contains(name) && arm.equals("shipped")) continue;   // no shipped patch, or one that worked another way
             Target t = target(name);
             t.start(arm);
             Random r = new Random(seed);
