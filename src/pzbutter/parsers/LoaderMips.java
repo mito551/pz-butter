@@ -149,6 +149,7 @@ public final class LoaderMips {
     /** At world exit: the applied line, once a load was looked at. */
     static void report() {
         if (built.get() + notMipPath.get() + oversize.get() + noFlags.get() > 0) Log.say(stats());
+        if (MipArrays.LEVELS.sum() > 0) Log.say(MipArrays.stats());
     }
 
     static void resetForTest() {
