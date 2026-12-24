@@ -16,6 +16,21 @@ final class CellSpreadTest {
         cellReArrives();
         resumeFinishesTheCells();
         chunkCostIsMeasured();
+        tickTimesWithoutTheLog();
+    }
+
+    /** The spread's budget needs the ticks' start and length; the tick log is off for nearly everyone. */
+    private static void tickTimesWithoutTheLog() {
+        CellSpread.resetForTest();
+        assert !ServerTick.on;
+        CellSpread.armed = true;
+        try {
+            ServerTick.beginAt(1_000_000_000L, 0);
+            ServerTick.endAt(1_030_000_000L, 0);
+            assert CellSpread.restOfTickMs() == 30 && ServerTick.tickStartNs == 1_000_000_000L : CellSpread.restOfTickMs() + "";
+            ServerTick.beginAt(1_250_000_000L, 0);
+            assert ServerTick.lastIntervalMs() == 250 : ServerTick.lastIntervalMs() + "";
+        } finally { CellSpread.resetForTest(); }
     }
 
     private static final class FakeChunk { final int id; FakeChunk(int id) { this.id = id; } }

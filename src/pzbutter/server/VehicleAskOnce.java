@@ -12,7 +12,7 @@ public final class VehicleAskOnce {
     public static final Guard guard = new Guard("vehicleAskOnce");
 
     @Guarded("guard")
-    static void init() { guard.arm(); WorldExitCleanup.register(VehicleAskOnce::reset); }
+    static void init() { guard.arm(); WorldExit.join("vehicleAskOnce", VehicleAskOnce::reset).holds(asked::size); }
 
     static final short POSITION = 2;
     static final long AGAIN_MS = 350;

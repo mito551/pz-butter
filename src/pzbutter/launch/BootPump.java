@@ -1,12 +1,12 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 
 /** E1 bootPump (split from BootFast and BootRewrites, C-442). */
 public final class BootPump {
@@ -157,19 +157,7 @@ public final class BootPump {
 
     /** E1 bootPump, Plan 33 I4 beat: FileSystemImpl's one ExecutorService.submit(Runnable) goes through BootPump.submit. */
     static byte[] pumpSubmit(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals("zombie/fileSystem/FileSystemImpl")) return pzbutter.Miss.because("BootPump.pumpSubmit: !m.thisClass().asInternalName().equals(\"zombie/fileSystem/FileSystemImpl\")");
-        ClassDesc bf = ClassDesc.of("pzbutter.BootPump"), service = ClassDesc.of("java.util.concurrent.ExecutorService"),
-            future = ClassDesc.of("java.util.concurrent.Future"), runnable = ClassDesc.of("java.lang.Runnable");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/util/concurrent/ExecutorService")
-                    && i.name().equalsString("submit") && i.type().equalsString("(Ljava/lang/Runnable;)Ljava/util/concurrent/Future;")) {
-                seen[0]++;
-                cb.invokestatic(bf, "submit", MethodTypeDesc.of(future, service, runnable));
-            } else cb.with(e);
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, "zombie/fileSystem/FileSystemImpl", null, Edit.at(1, Edit.call("java/util/concurrent/ExecutorService", "submit", "(Ljava/lang/Runnable;)Ljava/util/concurrent/Future;"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.BootPump"), "submit", MethodTypeDesc.ofDescriptor("(Ljava/util/concurrent/ExecutorService;Ljava/lang/Runnable;)Ljava/util/concurrent/Future;"))));
     }
 }

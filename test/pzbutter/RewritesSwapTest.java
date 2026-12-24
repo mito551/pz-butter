@@ -35,13 +35,7 @@ public final class RewritesSwapTest {
     }
 
     private static void mismatch(java.util.function.BiFunction<byte[], ClassLoader, byte[]> swap, byte[] in, ClassLoader l, String says) {
-        assertMismatch(() -> swap.apply(in, l), says);
-    }
-
-    static void assertMismatch(Runnable rewrite, String says) {
-        try { rewrite.run(); }
-        catch (Rewrites.Mismatch e) { assert e.getMessage().contains(says) : e.getMessage(); return; }
-        throw new AssertionError("no mismatch: " + says);
+        EditTest.refused(says, () -> swap.apply(in, l));
     }
 
     private static java.util.List<InvokeInstruction> invokes(byte[] bytes, String name) {

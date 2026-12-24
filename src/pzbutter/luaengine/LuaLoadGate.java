@@ -20,7 +20,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.WeakHashMap;
-
 import se.krka.kahlua.integration.LuaCaller;
 import se.krka.kahlua.integration.expose.LuaJavaInvoker;
 import se.krka.kahlua.integration.expose.MultiLuaJavaInvoker;
@@ -312,7 +311,7 @@ public final class LuaLoadGate {
             ArrayList<Object> s = new ArrayList<>(16);
             s.add(sq.getZ());
             s.add(sq.isOutside());
-            add(s, sq.getObjects());
+            add(s, GridObjects.list(sq));
             add(s, sq.getWorldObjects());
             add(s, sq.getStaticMovingObjects());
             return s;
@@ -382,19 +381,10 @@ public final class LuaLoadGate {
 
     /** Event.trigger: each handler call goes through the gate. The loop around it stays the game's. */
     static byte[] rewriteEvent(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LuaRewrites.EVENT)) return pzbutter.Miss.because("LuaLoadGate.rewriteEvent: !m.thisClass().asInternalName().equals(LuaRewrites.EVENT)");
-        int[] sites = new int[1];
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            mm -> mm.methodName().equalsString("trigger"), (cb, e) -> {
-                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("se/krka/kahlua/integration/LuaCaller") && i.name().equalsString("protectedCallVoid")
-                    && i.type().equalsString("(Lse/krka/kahlua/vm/KahluaThread;Ljava/lang/Object;[Ljava/lang/Object;)V")) {
-                    sites[0]++;
-                    cb.invokestatic(GATE, "call", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("se.krka.kahlua.integration.LuaCaller"),
-                        ClassDesc.of("se.krka.kahlua.vm.KahluaThread"), ConstantDescs.CD_Object, ConstantDescs.CD_Object.arrayType()));
-                } else cb.with(e);
-            }));
-        if (sites[0] == 0) return pzbutter.Miss.because("LuaLoadGate.rewriteEvent: sites[0] == 0");
+        byte[] out = Edit.in(classFile, loader, LuaRewrites.EVENT, "trigger", Edit.at(Edit.atLeast(1),
+            Edit.call("se/krka/kahlua/integration/LuaCaller", "protectedCallVoid", "(Lse/krka/kahlua/vm/KahluaThread;Ljava/lang/Object;[Ljava/lang/Object;)V"), (cb, _, _) -> cb.invokestatic(GATE, "call",
+                MethodTypeDesc.ofDescriptor("(Lse/krka/kahlua/integration/LuaCaller;Lse/krka/kahlua/vm/KahluaThread;Ljava/lang/Object;[Ljava/lang/Object;)V"))));
+        if (out == null) return null;
         guard.arm();   // the rewrite runs only when the key is on
         check = Settings.flag("devLuaLoadCheck");
         return out;

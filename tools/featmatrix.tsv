@@ -176,6 +176,21 @@ bodyLocationOnce	perf	bodyLocationOnce=true		UI windows, Lua UI	S9	bare	Sandbox/
 findItemOnce	perf	findItemOnce=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	default on	lookups
 findItemKept	perf	findItemKept=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
 lootOddsFast	perf	lootOddsFast=true		Lua runtime / general game thread	S4	full	Sandbox/2026-12-16_15-21-56	none	devLootTiming=true, a town never visited: ms per roll	lookups
+flatPairFast	perf	flatPairFast=true		world streaming, new and known areas (server and client)	S4	full	Sandbox/2026-12-16_15-21-56	none	devFlatPairCheck=true: 0 differ; RecalcAll thread and Load2 time	streaming
+vboQueueFast	perf	vboQueueFast=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-424	gpu
+chunkJobsOnce	perf	chunkJobsOnce=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal with bodies and items on the ground (devSceneShotFrame); C-427	bakes
+vboRunMerge	perf	vboRunMerge=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal with the world map open (devSceneShotFrame); C-425	gpu
+shadowBatch	perf	vboRunMerge=true shadowBatch=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal with a horde standing (devSceneShotFrame), draws a frame; C-422	gpu
+itemTexKept	perf	itemTexKept=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal with bloody and tinted items on the ground (devSceneShotFrame); C-430	gpu
+uniformScratch	perf	uniformScratch=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-428	gpu
+shaderResetFast	perf	shaderResetFast=true		render thread	S4	full	Sandbox/2026-12-16_15-21-56	none	stills equal (devSceneShotFrame); C-428	gpu
+downloadNoWait	perf	downloadNoWait=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	a player leaves during a download: no pause; C-432	server
+downloadDedupeFast	perf	downloadDedupeFast=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	main thread share of removeOlderDuplicateRequests, players joining; C-432	server
+downloadOneCopy	perf	downloadOneCopy=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	join downloads arrive whole, download thread share; C-432	server
+playerDbBatch	perf	playerDbBatch=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	eight players saved in one pass; C-433	server
+serverLosFast	perf	serverLosFast=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	LOS thread share, wait of the game thread; C-434	server
+pendingSaveIndex	perf	pendingSaveIndex=true		dedicated server	S4	full	Sandbox/2026-12-16_15-21-56	none	queued saves while cells load; C-436	server
+recalcOnce	perf	recalcOnce=true		world streaming, new and known areas (server and client)	S4	full	Sandbox/2026-12-16_15-21-56	none	devRecalcOnceCheck=true: 0 differ; RecalcProperties share of the main thread	streaming
 findItemMiss	perf	findItemMiss=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
 luaBreakpointSkip	perf	luaBreakpointSkip=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		luaengine
 kahluaTableAlloc	perf	kahluaTableAlloc=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		luaengine
@@ -402,3 +417,7 @@ enumValuesCache	perf	enumValuesCache=true		server	S12	bare	Sandbox/pzb-test-bare
 whitelistIndex	perf	whitelistIndex=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 worldGenAttachFast	perf	worldGenAttachFast=true		worldgen	S6	bare	Sandbox/pzb-test-bare	none	unexplored area	parsers
 devLosTiming	diag	devLosTiming=true		diagnostic / dev	S6	full		none	log lines: tick parts timed	
+xmlDirectUnmarshal	perf	xmlDirectUnmarshal=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		parsers
+vehicleSaveBatch	perf	vehicleSaveBatch=true		save / chunk unload	S6	bare	Sandbox/pzb-test-bare	none	driving with many vehicles	streaming
+physicsMeshEarly	perf	physicsMeshEarly=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
+worldGenVeinsHoist	perf	worldGenVeinsHoist=true		WorldGenVeins	S6	bare	Sandbox/pzb-test-bare	none	unexplored area, ores as stock	parsers

@@ -43,6 +43,7 @@ public final class AnimSkip {
     public static volatile boolean underLoadOn, chasing;
 
     public static void init() {
+        WorldExit.join("zombieAnimDistantSkip", () -> skipFor = decidedFor = null);
         distGuard.arm();
         underLoadOn = Settings.flag("zombieAnimDistantUnderLoad");
         chasing = Settings.flag("zombieAnimDistantChasing");

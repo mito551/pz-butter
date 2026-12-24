@@ -24,6 +24,9 @@ public final class RenderPrep {
         countOn = Settings.flag("occlusionCountParallel");
         countDev = Settings.flag("devOcclusionCountCheck");
         charOn = Settings.flag("charDrawPrep");
+        WorldExit.join("visPolyAsync", VIS::drop).off(() -> visOn = false).beforeToo();
+        WorldExit.join("occlusionCountParallel", () -> { for (var m : DONE) m.clear(); }).off(() -> countOn = false).holds(() -> { int n = 0; for (var m : DONE) n += m.size(); return n; }).beforeToo();
+        WorldExit.join("charDrawPrep", BOOK::clear).off(() -> charOn = false).holds(BOOK::size).beforeToo();
     }
 
     // ---- the hand-off: one task in flight, started and joined by the game thread ----
@@ -176,7 +179,6 @@ public final class RenderPrep {
         return l != null ? l : offScreen;
     }
 
-    static void reset() { VIS.drop(); for (var m : DONE) m.clear(); BOOK.clear(); }
 
     // ---- H2 occlusionCountParallel ----
 
@@ -396,6 +398,8 @@ public final class RenderPrep {
         }
 
         boolean empty() { return list.isEmpty(); }
+
+        int size() { return list.size(); }
     }
 
     static final Book BOOK = new Book();

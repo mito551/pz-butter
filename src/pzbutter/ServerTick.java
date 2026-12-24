@@ -12,7 +12,7 @@ import java.lang.management.ThreadMXBean;
  * or world (the rest).
  *
  * <p>Written to Zomboid/pzbutter/ticks.out in the same place FrameClock writes frames.out.
- * Closed on GameServer.startServer exit, GameServer.close and a JVM shutdown hook (Ctrl-C).
+ * Closed by a JVM shutdown hook: the server ends with System.exit. Not on startServer's exit, which in 42.23 comes before the first tick.
  */
 public final class ServerTick {
     static final Guard guard = new Guard("serverTickLog", () -> { on = false; log = null; });
@@ -63,9 +63,15 @@ public final class ServerTick {
 
     static void beginAt(long nowNs) { beginAt(nowNs, cpu()); }
 
+    private static long spreadStartNs;   // serverCellSpread needs the tick's start and length without the log too
+
     static void beginAt(long nowNs, long cpuNs) {
-        if (!on && !luaGuard.on) return;
         try {
+            if (CellSpread.armed) {
+                if (spreadStartNs != 0) lastIntervalNs = Math.max(0, nowNs - spreadStartNs);
+                spreadStartNs = tickStartNs = nowNs;
+            }
+            if (!on && !luaGuard.on) return;
             running = true;
             tickNo++;
             tickStartNs = nowNs;
@@ -102,14 +108,14 @@ public final class ServerTick {
     public static void end() { endAt(System.nanoTime(), CPU ? cpu() : 0); }
 
     static void endAt(long nowNs, long nowCpuNs) {
-        if (!on && !luaGuard.on) return;
         try {
+            if (CellSpread.armed && spreadStartNs != 0) CellSpread.noteRestTick(Math.round(Math.max(0, nowNs - spreadStartNs) * 1e-6));
+            if (!on && !luaGuard.on) return;
             if (!running) return;
             running = false;
             long tickNs = Math.max(0, nowNs - tickStartNs);
             long intervalNs = prevStartNs == 0 ? tickNs : Math.max(0, tickStartNs - prevStartNs);
             lastIntervalNs = intervalNs;
-            if (CellSpread.armed) CellSpread.noteRestTick(Math.round(tickNs * 1e-6));
             long cpuNs = CPU ? Math.max(0, nowCpuNs - cpuStartNs) : tickNs;
             prevStartNs = tickStartNs;
 

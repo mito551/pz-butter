@@ -315,14 +315,6 @@ public final class VpShellPack {
         return java.util.Arrays.copyOf(tmp, m);
     }
 
-    public static long onKeptBytes(Object shell, int[] cells, long ret) throws Throwable {
-        if (!shouldReplace()) return ret;
-        ensureBound();
-        Object[] pages = (Object[]) fgsPagesVH.get(shell);
-        long n = (int) fgsVerticesVH.get(shell);
-        return 4L * (2 * pages.length + 3 + 2 * cells.length) + n * BYTES;
-    }
-
     public static Object onKeptRead(Object bbObj, Object pageFnObj, Object cellFnObj) throws Throwable {
         if (!shouldReplace()) return null;
         ensureBound();

@@ -97,18 +97,8 @@ final class PostRewrites {
      * stopped one had collected ({@code cleanupLastCall}). Null when the class reads no outline.
      */
     static byte[] collisionHazards(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CWO)) return pzbutter.Miss.because("PostRewrites.collisionHazards: !m.thisClass().asInternalName().equals(CWO)");
-        int[] n = {0};
-        ClassDesc pb = ClassDesc.of(PB);
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.name().equalsString("getPolyPlusRadius")) {
-                n[0]++;
-                cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));
-            }
-            cb.with(e);
-        }));
-        return n[0] > 0 ? out : null;
+        return Edit.in(classFile, loader, CWO, null, Edit.at(Edit.atLeast(1), Edit.call(null, "getPolyPlusRadius", null),
+            (cb, e, _) -> cb.invokestatic(ClassDesc.of(PB), "hazard", MethodTypeDesc.of(ConstantDescs.CD_void)).with(e)));
     }
 
 }

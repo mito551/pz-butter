@@ -15,7 +15,7 @@ public final class Mask {
     static long at; static int ep = -1, w, h, n; static float ox, oy, zoom, cz;
     static Object sq, fbo; static int drawn, kept;
 
-    public static void init() { HordeCore.onExit("mask", () -> { at = 0; sq = null; fbo = null; }); }
+    public static void init() { pzbutter.WorldExit.join("hordeMask", () -> { at = 0; sq = null; fbo = null; }); }
 
     /** drawFxMask; false lets the game's own body answer. */
     public static Boolean draw(int p) {

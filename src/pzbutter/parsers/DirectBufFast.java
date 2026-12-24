@@ -7,8 +7,6 @@ import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Label;
-import java.lang.classfile.Opcode;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -235,43 +233,12 @@ public final class DirectBufFast {
     }
 
     static byte[] rewriteWrapped(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(WRAPPED)) return pzbutter.Miss.because("DirectBufFast.rewriteWrapped: !m.thisClass().asInternalName().equals(WRAPPED)");
-        if (Rewrites.method(m, "<init>", "(I)V") == null || Rewrites.method(m, "dispose", "()V") == null) return pzbutter.Miss.because("DirectBufFast.rewriteWrapped: Rewrites.method(m, \"<init>\", \"(I)V\") == null || Rewrites.method(m, \"dispose\", \"()V\") == nu");
         ClassDesc dbf = ClassDesc.of("pzbutter.DirectBufFast");
-        ClassDesc bb = ClassDesc.of("java.nio.ByteBuffer");
-        int[] hitsArr = new int[3];
-        CodeTransform initT = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKESTATIC
-                    && i.owner().asInternalName().equals("org/lwjgl/system/MemoryUtil")) {
-                if (i.name().equalsString("memAlloc") && i.type().equalsString("(I)Ljava/nio/ByteBuffer;")) {
-                    hitsArr[0]++;
-                    cb.invokestatic(dbf, "acquire", MethodTypeDesc.of(bb, ConstantDescs.CD_int));
-                    return;
-                }
-                if (i.name().equalsString("memSet") && i.type().equalsString("(Ljava/nio/ByteBuffer;I)V")) {
-                    hitsArr[1]++;
-                    cb.invokestatic(dbf, "zeroIfNeeded", MethodTypeDesc.of(ConstantDescs.CD_void, bb, ConstantDescs.CD_int));
-                    return;
-                }
-            }
-            cb.with(e);
-        };
-        CodeTransform dispT = (cb, e) -> {
-            if (e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKESTATIC
-                    && i.owner().asInternalName().equals("org/lwjgl/system/MemoryUtil")
-                    && i.name().equalsString("memFree") && i.type().equalsString("(Ljava/nio/ByteBuffer;)V")) {
-                hitsArr[2]++;
-                cb.invokestatic(dbf, "release", MethodTypeDesc.of(ConstantDescs.CD_void, bb));
-                return;
-            }
-            cb.with(e);
-        };
-        ClassFile cf = FastTransform.classFile(loader);
-        byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
-            mm -> mm.methodName().equalsString("<init>") && mm.methodType().equalsString("(I)V"), initT));
-        out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(
-            mm -> mm.methodName().equalsString("dispose") && mm.methodType().equalsString("()V"), dispT));
-        return hitsArr[0] == 1 && hitsArr[1] == 1 && hitsArr[2] == 1 ? out : null;
+        String mem = "org/lwjgl/system/MemoryUtil";
+        byte[] out = Edit.in(classFile, loader, WRAPPED, "<init>(I)V",
+            Edit.at(1, Edit.call(mem, "memAlloc", "(I)Ljava/nio/ByteBuffer;"), (cb, _, _) -> cb.invokestatic(dbf, "acquire", MethodTypeDesc.ofDescriptor("(I)Ljava/nio/ByteBuffer;"))),
+            Edit.at(1, Edit.call(mem, "memSet", "(Ljava/nio/ByteBuffer;I)V"), (cb, _, _) -> cb.invokestatic(dbf, "zeroIfNeeded", MethodTypeDesc.ofDescriptor("(Ljava/nio/ByteBuffer;I)V"))));
+        return Edit.in(out, loader, WRAPPED, "dispose()V", Edit.at(1, Edit.call(mem, "memFree", "(Ljava/nio/ByteBuffer;)V"),
+            (cb, _, _) -> cb.invokestatic(dbf, "release", MethodTypeDesc.ofDescriptor("(Ljava/nio/ByteBuffer;)V"))));
     }
 }

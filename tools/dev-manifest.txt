@@ -23,6 +23,7 @@ key devChadSide
 key devChunkDump
 key devCompositeCensus
 key devEdgeBitsCheck
+key devFlatPairCheck
 key devEntityUpdateCheck
 key devEntityUpdateTime
 key devGlStateCheck
@@ -40,6 +41,7 @@ key devPairMemoCheck
 key devPhysicsStepLog
 key devPostupdateCheck
 key devRagdollGateCheck
+key devRecalcOnceCheck
 key devRecalcDeferCheck
 key devSchedCheck
 key devSchedFillCheck

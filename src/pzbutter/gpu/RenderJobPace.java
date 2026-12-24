@@ -1,8 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeTransform;
-import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.invoke.VarHandle;
@@ -38,16 +35,7 @@ public final class RenderJobPace {
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("RenderJobPace.rewrite: not RenderThread");
-        int[] hits = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof ConstantInstruction c && Double.valueOf(STOCK_NS).equals(c.constantValue())) {
-                hits[0]++;
-                cb.invokestatic(ClassDesc.of("pzbutter.RenderJobPace"), "limit", MethodTypeDesc.ofDescriptor("()D"));
-            } else cb.with(e);
-        };
-        byte[] out = Rewrites.apply(m, loader, x -> x.methodName().equalsString("flushInvokeQueue"), ct);
-        return hits[0] == 1 ? out : Miss.because("RenderJobPace.rewrite: expected 1 time limit, found " + hits[0]);
+        return Edit.in(classFile, loader, CLS, "flushInvokeQueue", Edit.at(1, Edit.constant((double) STOCK_NS),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.RenderJobPace"), "limit", MethodTypeDesc.ofDescriptor("()D"))));
     }
 }

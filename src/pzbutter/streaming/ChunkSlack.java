@@ -32,6 +32,7 @@ public final class ChunkSlack {
         forceAny = Settings.flag("chunkHandoffForceAnyFrame");
         backlog = 0;
         PRODS.clear();
+        WorldExit.join("chunkHandoffSlackWork", ChunkSlack::reset).off(() -> on = false).holds(PRODS::size).beforeToo();
     }
 
     private static MethodHandle update() {

@@ -40,6 +40,8 @@ final class SpottedStack<E> extends Stack<E> {
     private transient int gen;
     static final int SLOTS = 4;
     private static final SpottedStack<?>[] owners = new SpottedStack<?>[SLOTS];
+
+    static { WorldExit.join("playerLosFast", () -> java.util.Arrays.fill(owners, null)).holds(() -> WorldExit.filled(owners)); }
     private static int lastGen;
 
     SpottedStack() {}

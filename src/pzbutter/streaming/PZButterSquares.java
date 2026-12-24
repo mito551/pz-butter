@@ -129,7 +129,7 @@ public final class PZButterSquares {
         int types = typeBits;
         if (types == 0 && sets.isEmpty()) return 0;
         int m = 0;
-        List<IsoObject> objects = square.getObjects();
+        List<IsoObject> objects = GridObjects.list(square);
         for (int i = 0, n = objects.size(); i < n; i++) {
             IsoObject o = objects.get(i);
             if ((types & MASK_BARRICADE) != 0 && o instanceof IsoBarricade) m |= MASK_BARRICADE;
@@ -154,7 +154,7 @@ public final class PZButterSquares {
     }
 
     private static boolean hasContainer(IsoGridSquare square) {
-        List<IsoObject> objects = square.getObjects();
+        List<IsoObject> objects = GridObjects.list(square);
         for (int i = 0, n = objects.size(); i < n; i++) if (objects.get(i).getContainerCount() > 0) return true;
         return false;
     }

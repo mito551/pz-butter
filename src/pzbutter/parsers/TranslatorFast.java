@@ -30,7 +30,7 @@ public final class TranslatorFast {
     static final java.util.concurrent.atomic.AtomicInteger probes = new java.util.concurrent.atomic.AtomicInteger();   // several threads read translations
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(dirs::clear); }
+    public static void init() { guard.arm(); WorldExit.join("translatorFast", dirs::clear).holds(dirs::size); }
 
     /** A new load starts: forget which folders exist. */
     @Guarded("guard")

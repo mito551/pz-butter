@@ -120,6 +120,8 @@ public final class VehicleNear {
 
     /** One list per recent target: split screen and the few NPC targets; the walk is not re-entrant, so each is reused. */
     private static final Sorted[] targets = {new Sorted(), new Sorted(), new Sorted(), new Sorted()};
+
+    static { WorldExit.join("vehicleCull", () -> Arrays.setAll(targets, i -> new Sorted())); }
     private static int oldest;
 
     /** Stands where isVehicleBetween called {@code cell.getVehicles().iterator()}: target (tx, ty), asking zombie at (zx, zy). */

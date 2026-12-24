@@ -61,7 +61,7 @@ final class LuaJitTest {
 
     static se.krka.kahlua.vm.Prototype compile(String src) throws java.io.IOException {
         java.io.Reader r = new java.io.StringReader(src);
-        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "t", "t", se.krka.kahlua.vm.ChunkOrigin.NONE);
+        return GameCompat.compile(r, "t", "t", null);
     }
 
     private static int[] compileAll(se.krka.kahlua.vm.Prototype p, String what) {

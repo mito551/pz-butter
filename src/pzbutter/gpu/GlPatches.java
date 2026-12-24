@@ -226,16 +226,16 @@ public final class GlPatches {
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUniform1fv", strictMatch = true)
     public static class Uniform1fvArr {
         @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) float[] a1) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += a1.length; }
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) Object a1) {
+            if (GlCounts.guard.on && a1 instanceof float[] a) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += a.length; }
         }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUniform1iv", strictMatch = true)
     public static class Uniform1ivArr {
         @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int[] a1) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += a1.length; }
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) Object a1) {
+            if (GlCounts.guard.on && a1 instanceof int[] a) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += a.length; }
         }
     }
 

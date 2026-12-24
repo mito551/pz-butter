@@ -7,7 +7,7 @@ import java.lang.invoke.VarHandle;
 import se.krka.kahlua.vm.Prototype;
 
 /**
- * C-320: the few game members that differ between 42.22 and 42.23, in one place, so the rest of the code does not care which jar it runs on.
+ * C-320: the few game members that differ between 42.21, 42.22 and 42.23, in one place, so the rest of the code does not care which jar it runs on.
  * Each answer is found once by name; a member that is missing in both versions makes the answer the neutral one (and a test says which).
  */
 public final class GameCompat {
@@ -86,12 +86,77 @@ public final class GameCompat {
 
     /** The chunk's full file name (what ChunkOrigin.filename() holds in 42.23, Prototype.filename in 42.22), or null. */
     public static String fullName(Prototype p) {
-        return p == null || p.origin == null ? null : p.origin.filename();
+        return p == null ? null : HAS_ORIGIN ? WithOrigin.fullName(p) : (String) read(FULL_NAME, p);
     }
 
     /** The short file name, or null. */
     public static String shortName(Prototype p) {
-        return p == null || p.origin == null ? null : p.origin.file();
+        return p == null ? null : HAS_ORIGIN ? WithOrigin.shortName(p) : (String) read(SHORT_NAME, p);
+    }
+
+    /** The id of the mod the chunk came from; null for the game's own files and always before 42.23. */
+    public static String modId(Prototype p) {
+        return p == null || !HAS_ORIGIN ? null : WithOrigin.modId(p);
+    }
+
+    /** ChunkOrigin came with 42.23. Only {@link WithOrigin} names it, and that class is not loaded on an older game. */
+    static final boolean HAS_ORIGIN = classPresent("se.krka.kahlua.vm.ChunkOrigin");
+
+    private static final class WithOrigin {
+        static String fullName(Prototype p) { return p.origin == null ? null : p.origin.filename(); }
+        static String shortName(Prototype p) { return p.origin == null ? null : p.origin.file(); }
+        static String modId(Prototype p) { return p.origin == null ? null : p.origin.modId(); }
+
+        static Prototype compile(java.io.Reader r, String name, String src, Object origin) throws java.io.IOException {
+            return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, name, src, origin == null ? se.krka.kahlua.vm.ChunkOrigin.NONE : (se.krka.kahlua.vm.ChunkOrigin) origin);
+        }
+
+        static void stamp(Prototype p, Object origin) {
+            if (origin == null) return;
+            p.origin = (se.krka.kahlua.vm.ChunkOrigin) origin;
+            if (p.prototypes != null) for (Prototype q : p.prototypes) stamp(q, origin);
+        }
+    }
+
+    // before 42.23: the two names are fields of the prototype, filled from two statics of the compiler that the game sets for each load
+    private static final VarHandle FULL_NAME = HAS_ORIGIN ? null : field(Prototype.class, "filename", String.class), SHORT_NAME = HAS_ORIGIN ? null : field(Prototype.class, "file", String.class);
+    private static final String FUNC = "org.luaj.kahluafork.compiler.FuncState";
+    private static final VarHandle LOADING_FULL = HAS_ORIGIN ? null : staticField(FUNC, "currentfullFile", String.class), LOADING_SHORT = HAS_ORIGIN ? null : staticField(FUNC, "currentFile", String.class);
+    private static final MethodHandle COMPILE = HAS_ORIGIN ? null : oldCompile();
+
+    private static Object read(VarHandle h, Prototype p) { return h == null ? null : h.get(p); }
+
+    private static VarHandle field(Class<?> cls, String name, Class<?> type) {
+        try { return L.findVarHandle(cls, name, type); }
+        catch (ReflectiveOperationException e) { return null; }
+    }
+
+    private static MethodHandle oldCompile() {
+        try { return L.findStatic(org.luaj.kahluafork.compiler.LexState.class, "compile", MethodType.methodType(Prototype.class, int.class, java.io.Reader.class, String.class, String.class)); }
+        catch (ReflectiveOperationException e) { return null; }
+    }
+
+    /** LexState.compile as the game calls it: the first character read, the rest streamed. {@code origin}: a ChunkOrigin or null for none; not used before 42.23. */
+    static Prototype compile(java.io.Reader r, String name, String src, Object origin) throws java.io.IOException {
+        if (HAS_ORIGIN) return WithOrigin.compile(r, name, src, origin);
+        try { return (Prototype) COMPILE.invokeExact(r.read(), r, name, src); }
+        catch (java.io.IOException | RuntimeException | Error e) { throw e; }
+        catch (Throwable t) { throw new IllegalStateException(t); }
+    }
+
+    /** Gives a prototype compiled ahead of its load, and all inside it, the file names of the load under way. */
+    static void stamp(Prototype p, Object origin) {
+        if (p == null) return;
+        if (HAS_ORIGIN) { WithOrigin.stamp(p, origin); return; }
+        if (LOADING_FULL == null || LOADING_SHORT == null || FULL_NAME == null || SHORT_NAME == null) return;
+        String full = (String) LOADING_FULL.get();
+        if (full != null) stampNames(p, (String) LOADING_SHORT.get(), full);
+    }
+
+    private static void stampNames(Prototype p, String file, String full) {
+        SHORT_NAME.set(p, file);
+        FULL_NAME.set(p, full);
+        if (p.prototypes != null) for (Prototype q : p.prototypes) stampNames(q, file, full);
     }
 
     /** Full name, else short name, else "?": what the timing logs print. */

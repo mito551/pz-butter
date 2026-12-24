@@ -67,7 +67,7 @@ public final class Bones {
     }
 
     public static void init() {
-        HordeCore.onExit("anim", () -> {
+        pzbutter.WorldExit.join("hordeAnim", () -> {
             for (St s : queue) { s.queued = false; s.pend = false; }
             queue.clear(); java.util.Arrays.fill(job, null);
         });

@@ -305,13 +305,21 @@ public final class CellSpread {
     @Guarded("guard")
     public static void tick() {
         if (!armed || unfinished.isEmpty()) return;
-        resume(c -> near((zombie.network.ServerMap.ServerCell) c), c -> budgetNow((zombie.network.ServerMap.ServerCell) c));
+        paused(() -> resume(c -> near((zombie.network.ServerMap.ServerCell) c), c -> budgetNow((zombie.network.ServerMap.ServerCell) c)));
+    }
+
+    /** ServerLOS reads squares on its own thread. preupdate stops it around each Load2 and has started it again by now, so the slices of a later tick stop it too. */
+    private static void paused(Runnable slices) {
+        zombie.network.ServerLOS los = zombie.network.ServerLOS.instance;
+        if (los == null) { slices.run(); return; }
+        los.suspend();
+        try { slices.run(); } finally { los.resume(); }
     }
 
     static final int SPREAD_MARGIN_MS = 15;
 
     static long budgetNow(zombie.network.ServerMap.ServerCell cell) {
-        long target = Math.max(ServerTick.lastIntervalMs(), 33);
+        long target = Math.clamp(ServerTick.lastIntervalMs(), 33, 100);   // a tick is due every 100 ms: a slow one must not earn the next one more time
         long used = Math.max(0, (System.nanoTime() - ServerTick.tickStartNs) / 1_000_000L);
         long budget = budgetMs(target, SPREAD_MARGIN_MS, restOfTickMs(), used);
         return safetyNet(budget, near(cell));

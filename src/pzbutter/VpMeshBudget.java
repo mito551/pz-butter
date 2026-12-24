@@ -28,16 +28,28 @@ public final class VpMeshBudget {
     private static long t0;
     private static int given;
     private static ConcurrentLinkedQueue<Object> queue;
+
+    /** Meshes held back for a later frame go back to Viewpoint, which drops its own with the world. */
+    static { WorldExit.join("modViewpoint", () -> { if (queue != null) shape(queue, held, avgNs, true); }).off(() -> GATE.off("world exit")).holds(held::size).beforeToo(); }
     private static boolean tried;
     /** Frames that left meshes waiting, and meshes installed, for the log line. */
     static long deferredFrames, installed;
+    private static long maxNs;
+    private static int maxPending;
+    private static final Window report = new Window(30_000);
+
+    /** The line for one 30 s window, or null when no mesh was installed. */
+    static String line(long jobs, long deferred, long maxNs, int maxPending) {
+        return jobs == 0 ? null : "mesh drain jobs=" + jobs + " deferred_frames=" + deferred + " max_ms="
+            + String.format(java.util.Locale.ROOT, "%.1f", maxNs / 1e6) + " max_pending=" + maxPending;
+    }
 
     /** Moves everything to {@code held}, hands back as many as {@code avg} allows in {@code budgetNs}; returns how many went back. */
     static int shape(ConcurrentLinkedQueue<Object> q, ArrayDeque<Object> held, double avg, boolean all) {
         Object o;
         while ((o = q.poll()) != null) held.add(o);
         int size = held.size();
-        int n = all ? size : (int) Math.max(1, Math.min(size, (size >= BIG_AT ? BIG_NS : SMALL_NS) / Math.max(avg, 1)));
+        int n = all ? size : (int) Math.min(size, Math.max(1, (size >= BIG_AT ? BIG_NS : SMALL_NS) / Math.max(avg, 1)));   // 0 when nothing waits
         for (int i = 0; i < n; i++) q.add(held.poll());
         return n;
     }
@@ -60,6 +72,7 @@ public final class VpMeshBudget {
             if (q == null) return;
             if (!GATE.on) { if (!held.isEmpty()) shape(q, held, avgNs, true); given = 0; return; }   // switched off while meshes wait: give them all back
             given = shape(q, held, avgNs, false);
+            maxPending = Math.max(maxPending, given + held.size());
             if (!held.isEmpty()) deferredFrames++;
             t0 = System.nanoTime();
         } catch (Throwable t) { GATE.fail(t); given = 0; }
@@ -67,11 +80,19 @@ public final class VpMeshBudget {
 
     public static void after() {
         try {
-            if (given <= 0) return;
-            double per = (System.nanoTime() - t0) / (double) given;
-            avgNs = avgNs * 0.8 + per * 0.2;
-            installed += given;
-            given = 0;
+            if (given > 0) {
+                long ns = System.nanoTime() - t0;
+                avgNs = avgNs * 0.8 + ns / (double) given * 0.2;
+                installed += given;
+                given = 0;
+                maxNs = Math.max(maxNs, ns);
+            }
+            if (GATE.on && report.due(System.currentTimeMillis()) >= 0) {
+                String line = line(installed, deferredFrames, maxNs, maxPending);
+                if (line != null) Log.say(line);
+                installed = deferredFrames = maxNs = 0;
+                maxPending = 0;
+            }
         } catch (Throwable t) { GATE.fail(t); }
     }
 

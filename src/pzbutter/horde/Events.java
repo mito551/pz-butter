@@ -116,8 +116,8 @@ public final class Events {
 
     static String src(LuaClosure c) {
         Prototype p = c.prototype;
-        String o = String.valueOf(p.origin == null ? null : p.origin.filename());
-        return (p.origin == null ? "" : p.origin.modId() + " ") + o.substring(o.replace('\\', '/').lastIndexOf('/') + 1) + ":" + (p.lines == null || p.lines.length == 0 ? 0 : p.lines[0]);
+        String o = String.valueOf(pzbutter.GameCompat.fullName(p));
+        return (pzbutter.GameCompat.modId(p) == null ? "" : pzbutter.GameCompat.modId(p) + " ") + o.substring(o.replace('\\', '/').lastIndexOf('/') + 1) + ":" + (p.lines == null || p.lines.length == 0 ? 0 : p.lines[0]);
     }
 
     /** The body's fingerprint: code, constants, nested functions. No paths or line numbers. */

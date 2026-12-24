@@ -121,9 +121,9 @@ public final class MpClientPatches {
     @Uses({"server"})
     public static class VehiclePose {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) float[] out,
-                                    @Patch.Argument(1) float[] engine, @Patch.Argument(2) VehicleInterpolation towing) {
-            try { return RemoteVehicles.onPose(self, out, engine, towing); }
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object out,
+                                    @Patch.Argument(1) Object engine, @Patch.Argument(2) VehicleInterpolation towing) {
+            try { return RemoteVehicles.onPose(self, (float[]) out, (float[]) engine, towing); }
             catch (Throwable t) { RemoteVehicles.guard.fail(t); return false; }
         }
 

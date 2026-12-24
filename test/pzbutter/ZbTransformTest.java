@@ -25,11 +25,11 @@ final class ZbTransformTest {
 
     /** A ZombieBuddy that changed shape leaves the class alone and says so in the log (not only in the status map). */
     static void failedShapeIsLogged() throws Exception {
-        SelfTest.load("enabled=true\nbootSampler=true\n");
+        SelfTest.load("enabled=true\nsmartTextureRelease=true\n");
         var old = System.out;
         var buf = new java.io.ByteArrayOutputStream();
         System.setOut(new java.io.PrintStream(buf, true));
-        try { new ZbTransform(List.of(site("(Ljava/lang/String;)V", "bootSampler"))).transform(null, ClassLoader.getSystemClassLoader(), PE, null, null, bytes(PE)); }
+        try { new ZbTransform(List.of(site("(Ljava/lang/String;)V", "smartTextureRelease"))).transform(null, ClassLoader.getSystemClassLoader(), PE, null, null, bytes(PE)); }
         finally { System.setOut(old); }
         assert buf.toString().contains("failed: method not found") && buf.toString().contains("[PZButter]") : buf;
         SelfTest.load("enabled=true\n");
@@ -54,8 +54,8 @@ final class ZbTransformTest {
     }
 
     static void prefixVerifies() throws Exception {
-        var t = new ZbTransform(List.of(site(CP, "bootSampler")));   // any key that is off by default and has no side effect here
-        SelfTest.load("enabled=true\nbootSampler=true\n");
+        var t = new ZbTransform(List.of(site(CP, "smartTextureRelease")));   // any key that is off by default and has no side effect here
+        SelfTest.load("enabled=true\nsmartTextureRelease=true\n");
         byte[] orig = bytes(PE), out = t.transform(null, ClassLoader.getSystemClassLoader(), PE, null, null, orig);
         assert out != null : ZbTransform.status;
         assert ClassFile.of().verify(out).isEmpty() : ClassFile.of().verify(out);
@@ -66,35 +66,35 @@ final class ZbTransformTest {
     }
 
     static void voidPrefixVerifies() throws Exception {
-        var s = new ZbTransform.Site("me.zed_0xff.zombie_buddy.Exposer", "exposeAnnotatedClasses", "(Ljava/lang/String;)V", "bootSampler", ClassDesc.of("pzbutter.ZbHooks"), "expose");
-        SelfTest.load("enabled=true\nbootSampler=true\n");
+        var s = new ZbTransform.Site("me.zed_0xff.zombie_buddy.Exposer", "exposeAnnotatedClasses", "(Ljava/lang/String;)V", "smartTextureRelease", ClassDesc.of("pzbutter.ZbHooks"), "expose");
+        SelfTest.load("enabled=true\nsmartTextureRelease=true\n");
         byte[] out = new ZbTransform(List.of(s)).transform(null, ClassLoader.getSystemClassLoader(), "me/zed_0xff/zombie_buddy/Exposer", null, null, bytes("me/zed_0xff/zombie_buddy/Exposer"));
         assert out != null && ClassFile.of().verify(out).isEmpty();
     }
 
     static void otherShapeUntouched() throws Exception {
-        SelfTest.load("enabled=true\nbootSampler=true\n");
-        var t = new ZbTransform(List.of(site("(Ljava/lang/String;)V", "bootSampler")));
+        SelfTest.load("enabled=true\nsmartTextureRelease=true\n");
+        var t = new ZbTransform(List.of(site("(Ljava/lang/String;)V", "smartTextureRelease")));
         assert t.transform(null, ClassLoader.getSystemClassLoader(), PE, null, null, bytes(PE)) == null;
         assert "failed: method not found".equals(ZbTransform.status.get("PatchEngine.collectPatches")) : ZbTransform.status;
     }
 
     static void keyOffUntouched() throws Exception {
         SelfTest.load("enabled=true\n");
-        var t = new ZbTransform(List.of(site(CP, "bootSampler")));
+        var t = new ZbTransform(List.of(site(CP, "smartTextureRelease")));
         assert t.transform(null, ClassLoader.getSystemClassLoader(), PE, null, null, bytes(PE)) == null;
     }
 
     static void otherClassUntouched() throws Exception {
-        SelfTest.load("enabled=true\nbootSampler=true\n");
-        var t = new ZbTransform(List.of(site(CP, "bootSampler")));
+        SelfTest.load("enabled=true\nsmartTextureRelease=true\n");
+        var t = new ZbTransform(List.of(site(CP, "smartTextureRelease")));
         assert t.transform(null, ClassLoader.getSystemClassLoader(), "java/lang/String", null, null, new byte[0]) == null;
     }
 
     static void alternativeKeyArms() throws Exception {
-        SelfTest.load("enabled=true\nbootSampler=true\n");
-        assert ZbTransform.armed("zbsFetchParallel|bootSampler") && !ZbTransform.armed("zbsFetchParallel");
+        SelfTest.load("enabled=true\nsmartTextureRelease=true\n");
+        assert ZbTransform.armed("zbsFetchParallel|smartTextureRelease") && !ZbTransform.armed("zbsFetchParallel");
         SelfTest.load("enabled=true\n");
-        assert !ZbTransform.armed("zbsFetchParallel|bootSampler");
+        assert !ZbTransform.armed("zbsFetchParallel|smartTextureRelease");
     }
 }

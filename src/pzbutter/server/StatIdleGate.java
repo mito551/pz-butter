@@ -24,7 +24,7 @@ public final class StatIdleGate {
     @Guarded("guard")
     public static void init() {
         PROM = Game.field(zombie.network.statistics.StatisticManager.class, "prometheusEnabled", boolean.class);
-        if (PROM != null) { guard.arm(); WorldExitCleanup.register(() -> lastRun = Long.MIN_VALUE); }
+        if (PROM != null) { guard.arm(); WorldExit.join("statIdleGate", () -> lastRun = Long.MIN_VALUE); }
     }
 
     /** True when this update call is skipped (nobody reads the statistics and the last real sweep is under 30 s old). */

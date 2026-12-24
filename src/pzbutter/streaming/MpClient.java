@@ -32,6 +32,8 @@ public final class MpClient {
 
     private static final long KEEP_MS = 30_000;
     private static final Map<Short, Kept> KEPT = new LinkedHashMap<>();
+
+    static { WorldExit.join("vehicleEarlyParse", KEPT::clear).holds(KEPT::size); }
     private static final Refill REFILL = new Refill();
     private static String testMode;
     private static long parseAttempts;

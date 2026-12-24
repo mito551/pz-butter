@@ -3,6 +3,7 @@ package pzbutter;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
+import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -340,41 +341,18 @@ final class StreamRewrites {
      * CenterFirst.loadBusy(streamer) in place of isBusy.
      */
     static byte[] centerWorld(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(ISOWORLD)) return pzbutter.Miss.because("StreamRewrites.centerWorld: !m.thisClass().asInternalName().equals(ISOWORLD)");
-        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), ws = ClassDesc.of("zombie.iso.WorldStreamer");
-        int[] seen = {0, 0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(WSTREAMER)) {
-                    if (i.name().equalsString("create") && i.type().equalsString("()V")) { cb.invokestatic(cf, "centerSet", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
-                    else if (i.name().equalsString("isBusy") && i.type().equalsString("()Z")) { cb.invokestatic(cf, "loadBusy", MethodTypeDesc.of(ConstantDescs.CD_boolean, ws)); seen[1]++; return; }
-                }
-                cb.with(e);
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("init") && x.methodType().stringValue().startsWith("()V"), ct));
-        return seen[0] == 1 && seen[1] == 1 ? out : null;
+        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst");
+        return Edit.in(classFile, loader, ISOWORLD, "init()V",
+            Edit.at(1, Edit.call(WSTREAMER, "create", "()V"), (cb, e, _) -> cb.invokestatic(cf, "centerSet", MethodTypeDesc.of(ConstantDescs.CD_void)).with(e)),
+            Edit.at(1, Edit.call(WSTREAMER, "isBusy", "()Z"), (cb, _, _) -> cb.invokestatic(cf, "loadBusy", MethodTypeDesc.ofDescriptor("(Lzombie/iso/WorldStreamer;)Z"))));
     }
 
     /** D3 (2/4), WorldStreamer.ChunkComparator.init: CenterFirst.comparatorFill(pos) before its return. */
     static byte[] centerComparator(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(COMPARATOR)) return pzbutter.Miss.because("StreamRewrites.centerComparator: !m.thisClass().asInternalName().equals(COMPARATOR)");
-        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), self = ClassDesc.of("zombie.iso.WorldStreamer$ChunkComparator"), vec = ClassDesc.of("zombie.iso.Vector2").arrayType();
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                if (e instanceof java.lang.classfile.instruction.ReturnInstruction) {
-                    cb.aload(0).getfield(self, "pos", vec).invokestatic(cf, "comparatorFill", MethodTypeDesc.of(ConstantDescs.CD_void, vec)); seen[0]++;
-                }
-                cb.with(e);
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        ClassDesc vec = ClassDesc.of("zombie.iso.Vector2").arrayType();
+        return Edit.in(classFile, loader, COMPARATOR, "init()V", Edit.at(1, new Edit.Spot("return", e -> e instanceof ReturnInstruction),
+            (cb, e, _) -> cb.aload(0).getfield(ClassDesc.of("zombie.iso.WorldStreamer$ChunkComparator"), "pos", vec)
+                .invokestatic(ClassDesc.of("pzbutter.CenterFirst"), "comparatorFill", MethodTypeDesc.of(ConstantDescs.CD_void, vec)).with(e)));
     }
 
     /** D3 (3/4), IsoChunkMap.processAllLoadGridSquare: each "loadGridSquare.poll()" becomes CenterFirst.pollLoad(). */
@@ -405,22 +383,8 @@ final class StreamRewrites {
 
     /** D3 (4/4), LightingJNI.update: the grid walk's IsoChunkMap.getChunk(x, y) becomes CenterFirst.lightChunk(map, x, y). */
     static byte[] centerLighting(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LIGHTING)) return pzbutter.Miss.because("StreamRewrites.centerLighting: !m.thisClass().asInternalName().equals(LIGHTING)");
-        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), map = ClassDesc.of("zombie.iso.IsoChunkMap"), chunk = ClassDesc.of("zombie.iso.IsoChunk");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("getChunk") && i.owner().asInternalName().equals(CHUNKMAP)
-                        && i.type().equalsString("(II)Lzombie/iso/IsoChunk;")) {
-                    cb.invokestatic(cf, "lightChunk", MethodTypeDesc.of(chunk, map, ConstantDescs.CD_int, ConstantDescs.CD_int)); seen[0]++; return;
-                }
-                cb.with(e);
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, LIGHTING, "update()V", Edit.at(1, Edit.call(CHUNKMAP, "getChunk", "(II)Lzombie/iso/IsoChunk;"),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.CenterFirst"), "lightChunk", MethodTypeDesc.ofDescriptor("(Lzombie/iso/IsoChunkMap;II)Lzombie/iso/IsoChunk;"))));
     }
 
     // ---- D7 luaLoadStream ----

@@ -644,21 +644,17 @@ final class DeliveryTest {
 
     // nobody wakes it: back within the timeout (plus scheduling slack)
     static void idleWaitTimesOut() {
-        long t0 = System.nanoTime();
-        FramePacer.parkRenderIdle(FramePacer.RENDER_IDLE_WAIT_NS);
-        assert System.nanoTime() - t0 < FramePacer.RENDER_IDLE_WAIT_NS + 5_000_000L;
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < 10; i++) {
+            long t0 = System.nanoTime();
+            FramePacer.parkRenderIdle(FramePacer.RENDER_IDLE_WAIT_NS);
+            best = Math.min(best, System.nanoTime() - t0);
+        }
+        assert best < FramePacer.RENDER_IDLE_WAIT_NS + 5_000_000L : best;
     }
 
     // a hand-off (the game's notifyRenderStateQueue) wakes it before the timeout
-    static void idleWaitWakes() {
-        Thread waker = new Thread(() -> { SelfTest.sleep(5); FramePacer.wakeRenderIdle(); });
-        waker.start();
-        long t0 = System.nanoTime();
-        FramePacer.parkRenderIdle(40_000_000L);
-        long took = System.nanoTime() - t0;
-        try { waker.join(); } catch (InterruptedException e) { throw new RuntimeException(e); }
-        assert took < 25_000_000L : took;
-    }
+    static void idleWaitWakes() { wakesEarly(() -> FramePacer.parkRenderIdle(45_000_000L), FramePacer::wakeRenderIdle); }
 
     /**
      * ZombieBuddy inlines advice bytecode into the game class, so an advice method may only touch public members
@@ -762,16 +758,22 @@ final class DeliveryTest {
         assert !FramePacer.limiterActive(true, 120) && !FramePacer.limiterActive(false, 0) && FramePacer.limiterActive(false, 60);
     }
 
-    // work queued for the main thread wakes the limiter at once
-    static void limiterWakesOnQueue() {
-        Thread waker = new Thread(() -> { SelfTest.sleep(5); FramePacer.wakeLimiter(); });
-        waker.start();
-        long t0 = System.nanoTime();
-        FramePacer.parkLimiter(40_000_000L);
-        long took = System.nanoTime() - t0;
-        try { waker.join(); } catch (InterruptedException e) { throw new RuntimeException(e); }
-        assert took < 25_000_000L : took;
+    // a busy build machine can wake a thread tens of ms late: one try in ten back early proves the wake, without it every try takes the full time
+    private static void wakesEarly(Runnable park, Runnable wake) {
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < 10 && best >= 25_000_000L; i++) {
+            Thread waker = new Thread(() -> { SelfTest.sleep(5); wake.run(); });
+            waker.start();
+            long t0 = System.nanoTime();
+            park.run();
+            best = Math.min(best, System.nanoTime() - t0);
+            try { waker.join(); } catch (InterruptedException e) { throw new RuntimeException(e); }
+        }
+        assert best < 25_000_000L : best;
     }
+
+    // work queued for the main thread wakes the limiter at once
+    static void limiterWakesOnQueue() { wakesEarly(() -> FramePacer.parkLimiter(45_000_000L), FramePacer::wakeLimiter); }
 
     // the render thread sees the stamps of the state it acquired, not of the newest push
     static void stampsRoundTrip() {

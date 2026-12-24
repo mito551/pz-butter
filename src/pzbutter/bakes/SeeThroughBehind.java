@@ -89,7 +89,7 @@ final class SeeThroughBehind {
     }
 
     private static boolean hasSeeThrough(IsoGridSquare sq) {
-        var objects = sq.getObjects();
+        var objects = GridObjects.list(sq);
         for (int i = 0; i < objects.size(); i++) {
             var s = objects.get(i).getSprite();
             if (s != null && (s.depthFlags & 2) != 0) return true;

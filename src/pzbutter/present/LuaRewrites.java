@@ -145,19 +145,8 @@ public final class LuaRewrites {
     // TODO: Variant rounds (V-004)
     /** C4 luaJavaConvertCache (1/2): ReturnValues.push asks LuaConvert.toLua(manager, result) instead of manager.fromJavaToLua(result). */
     static byte[] convertPush(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(RETVALS)) return pzbutter.Miss.because("LuaRewrites.convertPush: !m.thisClass().asInternalName().equals(RETVALS)");
-        ClassDesc mgr = ClassDesc.of("se.krka.kahlua.converter.KahluaConverterManager"), conv = ClassDesc.of("pzbutter.LuaConvert");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(CONVMGR) && i.name().equalsString("fromJavaToLua")) {
-                seen[0]++;
-                cb.invokestatic(conv, "toLua", MethodTypeDesc.of(ConstantDescs.CD_Object, mgr, ConstantDescs.CD_Object));
-            } else cb.with(e);
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("push") && x.methodType().equalsString("(Ljava/lang/Object;)Lse/krka/kahlua/integration/expose/ReturnValues;"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, RETVALS, "push(Ljava/lang/Object;)Lse/krka/kahlua/integration/expose/ReturnValues;", Edit.at(1, Edit.call(CONVMGR, "fromJavaToLua", null),
+            (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.LuaConvert"), "toLua", MethodTypeDesc.ofDescriptor("(Lse/krka/kahlua/converter/KahluaConverterManager;Ljava/lang/Object;)Ljava/lang/Object;"))));
     }
 
     /** C4 luaJavaConvertCache (2/2): addJavaConverter bumps LuaConvert's epoch on entry and before every return. */

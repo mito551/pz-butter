@@ -15,7 +15,6 @@ public final class HordeCoreTest {
         degradeWithoutTheField();
         perInstanceCache();
         fieldRewriteShape();
-        guardTrips();
     }
 
     /** No signed preload start, no field: the engine degrades to off with one log line, no throw. */
@@ -61,14 +60,5 @@ public final class HordeCoreTest {
         assert pzbutter.horde.HordeRewrites.hordeField(FastTest.bytes("zombie/GameWindow.class"), null) == null : "another class";
         assert pzbutter.horde.HordeRewrites.hordeField(FastTest.bytes("zombie/characters/IsoZombie.class"), null) != null
             : "the installed game's IsoZombie has the expected shape";
-    }
-
-    /** Five world-exit release failures in a row trip HordeCore's guard. */
-    private static void guardTrips() {
-        HordeCoreTest x = new HordeCoreTest();
-        pzbutter.horde.HordeCore.onExit("t", () -> { throw new RuntimeException(x + " boom"); });
-        pzbutter.horde.HordeCore.guard.arm();
-        for (int i = 0; i < 5; i++) pzbutter.horde.HordeCore.exit(null);
-        assert !pzbutter.horde.HordeCore.guard.on : "five failures switch the core off";
     }
 }

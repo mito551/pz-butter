@@ -3,7 +3,6 @@ package pzbutter;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
-import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Opcode;
@@ -35,68 +34,24 @@ final class LightRewrites {
 
     /** updateChunkLighting: the first of its two getUpdateCounter calls; updateChunkLevelLighting: its getChunkDirty. Both or none. */
     static byte[] budgetCell(byte[] cf, ClassLoader loader) {
-        int[] counter = {0}, dirty = {0};
-        CodeTransform a = (cb, e) -> {
-            if (call(e, JNI, "getUpdateCounter", "(I)I")) {
-                if (counter[0]++ == 0) { cb.invokestatic(HOOKS, "counter", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int)); return; }
-            }
-            cb.with(e);
-        };
-        CodeTransform b = (cb, e) -> {
-            if (call(e, JNI, "getChunkDirty", "(IIII)Z")) {
-                dirty[0]++;
-                cb.invokestatic(HOOKS, "dirty", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int));
-                return;
-            }
-            cb.with(e);
-        };
-        try {
-            byte[] one = run(cf, loader, CELL, "updateChunkLighting", "(I)V", a);
-            if (one == null || counter[0] != 2) return pzbutter.Miss.because("LightRewrites.budgetCell: one == null || counter[0] != 2");
-            byte[] two = run(one, loader, CELL, "updateChunkLevelLighting", "(ILzombie/iso/IsoChunk;I)Z", b);
-            return two != null && dirty[0] == 1 ? two : null;
-        } catch (Throwable t) {
-            return pzbutter.Miss.because("LightRewrites.budgetCell: catch (Throwable t)");
-        }
+        byte[] one = Edit.in(cf, loader, CELL, "updateChunkLighting(I)V", Edit.at(2, Edit.call(JNI, "getUpdateCounter", "(I)I"), (cb, e, n) -> {
+            if (n == 0) cb.invokestatic(HOOKS, "counter", MethodTypeDesc.ofDescriptor("(I)I"));
+            else cb.with(e);
+        }));
+        return Edit.in(one, loader, CELL, "updateChunkLevelLighting(ILzombie/iso/IsoChunk;I)Z", Edit.at(1, Edit.call(JNI, "getChunkDirty", "(IIII)Z"),
+            (cb, _, _) -> cb.invokestatic(HOOKS, "dirty", MethodTypeDesc.ofDescriptor("(IIII)Z"))));
     }
 
     /** prepareChunkForUpdating: its cacheLightInfo call becomes LightHooks.cache(square, player). */
     static byte[] gateCell(byte[] cf, ClassLoader loader) {
-        int[] seen = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (call(e, "zombie/iso/IsoGridSquare", "cacheLightInfo", "()V")) {
-                seen[0]++;
-                cb.iload(1);
-                cb.invokestatic(HOOKS, "cache", MethodTypeDesc.of(ConstantDescs.CD_void, SQUARE, ConstantDescs.CD_int));
-                return;
-            }
-            cb.with(e);
-        };
-        try {
-            byte[] out = run(cf, loader, CELL, "prepareChunkForUpdating", "(ILzombie/iso/IsoChunk;I)V", ct);
-            return out != null && seen[0] == 1 ? out : null;
-        } catch (Throwable t) {
-            return pzbutter.Miss.because("LightRewrites.gateCell: catch (Throwable t)");
-        }
+        return Edit.in(cf, loader, CELL, "prepareChunkForUpdating(ILzombie/iso/IsoChunk;I)V", Edit.at(1, Edit.call("zombie/iso/IsoGridSquare", "cacheLightInfo", "()V"),
+            (cb, _, _) -> cb.iload(1).invokestatic(HOOKS, "cache", MethodTypeDesc.of(ConstantDescs.CD_void, SQUARE, ConstantDescs.CD_int))));
     }
 
     /** LightingJNI.update: after RenderSettings.getPlayerSettings(p) (the loop's player is local 5) comes LightHooks.flush(p). */
     static byte[] flushLight(byte[] cf, ClassLoader loader) {
-        int[] seen = {0};
-        CodeTransform ct = (cb, e) -> {
-            cb.with(e);
-            if (call(e, "zombie/core/opengl/RenderSettings", "getPlayerSettings", "(I)Lzombie/core/opengl/RenderSettings$PlayerRenderSettings;")) {
-                seen[0]++;
-                cb.iload(5);
-                cb.invokestatic(HOOKS, "flush", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int));
-            }
-        };
-        try {
-            byte[] out = run(cf, loader, JNI, "update", "()V", ct);
-            return out != null && seen[0] == 1 ? out : null;
-        } catch (Throwable t) {
-            return pzbutter.Miss.because("LightRewrites.flushLight: catch (Throwable t)");
-        }
+        return Edit.in(cf, loader, JNI, "update()V", Edit.at(1, Edit.call("zombie/core/opengl/RenderSettings", "getPlayerSettings", "(I)Lzombie/core/opengl/RenderSettings$PlayerRenderSettings;"),
+            (cb, e, _) -> cb.with(e).iload(5).invokestatic(HOOKS, "flush", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int))));
     }
 
     /**

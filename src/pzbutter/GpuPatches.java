@@ -198,7 +198,7 @@ public final class GpuPatches {
     @Uses({"bakes", "bakeNoSyncCheck", "gpuStats"})
     public static class GetIntegerv {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int pname, @Patch.Argument(1) int[] out) { return NoSync.onGetIntegerv(pname, out); }
+        public static boolean enter(@Patch.Argument(0) int pname, @Patch.Argument(1) Object out) { return out instanceof int[] a && NoSync.onGetIntegerv(pname, a); }
     }
 
     // ---- uniformCache / texParamCache (state in GlShadow; bind/use hooks live in GlPatches) ----

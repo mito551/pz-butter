@@ -37,6 +37,7 @@ public final class CullSort {
     static long sorts;
 
     static void init() {
+        WorldExit.join("zombieCullSortFast", () -> java.util.Arrays.fill(items, null)).holds(() -> WorldExit.filled(items));
         guard.on = false;
         if (!Settings.enabled || !Settings.flag("zombieCullSortFast")) return;
         try {

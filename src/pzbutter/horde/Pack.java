@@ -56,7 +56,7 @@ public final class Pack extends TextureDraw.GenericDrawer {
         for (int i = 0; i < NAME.length; i++) by.add(new ArrayList<>());
     }
 
-    public static void init() { HordeCore.onExit("blood", () -> { cur = null; st = null; for (var l : by) l.clear(); }); }
+    public static void init() { pzbutter.WorldExit.join("hordePack", () -> { cur = null; st = null; for (var l : by) l.clear(); }); }
 
     /** x%1000 for floats without the slow division-with-remainder instruction; the result is the same to the bit. */
     static float mod(float x) {

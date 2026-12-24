@@ -35,6 +35,7 @@ public final class PipeBatch {
     private static boolean failedOnce;
 
     static void init() {
+        WorldExit.join("schedulerClassifyParallel", () -> java.util.Arrays.fill(objBuf[0], null)).holds(() -> WorldExit.filled(objBuf[0]));
         boolean on = Settings.enabled && Settings.flag("schedulerClassifyParallel");
         classifyGuard.on = on;
         fillGuard.on = on && Settings.flag("schedulerFillParallel");

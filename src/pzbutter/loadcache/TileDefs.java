@@ -1,12 +1,12 @@
 package pzbutter;
 
-import java.nio.ByteBuffer;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -209,8 +209,9 @@ public final class TileDefs {
                 for (var o : priv.intMap.valueCollection()) f.set(o, global);
                 for (int i = 0; i < names.length; i++) global.namedMap.put(names[i], sprites[i]);
                 global.intMap.putAll(priv.intMap);
+                Log.say("tile definitions preload: installed " + names.length + " sprites");
+                names = new String[0]; sprites = new zombie.iso.sprite.IsoSprite[0]; priv = null;   // used once: the game's manager has them now and drops them with the world
             }
-            Log.say("tile definitions preload: installed " + names.length + " sprites");
             return true;
         } catch (Throwable t) {
             failed = true;
@@ -281,22 +282,8 @@ public final class TileDefs {
 
     /** E5 (2/4), IsoSpriteManager.AddSprite(String, int): the LoadSingleTexture call becomes TileDefs.loadTexture(sprite, name, this). */
     static byte[] tileSprites(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(SPRITEMGR)) return pzbutter.Miss.because("TileDefs.tileSprites: !m.thisClass().asInternalName().equals(SPRITEMGR)");
-        ClassDesc td = ClassDesc.of("pzbutter.TileDefs"), sprite = ClassDesc.of("zombie.iso.sprite.IsoSprite"), mgr = ClassDesc.of("zombie.iso.sprite.IsoSpriteManager"),
-            tex = ClassDesc.of("zombie.core.textures.Texture");
-        int[] seen = {0};
-        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("LoadSingleTexture") && i.owner().asInternalName().equals("zombie/iso/sprite/IsoSprite")) {
-                    cb.aload(0).invokestatic(td, "loadTexture", MethodTypeDesc.of(tex, sprite, ConstantDescs.CD_String, mgr)); seen[0]++; return;
-                }
-                cb.with(e);
-            }
-        };
-        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("AddSprite") && x.methodType().equalsString("(Ljava/lang/String;I)Lzombie/iso/sprite/IsoSprite;"), ct));
-        return seen[0] == 1 ? out : null;
+        return Edit.in(classFile, loader, SPRITEMGR, "AddSprite(Ljava/lang/String;I)Lzombie/iso/sprite/IsoSprite;", Edit.at(1, Edit.call("zombie/iso/sprite/IsoSprite", "LoadSingleTexture", null),
+            (cb, _, _) -> cb.aload(0).invokestatic(ClassDesc.of("pzbutter.TileDefs"), "loadTexture", MethodTypeDesc.ofDescriptor("(Lzombie/iso/sprite/IsoSprite;Ljava/lang/String;Lzombie/iso/sprite/IsoSpriteManager;)Lzombie/core/textures/Texture;"))));
     }
 
     /** E5 (3/4), MainScreenState.update starts with TileDefs.bindSome. */

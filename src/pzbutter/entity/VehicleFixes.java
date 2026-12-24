@@ -38,6 +38,7 @@ final class VehicleFixes {
     }
 
     static void init() {
+        WorldExit.join("vehicleAnimIdleSkip", animStates::clear).holds(animStates::size);
         gloveGuard.arm();
         animGuard.arm();
     }

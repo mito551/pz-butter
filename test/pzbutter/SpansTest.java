@@ -266,7 +266,7 @@ final class SpansTest {
 
     private static Object closure(String file, int line) {
         se.krka.kahlua.vm.Prototype p = new se.krka.kahlua.vm.Prototype();
-        p.origin = new se.krka.kahlua.vm.ChunkOrigin(file, file, null);
+        Protos.name(p, file, file, null);
         p.lines = new int[] {line};
         return new se.krka.kahlua.vm.LuaClosure(p,
                 new se.krka.kahlua.j2se.KahluaTableImpl(new java.util.HashMap<>()));

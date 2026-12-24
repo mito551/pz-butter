@@ -24,6 +24,7 @@ public final class TreeLazy {
         on = Settings.flag("treeRebakeLazy") && Settings.flag("treesInChunkTexture");
         lingerMs = 0;
         reset();
+        WorldExit.join("treeRebakeLazy", TreeLazy::reset).off(() -> on = false).holds(linger::size);
     }
 
     /** Test seam: the live "would the bake hold this tree now" answer (not translucent, not fading). */

@@ -1743,4 +1743,8 @@ fresh 135 zombie/core/random/RandStandard INSTANCE Lzombie/core/random/RandStand
 class zombie.core.random.Rand
 fresh 136 zombie/WorldSoundManager resultBiggestSound Lzombie/WorldSoundManager$ResultBiggestSound; -
 class zombie.WorldSoundManager
+scratch 137 zombie/core/skinnedmodel/animation/AnimationPlayer$L_updateBoneAnimationTransform key Lzombie/core/skinnedmodel/animation/Keyframe;
+scratch 138 zombie/core/skinnedmodel/animation/AnimationTrack$L_updateDeferredValues keyFrame Lzombie/core/skinnedmodel/animation/Keyframe;
+scratch 139 zombie/core/skinnedmodel/animation/AnimationTrack$L_updateDeferredValues prevKeyFrame Lzombie/core/skinnedmodel/animation/Keyframe;
+scratch 140 zombie/core/skinnedmodel/animation/ModelTransformSampler$L_updateBoneAnimationTransform key Lzombie/core/skinnedmodel/animation/Keyframe;
 # hand end

@@ -202,16 +202,11 @@ public final class DeliveryPatches {
         FramePacer.wakeLimiter();
     }
 
-    /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
+    /** IngameState.enter exit (game thread): reflexBoost. */
     public static void onWorldEnter() { ReflexBoost.enterWorld(); }
 
-    /** One world-exit reset: a throw here must not skip the others (stale per-world state would carry into the next world). */
-    private static void quiet(Runnable r) { try { r.run(); } catch (Throwable t) { /* optimisation only */ } }
-
     /** Scene end (the harness quits before the world-exit report): the input latch line, C-030 / R-196. */
-    public static void reportInputLatch() { quiet(FramePacer::reportInputLatch); }
-
-    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(MinuteSpread::reset); /*@dev*/ quiet(DrawRecorder::report); /*@end*/ quiet(FramePacer::reportInputLatch); quiet(HordeBatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); /*@dev*/ quiet(ChunkDump::reset); /*@end*/ quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { ReflexBoost.exitWorld(); } catch (Throwable t) { ReflexBoost.guard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
+    public static void reportInputLatch() { try { FramePacer.reportInputLatch(); } catch (Throwable t) { /* a log line only */ } }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     @Guarded(value = "FrameStamps.guard", check = true)
@@ -539,16 +534,6 @@ public final class DeliveryPatches {
     public static class WorldEnter {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onWorldEnter(); }
-    }
-
-    @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"present", "qualityGovernor", "slackWork", "memory", "launch", "horde", "worldExitCleanupFix"})
-    public static class WorldExit {
-        @Patch.OnEnter
-        public static void enter() { onWorldExit(); }
-
-        @Patch.OnExit
-        public static void exit(@Patch.This Object self) { pzbutter.horde.HordeCorePatches.worldExit(self); WorldExitCleanup.onWorldExit(); }   // after the game's own exit: these caches are read while it runs
     }
 
     @Patch(className = "zombie.core.Core", methodName = "addFakeOptionsForWriting")

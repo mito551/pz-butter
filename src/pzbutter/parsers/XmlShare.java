@@ -28,7 +28,7 @@ public final class XmlShare {
     static final java.util.concurrent.atomic.AtomicInteger created = new java.util.concurrent.atomic.AtomicInteger();   // loader threads build in parallel
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(contexts::clear); }
+    public static void init() { guard.arm(); WorldExit.join("xmlShareFast", contexts::clear).holds(contexts::size); }
 
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("xmlShareFast");
 
