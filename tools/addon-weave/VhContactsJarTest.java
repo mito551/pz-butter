@@ -113,9 +113,13 @@ final class VhContactsJarTest {
         System.out.println("VhContactsJarTest ok, " + ours.hits() + " contacts, triangles " + ((int[]) tri.get(null)).length / 3);
         if (a.length == 0) return;
         for (int round = 0; round < 6; round++) for (Side x : new Side[] {stock, ours}) {
-            x.fill(7, -0.14);
+            x.fill(7, -0.05);
+            double[] car1 = x.at(x.car), door1 = x.at(x.door), car0 = car1.clone(), door0 = door1.clone();
             long t = System.nanoTime();
-            for (int i = 0; i < 40000; i++) x.step();
+            for (int i = 0; i < 40000; i++) {   // from the same place each time: a contact would push the door out of reach for good
+                System.arraycopy(car0, 0, car1, 0, car0.length); System.arraycopy(door0, 0, door1, 0, door0.length);
+                x.step();
+            }
             System.out.printf("%s %.2f us a step%n", x == stock ? "stock" : "ours ", (System.nanoTime() - t) / 40000e3);
         }
     }
