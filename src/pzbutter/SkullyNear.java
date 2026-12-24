@@ -1,6 +1,10 @@
 package pzbutter;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.function.Function;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
@@ -9,6 +13,8 @@ import zombie.characters.IsoZombie;
  * modEventFilters, SkullysZombieCollision: every 200 ms its UpdateCandidates reads the target and animation state of every zombie in
  * the cell (a dozen string searches each) and only then drops those beyond MaxDistSq. PZB_SkullyNear.lua hands it, through the global
  * getPlayer it asks, a zombie list without the ones it would drop. No look inside the mod's functions, so it works with pz-luajit too.
+ * Of the rest it keeps only the MaxHitboxes nearest whose state is not one it leaves out: so nearest first, and the list ends once that many
+ * are in that are sure to count. A zombie that might not count goes in without being counted; the mod decides on it.
  */
 public final class SkullyNear {
     private SkullyNear() {}
@@ -40,15 +46,15 @@ public final class SkullyNear {
         } catch (Throwable t) { guard.fail(t); return null; }
     }
 
-    /** Lua: the player's cell's zombies the mod would not drop for target or distance, in the cell's order; null when it cannot say. */
+    /** Lua: the player's cell's zombies the mod could keep, nearest first when there are more than it keeps; null when it cannot say. */
     @LuaMethod(name = "pzbSkullyNear", global = true)
-    public static ArrayList<IsoZombie> near(Object player, double maxDistSq) {
+    public static ArrayList<IsoZombie> near(Object player, double maxDistSq, double keep) {
         if (!guard.on || !(player instanceof IsoPlayer p)) return null;
-        try { return near(p.getCell().getZombieList(), p.getX(), p.getY(), maxDistSq); }
+        try { return near(p.getCell().getZombieList(), p.getX(), p.getY(), maxDistSq, Math.max(2, (int) Math.ceil(keep))); }
         catch (Throwable t) { guard.fail(t); return null; }
     }
 
-    static ArrayList<IsoZombie> near(ArrayList<IsoZombie> all, double px, double py, double maxDistSq) {
+    static ArrayList<IsoZombie> near(ArrayList<IsoZombie> all, double px, double py, double maxDistSq, int keep) {
         near.clear();
         for (int i = 0, n = all.size(); i < n; i++) {
             IsoZombie z = all.get(i);
@@ -56,6 +62,31 @@ public final class SkullyNear {
             double dx = z.getX() - px, dy = z.getY() - py;
             if (dx * dx + dy * dy <= maxDistSq) near.add(z);
         }
+        if (near.size() <= keep) return near;
+        near.sort(Comparator.comparingDouble(z -> {
+            double dx = z.getX() - px, dy = z.getY() - py;
+            return dx * dx + dy * dy;
+        }));
+        int sure = 0, end = 0;
+        while (end < near.size() && sure < keep) if (sureToCount(near.get(end++))) sure++;
+        near.subList(end, near.size()).clear();
         return near;
+    }
+
+    /** The action state's name; a test and the bench put a stand-in here, a bare zombie has no action context. */
+    static Function<IsoZombie, String> stateName = IsoZombie::getActionStateName;
+    /** State name -> does it hold one of the words for which the mod leaves a zombie out. A few dozen names. */
+    private static final HashMap<String, Boolean> leftOut = new HashMap<>();
+    private static final String[] WORDS = { "onground", "floor", "ragdoll", "thump", "destroy", "smash" };
+
+    /** None of the reasons for which the mod leaves a zombie out holds; false also for some it keeps (a dead one on the floor). */
+    private static boolean sureToCount(IsoZombie z) {
+        if (z.isOnFloor() || z.isRagdoll() || z.getThumpTarget() != null) return false;
+        String name = stateName.apply(z);
+        return name == null || !leftOut.computeIfAbsent(name, s -> {
+            String low = s.toLowerCase(Locale.ROOT);
+            for (String w : WORDS) if (low.contains(w)) return true;
+            return false;
+        });
     }
 }

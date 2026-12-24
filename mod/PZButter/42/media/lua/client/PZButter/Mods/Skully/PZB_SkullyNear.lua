@@ -1,11 +1,13 @@
 -- SkullysZombieCollision: every 200 ms it reads the state of every zombie in the cell, then drops the far ones. While its handler
--- runs, the global getPlayer it asks answers a stand-in whose cell lists only the zombies it would keep (pzbutter.SkullyNear).
+-- runs, the global getPlayer it asks answers a stand-in whose cell lists only the zombies it could keep: near, after the player, and no more than it takes to
+-- fill its MaxHitboxes (pzbutter.SkullyNear).
 if not PZButter then return end
 
-local maxDistSq, known
+local maxDistSq, keep, known
 Events.OnInitGlobalModData.Add(function()   -- when the mod reads it; a later change does not reach the mod either
     local dist = SandboxVars.ZCollision and SandboxVars.ZCollision.MaxDistanceFromPlayer or 6
     maxDistSq = dist * dist
+    keep = SandboxVars.ZCollision and SandboxVars.ZCollision.MaxHitboxes or 6
     known = pzbSkullyHandler and pzbSkullyHandler()   -- before Tripping Zombies can wrap it
 end)
 
@@ -28,7 +30,7 @@ Events.OnGameStart.Add(function()
     Events.OnPlayerUpdate.Remove(stock)
 
     local who
-    local cell = { getZombieList = function() return near(who, maxDistSq) or who:getCell():getZombieList() end }
+    local cell = { getZombieList = function() return near(who, maxDistSq, keep) or who:getCell():getZombieList() end }
     local standIn = {
         isDead = function() return who:isDead() end,
         getX = function() return who:getX() end,
@@ -46,5 +48,5 @@ Events.OnGameStart.Add(function()
         getPlayer = real
         if not ok then error(err, 0) end
     end)
-    print("[PZButter] Skully's hitbox scan reads near zombies only")
+    print("[PZButter] Skully's hitbox scan reads the nearest zombies only")
 end)
