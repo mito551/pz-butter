@@ -90,6 +90,16 @@ public final class VhPatches {
         }
     }
 
+    /** C-481: the rest of a wedged car is not undone by a door that hangs still. */
+    @Patch(className = "wt.immersive.VehiclePanels", methodName = "moving")
+    public static class DoorsStand {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object doors, @Patch.Return(readOnly = false) boolean moving) {
+            if (!moving || !VhState.Wedged.gate.on) return;
+            try { if (VhState.Wedged.stands(doors)) moving = false; } catch (Throwable t) { VhState.Wedged.gate.fail(t); }
+        }
+    }
+
     @Patch(className = "zombie.iso.objects.IsoDoor", methodName = "setOpen")
     public static class DoorSetOpen {
         @Patch.OnExit

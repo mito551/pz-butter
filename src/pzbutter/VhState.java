@@ -103,6 +103,8 @@ public final class VhState {
         private static final java.util.Set<Object> said = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
         private static VarHandle rigs, awake, idle, car, body, panels, panelMap, physics, panelBody, position, velocity;
         private static double since;
+        /** The doors of the cars put to rest here, with the bodies whose speeds were cleared. */
+        private static final java.util.Map<Object, java.util.List<Object>> rested = new java.util.WeakHashMap<>();
 
         private static void init() throws ReflectiveOperationException {
             Class<?> sv = AddonGate.cls("wt.immersive.StructuralVehicles"), rig = AddonGate.cls("wt.immersive.StructuralVehicles$Rig"), vp = AddonGate.cls("wt.immersive.VehiclePanels"),
@@ -118,6 +120,17 @@ public final class VhState {
             position = AddonGate.field(nb, "position", double[].class);
             velocity = AddonGate.field(nb, "velocity", double[].class);
             rigs = AddonGate.staticField(sv, "rigs", rig.arrayType());   // last: it says that all are there
+        }
+
+        /**
+         * VehiclePanels.moving answered yes: a door that broke loose counts as moving for 65 s, whatever it does, and that keeps the car awake. Not so
+         * for a car put to rest here, as long as nothing in it has any speed: the first simulated step gives it some, and the mod's answer counts again.
+         */
+        public static boolean stands(Object doors) {
+            var bodies = rested.get(doors);
+            if (bodies == null) return false;
+            for (Object b : bodies) for (double v : (double[]) velocity.get(b)) if (v != 0) { rested.remove(doors); return false; }
+            return true;
         }
 
         /** advance's exit, game thread. */
@@ -139,6 +152,7 @@ public final class VhState {
                 Still s = cars.computeIfAbsent(r, x -> new Still());
                 if (!s.look(at)) continue;
                 for (Object b : bodies) java.util.Arrays.fill((double[]) velocity.get(b), 0);
+                rested.put(panels.get(r), bodies);
                 idle.set(r, 3.0);   // over the mod's 2 s: another two seconds of simulation would only start the trembling again
                 if (said.add(r)) Log.say(String.format(java.util.Locale.ROOT, "vehicleHandling: a car that only trembled for %d s (by %.1f mm at most) is put to rest", SECONDS, s.most * 1000));
             }
