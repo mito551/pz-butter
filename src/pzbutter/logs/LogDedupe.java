@@ -22,6 +22,7 @@ final class LogDedupe {
     private LogDedupe() {}
 
     static final Guard guard = Guard.auto("logDedupe");
+    static { FrameEnd.join(guard, now -> LogPatches.onFrameEnd()); }
     static final long WINDOW_NS = 3_000_000_000L;
     static final int MAX_KEYS = 4096;
     static final String PREFIX = Log.PREFIX + "logDedupe:";

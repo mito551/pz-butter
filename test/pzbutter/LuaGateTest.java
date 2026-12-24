@@ -908,7 +908,7 @@ final class LuaGateTest {
     static void fileHookShimsStockWhenOff() {
         LuaFiles.resetForTest(); LuaFiles.guard.on = false;
         assert LuaPatches.onFileWriter("a.txt", true, false) == null;
-        LuaPatches.onFileWriterOpened("a.txt", false, null); LuaPatches.onFileRead("a.txt"); LuaPatches.onFrameEndFiles();   // no throw, no state
+        LuaPatches.onFileWriterOpened("a.txt", false, null); LuaPatches.onFileRead("a.txt"); FrameEnd.run();   // no throw, no state
     }
 
     static void fileHoldersTargetStock() {
@@ -1429,12 +1429,13 @@ final class LuaGateTest {
         String template = Settings.render(new java.util.Properties());
         java.util.Set<String> all = new java.util.TreeSet<>(), values = new java.util.TreeSet<>();
         for (String[] ks : ModCompat.KEYS.values()) all.addAll(java.util.Arrays.asList(ks));
+        all.addAll(HolderKeys.frameEnd());
         all.removeIf(k -> k.startsWith("mod:"));   // a fix mod has no key: ThirdPartyTest.forcedOffModIsOff checks it
         for (String k : all) {
             String v = Keys.BY_NAME.get(k).dflt();
             if (!v.equals("true") && !v.equals("false")) values.add(k);
         }
-        assert values.equals(java.util.Set.of("bootScreen", "chunkEdgeSlack", "soundStreamMb", "serverWarmCells", "devScene", "devZoom", "frameThreads", "hotsaveIntervalSec", "lootDeferNear", "luaTickHz", "luaTimingTop", "spikeContextWindowMs", "spikeThresholdMs", "telemetryLevel", "vrr", "workers")) : "a number or mode key joined or left the table (Plan 39: holders name units; HolderKeys adds the parts their bytecode reads): " + values;   // the other value keys are checked below by forcing VALUE_KEYS themselves
+        assert values.equals(java.util.Set.of("bootScreen", "chunkEdgeSlack", "soundStreamMb", "serverWarmCells", "devScene", "devZoom", "frameThreads", "lootDeferNear", "luaTickHz", "luaTimingTop", "spikeContextWindowMs", "spikeThresholdMs", "telemetryLevel", "vrr", "workers")) : "a number or mode key joined or left the table (Plan 39: holders name units; HolderKeys adds the parts their bytecode reads): " + values;   // the other value keys are checked below by forcing VALUE_KEYS themselves
         Settings.force(all);
         for (String k : all) if (!values.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
         for (String k : values) {   // forced: a NUM key answers its stock value (clamped), a MODE key its stock word
@@ -1516,7 +1517,9 @@ final class LuaGateTest {
         // a replacing mod on the frame loop switches off what the frame holder drives, nothing else
         log.clear();
         java.util.Set<String> frame = ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.GameWindow", "frameStep", true, "frame.jar")), log::add);
-        assert frame.equals(features("Patches.Frame")) && !frame.contains("limiterSleep");
+        java.util.Set<String> want = features("Patches.Frame");
+        HolderKeys.frameEnd().stream().filter(k -> Keys.BY_NAME.get(k).group() != Keys.Group.DEV).forEach(want::add);   // what joined FrameEnd
+        assert frame.equals(want) && frame.contains("lootDefer") && !frame.contains("limiterSleep") : frame;
     }
 
     static void applyOffAndUnknownHolder() {

@@ -417,25 +417,6 @@ public final class ZombiePatches {
         return z == null ? 0 : z.size();
     }
 
-    /**
-     * GameWindow.frameStep exit (the Frame holder): entityTiming stores the frame's phase totals, writes its log line and rolls
-     * its minute; the zombies line (ZombieStats) rolls its own. Game thread only.
-     */
-    public static void onFrameEnd() {
-        boolean timing = EntityTiming.on();
-        if (!timing && !ZombieStats.guard.on) return;
-        if (!Threads.main()) return;
-        long now = System.nanoTime();
-        if (timing) {
-            try { EntityTiming.frameEnd(now, System.currentTimeMillis(), FrameClock.frameNo); }
-            catch (Throwable t) { EntityTiming.guard.fail(t); }
-        }
-        if (ZombieStats.guard.on) {
-            try { ZombieStats.tick(now); }
-            catch (Throwable t) { ZombieStats.guard.fail(t); }
-        }
-    }
-
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
     @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTab", "hordeTouch", "hordeTune", "spikeSpans", "frameThreadsAuto"})

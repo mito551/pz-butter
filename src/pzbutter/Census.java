@@ -8,6 +8,7 @@ import java.util.function.Function;
 
 public final class Census {
     public static final Guard guard = new Guard("devCensus");
+    static { FrameEnd.join(guard, now -> { if (guard.on) frameEnd(now); }); }
     static final long MINUTE_NS = 60_000_000_000L;
 
     static volatile Thread gameThread;

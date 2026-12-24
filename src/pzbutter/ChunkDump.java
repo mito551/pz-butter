@@ -14,6 +14,7 @@ public final class ChunkDump {
     private ChunkDump() {}
 
     static volatile boolean on;
+    static { FrameEnd.join(new Guard("devChunkDump"), now -> tick()); }
     static void init() { on = Settings.flag("devChunkDump"); reset(); WorldExit.join("devChunkDump", ChunkDump::reset).off(() -> on = false); }
 
     private static boolean done;

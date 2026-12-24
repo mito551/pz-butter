@@ -9,6 +9,7 @@ import java.util.TreeSet;
 /** Spaces the handlers of listed Lua events to luaTickHz when the frame rate is higher. Main thread only. */
 final class LuaTick {
     static final Guard guard = new Guard("luaTickHz");
+    static { FrameEnd.join(guard, now -> { if (guard.on) frameEnd(now); }); }
 
     // handler flags
     static final int MEASURED = 1, PINNED = 2, EVERY = 4, FORCED = 16, CAPPED = 32, WAKE = 64;

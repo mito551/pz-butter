@@ -58,9 +58,6 @@ public final class DeliveryPatches {
         } catch (Throwable t) { FramePacer.limiterGuard.fail(t); }
     }
 
-    /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
-    public static void onFrameEnd() { /*@dev*/ ChunkDump.tick(); /*@end*/ PresentLog.tick(); SlackWork.frameEnd(); LootDefer.tick(); MinuteSpread.frameEnd(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
-
     // ---- input (InputLatch) ----
 
     private static VarHandle kbCache, mouseCache, kbLock, mouseLock, keyDown, mouseButtons, wheel;
