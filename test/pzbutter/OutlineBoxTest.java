@@ -38,6 +38,11 @@ public final class OutlineBoxTest {
             }
         }
         OutlineBox.reset();
+        // characterStateLean, the same class: the groups hold what the probe saw change (cull face and mode, scissor, depth and alpha function, texture)
+        byte[] lean = Rewrites.characterStateLean(FastTest.bytes(OutlineBox.SLOT + ".class"), l);
+        assert lean != null : Miss.take("characterStateLean left the class stock");
+        assert ClassFile.of().verify(lean).isEmpty() && Rewrites.characterStateLean(lean, l) == null : "already rewritten";
+        for (int group : new int[] {0x8, 0x100, 0x2000, 0x4000, 0x40000}) assert (Rewrites.CHARACTER_GROUPS & group) != 0 : Integer.toHexString(group);
         System.out.println("OutlineBoxTest ok");
     }
 

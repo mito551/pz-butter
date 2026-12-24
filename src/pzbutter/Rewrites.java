@@ -355,6 +355,7 @@ final class Rewrites {
         ALL.add(new R("itemParamSwitch", ItemParams.ITEM, false, ItemParams::itemParam));
         ALL.add(new R("outlineBox", OutlineBox.OUTLINES, false, OutlineBox::outlines));
         ALL.add(new R("outlineBox", OutlineBox.SLOT, false, OutlineBox::slot));
+        ALL.add(new R("characterStateLean", OutlineBox.SLOT, false, Rewrites::characterStateLean));
         ALL.add(new R("mipmapArrays", MipArrays.IMAGEDATA, false, MipArrays::mipmaps));
         ALL.add(new R("luaPrecompile", LuaPrecompile.LUACOMP, false, LuaPrecompile::precompileLoad));
         ALL.add(new R("luaPrecompile", Rewrites.GW, false, LuaPrecompile::precompileStart));
@@ -463,5 +464,16 @@ final class Rewrites {
     /** Two passes over one class as one rewrite: both apply or neither does (a half-applied key would leave the game inconsistent). */
     static java.util.function.BiFunction<byte[], ClassLoader, byte[]> both(java.util.function.BiFunction<byte[], ClassLoader, byte[]> a, java.util.function.BiFunction<byte[], ClassLoader, byte[]> b) {
         return (cf, l) -> { byte[] x = a.apply(cf, l); return x == null ? null : b.apply(x, l); };
+    }
+
+    /**
+     * characterStateLean (C-416): around each character the game saves all 20 groups of drawing state. devGlAttribProbe saw nine states change; these
+     * are the groups they and the calls inside belong to: current colour, polygon, depth, stencil, viewport, transform, enables, colour buffer, texture,
+     * scissor. Left out: points, lines, stipple, pixel transfer, lighting, fog, accumulation, hints, evaluators, lists, multisample.
+     */
+    static final int CHARACTER_GROUPS = 0x1 | 0x8 | 0x100 | 0x400 | 0x800 | 0x1000 | 0x2000 | 0x4000 | 0x40000 | 0x80000;
+
+    static byte[] characterStateLean(byte[] bytes, ClassLoader loader) {
+        return Edit.in(bytes, loader, OutlineBox.SLOT, "performRenderCharacter", Edit.at(1, Edit.constant(0xFFFFF), (cb, _, _) -> cb.loadConstant(CHARACTER_GROUPS)));
     }
 }
