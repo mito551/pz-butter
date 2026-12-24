@@ -915,7 +915,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `serverClassPrewarm` | speedup | `false` | its unit | first server tick loads the game classes our patches target, so ZombieBuddy weaving happens before the first join. |
 | `hostZombieBuddy` | speedup | `false` | its unit | carry the client's ZombieBuddy agent into a game hosted from the menu, only when its agent arguments allow no prompt. |
 | `hostJvmArgs` | tradeoff | `false` | its unit | pass a small jvm.args file (<=4 KB, ASCII, <=16 lines) to the hosted server after the game's -Xms/-Xmx. |
-| `serverCellSpread` | speedup | `false` | overrides | serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player. |
+| `serverCellSpread` | speedup | `true` | overrides | serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player. |
 | `serverNioPool` | speedup | `false` | its unit | serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool instead of one allocation per packet; the game's own pool covers the common sizes already. |
 | `vehicleSendMs` | tradeoff | `150` | line | Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly. |
 | `downloadNoWait` | speedup | `false` | overrides | downloadNoWait (server): when a player disconnects the server no longer pauses until that player's map download thread has stopped; the thread ends by itself. |
