@@ -156,6 +156,20 @@ for _, every in ipairs({ 2, 8, 16 }) do
     assert(#m.md <= updates / 6 * 1.2 + ZOMBIES * 2, "scans at every " .. every .. ": " .. #m.md .. " of " .. updates .. " updates")
 end
 
+-- a zombie lying on the floor is looked at for a car on top of it as often as in the original (every 30 of its updates)
+local function underChecks(path)
+    freshGlobals(false)
+    loadFile(path)
+    fire("OnGameStart")
+    local z, n = makeZombie(1), 0
+    z.isOnFloor = function() return true end
+    z.isUnderVehicle = function() n = n + 1; return false end
+    for t = 1, 3000 do TICKNO = t; fire("OnTick"); fire("OnZombieUpdate", z) end
+    return n
+end
+local uo, um = underChecks(ORIG), underChecks(MINE)
+assert(uo >= 90 and math.abs(uo - um) <= 2, "checks for a car on top: original " .. uo .. ", ours " .. um)
+
 -- getModData leaves the per-tick path: one zombie, 30 ticks, no trips, reads only on
 -- the scan schedule (ticks 1, 7, 13, 19, 25; the first roll window opens at tick 1 too)
 freshGlobals(false)

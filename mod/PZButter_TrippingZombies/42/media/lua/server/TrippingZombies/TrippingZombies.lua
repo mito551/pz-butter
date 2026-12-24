@@ -2503,7 +2503,7 @@ local function unstickFromVehicle(zombie, md, z)
 
     local n = (md.tzUnderCheck or 0) - 1
     if n > 0 then md.tzUnderCheck = n; return end
-    md.tzUnderCheck = UNSTICK_CHECK_TICKS
+    md.tzUnderCheck = UNSTICK_CHECK_TICKS / SCAN_TICKS   -- PZ Butter: asked on scans only, not on every update
     if downedAndIdle(zombie) and zombie:isUnderVehicle() then
         local v = nearestVehicle(zombie)
         if v and stationary(v) then
