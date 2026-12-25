@@ -1,6 +1,5 @@
 package pzbutter;
 
-import gnu.trove.set.hash.TLongHashSet;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 import zombie.iso.IsoCell;
@@ -25,7 +24,53 @@ final class SeeThroughBehind {
     static boolean on;
     static long rebakes, frames, nextLogNs;
 
-    private static TLongHashSet now = new TLongHashSet(), next = new TLongHashSet();
+    /** Open-addressed set of longs without boxing (empty: Long.MIN_VALUE; coordinates pack into 56 bits, so no key is that). The game's TLongHashSet took 1.3 to 5.5 times as long a frame (2026-12-25). */
+    static final class LongSet {
+        private static final long EMPTY = Long.MIN_VALUE;
+        long[] tab = new long[512];
+        int mask = 511, size;
+        LongSet() { java.util.Arrays.fill(tab, EMPTY); }
+        void clear() { if (size > 0) { java.util.Arrays.fill(tab, EMPTY); size = 0; } }
+        boolean isEmpty() { return size == 0; }
+        boolean add(long k) {
+            if ((size + 1) * 2 >= tab.length) grow();
+            long[] t = tab; int m = mask;
+            int i = (int) ((k ^ (k >>> 32)) * 0x9E3779B97F4A7C15L >>> 32) & m;
+            for (;;) {
+                long e = t[i];
+                if (e == k) return false;
+                if (e == EMPTY) { t[i] = k; size++; return true; }
+                i = (i + 1) & m;
+            }
+        }
+        boolean contains(long k) {
+            if (size == 0) return false;
+            long[] t = tab; int m = mask;
+            int i = (int) ((k ^ (k >>> 32)) * 0x9E3779B97F4A7C15L >>> 32) & m;
+            for (;;) {
+                long e = t[i];
+                if (e == k) return true;
+                if (e == EMPTY) return false;
+                i = (i + 1) & m;
+            }
+        }
+        private void grow() {
+            long[] old = tab;
+            int cap = old.length << 1;
+            long[] nt = new long[cap];
+            java.util.Arrays.fill(nt, EMPTY);
+            int m = cap - 1;
+            for (long e : old) {
+                if (e == EMPTY) continue;
+                int i = (int) ((e ^ (e >>> 32)) * 0x9E3779B97F4A7C15L >>> 32) & m;
+                while (nt[i] != EMPTY) i = (i + 1) & m;
+                nt[i] = e;
+            }
+            tab = nt; mask = m;
+        }
+    }
+
+    private static LongSet now = new LongSet(), next = new LongSet();
 
     static void init() {
         on = Settings.flag("translucentCharacterGate") && Settings.flag("translucentTilesInChunkTexture");
@@ -40,7 +85,7 @@ final class SeeThroughBehind {
     static long key(int x, int y, int z) { return ((long) (z & 0xFF) << 48) | ((long) (x & 0xFFFFFF) << 24) | (y & 0xFFFFFF); }
 
     /** True when a character stands on this tile's square or REACH squares north or west of it, on its level. */
-    static boolean behind(TLongHashSet characters, int x, int y, int z) {
+    static boolean behind(LongSet characters, int x, int y, int z) {
         if (characters.isEmpty()) return false;
         for (int dx = 0; dx <= REACH; dx++) for (int dy = 0; dy <= REACH; dy++) if (characters.contains(key(x - dx, y - dy, z))) return true;
         return false;
@@ -69,9 +114,9 @@ final class SeeThroughBehind {
             IsoZombie z = zs.get(i);
             if (z != null) next.add(key((int) z.getX(), (int) z.getY(), (int) z.getZ()));
         }
-        for (var it = next.iterator(); it.hasNext(); ) { long k = it.next(); if (!now.contains(k)) redraw(cell, k); }
-        for (var it = now.iterator(); it.hasNext(); ) { long k = it.next(); if (!next.contains(k)) redraw(cell, k); }
-        TLongHashSet t = now;
+        for (long k : next.tab) if (k != LongSet.EMPTY && !now.contains(k)) redraw(cell, k);
+        for (long k : now.tab) if (k != LongSet.EMPTY && !next.contains(k)) redraw(cell, k);
+        LongSet t = now;
         now = next;
         next = t;
     }
