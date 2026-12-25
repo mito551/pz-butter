@@ -22,6 +22,7 @@ final class WovenJarTest {
         modListAndRuntimeCount();
         freshJarIsServed();
         staleJarFallsBackToANormalStart();
+        aStaleJarKeepsPzLuajitsClasses();
         anUpdatedModIsReadFromItsJar();
         keyOffOrBrokenListFallsBack();
         aLaunchThatDiedFallsBackAndIsNotSavedAgain();
@@ -343,6 +344,24 @@ final class WovenJarTest {
             t.start(false, false);
             check(!Files.exists(t.jar), "the next launch, off the class path, deletes it");
                     }
+    }
+
+    /** pz-luajit serves from the jar and swaps nothing: its verifier halts the game when one of its classes is the game's again. */
+    private static void aStaleJarKeepsPzLuajitsClasses() throws Exception {
+        String lua = "se/krka/kahlua/vm/KahluaThread", was = System.getProperty("pzluajit.mode");
+        try {
+            for (String mode : new String[] {"baked", "stock"}) for (String why : new String[] {"stale", "key off", "no list"}) try (var t = new Tmp()) {
+                System.setProperty("pzluajit.mode", mode);
+                jarOf(t.game, lua, new byte[] {5});
+                WovenManifest.write(t.jar, t.list, Map.of(lua, new byte[] {9}, "zombie/A", new byte[] {9}), List.of(), List.of(t.game), null, t.game, null);
+                if (why.equals("stale")) jarOf(t.game, lua, new byte[] {5, 5});
+                if (why.equals("no list")) Files.delete(t.list);
+                t.start(true, !why.equals("key off"));
+                check(WovenJar.mode == WovenJar.Mode.FALLBACK, why + ": " + WovenJar.mode);
+                byte[] back = t.fallback(lua);
+                check(mode.equals("baked") ? back == null : back != null && back[0] == 5, why + ", pz-luajit " + mode + ": " + java.util.Arrays.toString(back));
+            }
+        } finally { if (was == null) System.clearProperty("pzluajit.mode"); else System.setProperty("pzluajit.mode", was); }
     }
 
     private static void keyOffOrBrokenListFallsBack() throws Exception {

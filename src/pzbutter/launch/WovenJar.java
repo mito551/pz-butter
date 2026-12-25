@@ -248,6 +248,8 @@ public final class WovenJar {
                 Log.say("wovenJar: woven.jar cannot be opened: " + x);
             }
         }
+        // pz-luajit compared its classes in this jar byte for byte and swaps nothing this launch: with the game's bytes back its verifier halts the game
+        if ("baked".equals(System.getProperty("pzluajit.mode"))) inJar.removeAll(LuajitCoord.SHADOWED);
         // dumping leaves these out; one here means the load order moved, and no load hook reaches it
         for (String n : early) if (inJar.contains(n)) Log.say("wovenJar: " + n + " was already loaded from the jar and keeps that copy this launch");
         fallbackNames = inJar;

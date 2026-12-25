@@ -257,7 +257,7 @@ public final class LuajitCoord {
             if (!now.equals(was)) Files.writeString(props, now, StandardCharsets.UTF_8);
             Log.say("luajitCoord: pz-luajit " + (active() ? "active" : "installed, not active (" + System.getProperty("pzluajit.reason", "no marker") + ")")
                 + "; ours off: " + (yields() ? String.join(",", YIELD) : "none")
-                + "; shadowed holders and rewrites " + (active() ? "skipped" : "run") + "; AOT " + (guardsAot() ? "held back" : "allowed")
+                + "; shadowed holders and rewrites " + (active() ? "skipped" : "run") + "; AOT " + (guardsAot(Dirs.out("woven").toPath()) ? "held back" : "allowed")
                 + (off ? "; luajitMode=off: pz-luajit off from the next launch" : "")
                 + blind());
         } catch (Throwable t) {
