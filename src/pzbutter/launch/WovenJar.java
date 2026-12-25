@@ -375,6 +375,7 @@ public final class WovenJar {
     public static Object patches(String pkg, ClassLoader loader) {
         Object r = patchList(pkg, loader);
         if (ZbScan.inScan()) return r;
+        BootScreen.file(pkg);   // one call per Java mod, for most of the first stage
         boolean needFilter = LuajitCoord.active();
         if (r == null && !pzbutter.PatchBatch.on() && !needFilter) return null;
         if (r == null) r = ZbScan.chadFilter(ZbScan.scan(pkg, loader));   // the scan's own exceptions are ZombieBuddy's, unchanged

@@ -25,6 +25,9 @@ import zombie.ui.UIFont;
  * Only the thread that reported the first stage draws. No settings key: modCompat=auto switches it off when another mod
  * patches the same methods (the {@link #COMPAT} pseudo key); a repeated failure switches it off through its Guard.
  *
+ * The first stage ("Loading Mods") begins before Main.main has armed a hook, so its text comes from a premain rewrite ({@link #first}) and
+ * its frames are drawn by {@link EarlyPen}; without the preload the screen starts when Main.main runs.
+ *
  * The bar's shares are learned: each boot saves the start offset of every stage, the next boot reads them back
  * ({@code PZButter/boot-stages.txt}). The first boot has no history and shows an asymptotic bar.
  */
@@ -45,6 +48,9 @@ public final class BootScreen {
     static long origin, stageAt;
     private static long nextAt, warnUntil;
     private static boolean painting;
+    /** The first stage: other mods' Java parts are not in yet, so EarlyPen draws. */
+    private static boolean early;
+    private static boolean armed, fromRewrite, earlyBroken;
 
     /** This boot, in order: stage text (numbered when repeated) and start offset in ms. */
     private static final List<String> keys = new ArrayList<>();
@@ -57,11 +63,15 @@ public final class BootScreen {
     private static long oldTotal;
     static int cur = -1;   // index of the current stage in the old record, -1 if it is new
 
-    static void init() {
-        if (!Settings.enabled || Side.server()) return;
+    static void init() { if (!Side.server()) arm(); }
+
+    private static void arm() {
+        if (armed || !Settings.enabled) return;
+        armed = true;
         origin = processStartNanos();
         load();
         guard.on = true;
+        if (!fromRewrite) stage("Loading Mods");   // Main.main runs inside that stage: its text was reported before any hook was in
     }
 
     private static long processStartNanos() {
@@ -75,9 +85,19 @@ public final class BootScreen {
 
     // ---- hooks ----
 
+    /** GameWindow.DoLoadingText's first line, by the premain rewrite: the hook (stage) then has nothing left to do. */
+    public static void first(String text) {
+        fromRewrite = true;
+        // the command line knows the side; Side.server() would load the player and character classes before the mods can patch them
+        try { if (!Side.serverCommand(System.getProperty("sun.java.command"))) arm(); } catch (Throwable t) { guard.fail(t); }
+        report(text);
+    }
+
     /** GameWindow.DoLoadingText: the game's own stage text. */
+    public static void stage(String text) { if (!fromRewrite) report(text); }
+
     @Guarded(value = "guard", check = true)
-    public static void stage(String text) {
+    static void report(String text) {
         if (Settings.forced(COMPAT)) { guard.on = false; return; }
         long now = System.nanoTime();
         if (owner == null) owner = Thread.currentThread();
@@ -86,7 +106,10 @@ public final class BootScreen {
     }
 
     /** Forgets this boot's stage record (tests). */
-    static void resetRun() { keys.clear(); starts.clear(); seen.clear(); }
+    static void resetRun() { keys.clear(); starts.clear(); seen.clear(); armed = fromRewrite = false; owner = null; }
+
+    static int stages() { return keys.size(); }
+    static boolean early() { return early; }
 
     /** Stage bookkeeping, no drawing. */
     static void enter(String text, long now) {
@@ -95,6 +118,7 @@ public final class BootScreen {
         String k = n == 1 ? key : key + "#" + n;
         keys.add(k);
         starts.add((now - origin) / 1_000_000);
+        early = keys.size() == 1;
         Integer i = oldIndex.get(k);
         cur = i == null ? -1 : i;
         stage = key;
@@ -139,12 +163,17 @@ public final class BootScreen {
         try {
             Core c = Core.getInstance();
             TextManager tm = TextManager.instance;
-            if (c == null || tm == null || tm.font == null || SpriteRenderer.instance == null) return;
-            whilePumpIdle(() -> {
+            if (c == null || tm == null || tm.font == null || SpriteRenderer.instance == null || early && earlyBroken) return;
+            int w = c.getScreenWidth(), h = c.getScreenHeight();
+            if (w <= 0 || h <= 0) return;
+            if (early) {
+                try { EarlyPen.frame(w, h, pen -> body(pen, w, h, tm, now)); }
+                catch (Throwable t) { earlyBroken = true; Log.say("boot screen: starts with the second stage: " + t); }
+            } else whilePumpIdle(() -> {
                 c.StartFrame();
                 c.EndFrame();
                 c.StartFrameUI();
-                try { body(c, tm, now); } finally { c.EndFrameUI(); }
+                try { body(new GamePen(tm), w, h, tm, now); } finally { c.EndFrameUI(); }
             });
             long end = System.nanoTime();
             nextAt = end + Math.max(MIN_GAP_NS, (end - now) * 20);
@@ -163,31 +192,40 @@ public final class BootScreen {
         try { body.run(); } finally { if (!was) BootPump.pumpPause(false); }
     }
 
-    private static void body(Core c, TextManager tm, long now) {
-        int w = c.getScreenWidth(), h = c.getScreenHeight();
-        if (w <= 0 || h <= 0) return;
-        SpriteRenderer sr = SpriteRenderer.instance;
-        sr.renderi(null, 0, 0, w, h, 0f, 0f, 0f, 1f, null);
+    /** What the screen is drawn with; text is centred on cx. */
+    interface Pen {
+        void rect(int x, int y, int w, int h, float r, float g, float b);
+        void text(AngelCodeFont font, double cx, double y, String s, double r, double g, double b);
+    }
+
+    /** The game's own renderer, inside a UI frame. */
+    private record GamePen(TextManager tm) implements Pen {
+        @Override public void rect(int x, int y, int w, int h, float r, float g, float b) { SpriteRenderer.instance.renderi(null, x, y, w, h, r, g, b, 1f, null); }
+        @Override public void text(AngelCodeFont font, double cx, double y, String s, double r, double g, double b) { tm.DrawStringCentre(font, cx, y, s, r, g, b, 1); }
+    }
+
+    private static void body(Pen pen, int w, int h, TextManager tm, long now) {
+        pen.rect(0, 0, w, h, 0f, 0f, 0f);
         AngelCodeFont big = tm.getFontFromEnum(UIFont.NewLarge), small = tm.getFontFromEnum(UIFont.Small);
         if (big == null || small == null) return;
         int lh = big.getLineHeight(), sl = small.getLineHeight();
         double y = h * 0.40;
         if (now < warnUntil) {   // the game's own warning stays up, our block moves below it
             double wy = (int) (h / 2f - 3.5f * lh);
-            for (int i = 1; i <= 8; i++, wy += lh) tm.DrawStringCentre(big, w / 2f, wy, Translator.getText("UI_EpilepsyWarning_" + i), 1, 1, 1, 1);
+            for (int i = 1; i <= 8; i++, wy += lh) pen.text(big, w / 2f, wy, Translator.getText("UI_EpilepsyWarning_" + i), 1, 1, 1);
             y = wy + lh;
         }
         double cx = w / 2.0;
-        tm.DrawStringCentre(big, cx, y, stage, 0.88, 0.89, 0.92, 1);
+        pen.text(big, cx, y, stage, 0.88, 0.89, 0.92);
         y += lh * 1.2;
         String d = detail;
-        if (d != null && !d.isEmpty()) tm.DrawStringCentre(small, cx, y, tail(d, 80), 0.6, 0.62, 0.66, 1);
+        if (d != null && !d.isEmpty()) pen.text(small, cx, y, tail(d, 80), 0.6, 0.62, 0.66);
         y += sl * 1.8;
         int bw = Math.max(200, w * 2 / 5), bh = Math.max(6, h / 135), bx = (int) cx - bw / 2;
-        sr.renderRect(bx, (int) y, bw, bh, 0.2f, 0.2f, 0.22f, 1f);
-        sr.renderRect(bx, (int) y, (int) (bw * fraction(now)), bh, 0.88f, 0.89f, 0.92f, 1f);
+        pen.rect(bx, (int) y, bw, bh, 0.2f, 0.2f, 0.22f);
+        pen.rect(bx, (int) y, (int) (bw * fraction(now)), bh, 0.88f, 0.89f, 0.92f);
         y += bh + sl * 0.8;
-        tm.DrawStringCentre(small, cx, y, "Total " + secs((now - origin) / 1_000_000) + "   |   Stage " + secs((now - stageAt) / 1_000_000), 0.6, 0.62, 0.66, 1);
+        pen.text(small, cx, y, "Total " + secs((now - origin) / 1_000_000) + "   |   Stage " + secs((now - stageAt) / 1_000_000), 0.6, 0.62, 0.66);
     }
 
     /** Bar position 0..CAP: last boot's offsets anchor the current stage; a new stage or the first boot falls back to a total-based guess. */

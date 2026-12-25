@@ -27,6 +27,29 @@ final class BootScreenTest {
         assert BootScreen.fraction(90_000_000_000L) == 0.985 : "capped";
         BootScreen.enter("new stage", 8_000_000_000L);
         assert BootScreen.cur == -1 && Math.abs(BootScreen.fraction(8_000_000_000L) - 0.8) < 1e-9 : "unknown stage falls back to elapsed";
+
+        // the first stage reaches the screen through the rewritten DoLoadingText, once; the hook on the same method then adds nothing
+        BootScreen.resetRun();
+        byte[] cf;
+        try (var in = ClassLoader.getSystemResourceAsStream("zombie/GameWindow.class")) { cf = in.readAllBytes(); }
+        byte[] out = Rewrites.loadingText(cf, ClassLoader.getSystemClassLoader());
+        assert out != null && FastTransform.verifyError(out, ClassLoader.getSystemClassLoader()) == null : "DoLoadingText was not rewritten";
+        BootScreen.first("Loading Mods");
+        BootScreen.stage("Loading Mods");
+        assert BootScreen.stages() == 1 && BootScreen.early() : "one stage, drawn by EarlyPen: " + BootScreen.stages();
+        BootScreen.init();   // Main.main, later in the same stage
+        assert BootScreen.stages() == 1 : "Main.main reported the first stage again";
+        BootScreen.first("Loading Translations");
+        assert BootScreen.stages() == 2 && !BootScreen.early() : "the second stage is drawn by the game";
+
+        // without the preload Main.main opens the first stage itself
+        BootScreen.resetRun();
+        BootScreen.init();
+        assert BootScreen.stages() == 1 && BootScreen.early();
+        BootScreen.stage("Loading Translations");
+        assert BootScreen.stages() == 2 && !BootScreen.early();
+        BootScreen.guard.on = false;
+        BootScreen.resetRun();
         System.out.println("[test] BootScreen ok");
     }
 }

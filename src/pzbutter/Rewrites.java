@@ -165,6 +165,7 @@ final class Rewrites {
         ALL.add(new R("animBonesParallel", FastTransform.ANIM, true, FastTransform::anim));
         ALL.add(new R("puddleDepthFast", FastTransform.PUDDLE, false, FastTransform::puddle));
         ALL.add(new R("wake", FastTransform.WORLD_STREAMER, false, FastTransform::wake));
+        ALL.add(new R("bootScreens", "zombie/GameWindow", false, Rewrites::loadingText));
         ALL.add(new R("fileInflight", FastTransform.FILE_SYSTEM, false, FastTransform::fileInflight));
         ALL.add(new R("texCompress", FastTransform.TEXTURE_ID, false, FastTransform::texCompress));
         ALL.add(new R("cutawayFast", BakeRewrites.CUT_LEVEL, true, BakeRewrites::cutawayField));
@@ -506,6 +507,12 @@ final class Rewrites {
 
     static final String GW = "zombie/GameWindow";
     static final String ISOWORLD = "zombie/iso/IsoWorld", MAINSCREEN = "zombie/gameStates/MainScreenState";   // several classes rewrite these
+
+    /** The boot screen hears the first stage too ("Loading Mods" begins before Main.main has armed a hook). */
+    static byte[] loadingText(byte[] cf, ClassLoader loader) {
+        return Edit.in(cf, loader, GW, "DoLoadingText(Ljava/lang/String;)V", Edit.start(cb -> cb.aload(0).invokestatic(java.lang.constant.ClassDesc.of("pzbutter.BootScreen"), "first",
+            java.lang.constant.MethodTypeDesc.ofDescriptor("(Ljava/lang/String;)V"))));
+    }
 
     /** Two passes over one class as one rewrite: both apply or neither does (a half-applied key would leave the game inconsistent). */
     static java.util.function.BiFunction<byte[], ClassLoader, byte[]> both(java.util.function.BiFunction<byte[], ClassLoader, byte[]> a, java.util.function.BiFunction<byte[], ClassLoader, byte[]> b) {
