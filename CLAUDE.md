@@ -2,7 +2,7 @@
 Where code lives and what connects to what: the floorplan map (`floorplan/` in the main checkout `~/Projects/coding/pz-butter`; query commands in its `CLAUDE.local.md`). Open work: `docs/TODO.md`. Old history and decisions up to 2026-11-07 only: `~/Projects/coding/pz-butter-docs-archive/MAP.md` (archived 2026-12-05, not kept current), next to the finished docs from before 2026-11-08 (same relative paths; `.superpowers/sdd/` → `sdd/`).
 
 ## Learned rules
-- Implement features only from SPEC.md and the game's bytecode; never read or copy pzopt source code (clean-room requirement).
+- Never read or copy pzopt source code (clean-room requirement); work from the game's bytecode.
 - Do not launch the game for smoke runs without asking first; only run it when the user confirms the PC is unattended.
 - In the README, list every mod this project covers or is inspired by, and use the words "inspire" and "cover", not "(re-)implement".
 - Enable a feature by default when it is a clear win (even ~2%); decide other features by testing FPS, load time, and stability tradeoffs.
@@ -34,6 +34,9 @@ Where code lives and what connects to what: the floorplan map (`floorplan/` in t
 - When woken by a ping and a run has unblocked coding, proceed with that coding work.
 - Do not run A/B comparisons of pz-butter features against stock; reuse existing stock baseline data and test only with the feature enabled (mod patches excluded).
 - Do not put investigation findings in code.txt unless they relate directly to a coding task in that row; record them in a separate file.
+- Create separate git branches only for unsafe or risky changes; do routine task work directly without a branch per task.
+- Use ~/Sonic/ZomboidSrc as the location of the unpacked Project Zomboid source code.
+- Always test on the latest build of the project.
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)
@@ -62,7 +65,7 @@ If no point is open, skip the round and say why in the progress ledger.
   - the settled points as requirements;
   - the open points, each with its target percentile;
   - the benchmark and the win condition (section 3);
-  - the project constraints: clean room (SPEC.md and the game's bytecode only, never pzopt source), hooks never throw, `--release 25`, stdlib only.
+  - the project constraints: clean room (the game's bytecode, never pzopt source), hooks never throw, `--release 25`, stdlib only.
 - **What each subagent does not get:** anything about your implementation, including your choices on the open points. Its worktree has your code replaced by an interface stub and any plan text that describes your approach removed. It must not read git history from before that base.
 - **What each subagent must do:**
   1. For each open point, rank the options it would normally write with their percentiles, and pick one near its target. If no viable option is that rare, take the lowest viable one and say so.
