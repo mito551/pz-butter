@@ -25,7 +25,7 @@ public final class Patches {
 
     @Patch(className = "zombie.GameWindow", methodName = "frameStep")
     @On(Threads.Kind.MAIN)
-    @Uses({"arrivalCatchupBurst", "luaEngine", "luaBudget", "ui", "uiRetainCheck", "spikeContext", "lootDefer", "animatorParallel", "chunkPreRead", "corePlacement", "devAutoContinue", "devBakeRecordCheck", "devIsometric", "devMark", "devRagdollGateCheck", "devScene", "devStates", "devViewpoint", "devWovenCheck", "devZoom", "entityUpdatePipeline", "frameThreads", "ghostChunk", "glCounters", "hostMemGovernor", "modClassReadAhead", "modMegapack", "spikeSpans", "stallCapture", "telemetryLevel", "wovenJarMods", "zeroAllocArena"})   // the end-of-frame steps bring their own keys (HolderKeys.frameEnd)
+    @Uses({"arrivalCatchupBurst", "luaEngine", "luaBudget", "ui", "uiRetainCheck", "spikeContext", "lootDefer", "animatorParallel", "chunkPreRead", "corePlacement", "devAutoContinue", "devBakeRecordCheck", "devIsometric", "devMark", "devRagdollGateCheck", "devScene", "devStates", "devViewpoint", "devWovenCheck", "devZoom", "entityUpdatePipeline", "frameThreads", "ghostChunk", "glCounters", "hostMemGovernor", "mipTailStreaming", "modClassReadAhead", "modMegapack", "spikeSpans", "stallCapture", "telemetryLevel", "wovenJarMods", "zeroAllocArena"})   // the end-of-frame steps bring their own keys (HolderKeys.frameEnd)
     public static class Frame {
         @Patch.OnEnter
         public static void enter() {

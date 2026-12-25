@@ -38,6 +38,8 @@ public final class DevAutoBoot {
             case 1 -> {
                 zombie.core.Core.getInstance().TakeFullScreenshot(shotName + "reset-before.png");
                 oldMenu = menu;
+                // what low memory does to every large texture that is not on the screen (C-438b)
+                if (MipTailStreaming.guard.on) Log.say("devResetLua: mipTailStreaming let go of " + MipTailStreaming.scanCold(Long.MAX_VALUE, HostMemGovernor.Level.CRITICAL, 1_000_000) + " of " + MipTailStreaming.trackedCount() + " textures");
                 zombie.core.Core.getInstance().DelayResetLua("default", "devResetLua");
                 Log.say("devResetLua: reload asked for");
             }
@@ -46,6 +48,7 @@ public final class DevAutoBoot {
                 zombie.core.Core.getInstance().TakeFullScreenshot(shotName + "reset-after.png");
                 resetStage = -1;
                 oldMenu = null;
+                if (MipTailStreaming.guard.on) Log.say("devResetLua: mipTailStreaming loaded " + MipTailStreaming.promotions + " textures again, " + MipTailStreaming.demotedCount() + " not asked for");
             }
         }
         resetStage++;
