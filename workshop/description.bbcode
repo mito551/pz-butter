@@ -26,7 +26,7 @@ Butter Smooth Frames makes Project Zomboid Build 42 run smoother. Does bare mini
 [h2]Component microbenchmarks (offline, Build 42.23)[/h2]
 Isolated JDK 25 / LuaJIT path timings (not whole-frame FPS):
 [list]
-[*][b]UI & world:[/b] UIElement.DrawText −86.5%, IsoMetaGrid.getBuildingsIntersecting −62.1%, corpse flies scan −48.1%, cutaway/roof gates −47–49%, sound tick −30.9%, Lua call frames −31.5%
+[*][b]UI & world:[/b] UIElement.DrawText −86.5%, IsoMetaGrid.getBuildingsIntersecting −62.1%, IsoCell/IsoGridSquare lists −25–49%, ItemContainer scans −31–64%, corpse flies −48.1%, cutaway/roof gates −47–49%, sound tick −30.9%, Lua call frames −31.5%, Lua ArrayList:get −71.5%
 [*][b]Saving & loading:[/b] hotsave write −91.8% & sweep −99.3%, class read-ahead −35–61%, canonical path cache −38–61%, AOT prep −80–99%
 [*][b]Mod patches:[/b] Repairable Windows sprite map −56.6%, Last Ones Standing zone filter −28–50% & LuaJIT pairs −45–54%
 [/list]

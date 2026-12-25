@@ -378,6 +378,9 @@ final class Rewrites {
         ALL.add(new R("corpseFliesCap", CorpseFliesFast.CORPSE_COUNT, false, CorpseFliesFast::rewriteCorpseCount));
         ALL.add(new R("corpseFliesCap", CorpseFliesFast.FLIES_LEVEL, false, CorpseFliesFast::rewriteFliesLevel));
         ALL.add(new R("cutawayFast", MetaBuildingsFast.META_GRID, false, MetaBuildingsFast::rewrite));
+        ALL.add(new R("cutawayFast", IsoCellListFast.CLS, false, IsoCellListFast::rewrite));
+        ALL.add(new R("cutawayFast", GridSquareListFast.CLS, false, GridSquareListFast::rewrite));
+        ALL.add(new R("findItemOnce", ItemContainerFast.CLS, false, ItemContainerFast::rewrite));
         ALL.add(new R("textWidthCache", UiDrawTextFast.UI_ELEMENT, false, UiDrawTextFast::rewrite));
         ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
         ALL.add(new R("zombieCullSortFast", CullSort.OWNER, false, CullSort::rewrite));
