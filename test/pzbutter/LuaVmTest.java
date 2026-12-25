@@ -12,6 +12,7 @@ final class LuaVmTest {
         convertCachedSameResult();
         convertEpochInvalidates();
         convertNullResultNull();
+        convertManyClasses();
     }
 
     private static java.util.List<String> calls(byte[] cls, String method) {
@@ -251,6 +252,28 @@ final class LuaVmTest {
         assert "late".equals(LuaConvert.convert(mgr, o)) : "the converter added after caching is used";
         var other = new se.krka.kahlua.converter.KahluaConverterManager();
         assert LuaConvert.convert(other, o) == o : "the cache is per manager";
+    }
+
+    /** More classes than the quick table has places, two managers in turn, converters added in between: always the manager's own answer. */
+    static void convertManyClasses() {
+        boolean armed = LuaConvert.armed;
+        LuaConvert.armed = true;
+        try {
+            var one = new se.krka.kahlua.converter.KahluaConverterManager();
+            var two = new se.krka.kahlua.converter.KahluaConverterManager();
+            Object[] objs = new Object[250];
+            for (int d = 0; d < objs.length; d++) objs[d] = java.lang.reflect.Array.newInstance(int.class, new int[d + 1]);   // int[], int[][], ...: a class each
+            for (int round = 0; round < 8; round++) {
+                if (round % 2 == 1) {
+                    (round % 4 == 1 ? one : two).addJavaConverter(conv(objs[round * 7].getClass(), "class " + round));
+                    LuaConvert.bump();
+                }
+                for (Object o : objs) for (var mgr : java.util.List.of(one, two)) {
+                    assert java.util.Objects.equals(LuaConvert.convert(mgr, o), mgr.fromJavaToLua(o)) : "convert " + o.getClass().getName().length() + " round " + round;
+                    assert java.util.Objects.equals(LuaConvert.toLua(mgr, o), mgr.fromJavaToLua(o)) : "toLua " + o.getClass().getName().length() + " round " + round;
+                }
+            }
+        } finally { LuaConvert.armed = armed; }
     }
 
     static void convertNullResultNull() {

@@ -45,6 +45,7 @@ public final class LuaFastCallTest {
             zombie.Lua.KahluaNumberConverter.install(converters);   // the game's number rules: a Lua double into an int parameter
             zombie.Lua.LuaManager.thread = kt;                      // stock's error path reads it
             zombie.ui.UIManager.defaultthread = kt;                 // and so does the logging of a thrown Java method
+            se.krka.kahlua.stdlib.BaseLib.register(env);            // pcall, tostring, ...: without them a chunk that uses one ends in "error" on both sides and shows nothing
             caller = new LuaCaller(converters);
             exposer = new LuaJavaClassExposer(converters, J2SEPlatform.getInstance(), env);
             kt.debugOwnerThread = Thread.currentThread();
@@ -58,7 +59,18 @@ public final class LuaFastCallTest {
             env.rawset("P", t);
             for (String name : new String[] { "add", "half", "cat", "none", "flag", "boom", "many" })
                 exposer.exposeGlobalClassFunction(t, Probe.class, find(name), name);
+            KahluaTable arrays = new KahluaTableImpl(new HashMap<>()), lists = new KahluaTableImpl(new HashMap<>());   // A.get(al, 1): ArrayList's own methods; L.get(li, 1): those of List
+            env.rawset("A", arrays);
+            env.rawset("L", lists);
+            for (Method m : new Method[] {java.util.ArrayList.class.getMethod("get", int.class), java.util.ArrayList.class.getMethod("size"), java.util.ArrayList.class.getMethod("isEmpty")}) exposer.exposeMethod(java.util.ArrayList.class, m, arrays);
+            for (Method m : new Method[] {java.util.List.class.getMethod("get", int.class), java.util.List.class.getMethod("size"), java.util.List.class.getMethod("isEmpty")}) exposer.exposeMethod(java.util.List.class, m, lists);
+            var values = java.util.Arrays.asList("a", 7, null, true, 2.5f, "last");
+            env.rawset("al", new java.util.ArrayList<>(values));
+            env.rawset("li", new java.util.LinkedList<>(values));
+            env.rawset("none", new java.util.ArrayList<>());
+            env.rawset("nothing", new java.util.LinkedList<>());
             if (!fast) return;
+            for (String name : new String[] { "get", "size", "isEmpty" }) { wrap(arrays, name); wrap(lists, name); }
             for (String name : new String[] { "add", "half", "cat", "none", "flag", "boom", "many" }) wrap(t, name);
             wrap(self, "bump");
             wrap(self, "poke");
@@ -87,6 +99,26 @@ public final class LuaFastCallTest {
             for (Object o : r) b.append(o).append(';');
             return b.toString();
         }
+    }
+
+    private static final String[] LISTS = {
+        "local s = ''; for i = 0, 99 do s = s .. tostring(A.get(al, i % 6)) .. ',' end; return s",
+        "local s = ''; for i = 0, 99 do s = s .. tostring(L.get(li, i % 6)) .. ',' .. tostring(L.get(al, i % 6)) end; return s",
+        "local s = 0; for i = 1, 100 do s = s + (tonumber(A.size(al)) or 1000) + (tonumber(L.size(li)) or 1000) + (tonumber(L.size(al)) or 1000) end; return s, A.size(al), L.size(nothing), A.size(none)",
+        "local s = ''; for i = 1, 80 do s = tostring(A.isEmpty(al)) .. tostring(A.isEmpty(none)) .. tostring(L.isEmpty(li)) .. tostring(L.isEmpty(nothing)) .. tostring(L.isEmpty(none)) end; return s, A.isEmpty(al), A.isEmpty(none)",
+        "local s = ''; for _, x in pairs({ 0.4, 0.5, 1.5, 1.9, 2.5, -0.4, -0.5, 4.999 }) do for i = 1, 20 do s = s .. tostring(A.get(al, x)) .. tostring(L.get(li, x)) end end; return s",   // the game's rule for a number between two
+        "local n = 0; for i = 1, 100 do if A.get(al, 6) == nil then n = n + 1 end if A.get(al, -1) == nil then n = n + 1 end if L.get(li, 99) == nil then n = n + 1 end end; return n",   // outside the list: logged, and nothing comes back
+        "local n = 0; for i = 1, 100 do if pcall(A.get, al) then n = n + 1 end if pcall(A.get, al, 'x') then n = n + 1 end if pcall(A.get, al, nil) then n = n + 1 end if pcall(A.get, al, 1, 2) then n = n + 1 end end; return n",
+        "local n = 0; for i = 1, 100 do if pcall(A.get, li, 1) then n = n + 1 end if pcall(A.size, 'x') then n = n + 1 end if pcall(A.size, nil) then n = n + 1 end if pcall(L.isEmpty, p) then n = n + 1 end if pcall(A.size) then n = n + 1 end end; return n",
+        "local s = 0; for i = 1, 150 do s = s + P.add(i, 1) + (tonumber(A.size(al)) or 1000) + #tostring(A.get(al, i % 6)) + P.half(i) + #tostring(L.get(li, i % 6)) end; return s",   // the method called last is remembered: one after the other
+        "local function f(...) return select('#', ...), ... end; local a, b, c, d; for i = 1, 100 do a, b, c, d = f(A.get(al, 0), A.get(al, 1), A.size(al)) end; return a, b, c, d",   // results stay at their place on the stack
+    };
+
+    private static se.krka.kahlua.converter.JavaToLuaConverter conv(Class<?> c, Object answer) {
+        return new se.krka.kahlua.converter.JavaToLuaConverter() {
+            @Override public Object fromJavaToLua(Object o) { return answer; }
+            @Override public Class getJavaType() { return c; }
+        };
     }
 
     static void run() throws Exception {
@@ -135,7 +167,21 @@ public final class LuaFastCallTest {
                 for (String c : chunks) {
                     String want = st2.run(c);
                     String got = f2.run(c);
+                    assert !want.equals("error") || c.contains("P.add(0/0") : "the chunk runs in the game's interpreter: " + c;
                     assert want.equals(got) : "differs from stock (inline numbers " + numbers + ", stubs " + (mode == 2) + ") for [" + c + "]: stock " + want + " fast " + got;
+                }
+                int before = hits;
+                for (String c : LISTS) {
+                    String want = st2.run(c), got = f2.run(c);
+                    assert !want.equals("error") : "the chunk runs in the game's interpreter: " + c;
+                    assert want.equals(got) : "differs from stock (inline numbers " + numbers + ", stubs " + (mode == 2) + ") for [" + c + "]: stock " + want + " fast " + got;
+                }
+                assert hits - before > 300 : "lists took the fast path: " + (hits - before);
+                for (Env e : new Env[] {st2, f2}) { e.converters.addJavaConverter(conv(Integer.class, "changed")); e.converters.addJavaConverter(conv(Boolean.class, "changed too")); }
+                LuaConvert.bump();   // what the rewritten addJavaConverter does: size and isEmpty must not answer by the old rules
+                for (String c : LISTS) {
+                    String want = st2.run(c), got = f2.run(c);
+                    assert want.equals(got) : "after a mod added converters, mode " + mode + " [" + c + "]: stock " + want + " fast " + got;
                 }
                 if (mode == 2) assert LuaFastCall.stubbed > 0 : "a generated stub took calls";
                 if (numbers) {

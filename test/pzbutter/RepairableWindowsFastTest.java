@@ -3,6 +3,7 @@ package pzbutter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import se.krka.kahlua.j2se.J2SEPlatform;
 import se.krka.kahlua.vm.KahluaTable;
 import zombie.core.TilePropertyAliasMap;
@@ -14,33 +15,33 @@ import zombie.iso.sprite.IsoSpriteManager;
 /** RepairableWindowsFast: broken and glassless window tiles lead to the whole one, as the mod's own loop over all sprites fills its table. */
 final class RepairableWindowsFastTest {
     static void run() {
+        withProperties(Map.of(IsoPropertyType.IS_MOVE_ABLE.getName(), List.of(), IsoPropertyType.SMASHED_TILE_OFFSET.getName(), List.of("8", " -4 ", "1", "7", "x"),
+            IsoPropertyType.GLASS_REMOVED_OFFSET.getName(), List.of("16")), RepairableWindowsFastTest::pairs);
+        System.out.println("RepairableWindowsFastTest ok");
+    }
+
+    /** Runs the body with these tile property names and values registered, as the game does with what it finds in the tile definitions. */
+    static void withProperties(Map<String, List<String>> properties, Runnable body) {
         TilePropertyAliasMap names = TilePropertyAliasMap.instance;
         var ids = new HashMap<>(names.propertyToId);
         var all = new ArrayList<>(names.properties);
         try {
             names.propertyToId.clear();
             names.properties.clear();
-            property(IsoPropertyType.IS_MOVE_ABLE, List.of());
-            property(IsoPropertyType.SMASHED_TILE_OFFSET, List.of("8", " -4 ", "1", "7", "x"));
-            property(IsoPropertyType.GLASS_REMOVED_OFFSET, List.of("16"));
-            pairs();
+            properties.forEach((name, values) -> {
+                var p = new TilePropertyAliasMap.TileProperty();
+                p.propertyName = name;
+                for (String v : values) { p.idMap.put(v, p.possibleValues.size()); p.possibleValues.add(v); }
+                names.propertyToId.put(name, names.properties.size());
+                names.properties.add(p);
+            });
+            body.run();
         } finally {
             names.propertyToId.clear();
             names.propertyToId.putAll(ids);
             names.properties.clear();
             names.properties.addAll(all);
         }
-        System.out.println("RepairableWindowsFastTest ok");
-    }
-
-    /** As the game registers the names it finds in the tile definitions. */
-    private static void property(IsoPropertyType type, List<String> values) {
-        TilePropertyAliasMap names = TilePropertyAliasMap.instance;
-        var p = new TilePropertyAliasMap.TileProperty();
-        p.propertyName = type.getName();
-        for (String v : values) { p.idMap.put(v, p.possibleValues.size()); p.possibleValues.add(v); }
-        names.propertyToId.put(p.propertyName, names.properties.size());
-        names.properties.add(p);
     }
 
     private static void pairs() {
