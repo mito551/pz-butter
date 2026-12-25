@@ -27,6 +27,7 @@ public final class DevAutoBoot {
     private static int resetStage;
     private static long resetNs;
     private static Object oldMenu;
+    private static String shotName = "";
 
     /** True while it is busy. The reload runs in the menu's own update; the menu it builds is another Lua table. */
     private static boolean resetTick(Object menu, long now) {
@@ -35,14 +36,14 @@ public final class DevAutoBoot {
         if (resetStage == 2 ? menu == oldMenu : now - resetNs < 20_000_000_000L) return true;
         switch (resetStage) {
             case 1 -> {
-                zombie.core.Core.getInstance().TakeFullScreenshot(Settings.text("devSceneShotName") + "reset-before.png");
+                zombie.core.Core.getInstance().TakeFullScreenshot(shotName + "reset-before.png");
                 oldMenu = menu;
                 zombie.core.Core.getInstance().DelayResetLua("default", "devResetLua");
                 Log.say("devResetLua: reload asked for");
             }
             case 2 -> Log.say("devResetLua: reloaded");
             default -> {
-                zombie.core.Core.getInstance().TakeFullScreenshot(Settings.text("devSceneShotName") + "reset-after.png");
+                zombie.core.Core.getInstance().TakeFullScreenshot(shotName + "reset-after.png");
                 resetStage = -1;
                 oldMenu = null;
             }
@@ -56,6 +57,7 @@ public final class DevAutoBoot {
         autoContinue = Settings.flag("devAutoContinue");
         resetStage = autoContinue && Settings.flag("devResetLua") ? 1 : 0;
         resetNs = 0;
+        shotName = Settings.text("devSceneShotName");
         guard.on = autoContinue;
         if (autoContinue) Log.say("devAutoContinue: presses Continue and Click to Start once");
         newSave = Settings.enabled ? Settings.text("devNewSave").trim() : "";
