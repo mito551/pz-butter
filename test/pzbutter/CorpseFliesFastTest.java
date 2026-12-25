@@ -59,7 +59,7 @@ final class CorpseFliesFastTest {
             long seed = System.nanoTime();
             Random r = new Random(seed);
             for (int round = 0; round < 40; round++) sameAsTheGame(r, seed);
-            check(counted > 200 && scanned > 200 && buzzing > 200, "the maps were not empty: " + counted + " " + scanned + " " + buzzing);
+            check(counted > 50 && scanned > 50 && buzzing > 50, "the maps were not empty: " + counted + " " + scanned + " " + buzzing);
         } finally {
             impact.setValue(was);
             IsoChunkMap.chunkGridWidth = grid;

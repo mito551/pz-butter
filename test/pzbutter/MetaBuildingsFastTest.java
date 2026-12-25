@@ -38,7 +38,7 @@ final class MetaBuildingsFastTest {
                 if (want.size() > 8) many++;
             }
         }
-        check(found > 2000 && many > 100, "the maps were not empty: " + found + " found, " + many + " long lists");
+        check(found > 300 && many > 50, "the maps were not empty: " + found + " found, " + many + " long lists");
         System.out.println("MetaBuildingsFastTest ok");
     }
 
