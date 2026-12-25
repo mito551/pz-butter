@@ -8,6 +8,7 @@ public final class LuaFrameKeepTest {
         rewrites();
         runsRealLua();
         sameAsTheInterpreter();
+        debugLocalsAsStock();
         System.out.println("ok luaFrameKeep");
     }
 
@@ -101,6 +102,37 @@ public final class LuaFrameKeepTest {
                 if (want == null) { want = String.valueOf(got); check(want.length() > 20 && !want.startsWith("failed"), "script " + s + " runs in the game's interpreter: " + want); }
                 check(want.equals(got), "script " + s + " with coroutine " + side[0] + " frame " + side[1] + ": " + got + " instead of " + want);
             }
+        }
+    }
+
+    /** The outlined debug tail of setup() against the game's own setup(): same local names, same count, for the same prototype. */
+    private static void debugLocalsAsStock() throws Exception {
+        var platform = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
+        var thread = new se.krka.kahlua.vm.KahluaThread(platform, platform.newTable());
+        var setup = se.krka.kahlua.vm.LuaCallFrame.class.getDeclaredMethod("setup", se.krka.kahlua.vm.LuaClosure.class,
+            se.krka.kahlua.vm.JavaFunction.class, int.class, int.class, int.class, boolean.class, boolean.class);
+        setup.setAccessible(true);
+        var proto = se.krka.kahlua.luaj.compiler.LuaCompiler.loadstring("return 1", "t", platform.newTable());
+        var p = proto.prototype;
+        p.lines = new int[] {5};
+        p.locvarlines = new int[] {1, 5, 9, 0, 2};
+        p.locvars = new String[] {"a", "b", "c", "d", "e"};
+        var oldThread = zombie.Lua.LuaManager.thread;
+        boolean oldDebug = zombie.core.Core.debug;
+        try {
+            zombie.Lua.LuaManager.thread = thread;
+            var stock = new se.krka.kahlua.vm.LuaCallFrame(thread.getCurrentCoroutine());
+            var ours = new se.krka.kahlua.vm.LuaCallFrame(thread.getCurrentCoroutine());
+            zombie.core.Core.debug = true;
+            setup.invoke(stock, proto, null, 0, 0, 4, true, false);
+            zombie.core.Core.debug = false;   // ours: the fields only, then the outlined tail by hand
+            setup.invoke(ours, proto, null, 0, 0, 4, true, false);
+            LuaFrameKeep.setupDebug(ours, 0, 4);
+            check(stock.localVarNames.equals(ours.localVarNames) && stock.localsAssigned == ours.localsAssigned,
+                "debug locals of setup(): " + ours.localVarNames + " instead of " + stock.localVarNames);
+        } finally {
+            zombie.Lua.LuaManager.thread = oldThread;
+            zombie.core.Core.debug = oldDebug;
         }
     }
 

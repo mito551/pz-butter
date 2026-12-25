@@ -57,11 +57,9 @@ public final class LuaFrameKeep {
             int line = proto.lines[0];
             int[] locvarlines = proto.locvarlines;
             String[] locvars = proto.locvars;
+            // the game's own loop: at most one name per argument, taken while its line is before the function's first (stackCopy's loop differs)
             for (int i = localBase; i < localBase + nArguments; i++) {
-                while (f.localsAssigned < locvarlines.length && line > locvarlines[f.localsAssigned] && locvarlines[f.localsAssigned] != 0) {
-                    f.localsAssigned++;
-                }
-                if (f.localsAssigned < locvarlines.length && locvarlines[f.localsAssigned] == line) {
+                if (f.localsAssigned < locvarlines.length && locvarlines[f.localsAssigned] < line && locvarlines[f.localsAssigned] != 0) {
                     int idx = f.localsAssigned++;
                     f.setLocalVarToStack(locvars[idx], i);
                 }
