@@ -228,7 +228,7 @@ def check(mod_dir, packaged=False, install_root=None):
         for sub in ("tools", "upstream"):
             if os.path.isdir(os.path.join(mod_dir, sub)) or os.path.isdir(os.path.join(mod_dir, "42", sub)):
                 problems.append("packaged copy has %s/" % sub)
-    if mod_id in OVERRIDES and not all(os.path.isfile(os.path.join(mod_dir, "upstream", *rel.split("/")) + ".sha256")
+    if not packaged and mod_id in OVERRIDES and not all(os.path.isfile(os.path.join(mod_dir, "upstream", *rel.split("/")) + ".sha256")
                                        for rel in OVERRIDES[mod_id]):   # a hash-reviewed override is checked by its hash
         found = False
         for base, _, files in os.walk(os.path.join(mod_dir, "42", "media", "lua")):
