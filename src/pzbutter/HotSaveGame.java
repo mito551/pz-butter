@@ -34,13 +34,11 @@ final class HotSaveGame {
         () -> zombie.entity.GameEntityManager.saveToBufferMap(BUFFER),
     };
 
-    /** Writes what the finished stages buffered, with stock's writer, and empties the buffer. */
+    /** Writes what the finished stages buffered, via bulk channel write (or stock fallback), and empties the buffer. */
     static void flush() {
         try {
-            BUFFER.save((name, data) -> {
-                try { WRITE.invoke(null, name, data); }
-                catch (ReflectiveOperationException e) { throw new java.io.IOException(e); }
-            });
+            if (zombie.core.Core.getInstance().isNoSave()) return;
+            BUFFER.save((name, data) -> ChunkSave.write(name, data.slice()));
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         } finally {

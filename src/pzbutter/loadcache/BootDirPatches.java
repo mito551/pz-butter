@@ -139,15 +139,25 @@ public final class BootDirPatches {
      * transformation: ByteBuddy does not transform a class loaded there, so ZombieBuddy's own loadMods patch never landed
      * on 42.23 and no Java mod loaded. The four fields are reached by reflection, resolved once.
      */
-    private static Field fAbs, fCanon, fCanonUri, fLowerUri;
+    private static java.lang.invoke.MethodHandle setAbs, setCanon, setCanonUri, setLowerUri;
+    private static java.lang.invoke.MethodHandle getAbs, getCanon, getCanonUri, getLowerUri;
 
     private static void canonFields(Object p) throws ReflectiveOperationException {
-        if (fLowerUri != null) return;
+        if (setLowerUri != null) return;
         Class<?> c = p.getClass();
-        fAbs = c.getField("absoluteFile");
-        fCanon = c.getField("canonicalFile");
-        fCanonUri = c.getField("canonicalUri");
-        fLowerUri = c.getField("lowercaseUri");   // last: it marks the four as resolved
+        var lookup = java.lang.invoke.MethodHandles.publicLookup();
+        var sFile = java.lang.invoke.MethodType.methodType(void.class, Object.class, File.class);
+        var sUri = java.lang.invoke.MethodType.methodType(void.class, Object.class, java.net.URI.class);
+        var gFile = java.lang.invoke.MethodType.methodType(File.class, Object.class);
+        var gUri = java.lang.invoke.MethodType.methodType(java.net.URI.class, Object.class);
+        getAbs = lookup.findGetter(c, "absoluteFile", File.class).asType(gFile);
+        getCanon = lookup.findGetter(c, "canonicalFile", File.class).asType(gFile);
+        getCanonUri = lookup.findGetter(c, "canonicalUri", java.net.URI.class).asType(gUri);
+        getLowerUri = lookup.findGetter(c, "lowercaseUri", java.net.URI.class).asType(gUri);
+        setAbs = lookup.findSetter(c, "absoluteFile", File.class).asType(sFile);
+        setCanon = lookup.findSetter(c, "canonicalFile", File.class).asType(sFile);
+        setCanonUri = lookup.findSetter(c, "canonicalUri", java.net.URI.class).asType(sUri);
+        setLowerUri = lookup.findSetter(c, "lowercaseUri", java.net.URI.class).asType(sUri);   // last: marks all resolved
     }
 
     /** PZFolder.set(File) from the cache: true when the four fields are filled (the game's code is skipped). */
@@ -156,16 +166,16 @@ public final class BootDirPatches {
         if (!CanonCache.on() || p == null || f == null) return false;
         try {
             CanonCache.ensureLoaded();
-            File abs = f.getAbsoluteFile();
-            CanonCache.Hit h = CanonCache.hit(abs.getPath());
-            if (h == null) return false;
-            var canonUri = new java.net.URI(h.canonUri());
-            var lowerUri = new java.net.URI(h.lowerUri());
-            canonFields(p);
-            fAbs.set(p, abs);
-            fCanon.set(p, new File(h.canon()));
-            fCanonUri.set(p, canonUri);
-            fLowerUri.set(p, lowerUri);
+            File abs = f.isAbsolute() ? f : f.getAbsoluteFile();
+            CanonCache.Entry e = CanonCache.hitEntry(abs.getPath());
+            if (e == null) return false;
+            java.net.URI canonUri = e.canonUriObj();
+            java.net.URI lowerUri = e.lowerUriObj();
+            if (setLowerUri == null) canonFields(p);
+            setAbs.invokeExact(p, abs);
+            setCanon.invokeExact(p, e.canonFile());
+            setCanonUri.invokeExact(p, canonUri);
+            setLowerUri.invokeExact(p, lowerUri);
             return true;
         } catch (Throwable t) { CanonCache.guard.fail(t); return false; }
     }
@@ -175,12 +185,12 @@ public final class BootDirPatches {
     public static void canonSeen(Object p) {
         if (!CanonCache.on() || p == null) return;
         try {
-            canonFields(p);
-            File abs = (File) fAbs.get(p), canon = (File) fCanon.get(p);
-            Object canonUri = fCanonUri.get(p), lowerUri = fLowerUri.get(p);
+            if (setLowerUri == null) canonFields(p);
+            File abs = (File) getAbs.invokeExact(p), canon = (File) getCanon.invokeExact(p);
+            java.net.URI canonUri = (java.net.URI) getCanonUri.invokeExact(p), lowerUri = (java.net.URI) getLowerUri.invokeExact(p);
             if (abs == null || canon == null || canonUri == null || lowerUri == null) return;
             CanonCache.ensureLoaded();
-            CanonCache.record(abs.getPath(), canon.getPath(), canonUri.toString(), lowerUri.toString());
+            CanonCache.recordResolved(abs.getPath(), canon, canonUri, lowerUri);
         } catch (Throwable t) { CanonCache.guard.fail(t); }
     }
 

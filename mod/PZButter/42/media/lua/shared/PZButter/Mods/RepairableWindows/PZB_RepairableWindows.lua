@@ -1,7 +1,8 @@
 if not (PZButter and PZButter.smooth and PZButter.smooth.repairablewindows) then return end
 -- PZ Butter patch for Repairable Windows (modopt-24 1.5). At every world load the target turns the whole sprite
 -- map into a Lua table to learn which broken sprite belongs to which window. The map is only read when a player
--- acts on a window, so the target's own handler is kept and run once, at the first lookup that misses.
+-- acts on a window, so the target's own handler is kept and run lazily at the first lookup — accelerated in Java
+-- (pzbRepairableWindowsMap) when available, falling back to the target's own handler otherwise.
 local function off(why) print("[PZButter_RepairableWindows] lazy sprite map off (" .. why .. ")") end
 
 local C = PZButter.Census
@@ -20,8 +21,16 @@ Events.OnLoadedTileDefinitions.Add(function(spriteManager)
     -- tile definitions were (re)loaded: arm again with this manager
     setmetatable(map, { __index = function(_, key)
         setmetatable(map, nil)   -- first: the target's handler reads and writes this table
-        local done, err = pcall(build, spriteManager)
-        if not done then print("[PZButter_RepairableWindows] building the sprite map failed: " .. tostring(err)) end
+        local fast = pzbRepairableWindowsMap
+        local built = false
+        if fast ~= nil then
+            local okFast, res = pcall(fast, spriteManager, map)
+            built = okFast and res == true
+        end
+        if not built then
+            local done, err = pcall(build, spriteManager)
+            if not done then print("[PZButter_RepairableWindows] building the sprite map failed: " .. tostring(err)) end
+        end
         return rawget(map, key)
     end })
 end)

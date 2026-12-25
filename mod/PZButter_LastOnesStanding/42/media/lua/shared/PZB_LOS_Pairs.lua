@@ -17,19 +17,41 @@ if works and first == 1 then
     print("[PZButter_LastOnesStanding] iterator fix not needed")
     return
 end
+
+local function EMPTY_ITER() return nil end
+-- Small pool of recycled key arrays to avoid per-walk table allocation churn in Records.sweep / LOS.walker
+local pool, poolN = {}, 0
 -- the keys are copied first: Kahlua has no next(), and a walk spans ticks while records come and go
 local function selfPairs(t)
-    local keys, n, i = {}, 0, 0
+    local keys
+    if poolN > 0 then
+        keys = pool[poolN]
+        pool[poolN] = nil
+        poolN = poolN - 1
+    else
+        keys = {}
+    end
+    local n = 0
     for k in realPairs(t) do
         n = n + 1
         keys[n] = k
     end
+    if n == 0 then
+        if poolN < 8 then poolN = poolN + 1; pool[poolN] = keys end
+        return EMPTY_ITER
+    end
+    local i = 0
     return function()
         while i < n do
             i = i + 1
             local k = keys[i]
+            keys[i] = nil
             local v = t[k]
             if v ~= nil then return k, v end
+        end
+        if keys ~= nil then
+            if poolN < 8 then poolN = poolN + 1; pool[poolN] = keys end
+            keys = nil
         end
     end
 end

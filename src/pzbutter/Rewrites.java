@@ -31,6 +31,7 @@ final class Rewrites {
             Map.entry("lightingBudget", List.of("lightInfoChunkGate")),
             Map.entry("noClickToStart", List.of("fastRejoin")),   // C-353: the same early continue, also on a multiplayer client
             Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
+            Map.entry("chunkSaveBulkWrite", List.of("hotsaveIntervalSec", "hotsaveStaged", "hotsaveSlack")),
             Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog")),
             Map.entry("handoffLinkDefer", List.of("devRecalcDeferCheck")),
             Map.entry("flatPairFast", List.of("devFlatPairCheck")),
@@ -293,6 +294,7 @@ final class Rewrites {
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.THREAD, false, LuaErrorThrottle::rewriteThread));
         ALL.add(new R("fastDebugLua", "se/krka/kahlua/vm/KahluaThread", false, LuaDebugGate::rewrite));
         ALL.add(new R("luaFrameKeep", LuaFrameKeep.COROUTINE, false, LuaFrameKeep::rewrite));
+        ALL.add(new R("luaFrameKeep", LuaFrameKeep.FRAME, false, LuaFrameKeep::rewriteFrame));
         ALL.add(new R("devLuaOpCensus", LuaErrorThrottle.THREAD, false, LuaOpCensus::rewrite));   // @dev
         ALL.add(new R("luaJit", LuaErrorThrottle.THREAD, false, LuaJitRewrite::thread));   // the luaMainloop hooks only: a body rewrite, so a retransform works
         ALL.add(new R("scriptParserParallel", ScriptPrep.MANAGER, false, ScriptPrep::rewrite));
@@ -372,6 +374,11 @@ final class Rewrites {
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
         ALL.add(new R("vehicleSmooth", "zombie/core/physics/WorldSimulation", false, PhysicsStep::rewrite));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
+        ALL.add(new R("hotsaveIntervalSec", HotSaveFast.WORKER, false, HotSaveFast::rewrite));
+        ALL.add(new R("corpseFliesCap", CorpseFliesFast.CORPSE_COUNT, false, CorpseFliesFast::rewriteCorpseCount));
+        ALL.add(new R("corpseFliesCap", CorpseFliesFast.FLIES_LEVEL, false, CorpseFliesFast::rewriteFliesLevel));
+        ALL.add(new R("cutawayFast", MetaBuildingsFast.META_GRID, false, MetaBuildingsFast::rewrite));
+        ALL.add(new R("textWidthCache", UiDrawTextFast.UI_ELEMENT, false, UiDrawTextFast::rewrite));
         ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
         ALL.add(new R("zombieCullSortFast", CullSort.OWNER, false, CullSort::rewrite));
         ALL.add(new R("stateMachineNoIter", StateLevels.OWNER, false, StateLevels::rewrite));

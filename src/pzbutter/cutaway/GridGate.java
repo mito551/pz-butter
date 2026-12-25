@@ -20,18 +20,24 @@ final class GridGate {
         static final int INTERVAL = Settings.num("gridStackInterval"), ROOF_FRAMES = Settings.num("roofHideDebounceFrames");
     }
 
-    // per-player state for the scan gate
-    private static final boolean[] seen = new boolean[PLAYERS];
-    private static final long[] lastRun = new long[PLAYERS];
-    private static final int[] lastX = new int[PLAYERS], lastY = new int[PLAYERS], lastZ = new int[PLAYERS], lastFacing = new int[PLAYERS];
+    /**
+     * Flat packed per-player scan state (4 longs per player, zero pointer chase):
+     * [base + 0] = (camX << 32) | (camY & 0xFFFFFFFFL)
+     * [base + 1] = ((long) camZ << 4) | (facing & 7)   (-1L when unseen; valid values have bit 3 == 0 so never equal -1L)
+     * [base + 2] = lastRun frame
+     */
+    private static final long[] RUN = new long[PLAYERS * 4];
+    /** Packed debounce bitmask for all 4 players: bits 0..3 = held[p], bits 4..7 = pending[p] (zero array loads on hot path). */
+    private static int debBits;
+    private static final long[] FIRST_DIFF = new long[PLAYERS];
+    private static final float[] ANCHOR_X = new float[PLAYERS], ANCHOR_Y = new float[PLAYERS];
+    private static int skipMask;
 
-    // the roof flag's debounce, one per player (each player's scan writes the cell flag in turn): the held value, the frame a
-    // differing reading first appeared (if pending), and where the held value was last confirmed
-    private static final boolean[] held = new boolean[PLAYERS], pending = new boolean[PLAYERS];
-    private static final long[] firstDiff = new long[PLAYERS];
-    private static final float[] anchorX = new float[PLAYERS], anchorY = new float[PLAYERS];
+    static { resetForTest(); }
+
     /** roofHideSpatial: this far from the anchor, a differing reading is a real crossing. */
     static final float CROSSING = 0.6f;
+    private static final float CROSSING_SQ = CROSSING * CROSSING;
     private static boolean spatialOn;
 
     static void init() {
@@ -42,19 +48,18 @@ final class GridGate {
 
     /** True when the scan must run for this player now; records the run. Runs every frame when interval is 0 or less. */
     static boolean shouldRun(int player, long frame, int camX, int camY, int camZ, int facing, boolean dirty, int interval) {
-        facing &= 7;   // eight octants: 360° quantises to 8, which is the same octant as 0 (plan 5a follow-up)
-        if (player < 0 || player >= PLAYERS) return true;
-        boolean run = !seen[player] || dirty || frame - lastRun[player] >= interval
-                || camX != lastX[player] || camY != lastY[player] || camZ != lastZ[player] || facing != lastFacing[player];
-        if (run) {
-            seen[player] = true;
-            lastRun[player] = frame;
-            lastX[player] = camX;
-            lastY[player] = camY;
-            lastZ[player] = camZ;
-            lastFacing[player] = facing;
+        if ((player & ~3) != 0) return true;
+        int base = player << 2;
+        long xy = ((long) camX << 32) | (camY & 0xFFFFFFFFL);
+        long zf = ((long) camZ << 4) | (facing & 7);
+        long[] r = RUN;
+        if (!dirty && r[base] == xy && r[base + 1] == zf && frame - r[base + 2] < interval) {
+            return false;
         }
-        return run;
+        r[base] = xy;
+        r[base + 1] = zf;
+        r[base + 2] = frame;
+        return true;
     }
 
     /**
@@ -64,25 +69,46 @@ final class GridGate {
      * jitter on a boundary (and a reading that changes while standing) waits.
      */
     static boolean debounce(int p, boolean raw, long frame, int n, float x, float y, boolean spatial) {
-        if (raw == held[p]) { pending[p] = false; anchorX[p] = x; anchorY[p] = y; return raw; }
-        float dx = x - anchorX[p], dy = y - anchorY[p];
-        if (spatial && dx * dx + dy * dy >= CROSSING * CROSSING) { flip(p, raw, x, y); return raw; }
-        if (!pending[p]) { pending[p] = true; firstDiff[p] = frame; return held[p]; }
-        if (frame - firstDiff[p] >= n) flip(p, raw, x, y);
-        return held[p];
+        int b = debBits;
+        // Hot path: held == raw and pending == false -> single bit-test on debBits, zero array accesses when !spatial
+        if (((b >>> p) & 0x11) == (raw ? 1 : 0)) {
+            if (spatial) { ANCHOR_X[p] = x; ANCHOR_Y[p] = y; }
+            return raw;
+        }
+        return debounceSlow(p, raw, b, frame, n, x, y, spatial);
     }
 
-    private static void flip(int p, boolean raw, float x, float y) {
-        held[p] = raw;
-        pending[p] = false;
-        anchorX[p] = x;
-        anchorY[p] = y;
+    private static boolean debounceSlow(int p, boolean raw, int b, long frame, int n, float x, float y, boolean spatial) {
+        int bit = 1 << p;
+        int pbit = bit << 4;
+        boolean h = (b & bit) != 0;
+        if (raw == h) {
+            debBits = b & ~pbit;
+            if (spatial) { ANCHOR_X[p] = x; ANCHOR_Y[p] = y; }
+            return raw;
+        }
+        if (spatial) {
+            float dx = x - ANCHOR_X[p], dy = y - ANCHOR_Y[p];
+            if (dx * dx + dy * dy >= CROSSING_SQ) {
+                debBits = (raw ? (b | bit) : (b & ~bit)) & ~pbit;
+                ANCHOR_X[p] = x; ANCHOR_Y[p] = y;
+                return raw;
+            }
+        }
+        if ((b & pbit) == 0) {
+            debBits = b | pbit;
+            FIRST_DIFF[p] = frame;
+            return h;
+        }
+        if (frame - FIRST_DIFF[p] >= n) {
+            debBits = (raw ? (b | bit) : (b & ~bit)) & ~pbit;
+            if (spatial) { ANCHOR_X[p] = x; ANCHOR_Y[p] = y; }
+            return raw;
+        }
+        return h;
     }
 
-    static boolean held(int p) { return held[p]; }
-
-    /** What the last {@link #decide} said for each player: skip this call's three scans. */
-    private static final boolean[] skipping = new boolean[PLAYERS];
+    static boolean held(int p) { return (debBits & (1 << p)) != 0; }
 
     /**
      * Entry of the first scan (CalculatePointsOfInterest): decides for it and for the two that follow it in the same call.
@@ -91,48 +117,64 @@ final class GridGate {
      */
     static boolean decide(long frame) {
         IsoCamera.FrameState fs = IsoCamera.frameState;
-        IsoGridSquare sq = fs.camCharacterSquare;
         int p = fs.playerIndex;
-        if (p < 0 || p >= PLAYERS) return false;
-        if (sq == null) return skipping[p] = false;
-        IsoPlayer pl = p < IsoPlayer.players.length ? IsoPlayer.players[p] : null;
+        if ((p & ~3) != 0) return false;
+        int bit = 1 << p;
+        IsoGridSquare sq = fs.camCharacterSquare;
+        if (sq == null) { skipMask &= ~bit; return false; }
+        IsoPlayer[] pls = IsoPlayer.players;
+        IsoPlayer pl = p < pls.length ? pls[p] : null;
         boolean forced = pl != null && (pl.dirtyRecalcGridStack || pl.isAiming() || pl.isClimbing());
         int facing = pl == null ? 0 : Math.round(pl.getDirectionAngle() / 45f);
-        return skipping[p] = !shouldRun(p, frame, sq.getX(), sq.getY(), sq.getZ(), facing, forced, Cfg.INTERVAL);
+        boolean skip = !shouldRun(p, frame, sq.getX(), sq.getY(), sq.getZ(), facing, forced, Cfg.INTERVAL);
+        if (skip) skipMask |= bit; else skipMask &= ~bit;
+        return skip;
     }
 
     /** The standing decision for the player being rendered. */
-    static boolean skipped(int p) { return p >= 0 && p < PLAYERS && skipping[p]; }
+    static boolean skipped(int p) { return (p & ~3) == 0 && (skipMask & (1 << p)) != 0; }
 
     /** A gate that failed or was switched off leaves nothing skipped. */
-    static void runAll() { java.util.Arrays.fill(skipping, false); }
+    static void runAll() { skipMask = 0; }
 
     /** Exit of a real scan: the stock reading is in the cell flag; write this player's held value back. */
     static void scanned(Object cutaways, long frame) {
         IsoCell cell = ((FBORenderCutaways) cutaways).cell;
         int p = IsoCamera.frameState.playerIndex;
-        if (cell == null || p < 0 || p >= PLAYERS) return;
+        if (cell == null || (p & ~3) != 0) return;
         boolean raw = cell.occludedByOrphanStructureFlag;
-        if (Cfg.ROOF_FRAMES <= 0) { held[p] = raw; pending[p] = false; return; }
-        IsoPlayer pl = p < IsoPlayer.players.length ? IsoPlayer.players[p] : null;
-        cell.occludedByOrphanStructureFlag = debounce(p, raw, frame, Cfg.ROOF_FRAMES,
-            pl == null ? 0f : pl.getX(), pl == null ? 0f : pl.getY(), spatialOn && pl != null);
+        int roofFrames = Cfg.ROOF_FRAMES;
+        if (roofFrames <= 0) {
+            int bit = 1 << p;
+            int pbit = bit << 4;
+            debBits = (raw ? (debBits | bit) : (debBits & ~bit)) & ~pbit;
+            return;
+        }
+        IsoPlayer[] pls = IsoPlayer.players;
+        IsoPlayer pl = p < pls.length ? pls[p] : null;
+        boolean sp = spatialOn && pl != null;
+        cell.occludedByOrphanStructureFlag = debounce(p, raw, frame, roofFrames,
+            sp ? pl.getX() : 0f, sp ? pl.getY() : 0f, sp);
     }
 
     /** A skipped scan: the cell flag may hold another player's value; put this player's back. */
     static void skippedScan(Object cutaways) {
         IsoCell cell = ((FBORenderCutaways) cutaways).cell;
         int p = IsoCamera.frameState.playerIndex;
-        if (cell != null && p >= 0 && p < PLAYERS) cell.occludedByOrphanStructureFlag = held[p];
+        if (cell != null && (p & ~3) == 0) cell.occludedByOrphanStructureFlag = (debBits & (1 << p)) != 0;
     }
 
     static void resetForTest() {
-        seen[0] = seen[1] = seen[2] = seen[3] = false;
-        java.util.Arrays.fill(held, false);
-        java.util.Arrays.fill(pending, false);
-        java.util.Arrays.fill(firstDiff, 0);
-        java.util.Arrays.fill(anchorX, 0);
-        java.util.Arrays.fill(anchorY, 0);
-        runAll();
+        for (int p = 0; p < PLAYERS; p++) {
+            int base = p << 2;
+            RUN[base] = 0L;
+            RUN[base + 1] = -1L;   // bit 3 set: never matches any ((long) camZ << 4) | (facing & 7)
+            RUN[base + 2] = 0L;
+            FIRST_DIFF[p] = 0L;
+            ANCHOR_X[p] = 0f;
+            ANCHOR_Y[p] = 0f;
+        }
+        debBits = 0;
+        skipMask = 0;
     }
 }
