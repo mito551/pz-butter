@@ -68,9 +68,10 @@ public final class LosZones {
                 } else {
                     int nl = end - 1;
                     while (nl >= start && buf[nl] != '\n' && buf[nl] != '\r') nl--;
-                    if (nl < start) {
-                        buf = java.util.Arrays.copyOf(buf, buf.length << 1);
-                        len = end;
+                    if (nl < start) {   // no line end yet: read on, in a larger buffer once this one is full
+                        len = end - start;
+                        if (start > 0) System.arraycopy(buf, start, buf, 0, len);
+                        if (len == buf.length) buf = java.util.Arrays.copyOf(buf, buf.length << 1);
                         continue;
                     }
                     if (buf[nl] == '\r' && nl == end - 1) skipLf = true;
@@ -105,7 +106,7 @@ public final class LosZones {
         while (i <= lim) {
             long w = (long) LV.get(buf, i);
             long xLf = w ^ LF;
-            count += Long.bitCount((xLf - LO) & ~xLf & HI);
+            count += Long.bitCount(~((xLf & ~HI) + ~HI | xLf | ~HI));   // exact per byte; the shorter test below also marks the byte after a hit
             long xCr = w ^ CR;
             if (((xCr - LO) & ~xCr & HI) != 0L) {
                 for (int k = i, e = i + 8; k < e; k++) {

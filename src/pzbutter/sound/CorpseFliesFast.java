@@ -92,7 +92,7 @@ public final class CorpseFliesFast {
             for (int ccx = cMinX; ccx <= cMaxX; ccx++) {
                 int baseX = ccx << 3;
                 IsoChunk ch = cell.getChunkForGridSquare(baseX, baseY, 0);
-                if (ch == null || cz < ch.minLevel || cz > ch.maxLevel) continue;
+                if (ch == null || !ch.loaded || cz < ch.minLevel || cz > ch.maxLevel) continue;
                 int lidx = ch.squaresIndexOfLevel(cz);
                 IsoGridSquare[][] all = (IsoGridSquare[][]) VH_SQUARES.get(ch);
                 if (all == null || lidx < 0 || lidx >= all.length) continue;

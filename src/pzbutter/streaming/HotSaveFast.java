@@ -57,10 +57,7 @@ public final class HotSaveFast {
         completed.set(0);
         HashMap<IsoChunk, Object> map = (HashMap<IsoChunk, Object>) TO_SAVE_MAP.get(worker);
         if (map == null || map.isEmpty()) return;
-        VarHandle ch = QS_CHUNK;
-        if (ch != null) {
-            map.entrySet().removeIf(e -> ch.get(e.getValue()) == null);
-        }
+        map.entrySet().removeIf(e -> QS_CHUNK.get(e.getValue()) == null);
     }
 
     static void resetForTest() { completed.set(0); }
@@ -68,6 +65,7 @@ public final class HotSaveFast {
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(WORKER)) return Miss.because("HotSaveFast.rewrite: wrong class");
+        if (TO_SAVE_MAP == null || QS_CHUNK == null) return Miss.because("HotSaveFast.rewrite: the queue's fields are missing");
         if (Rewrites.method(m, "removeCompletedJobs", "()V") == null
                 || Rewrites.method(m, "WriteQueuedSave", "(Lzombie/iso/ChunkSaveWorker$QueuedSave;)V") == null) {
             return Miss.because("HotSaveFast.rewrite: methods missing");
