@@ -109,6 +109,14 @@ public final class ModMegapack {
         return norm.endsWith(".lua") || norm.endsWith(".txt") || norm.endsWith(".xml");
     }
 
+    /** A file {@link #build} takes: only its miss is a reason to write the pack again. */
+    static boolean packable(Path f) {
+        try {
+            var a = Files.readAttributes(f, java.nio.file.attribute.BasicFileAttributes.class);
+            return a.isRegularFile() && a.size() > 0 && a.size() <= MAX_ENTRY_BYTES;
+        } catch (IOException gone) { return false; }
+    }
+
     static String currentFingerprint() {
         Path acf = BootSnapshot.workshopAcfPath;
         if (acf != null && Files.isRegularFile(acf)) {
@@ -127,9 +135,8 @@ public final class ModMegapack {
         long totalPayload = 0L;
         for (var e : files.entrySet()) {
             Path src = e.getValue();
-            if (src == null || !Files.isRegularFile(src)) continue;
+            if (src == null || !packable(src)) continue;
             long sz = Files.size(src);
-            if (sz <= 0 || sz > MAX_ENTRY_BYTES) continue;
             if (totalPayload + sz > MAX_PACK_BYTES) break;
             long date = Files.getLastModifiedTime(src).toMillis();   // before the read: a file written meanwhile keeps the older date and is not served
             byte[] data = Files.readAllBytes(src);
@@ -256,7 +263,7 @@ public final class ModMegapack {
                     return new InputStreamReader(new SliceInputStream(slice), StandardCharsets.UTF_8);
                 }
             }
-            misses.increment();
+            if (packable(src)) misses.increment();
             return null;
         } catch (Throwable t) {
             guard.fail(t);
@@ -264,7 +271,7 @@ public final class ModMegapack {
         }
     }
 
-    /** A few files miss at every start (empty, over the size limit, or a mod writes them each time): opening those is nothing against writing 72 MB again. */
+    /** A mod that writes a file at every start must not have the whole pack written again for it: opening a few files is nothing against writing 72 MB. */
     static boolean worthPacking(long missed, int recorded) { return missed * 100 > recorded; }
 
     /** Called at menu/first frame: when over 1 % of the files read were missing from the pack or had changed, a new pack of all of them is built in the background. */
