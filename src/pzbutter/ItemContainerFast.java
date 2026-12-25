@@ -31,17 +31,18 @@ import zombie.util.lambda.Invokers;
 public final class ItemContainerFast {
     private ItemContainerFast() {}
 
+    // The loops ask for the size each time, as the game's do: a mod's filter may take the item out of the container or put another one in.
+
     static final String CLS = "zombie/inventory/ItemContainer";
 
     public static int getCount(ItemContainer c, Predicate<InventoryItem> predicate) {
         ArrayList<InventoryItem> items = c.items;
         int count = 0;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else if (predicate.test(item)) {
                 count++;
             }
@@ -54,12 +55,11 @@ public final class ItemContainerFast {
         int count = 0;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else {
                 if (predicate.test(item)) count++;
                 if (item instanceof InventoryContainer bag) {
@@ -86,12 +86,11 @@ public final class ItemContainerFast {
         ArrayList<InventoryItem> items = c.items;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else {
                 if (predicate.test(item)) return item;
                 if (item instanceof InventoryContainer bag) {
@@ -120,12 +119,11 @@ public final class ItemContainerFast {
         ArrayList<InventoryItem> items = c.items;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else {
                 if (predicate.test(item)) {
                     result.add(item);
@@ -156,12 +154,11 @@ public final class ItemContainerFast {
         ArrayList<InventoryItem> items = c.items;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else {
                 if (predicate.test(item)) result.add(item);
                 if (item instanceof InventoryContainer bag) {
@@ -187,12 +184,11 @@ public final class ItemContainerFast {
     public static InventoryItem getBest(ItemContainer c, Predicate<InventoryItem> predicate, Comparator<InventoryItem> comparator) {
         ArrayList<InventoryItem> items = c.items;
         InventoryItem best = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else if (predicate.test(item)) {
                 if (best == null || comparator.compare(item, best) > 0) best = item;
             }
@@ -208,12 +204,11 @@ public final class ItemContainerFast {
         ArrayList<InventoryItem> items = c.items;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else {
                 if (predicate.test(item)) {
                     if (best == null || comparator.compare(item, best) > 0) best = item;
@@ -243,12 +238,11 @@ public final class ItemContainerFast {
         int count = 0;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else {
                 if (predicate.test(item)) {
                     count += item instanceof DrainableComboItem d ? d.getCurrentUses() : 1;
@@ -277,12 +271,11 @@ public final class ItemContainerFast {
         ArrayList<InventoryItem> items = c.items;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item == null) {
                 items.remove(i);
                 i--;
-                n--;
             } else {
                 if (predicate.accept(itemToCompare, item)) return item;
                 if (doInv && item instanceof InventoryContainer bag && bag.getInventory() != null) {
@@ -329,7 +322,7 @@ public final class ItemContainerFast {
         ArrayList<InventoryItem> items = c.items;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (!type.equals(item.getType()) && !type.equals(item.getFullType())) {
                 if (includeInv && item instanceof InventoryContainer bag && bag.getInventory() != null) {
@@ -364,7 +357,7 @@ public final class ItemContainerFast {
         ArrayList<InventoryItem> items = c.items;
         InventoryContainer firstBag = null;
         ArrayList<InventoryContainer> extraBags = null;
-        for (int i = 0, n = items.size(); i < n; i++) {
+        for (int i = 0; i < items.size(); i++) {
             InventoryItem item = items.get(i);
             if (item.hasTag(itemTag)) {
                 if ((!notEquipped || chr == null || !chr.isEquippedClothing(item)) && (!ignoreBroken || !item.isBroken())) {
