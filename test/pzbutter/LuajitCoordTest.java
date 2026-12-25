@@ -35,7 +35,7 @@ final class LuajitCoordTest {
 
     static void yieldKeysAreKnown() {
         for (String k : LuajitCoord.YIELD) check(Keys.BY_NAME.containsKey(k), "unknown yield key " + k);
-        check(!LuajitCoord.YIELD.contains("luaBudget") && !LuajitCoord.YIELD.contains("luaWorkerGate"), "KEEP keys never yield");
+        for (String k : java.util.List.of("luaBudget", "luaWorkerGate", "luaRequireIndex", "uiLuaFast")) check(!LuajitCoord.YIELD.contains(k), "KEEP key yields: " + k);
     }
 
     static void killSwitchRoundTrip() {
