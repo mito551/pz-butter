@@ -192,6 +192,11 @@ final class LuaJitTest {
         "local u = 1 local function f() u = u + 1 return u end r = r + f() + f() + u", "r = r + (pcall(function() return nil + 1 end) and 1 or 2)",
         "local k = 0 while k < 4 do k = k + 1 if k == 2 then r = r + 10 end end", "local k = 0 repeat k = k + 2 until k > 5 r = r + k",
         "local mt = {__add = function(a, b) return 7 end, __lt = function(a, b) return true end} local o = setmetatable({}, mt) r = r + (o + 1) if o < o then r = r + 1 end",
+        // a call whose arguments are all results of another call (CALL with B = 0 after CALL with C = 0)
+        "local function g(v) return v end r = r + select('#', g(x))", "local function g(v) return v end local function h(...) return select('#', ...) end r = r + h(g(x))",
+        "local function g(v) return ((v - 1) / 2) * 100 end local function h(a) r = r + select('#', g(a)) end h(x) h(y)",
+        "local function g(v) return v, v end local function h(a) r = r + select('#', 1, g(a)) end h(x)",
+        "local t = {} function t:set(...) r = r + select('#', ...) end local function g(v) return v end local function h(a) t:set(g(a)) end h(x) h(y)",
         "r = r + (\"10\" + 1)", "local ok, e = pcall(function() local q = {} return q < 1 end) if not ok then r = r + 1 end",
         "local ok, e = pcall(function() return {} + 1 end) if not ok then r = r + 1 end", "r = r + #\"abc\"", "local v = x == y if v then r = r + 1 end",
     };
@@ -209,6 +214,50 @@ final class LuaJitTest {
         java.lang.reflect.Method compiled = w.loadClass("pzbutter.LuaJitProbe").getMethod("compiled");
         int programs = 0;
         java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LuaCorpus.CORPUS));
+        // A compiled caller enters a compiled callee inline; the callee leaves to the interpreter at a call that takes all results
+        // of the call before it (B = 0 after C = 0). The argument count comes from the stack top.
+        String g = "local function g(v) return ((v - 1) / 2) * 100 end local function count(...) return select('#', ...) end ";
+        all.add(g + "local function h(a) local n = count(g(a)) return n end local function top(a) local n = h(a) return n end local r = 0 for i = 1, 20 do r = r + top(i) end return r");
+        all.add(g + "local function h(a) local n = select('#', g(a)) return n end local function top(a) local n = h(a) return n end local r = 0 for i = 1, 20 do r = r + top(i) end return r");
+        all.add(g + "local function h(a) local n = count(1, 2, g(a)) return n end local function top(a) local n = h(a) return n end local r = 0 for i = 1, 20 do r = r + top(i) end return r");
+        all.add(g + "local t = { n = 0 } function t:set(...) self.n = self.n + select('#', ...) end local function h(a) t:set(g(a)) end local function top(a) h(a) end for i = 1, 20 do top(i) end return t.n");
+        // entered afresh each round from the interpreter, so the compiled chain is used once every level is compiled
+        for (String call : new String[]{"count(g(a))", "select('#', g(a))", "count(1, 2, g(a))"}) {
+            all.add(g + "local function h(a) local n = " + call + " return n end local function top(a) local n = h(a) return n end local function drive(a) local n = top(a) return n end "
+                    + "local r = 0 local i = 0 while i < 20 do i = i + 1 local n = drive(i) r = r + n end return r");
+        }
+        all.add(g + "local t = { n = 0 } function t:set(...) self.n = self.n + select('#', ...) end local function h(a) t:set(g(a)) end local function top(a) h(a) end local function drive(a) top(a) end "
+                + "local i = 0 while i < 20 do i = i + 1 drive(i) end return t.n");
+        // the shape that failed in the game (PZB_Revival_Health.applyEffective): an upvalue function's result passed straight to a method in a loop
+        all.add("""
+            local cfg = { low = 10 } local seen = 0
+            local body = {} function body:get() return 50 end function body:set(...) seen = seen * 10 + select('#', ...) end
+            local player = {} function player:isLocal() return true end function player:body() return body end function player:remote() return body end function player:isDead() return false end
+            local list = {} function list:size() return 2 end function list:get(i) return player end
+            local listCache local function players() if not listCache then listCache = list end return listCache end
+            local actual = {}
+            local function effective(v) local low = cfg.low return ((v - low) / (100 - low)) * 100 end
+            local H = {}
+            H.apply = function(value)
+                if value then actual = {} end
+                local l = players() if not l then return end
+                for i = 0, l:size() - 1 do
+                    local p = l:get(i)
+                    if p then
+                        local b = p:isLocal() and p:body() or p:remote()
+                        if value then
+                            actual[i] = b:get()
+                            if not p:isDead() then b:set(effective(actual[i])) end
+                        else
+                            b:set(actual[i])
+                        end
+                    end
+                end
+            end
+            local function draw(v) H.apply(v) end
+            local function drive(v) draw(v) end
+            local k = 0 while k < 12 do k = k + 1 seen = 0 drive(true) drive(false) end
+            return seen""");
         java.util.Random rnd = new java.util.Random(20261207L);
         for (int i = 0; i < 2000; i++) all.add(program(rnd));
         for (String src : all) {

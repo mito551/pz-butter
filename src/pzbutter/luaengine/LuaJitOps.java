@@ -360,7 +360,7 @@ final class LuaJitOps {
     }
 
     /**
-     * Inline CALL (op 28): runs compiled Lua-to-Lua and LuaJavaInvoker calls directly without returning to luaMainloop.
+     * Inline CALL (op 28): runs compiled Lua-to-Lua calls directly without returning to luaMainloop.
      * Returns true when the caller must exit to the interpreter (f.pc = pc) for uncommon shapes (varargs, uncompiled callee,
      * __call metamethods, deep recursion, coroutines).
      */
@@ -376,7 +376,9 @@ final class LuaJitOps {
         int calleeBase = returnBase + 1;
         int nArgs = b - 1;
         Object fun = st[returnBase];
-        if (!(fun instanceof LuaClosure callee)) return callJavaFast(t, f, cor, cfs, cfTop, st, base, returnBase, calleeBase, pc, nArgs, c, fun);
+        // Java functions go to the interpreter: calling them from here broke the argument count of a later call inside a directly
+        // entered callee ("expected 1 argument, got 2" in two mods; game launches 2026-12-25, either half off: no error).
+        if (!(fun instanceof LuaClosure callee)) return true;
         Prototype cp = callee.prototype;
         int calleeEnd = calleeBase + cp.maxStacksize;
         if (cp.isVararg || calleeEnd >= st.length) return true;
@@ -393,58 +395,43 @@ final class LuaJitOps {
         int clearStart = calleeBase + Math.min(cp.numParams, nArgs);
         int clearEnd = Math.max(oldTop, calleeBase + nArgs + 1);
         for (int k = clearStart; k < clearEnd; k++) st[k] = null;
-        LuaCallFrame cf = pushFrame(cor, cfs, cfTop, callee, null, calleeBase, returnBase, nArgs);
-        B.COR_TOP.set(cor, calleeEnd);
-        sub.run(t, cf);
-        int rEnd = luaReturn(t, cor, cf, cfTop, calleeBase, returnBase);
-        if (rEnd < 0) return callFinishSlow(t, f, cor, base, c);
-        setTop(cor, c != 0 ? base + f.closure.prototype.maxStacksize : rEnd);
-        return false;
-    }
-
-    /** Coroutine.pushNewCallFrame for a call that neither comes from the interpreter nor may yield; the caller sets the stack top. */
-    private static LuaCallFrame pushFrame(se.krka.kahlua.vm.Coroutine cor, LuaCallFrame[] cfs, int cfTop, LuaClosure closure,
-            se.krka.kahlua.vm.JavaFunction java, int localBase, int returnBase, int nArgs) {
         LuaCallFrame cf = cfs[cfTop];
         if (cf == null) cfs[cfTop] = cf = new LuaCallFrame(cor);
-        cf.closure = closure;
-        cf.javaFunction = java;
-        cf.localBase = localBase;
+        cf.closure = callee;
+        cf.javaFunction = null;
+        cf.localBase = calleeBase;
         B.CF_RET_BASE.set(cf, returnBase);
         cf.nArguments = nArgs;
         B.CF_FROM_LUA.set(cf, false);
         cf.canYield = false;
         cf.pc = 0;
         B.COR_CF_TOP.set(cor, cfTop + 1);
-        return cf;
-    }
-
-    /** Does the RETURN the compiled callee stopped at; the end of its results, or -1 when it stopped anywhere else. */
-    private static int luaReturn(KahluaThread t, se.krka.kahlua.vm.Coroutine cor, LuaCallFrame cf, int cfTop, int calleeBase, int returnBase) {
+        B.COR_TOP.set(cor, calleeEnd);
+        sub.run(t, cf);
         int[] code = cf.closure.prototype.code;
         int cpc = cf.pc;
-        if (t.reset || cpc < 0 || cpc >= code.length || (code[cpc] & 63) != 30) return -1;
-        int w = code[cpc], src = calleeBase + ((w >>> 6) & 255), n = ((w >>> 23) & 511) - 1;
-        if (!((java.util.ArrayList<?>) B.COR_LIVE_UV.get(cor)).isEmpty()) cor.closeUpvalues(calleeBase);
-        return popFrame(cor, cfTop, src, returnBase, n == -1 ? (int) B.COR_TOP.get(cor) - src : n);
-    }
-
-    /** Moves n results from src to returnBase, clears the stack above them and drops the callee's frame; the end of the results. */
-    private static int popFrame(se.krka.kahlua.vm.Coroutine cor, int cfTop, int src, int returnBase, int n) {
-        Object[] st = cor.objectStack;
-        if (n == 1) st[returnBase] = st[src];
-        else if (n == 2) { st[returnBase] = st[src]; st[returnBase + 1] = st[src + 1]; }
-        else if (n > 0) System.arraycopy(st, src, st, returnBase, n);
-        int end = returnBase + n;
-        for (int k = end, top = (int) B.COR_TOP.get(cor); k < top; k++) st[k] = null;
-        B.COR_CF_TOP.set(cor, cfTop);
-        return end;
-    }
-
-    /** Coroutine.setTop without its clearing: popFrame has cleared what the callee left. */
-    private static void setTop(se.krka.kahlua.vm.Coroutine cor, int top) {
-        if (top > cor.objectStack.length) cor.setTop(top);
-        else B.COR_TOP.set(cor, top);
+        if (!t.reset && cpc >= 0 && cpc < code.length) {
+            int w = code[cpc];
+            if ((w & 63) == 30) {
+                int ra = (w >>> 6) & 255;
+                int rb = ((w >>> 23) & 511) - 1;
+                if (!((java.util.ArrayList<?>) B.COR_LIVE_UV.get(cor)).isEmpty()) cor.closeUpvalues(calleeBase);
+                int curTop = (int) B.COR_TOP.get(cor);
+                if (rb == -1) rb = curTop - calleeBase - ra;
+                Object[] cur = cor.objectStack;
+                if (rb == 1) cur[returnBase] = cur[calleeBase + ra];
+                else if (rb == 2) { cur[returnBase] = cur[calleeBase + ra]; cur[returnBase + 1] = cur[calleeBase + ra + 1]; }
+                else if (rb > 0) System.arraycopy(cur, calleeBase + ra, cur, returnBase, rb);
+                int rEnd = returnBase + rb;
+                for (int k = rEnd; k < curTop; k++) cur[k] = null;
+                B.COR_CF_TOP.set(cor, cfTop);
+                int nextTop = c != 0 ? base + f.closure.prototype.maxStacksize : rEnd;
+                if (nextTop > cur.length) cor.setTop(nextTop);
+                else B.COR_TOP.set(cor, nextTop);
+                return false;
+            }
+        }
+        return callFinishSlow(t, f, cor, base, c);
     }
 
     private static boolean callFinishSlow(KahluaThread t, LuaCallFrame f, se.krka.kahlua.vm.Coroutine cor, int base, int c) {
@@ -452,21 +439,6 @@ final class LuaJitOps {
         catch (RuntimeException | Error e) { throw e; }
         catch (Throwable e) { throw new RuntimeException(e); }
         if (c != 0 && !t.reset) cor.setTop(base + f.closure.prototype.maxStacksize);
-        return false;
-    }
-
-    private static boolean callJavaFast(KahluaThread t, LuaCallFrame f, se.krka.kahlua.vm.Coroutine cor, LuaCallFrame[] cfs, int cfTop,
-            Object[] st, int base, int returnBase, int calleeBase, int pc, int nArgs, int c, Object fun) {
-        if (!(fun instanceof se.krka.kahlua.integration.expose.LuaJavaInvoker jf)) return true;
-        f.pc = pc + 1;
-        int oldTop = (int) B.COR_TOP.get(cor);
-        int argEnd = calleeBase + nArgs;
-        for (int k = argEnd; k < oldTop; k++) st[k] = null;
-        B.COR_TOP.set(cor, argEnd);
-        LuaCallFrame jcf = pushFrame(cor, cfs, cfTop, null, jf, calleeBase, returnBase, nArgs);
-        int nRet = jf.call(jcf, nArgs);
-        int rEnd = popFrame(cor, cfTop, (int) B.COR_TOP.get(cor) - nRet, returnBase, nRet);
-        setTop(cor, c != 0 ? base + f.closure.prototype.maxStacksize : rEnd);
         return false;
     }
 
@@ -588,14 +560,40 @@ final class LuaJitOps {
                     int clearStart = calleeBase + Math.min(cp.numParams, 2);
                     int clearEnd = Math.max(oldTop, calleeBase + 3);
                     for (int k = clearStart; k < clearEnd; k++) st[k] = null;
-                    LuaCallFrame cf = pushFrame(cor, cfs, cfTop, callee, null, calleeBase, returnBase, 2);
+                    LuaCallFrame cf = cfs[cfTop];
+                    if (cf == null) cfs[cfTop] = cf = new LuaCallFrame(cor);
+                    cf.closure = callee;
+                    cf.javaFunction = null;
+                    cf.localBase = calleeBase;
+                    B.CF_RET_BASE.set(cf, returnBase);
+                    cf.nArguments = 2;
+                    B.CF_FROM_LUA.set(cf, false);
+                    cf.canYield = false;
+                    cf.pc = 0;
+                    B.COR_CF_TOP.set(cor, cfTop + 1);
                     B.COR_TOP.set(cor, calleeEnd);
                     sub.run(t, cf);
-                    int rEnd = luaReturn(t, cor, cf, cfTop, calleeBase, returnBase);
-                    if (rEnd >= 0) {
+                    int[] code = cf.closure.prototype.code;
+                    int cpc = cf.pc;
+                    if (!t.reset && cpc >= 0 && cpc < code.length && (code[cpc] & 63) == 30) {
+                        int w = code[cpc];
+                        int ra = (w >>> 6) & 255;
+                        int rb = ((w >>> 23) & 511) - 1;
+                        if (!((java.util.ArrayList<?>) B.COR_LIVE_UV.get(cor)).isEmpty()) cor.closeUpvalues(calleeBase);
+                        int curTop = (int) B.COR_TOP.get(cor);
+                        if (rb == -1) rb = curTop - calleeBase - ra;
                         Object[] cur = cor.objectStack;
-                        for (int k = returnBase + c; k < rEnd; k++) cur[k] = null;
-                        setTop(cor, base + f.closure.prototype.maxStacksize);
+                        if (rb == 1) cur[returnBase] = cur[calleeBase + ra];
+                        else if (rb == 2) { cur[returnBase] = cur[calleeBase + ra]; cur[returnBase + 1] = cur[calleeBase + ra + 1]; }
+                        else if (rb > 0) System.arraycopy(cur, calleeBase + ra, cur, returnBase, rb);
+                        int rEnd = returnBase + rb;
+                        for (int k = rEnd; k < curTop; k++) cur[k] = null;
+                        B.COR_CF_TOP.set(cor, cfTop);
+                        int clearFrom = returnBase + c;
+                        for (int k = clearFrom; k < rEnd; k++) cur[k] = null;
+                        int nextTop = base + f.closure.prototype.maxStacksize;
+                        if (nextTop > cur.length) cor.setTop(nextTop);
+                        else B.COR_TOP.set(cor, nextTop);
                         Object v = cur[returnBase];
                         if (v != null) { cur[base + a + 2] = v; return false; }
                         return true;
