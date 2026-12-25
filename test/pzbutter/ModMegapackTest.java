@@ -49,6 +49,9 @@ final class ModMegapackTest {
             assert ModMegapack.tryOpenReader(tmp.resolve("missing.lua").toString(), false) == null;
             assert ModMegapack.misses.sum() == 1;
 
+            assert !ModMegapack.worthPacking(1, 6334) && !ModMegapack.worthPacking(0, 5) : "a few files that always miss do not write the pack again";
+            assert ModMegapack.worthPacking(64, 6334) && ModMegapack.worthPacking(1, 2) : "an updated mod does";
+
             // a mod update: the file on disk differs from the packed copy, by size or by date alone
             var packed = Files.getLastModifiedTime(f1);
             Files.writeString(f1, "local x = 43 -- new\n");

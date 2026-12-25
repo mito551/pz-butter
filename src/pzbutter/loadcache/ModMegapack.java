@@ -264,9 +264,12 @@ public final class ModMegapack {
         }
     }
 
-    /** Called at menu/first frame: when a file was missing from the pack or had changed, a new pack of every file read so far is built in the background. */
+    /** A few files miss at every start (empty, over the size limit, or a mod writes them each time): opening those is nothing against writing 72 MB again. */
+    static boolean worthPacking(long missed, int recorded) { return missed * 100 > recorded; }
+
+    /** Called at menu/first frame: when over 1 % of the files read were missing from the pack or had changed, a new pack of all of them is built in the background. */
     static void scheduleBackgroundBuild() {
-        if (!guard.on || misses.sum() == 0 || RECORDED.isEmpty() || !BUILD_SCHEDULED.compareAndSet(false, true)) return;
+        if (!guard.on || RECORDED.isEmpty() || !worthPacking(misses.sum(), RECORDED.size()) || !BUILD_SCHEDULED.compareAndSet(false, true)) return;
         Threads.bootPool().execute(() -> {
             try {
                 Path out = defaultPath();
