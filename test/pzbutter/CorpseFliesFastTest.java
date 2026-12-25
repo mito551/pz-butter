@@ -21,8 +21,33 @@ import zombie.iso.areas.IsoRoom;
 final class CorpseFliesFastTest {
     private static final int W = 7;
 
+    /** The sandbox options read files of the game when they are first used. */
+    static void sandboxOptions() throws Exception {
+        var files = zombie.ZomboidFileSystem.instance;
+        var media = (zombie.ZomboidFileSystem.PZFolder) Game.peek(zombie.ZomboidFileSystem.class, "workdir", files);
+        var before = media.canonicalFile;
+        var game = new java.io.File(System.getProperty("pz.game", System.getenv("PZ_GAME")), "media").getCanonicalFile();
+        if (before == null) media.set(game);
+        if (files.base.canonicalFile == null) files.base.set(game.getParentFile());
+        if (zombie.Lua.LuaManager.thread == null) {
+            zombie.Lua.LuaManager.env = zombie.Lua.LuaManager.platform.newTable();
+            zombie.Lua.LuaManager.thread = new se.krka.kahlua.vm.KahluaThread(zombie.Lua.LuaManager.platform, zombie.Lua.LuaManager.env);
+        }
+        try { SandboxOptions.instance.zombieHealthImpact.getValue(); } finally { media.canonicalFile = before; }
+    }
+
     static void run() throws Exception {
         rewritesApply();
+        // the counts are package-private in the game: the start of the game opens them
+        var open = pzbutter.horde.HordeOpen.plan();
+        var loader = new GameLoader((c, b) -> open.containsKey(c) ? pzbutter.horde.HordeOpen.widen(c, open.get(c), b, ClassLoader.getSystemClassLoader()) : b);
+        var m = loader.loadClass(CorpseFliesFastTest.class.getName()).getDeclaredMethod("sameMaps");
+        m.setAccessible(true);
+        m.invoke(null);
+    }
+
+    static void sameMaps() throws Exception {
+        sandboxOptions();
         IsoWorld world = IsoWorld.instance;
         IsoCell cell = world == null ? null : world.currentCell;
         int grid = IsoChunkMap.chunkGridWidth, tiles = IsoChunkMap.chunkWidthInTiles, players = IsoPlayer.numPlayers;

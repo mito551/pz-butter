@@ -36,14 +36,17 @@ public final class GridSquareListFast {
 
     static final String CLS = "zombie/iso/IsoGridSquare";
 
-    private static final VarHandle VH_OBJECTS = Game.field(IsoGridSquare.class, "objects", List.class);
-    private static final VarHandle VH_SPECIAL = Game.field(IsoGridSquare.class, "specialObjects", List.class);
-    private static final VarHandle VH_MOVING = Game.field(IsoGridSquare.class, "movingObjects", ArrayList.class);
-    private static final VarHandle VH_STATIC_MOVING = Game.field(IsoGridSquare.class, "staticMovingObjects", ArrayList.class);
+    /** Loaded by the first call in the game, never by a rewrite: a game class loaded while a class is being patched misses its own patches. */
+    private static final class H {
+        static final VarHandle VH_OBJECTS = Game.field(IsoGridSquare.class, "objects", List.class);
+        static final VarHandle VH_SPECIAL = Game.field(IsoGridSquare.class, "specialObjects", List.class);
+        static final VarHandle VH_MOVING = Game.field(IsoGridSquare.class, "movingObjects", ArrayList.class);
+        static final VarHandle VH_STATIC_MOVING = Game.field(IsoGridSquare.class, "staticMovingObjects", ArrayList.class);
+    }
 
     @SuppressWarnings("unchecked")
     public static boolean hasGrassLike(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 if (al.get(i).isGrassLike()) return true;
@@ -58,7 +61,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoTree getTree(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 if (al.get(i) instanceof IsoTree t) return t;
@@ -73,7 +76,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoObject getStump(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 IsoObject o = al.get(i);
@@ -90,7 +93,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoObject getOre(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 IsoObject o = al.get(i);
@@ -107,7 +110,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoObject getBush(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 IsoObject o = al.get(i);
@@ -124,7 +127,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoObject getGrass(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 IsoObject o = al.get(i);
@@ -141,7 +144,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoObject getFloor(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 IsoObject o = al.get(i);
@@ -158,7 +161,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoObject getWall(IsoGridSquare sq, boolean bNorth) {
-        List<IsoObject> raw = (List<IsoObject>) VH_OBJECTS.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_OBJECTS.get(sq);
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {
                 IsoObject o = al.get(i);
@@ -179,7 +182,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoDeadBody getDeadBody(IsoGridSquare sq) {
-        ArrayList<IsoMovingObject> list = (ArrayList<IsoMovingObject>) VH_STATIC_MOVING.get(sq);
+        ArrayList<IsoMovingObject> list = (ArrayList<IsoMovingObject>) H.VH_STATIC_MOVING.get(sq);
         for (int i = 0, n = list.size(); i < n; i++) {
             if (list.get(i) instanceof IsoDeadBody body) return body;
         }
@@ -188,7 +191,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoZombie getZombie(IsoGridSquare sq) {
-        ArrayList<IsoMovingObject> list = (ArrayList<IsoMovingObject>) VH_MOVING.get(sq);
+        ArrayList<IsoMovingObject> list = (ArrayList<IsoMovingObject>) H.VH_MOVING.get(sq);
         for (int i = 0, n = list.size(); i < n; i++) {
             if (list.get(i) instanceof IsoZombie z) return z;
         }
@@ -197,7 +200,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoPlayer getPlayer(IsoGridSquare sq) {
-        ArrayList<IsoMovingObject> list = (ArrayList<IsoMovingObject>) VH_MOVING.get(sq);
+        ArrayList<IsoMovingObject> list = (ArrayList<IsoMovingObject>) H.VH_MOVING.get(sq);
         for (int i = 0, n = list.size(); i < n; i++) {
             if (list.get(i) instanceof IsoPlayer p) return p;
         }
@@ -206,7 +209,7 @@ public final class GridSquareListFast {
 
     @SuppressWarnings("unchecked")
     public static IsoGenerator getGenerator(IsoGridSquare sq) {
-        List<IsoObject> raw = (List<IsoObject>) VH_SPECIAL.get(sq);
+        List<IsoObject> raw = (List<IsoObject>) H.VH_SPECIAL.get(sq);
         if (raw == null) return null;
         if (raw instanceof ArrayList<IsoObject> al) {
             for (int i = 0, n = al.size(); i < n; i++) {

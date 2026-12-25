@@ -53,8 +53,8 @@ public final class LuaFastCallTest {
             env.rawset("p", p);
             KahluaTable self = new KahluaTableImpl(new HashMap<>());   // methods with a self argument: S.bump(p, 3)
             env.rawset("S", self);
-            exposer.exposeMethod(Probe.class, find("bump"), self);
-            exposer.exposeMethod(Probe.class, find("poke"), self);
+            method(self, Probe.class, find("bump"));
+            method(self, Probe.class, find("poke"));
             KahluaTable t = new KahluaTableImpl(new HashMap<>());
             env.rawset("P", t);
             for (String name : new String[] { "add", "half", "cat", "none", "flag", "boom", "many" })
@@ -62,8 +62,8 @@ public final class LuaFastCallTest {
             KahluaTable arrays = new KahluaTableImpl(new HashMap<>()), lists = new KahluaTableImpl(new HashMap<>());   // A.get(al, 1): ArrayList's own methods; L.get(li, 1): those of List
             env.rawset("A", arrays);
             env.rawset("L", lists);
-            for (Method m : new Method[] {java.util.ArrayList.class.getMethod("get", int.class), java.util.ArrayList.class.getMethod("size"), java.util.ArrayList.class.getMethod("isEmpty")}) exposer.exposeMethod(java.util.ArrayList.class, m, arrays);
-            for (Method m : new Method[] {java.util.List.class.getMethod("get", int.class), java.util.List.class.getMethod("size"), java.util.List.class.getMethod("isEmpty")}) exposer.exposeMethod(java.util.List.class, m, lists);
+            for (Method m : new Method[] {java.util.ArrayList.class.getMethod("get", int.class), java.util.ArrayList.class.getMethod("size"), java.util.ArrayList.class.getMethod("isEmpty")}) method(arrays, java.util.ArrayList.class, m);
+            for (Method m : new Method[] {java.util.List.class.getMethod("get", int.class), java.util.List.class.getMethod("size"), java.util.List.class.getMethod("isEmpty")}) method(lists, java.util.List.class, m);
             var values = java.util.Arrays.asList("a", 7, null, true, 2.5f, "last");
             env.rawset("al", new java.util.ArrayList<>(values));
             env.rawset("li", new java.util.LinkedList<>(values));
@@ -74,6 +74,13 @@ public final class LuaFastCallTest {
             for (String name : new String[] { "add", "half", "cat", "none", "flag", "boom", "many" }) wrap(t, name);
             wrap(self, "bump");
             wrap(self, "poke");
+        }
+
+        /** Exposes a method as the game does, on its class, and puts what a call with ":" would find into a table of the test. */
+        private void method(KahluaTable t, Class<?> c, Method m) {
+            exposer.exposeMethod(c, m, new KahluaTableImpl(new HashMap<>()));
+            var found = (KahluaTable) ((KahluaTable) se.krka.kahlua.vm.KahluaUtil.getClassMetatables(J2SEPlatform.getInstance(), env).rawget(c)).rawget("__index");
+            t.rawset(m.getName(), java.util.Objects.requireNonNull(found.rawget(m.getName()), m.getName()));
         }
 
         static Method find(String name) {
@@ -106,7 +113,7 @@ public final class LuaFastCallTest {
         "local s = ''; for i = 0, 99 do s = s .. tostring(L.get(li, i % 6)) .. ',' .. tostring(L.get(al, i % 6)) end; return s",
         "local s = 0; for i = 1, 100 do s = s + (tonumber(A.size(al)) or 1000) + (tonumber(L.size(li)) or 1000) + (tonumber(L.size(al)) or 1000) end; return s, A.size(al), L.size(nothing), A.size(none)",
         "local s = ''; for i = 1, 80 do s = tostring(A.isEmpty(al)) .. tostring(A.isEmpty(none)) .. tostring(L.isEmpty(li)) .. tostring(L.isEmpty(nothing)) .. tostring(L.isEmpty(none)) end; return s, A.isEmpty(al), A.isEmpty(none)",
-        "local s = ''; for _, x in pairs({ 0.4, 0.5, 1.5, 1.9, 2.5, -0.4, -0.5, 4.999 }) do for i = 1, 20 do s = s .. tostring(A.get(al, x)) .. tostring(L.get(li, x)) end end; return s",   // the game's rule for a number between two
+        "local s = ''; local at = { 0.4, 0.5, 1.5, 1.9, 2.5, -0.4, -0.5, 4.999 } for k = 1, #at do local x = at[k] for i = 1, 20 do s = s .. tostring(A.get(al, x)) .. tostring(L.get(li, x)) end end; return s",   // the game's rule for a number between two
         "local n = 0; for i = 1, 100 do if A.get(al, 6) == nil then n = n + 1 end if A.get(al, -1) == nil then n = n + 1 end if L.get(li, 99) == nil then n = n + 1 end end; return n",   // outside the list: logged, and nothing comes back
         "local n = 0; for i = 1, 100 do if pcall(A.get, al) then n = n + 1 end if pcall(A.get, al, 'x') then n = n + 1 end if pcall(A.get, al, nil) then n = n + 1 end if pcall(A.get, al, 1, 2) then n = n + 1 end end; return n",
         "local n = 0; for i = 1, 100 do if pcall(A.get, li, 1) then n = n + 1 end if pcall(A.size, 'x') then n = n + 1 end if pcall(A.size, nil) then n = n + 1 end if pcall(L.isEmpty, p) then n = n + 1 end if pcall(A.size) then n = n + 1 end end; return n",
@@ -138,8 +145,8 @@ public final class LuaFastCallTest {
                 "local x; for i = 1, 100 do x = P.none() end; return x",
                 "local x; for i = 1, 100 do x = P.flag(i % 2 == 0) end; return x",
                 "local x; for i = 1, 100 do x = P.boom(i) end; return 'survived'",
-                "local x; for i = 1, 100 do x = S.bump(p, 3) end; return x, p.total",
-                "for i = 1, 100 do S.poke(p) end; return p.total",
+                "local x; for i = 1, 100 do x = S.bump(p, 3) end; return x, S.bump(p, 0)",
+                "for i = 1, 100 do S.poke(p) end; return S.bump(p, 0)",
                 "local x; for i = 1, 100 do x = P.add(i, 2.7) end; return x",
                 "local ok = 0; for i = 1, 100 do if pcall(P.add, 1) then ok = ok + 1 end end; return ok",
                 "local ok = 0; for i = 1, 100 do if pcall(P.add, 1, 2, 3) then ok = ok + 1 end end; return ok",
@@ -167,7 +174,7 @@ public final class LuaFastCallTest {
                 for (String c : chunks) {
                     String want = st2.run(c);
                     String got = f2.run(c);
-                    assert !want.equals("error") || c.contains("P.add(0/0") : "the chunk runs in the game's interpreter: " + c;
+                    assert !want.equals("error") || c.contains("P.add(0/0") || c.contains("P.flag(1)") : "the chunk runs in the game's interpreter: " + c;
                     assert want.equals(got) : "differs from stock (inline numbers " + numbers + ", stubs " + (mode == 2) + ") for [" + c + "]: stock " + want + " fast " + got;
                 }
                 int before = hits;

@@ -42,7 +42,7 @@ import java.util.zip.ZipOutputStream;
  * Build-time access widening for the horde code (build.sh only, never shipped).
  * stub: writes a compile-time jar whose every class has public members (method bodies dropped), so the adapted
  * pz-horde code compiles against the real game shapes without access errors.
- * open: scans the compiled horde classes for members they touch and writes the runtime widening list
+ * open: scans the compiled classes of PZ Butter for members they touch and writes the runtime widening list
  * pzbutter/horde-open.txt ("C class" | "F class name" | "W class name" (also drop final) | "M class name desc").
  * FastTransform applies those lines at the game's first class definition (HordeOpen), which makes the
  * compiled direct accesses legal at runtime; a missing member or a subclass-clashing private method fails the build.
@@ -190,7 +190,7 @@ public class HordeStub {
     static void open(Path jar, Path dir, Path out) throws Exception {
         z = new ZipFile(jar.toFile());
         List<Path> cl;
-        try (var s = Files.walk(dir)) { cl = s.filter(x -> x.toString().replace('\\', '/').contains("/pzbutter/horde/") && x.toString().endsWith(".class")).sorted().toList(); }
+        try (var s = Files.walk(dir)) { cl = s.filter(x -> x.toString().replace('\\', '/').contains("/pzbutter/") && x.toString().endsWith(".class")).sorted().toList(); }
         for (Path p : cl) {
             ClassModel m = cf.parse(Files.readAllBytes(p));
             String from = m.thisClass().asInternalName();
@@ -211,6 +211,7 @@ public class HordeStub {
             });
         }
         open.removeIf(s -> s.startsWith("F ") && open.contains("W" + s.substring(1)));
+        open.removeIf(s -> !s.substring(2).startsWith("zombie/") && !s.substring(2).startsWith("se/krka/"));   // a library's protected constructor, called by a subclass
         if (!clash.isEmpty()) for (var en = z.entries(); en.hasMoreElements(); ) {
             String n = en.nextElement().getName();
             if (!n.endsWith(".class") || n.startsWith("META-INF")) continue;

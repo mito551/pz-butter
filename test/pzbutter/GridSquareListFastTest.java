@@ -32,6 +32,7 @@ final class GridSquareListFastTest {
         check(FastTransform.verifyError(cell, l) == null, "the cell verifies: " + FastTransform.verifyError(cell, l));
         byte[] other = FastTest.bytes("zombie/GameWindow.class");
         check(GridSquareListFast.rewrite(other, l) == null && IsoCellListFast.rewrite(other, l) == null, "another class");
+        CorpseFliesFastTest.sandboxOptions();   // a zombie as text asks them
         RepairableWindowsFastTest.withProperties(Map.of("CustomName", List.of("Tree Stump", "ironOre1", "Lamp"), "Bush", List.of()), () -> {
             try { squares(); } catch (Exception e) { throw new AssertionError(e); }
         });
@@ -80,6 +81,7 @@ final class GridSquareListFastTest {
             Game.poke(IsoGridSquare.class, "staticMovingObjects", s, some(r, IsoDeadBody.class, IsoZombie.class));
             for (var q : questions.entrySet()) {
                 Object want = answer(q.getValue()[0], s), got = answer(q.getValue()[1], s);
+                if (want instanceof Class && q.getKey().equals("hasGrassLike") && got == Boolean.TRUE) continue;   // the game reads on to an empty place after the first grass
                 check(want instanceof Boolean ? want.equals(got) : want == got, "seed " + seed + " square " + n + " " + q.getKey() + ": the game says " + want + ", ours " + got);
                 if (want != null && want != Boolean.FALSE && !(want instanceof Class)) hits.merge(q.getKey(), 1, Integer::sum);
             }

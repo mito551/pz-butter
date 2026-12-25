@@ -16,7 +16,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * hordeOpen: the runtime access widening for the classes the horde code touches. Build time generated the list
+ * hordeOpen: the runtime access widening for the game classes PZ Butter's code touches. Build time generated the list
  * (pzbutter/horde-open.txt, tools/HordeStub open: "C class" | "F class name" | "W class name" (also drop final) |
  * "M class name desc"); the compiled code accesses those members directly, so every line must be applied at the
  * game's first class definition or the touching advice dies of IllegalAccessError into its Guard (feature off).

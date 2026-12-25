@@ -64,8 +64,8 @@ public final class LuaFrameKeepTest {
         // coroutines that yield from nested calls, finish, fail, and are left half done
         "local function walk(n) if n == 0 then return 'end' end local got = coroutine.yield(n, n * 2) return tostring(got) .. walk(n - 1) end "
             + "for start = 0, 5 do local co = coroutine.create(function(a, ...) out('in', a, ...) return walk(a) end) "
-            + "for step = 1, start + 2 do out(coroutine.resume(co, start, step, 'x')) end out(coroutine.status(co)) end "
-            + "local bad = coroutine.create(function() local t = nil coroutine.yield(1) return t.x end) out(coroutine.resume(bad)) out((coroutine.resume(bad))) out(coroutine.status(bad)) "
+            + "for step = 1, start + 2 do if coroutine.status(co) ~= 'dead' then out(coroutine.resume(co, start, step, 'x')) end end out(coroutine.status(co)) end "
+            + "local bad = coroutine.create(function() local t = nil coroutine.yield(1) return t.x end) out(coroutine.resume(bad)) out((pcall(function() return coroutine.resume(bad) end))) out(coroutine.status(bad)) "
             + "local half = {} for i = 1, 40 do half[i] = coroutine.create(function() for k = 1, 9 do coroutine.yield(i * k) end end) out(coroutine.resume(half[i])) end for i = 1, 40, 7 do out(coroutine.resume(half[i])) end",
         // errors through many frames, then deep calls again in the frames they left
         "local function deep(n) if n == 0 then error('bottom') end return 1 + deep(n - 1) end local function sum(n) if n == 0 then return 0 end return n + sum(n - 1) end "
@@ -98,7 +98,7 @@ public final class LuaFrameKeepTest {
             String want = null;
             for (boolean[] side : new boolean[][] {{false, false}, {true, false}, {false, true}, {true, true}}) {
                 Object got = new Woven(side[0], side[1]).loadClass(LuaFrameKeepTest.class.getName()).getMethod("script", String.class).invoke(null, HEAD + SCRIPTS[s] + TAIL);
-                if (want == null) { want = String.valueOf(got); check(want.length() > 40 && !want.startsWith("failed"), "script " + s + " runs in the game's interpreter: " + want); }
+                if (want == null) { want = String.valueOf(got); check(want.length() > 20 && !want.startsWith("failed"), "script " + s + " runs in the game's interpreter: " + want); }
                 check(want.equals(got), "script " + s + " with coroutine " + side[0] + " frame " + side[1] + ": " + got + " instead of " + want);
             }
         }

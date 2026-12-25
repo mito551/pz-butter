@@ -33,8 +33,11 @@ public final class HotSaveFast {
     private static final ClassDesc CD_WORKER = ClassDesc.of("zombie.iso.ChunkSaveWorker");
 
     private static final AtomicInteger completed = new AtomicInteger();
-    private static final VarHandle TO_SAVE_MAP = Game.field(ChunkSaveWorker.class, "toSaveMap", HashMap.class);
-    private static final VarHandle QS_CHUNK = loadQsChunk();
+    /** Loaded by the first call in the game, never by a rewrite: a game class loaded while a class is being patched misses its own patches. */
+    private static final class H {
+        static final VarHandle TO_SAVE_MAP = Game.field(ChunkSaveWorker.class, "toSaveMap", HashMap.class);
+        static final VarHandle QS_CHUNK = loadQsChunk();
+    }
 
     private static VarHandle loadQsChunk() {
         try {
@@ -55,17 +58,24 @@ public final class HotSaveFast {
     public static void removeCompleted(ChunkSaveWorker worker) {
         if (completed.get() == 0) return;
         completed.set(0);
-        HashMap<IsoChunk, Object> map = (HashMap<IsoChunk, Object>) TO_SAVE_MAP.get(worker);
+        HashMap<IsoChunk, Object> map = (HashMap<IsoChunk, Object>) H.TO_SAVE_MAP.get(worker);
         if (map == null || map.isEmpty()) return;
-        map.entrySet().removeIf(e -> QS_CHUNK.get(e.getValue()) == null);
+        map.entrySet().removeIf(e -> H.QS_CHUNK.get(e.getValue()) == null);
     }
 
     static void resetForTest() { completed.set(0); }
 
+    /** The class reads or writes this field: asked of its class file, because looking the field up would load the class while it is patched. */
+    private static boolean uses(ClassModel m, String owner, String name, String type) {
+        for (var e : m.constantPool())
+            if (e instanceof java.lang.classfile.constantpool.FieldRefEntry f && f.owner().asInternalName().equals(owner) && f.name().equalsString(name) && f.type().equalsString(type)) return true;
+        return false;
+    }
+
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(WORKER)) return Miss.because("HotSaveFast.rewrite: wrong class");
-        if (TO_SAVE_MAP == null || QS_CHUNK == null) return Miss.because("HotSaveFast.rewrite: the queue's fields are missing");
+        if (!uses(m, WORKER, "toSaveMap", "Ljava/util/HashMap;") || !uses(m, WORKER + "$QueuedSave", "chunk", "Lzombie/iso/IsoChunk;")) return Miss.because("HotSaveFast.rewrite: the queue's fields are missing");
         if (Rewrites.method(m, "removeCompletedJobs", "()V") == null
                 || Rewrites.method(m, "WriteQueuedSave", "(Lzombie/iso/ChunkSaveWorker$QueuedSave;)V") == null) {
             return Miss.because("HotSaveFast.rewrite: methods missing");

@@ -35,8 +35,11 @@ public final class UiDrawTextFast {
     private static final ClassDesc CD_DOUBLE = ConstantDescs.CD_Double;
     private static final ClassDesc CD_D = ConstantDescs.CD_double;
 
-    private static final VarHandle VH_XSCROLL = Game.field(UIElement.class, "xScroll", Double.class);
-    private static final VarHandle VH_YSCROLL = Game.field(UIElement.class, "yScroll", Double.class);
+    /** Loaded by the first call in the game, never by a rewrite: a game class loaded while a class is being patched misses its own patches. */
+    private static final class H {
+        static final VarHandle VH_XSCROLL = Game.field(UIElement.class, "xScroll", Double.class);
+        static final VarHandle VH_YSCROLL = Game.field(UIElement.class, "yScroll", Double.class);
+    }
 
     static double absX(UIElement e) {
         double sum = (int) e.x;
@@ -44,7 +47,7 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                sum += ((Double) VH_XSCROLL.get(p)).intValue();
+                sum += ((Double) H.VH_XSCROLL.get(p)).intValue();
             }
             sum += (int) p.x;
             cur = p;
@@ -59,7 +62,7 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                sum += ((Double) VH_YSCROLL.get(p)).intValue();
+                sum += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             sum += (int) p.y;
             cur = p;
@@ -85,18 +88,18 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        double py = y + ay + (Double) VH_YSCROLL.get(e);
+        double py = y + ay + (Double) H.VH_YSCROLL.get(e);
         int top = (int) py;
         if (top + 100 >= 0 && top <= 4096) {
-            double px = x + ax + (Double) VH_XSCROLL.get(e);
+            double px = x + ax + (Double) H.VH_XSCROLL.get(e);
             TextManager.instance.DrawString(font, px, py, text, r, g, b, alpha);
         }
     }
@@ -108,15 +111,15 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        TextManager.instance.DrawString(font, x + ax + (Double) VH_XSCROLL.get(e), y + ay + (Double) VH_YSCROLL.get(e), (float) zoom, text, r, g, b, alpha);
+        TextManager.instance.DrawString(font, x + ax + (Double) H.VH_XSCROLL.get(e), y + ay + (Double) H.VH_YSCROLL.get(e), (float) zoom, text, r, g, b, alpha);
     }
 
     public static void drawTextDefault(UIElement e, String text, double x, double y, double r, double g, double b, double alpha) {
@@ -126,15 +129,15 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        TextManager.instance.DrawString(x + ax + (Double) VH_XSCROLL.get(e), y + ay + (Double) VH_YSCROLL.get(e), text, r, g, b, alpha);
+        TextManager.instance.DrawString(x + ax + (Double) H.VH_XSCROLL.get(e), y + ay + (Double) H.VH_YSCROLL.get(e), text, r, g, b, alpha);
     }
 
     public static void drawTextUntrimmed(UIElement e, UIFont font, String text, double x, double y, double r, double g, double b, double alpha) {
@@ -145,15 +148,15 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        TextManager.instance.DrawStringUntrimmed(font, x + ax + (Double) VH_XSCROLL.get(e), y + ay + (Double) VH_YSCROLL.get(e), text, r, g, b, alpha);
+        TextManager.instance.DrawStringUntrimmed(font, x + ax + (Double) H.VH_XSCROLL.get(e), y + ay + (Double) H.VH_YSCROLL.get(e), text, r, g, b, alpha);
     }
 
     public static void drawTextCentre(UIElement e, String text, double x, double y, double r, double g, double b, double alpha) {
@@ -163,15 +166,15 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        TextManager.instance.DrawStringCentre(x + ax + (Double) VH_XSCROLL.get(e), y + ay + (Double) VH_YSCROLL.get(e), text, r, g, b, alpha);
+        TextManager.instance.DrawStringCentre(x + ax + (Double) H.VH_XSCROLL.get(e), y + ay + (Double) H.VH_YSCROLL.get(e), text, r, g, b, alpha);
     }
 
     public static void drawTextCentreFont(UIElement e, UIFont font, String text, double x, double y, double r, double g, double b, double alpha) {
@@ -181,15 +184,15 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        TextManager.instance.DrawStringCentre(font, x + ax + (Double) VH_XSCROLL.get(e), y + ay + (Double) VH_YSCROLL.get(e), text, r, g, b, alpha);
+        TextManager.instance.DrawStringCentre(font, x + ax + (Double) H.VH_XSCROLL.get(e), y + ay + (Double) H.VH_YSCROLL.get(e), text, r, g, b, alpha);
     }
 
     public static void drawTextRight(UIElement e, String text, double x, double y, double r, double g, double b, double alpha) {
@@ -199,15 +202,15 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        TextManager.instance.DrawStringRight(x + ax + (Double) VH_XSCROLL.get(e), y + ay + (Double) VH_YSCROLL.get(e), text, r, g, b, alpha);
+        TextManager.instance.DrawStringRight(x + ax + (Double) H.VH_XSCROLL.get(e), y + ay + (Double) H.VH_YSCROLL.get(e), text, r, g, b, alpha);
     }
 
     public static void drawTextRightFont(UIElement e, UIFont font, String text, double x, double y, double r, double g, double b, double alpha) {
@@ -217,15 +220,15 @@ public final class UiDrawTextFast {
         UIElement p = cur.parent;
         while (p != null) {
             if (p.scrollChildren && cur.scrollWithParent) {
-                ax += ((Double) VH_XSCROLL.get(p)).intValue();
-                ay += ((Double) VH_YSCROLL.get(p)).intValue();
+                ax += ((Double) H.VH_XSCROLL.get(p)).intValue();
+                ay += ((Double) H.VH_YSCROLL.get(p)).intValue();
             }
             ax += (int) p.x;
             ay += (int) p.y;
             cur = p;
             p = p.parent;
         }
-        TextManager.instance.DrawStringRight(font, x + ax + (Double) VH_XSCROLL.get(e), y + ay + (Double) VH_YSCROLL.get(e), text, r, g, b, alpha);
+        TextManager.instance.DrawStringRight(font, x + ax + (Double) H.VH_XSCROLL.get(e), y + ay + (Double) H.VH_YSCROLL.get(e), text, r, g, b, alpha);
     }
 
     private static CodeTransform replaceWith(java.util.function.Consumer<CodeBuilder> emit) {

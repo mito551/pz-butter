@@ -26,12 +26,15 @@ public final class MetaBuildingsFast {
 
     static final String META_GRID = "zombie/iso/IsoMetaGrid";
 
-    private static final VarHandle VH_GRID = Game.field(IsoMetaGrid.class, "grid", IsoMetaCell[][].class);
-    private static final VarHandle VH_WIDTH = Game.field(IsoMetaGrid.class, "width", int.class);
-    private static final VarHandle VH_HEIGHT = Game.field(IsoMetaGrid.class, "height", int.class);
-    private static final VarHandle VH_CHUNKS = Game.field(IsoMetaCell.class, "chunkMap", IsoMetaChunk[].class);
-    private static final VarHandle VH_ROOMS = Game.field(IsoMetaChunk.class, "rooms", RoomDef[].class);
-    private static final VarHandle VH_ROOMS_SIZE = Game.field(IsoMetaChunk.class, "roomsSize", int.class);
+    /** Loaded by the first call in the game, never by a rewrite: a game class loaded while a class is being patched misses its own patches. */
+    private static final class H {
+        static final VarHandle VH_GRID = Game.field(IsoMetaGrid.class, "grid", IsoMetaCell[][].class);
+        static final VarHandle VH_WIDTH = Game.field(IsoMetaGrid.class, "width", int.class);
+        static final VarHandle VH_HEIGHT = Game.field(IsoMetaGrid.class, "height", int.class);
+        static final VarHandle VH_CHUNKS = Game.field(IsoMetaCell.class, "chunkMap", IsoMetaChunk[].class);
+        static final VarHandle VH_ROOMS = Game.field(IsoMetaChunk.class, "rooms", RoomDef[].class);
+        static final VarHandle VH_ROOMS_SIZE = Game.field(IsoMetaChunk.class, "roomsSize", int.class);
+    }
 
     /** Compact open-addressed identity set reused per thread; zero allocation after warm-up. */
     private static final class IdSet {
@@ -106,11 +109,11 @@ public final class MetaBuildingsFast {
     static { WorldExit.join("cutawayFast", TL_SET::remove); }
 
     public static void getBuildingsIntersecting(IsoMetaGrid mg, int x, int y, int w, int h, boolean includeEmptyOutside, ArrayList<BuildingDef> result) {
-        IsoMetaCell[][] grid = (IsoMetaCell[][]) VH_GRID.get(mg);
+        IsoMetaCell[][] grid = (IsoMetaCell[][]) H.VH_GRID.get(mg);
         if (grid == null) return;
         int minX = mg.minX, maxX = mg.maxX, minY = mg.minY, maxY = mg.maxY;
-        int gw = (int) VH_WIDTH.get(mg);
-        int gh = (int) VH_HEIGHT.get(mg);
+        int gw = (int) H.VH_WIDTH.get(mg);
+        int gh = (int) H.VH_HEIGHT.get(mg);
 
         int cyStart = Math.max(y / 256, minY);
         int cyEnd = Math.min((y + gh) / 256, maxY);
@@ -141,7 +144,7 @@ public final class MetaBuildingsFast {
                 for (int cx = cxStart; cx <= cxEnd; cx++) {
                     IsoMetaCell cell = grid[cx - minX][gy];
                     if (cell == null) continue;
-                    IsoMetaChunk[] chunks = (IsoMetaChunk[]) VH_CHUNKS.get(cell);
+                    IsoMetaChunk[] chunks = (IsoMetaChunk[]) H.VH_CHUNKS.get(cell);
                     if (chunks == null) continue;
 
                     int cellChunkX = cell.getX() << 5;
@@ -159,9 +162,9 @@ public final class MetaBuildingsFast {
                         for (int lx = lx0; lx <= lx1; lx++) {
                             IsoMetaChunk chunk = chunks[row + lx];
                             if (chunk == null) continue;
-                            int rsz = (int) VH_ROOMS_SIZE.get(chunk);
+                            int rsz = (int) H.VH_ROOMS_SIZE.get(chunk);
                             if (rsz <= 0) continue;
-                            RoomDef[] rooms = (RoomDef[]) VH_ROOMS.get(chunk);
+                            RoomDef[] rooms = (RoomDef[]) H.VH_ROOMS.get(chunk);
                             for (int i = 0; i < rsz; i++) {
                                 RoomDef rd = rooms[i];
                                 BuildingDef b = rd.building;

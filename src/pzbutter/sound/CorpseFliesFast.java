@@ -39,9 +39,12 @@ public final class CorpseFliesFast {
     static final String CORPSE_COUNT = "zombie/iso/CorpseCount";
     static final String FLIES_LEVEL = "zombie/FliesSound$ChunkLevelData";
 
-    private static final VarHandle VH_SQUARES = Game.field(IsoChunk.class, "squares", IsoGridSquare[][].class);
-    private static final VarHandle VH_TEMP_SQ = Game.staticField(FliesSound.class, "tempSquares", IsoGridSquare[].class);
-    private static final VarHandle VH_LVL_CC = Game.field(IsoChunkLevel.class, "corpseCount", CorpseCount.ChunkLevelData.class);
+    /** Loaded by the first call in the game, never by a rewrite: a game class loaded while a class is being patched misses its own patches. */
+    private static final class H {
+        static final VarHandle VH_SQUARES = Game.field(IsoChunk.class, "squares", IsoGridSquare[][].class);
+        static final VarHandle VH_TEMP_SQ = Game.staticField(FliesSound.class, "tempSquares", IsoGridSquare[].class);
+        static final VarHandle VH_LVL_CC = Game.field(IsoChunkLevel.class, "corpseCount", CorpseCount.ChunkLevelData.class);
+    }
 
     public static int getCorpseCount(int cx, int cy, int cz, IsoBuilding building) {
         IsoCell cell = IsoWorld.instance.currentCell;
@@ -57,7 +60,7 @@ public final class CorpseFliesFast {
                 if (ch == null || ch.corpseCount == null || cz < ch.minLevel || cz > ch.maxLevel) continue;
                 IsoChunkLevel lvl = ch.getLevelData(cz);
                 if (lvl == null) continue;
-                CorpseCount.ChunkLevelData ld = (CorpseCount.ChunkLevelData) VH_LVL_CC.get(lvl);
+                CorpseCount.ChunkLevelData ld = (CorpseCount.ChunkLevelData) H.VH_LVL_CC.get(lvl);
                 if (ld == null) continue;
                 if (building == null) {
                     count += ld.corpseCount;
@@ -94,7 +97,7 @@ public final class CorpseFliesFast {
                 IsoChunk ch = cell.getChunkForGridSquare(baseX, baseY, 0);
                 if (ch == null || !ch.loaded || cz < ch.minLevel || cz > ch.maxLevel) continue;
                 int lidx = ch.squaresIndexOfLevel(cz);
-                IsoGridSquare[][] all = (IsoGridSquare[][]) VH_SQUARES.get(ch);
+                IsoGridSquare[][] all = (IsoGridSquare[][]) H.VH_SQUARES.get(ch);
                 if (all == null || lidx < 0 || lidx >= all.length) continue;
                 IsoGridSquare[] levelSqs = all[lidx];
                 if (levelSqs == null) continue;
@@ -130,7 +133,7 @@ public final class CorpseFliesFast {
                 IsoChunk ch = chunks[cRow + ccx];
                 if (ch == null || cz < ch.minLevel || cz > ch.maxLevel) continue;
                 int lidx = ch.squaresIndexOfLevel(cz);
-                IsoGridSquare[][] all = (IsoGridSquare[][]) VH_SQUARES.get(ch);
+                IsoGridSquare[][] all = (IsoGridSquare[][]) H.VH_SQUARES.get(ch);
                 if (all == null || lidx < 0 || lidx >= all.length) continue;
                 IsoGridSquare[] levelSqs = all[lidx];
                 if (levelSqs == null) continue;
@@ -159,11 +162,11 @@ public final class CorpseFliesFast {
         IsoChunk ch = cell.getChunkForGridSquare(wx << 3, wy << 3, wz);
         if (ch == null || wz < ch.minLevel || wz > ch.maxLevel) return null;
         int lidx = ch.squaresIndexOfLevel(wz);
-        IsoGridSquare[][] all = (IsoGridSquare[][]) VH_SQUARES.get(ch);
+        IsoGridSquare[][] all = (IsoGridSquare[][]) H.VH_SQUARES.get(ch);
         if (all == null || lidx < 0 || lidx >= all.length) return null;
         IsoGridSquare[] levelSqs = all[lidx];
         if (levelSqs == null) return null;
-        IsoGridSquare[] temp = (IsoGridSquare[]) VH_TEMP_SQ.get();
+        IsoGridSquare[] temp = (IsoGridSquare[]) H.VH_TEMP_SQ.get();
         int count = 0;
         for (int i = 0; i < 64; i++) {
             IsoGridSquare sq = levelSqs[i];
