@@ -24,6 +24,7 @@ final class LosZonesTest {
         check(LosZones.keep(stream(""), new int[1]).isEmpty(), "empty stream");
         check(LosZones.zoneLines("not a stream") == null, "other input: nil");
         sameAsReadLine();
+        sameAcrossBuffers();
         fastOnTheGamesStream();
     }
 
@@ -66,6 +67,37 @@ final class LosZonesTest {
             int[] total = new int[1];
             List<String> got = LosZones.keep(new DataInputStream(new ByteArrayInputStream(bytes)), total);
             check(got.equals(want), "same lines as readLine, seed " + seed + " round " + round + ": " + got + " vs " + want);
+        }
+    }
+
+    /** Files of several buffers with every kind of line end, a line longer than a buffer, and streams that hand out the file in pieces; the line count too. */
+    @SuppressWarnings("deprecation")
+    private static void sameAcrossBuffers() {
+        long seed = System.nanoTime();
+        java.util.Random r = new java.util.Random(seed);
+        String[] parts = { "{ type = \"Forest\", x = 1 }", "type = \"DeepForest\"", "type = \"TownZone\"", "type = \"Nav\"", "FFZZ", "GG[[", "\u000b", "\f", "\u00e9", "\n", "\r", "\r\n", "\n\n" };
+        for (int round = 0; round < 24; round++) {
+            StringBuilder b = new StringBuilder();
+            int size = round % 3 == 0 ? r.nextInt(3000) : 100_000 + r.nextInt(400_000);
+            if (round % 6 == 1) b.append("x".repeat(200_000));   // longer than the buffer
+            while (b.length() < size) b.append(parts[r.nextInt(parts.length)]);
+            byte[] bytes = b.toString().getBytes(StandardCharsets.ISO_8859_1);
+            for (int cut : new int[] {(1 << 17) - 1, 1 << 17}) if (round % 4 == 2 && cut + 1 < bytes.length) { bytes[cut - 1] = '\r'; bytes[cut] = '\n'; }   // \r\n on the seam
+            List<String> want = new java.util.ArrayList<>();
+            int lines = 0;
+            try {
+                DataInputStream ref = new DataInputStream(new ByteArrayInputStream(bytes));
+                for (String line; (line = ref.readLine()) != null; lines++)
+                    if (line.contains("type = \"Forest\"") || line.contains("type = \"DeepForest\"") || line.contains("type = \"TownZone\"")) want.add(line);
+            } catch (java.io.IOException e) { throw new AssertionError(e); }
+            int piece = round % 2 == 0 ? Integer.MAX_VALUE : 1 + r.nextInt(5000);
+            java.io.InputStream in = new ByteArrayInputStream(bytes) {
+                @Override public synchronized int read(byte[] to, int off, int len) { return super.read(to, off, Math.min(len, piece)); }
+            };
+            int[] total = new int[1];
+            List<String> got = LosZones.keep(new DataInputStream(in), total);
+            check(got.equals(want), "same lines, seed " + seed + " round " + round + " pieces of " + piece + ": " + got.size() + " of " + want.size());
+            check(total[0] == lines, "same number of lines, seed " + seed + " round " + round + " pieces of " + piece + ": " + total[0] + " of " + lines);
         }
     }
 

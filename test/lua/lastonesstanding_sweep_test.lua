@@ -50,4 +50,27 @@ for _, state in realPairs({ true, false }) do
     for _ in LOS.livePairs(records) do n = n + 1 end
     assert(n == 4, "livePairs on=" .. tostring(state) .. " gave " .. n)
 end
+-- The key lists are recycled: nested, broken-off and finished walks must not see each other's keys.
+local walkAll = LOS.pzbEnv.pairs
+math.randomseed(7)
+local function complete(t)
+    local n, m = 0, 0
+    for k, v in walkAll(t) do assert(t[k] == v, "wrong value") n = n + 1 end
+    for _ in realPairs(t) do m = m + 1 end
+    assert(n == m, "a walk gave " .. n .. " of " .. m)
+end
+for _ = 1, 200 do
+    local t = {}
+    for i = 1, math.random(0, 12) do t[math.random(2) == 1 and i or "k" .. i] = i end
+    complete(t)
+    for k in walkAll(t) do
+        for _ in walkAll(records) do if math.random(3) == 1 then break end end
+        complete(t)
+        assert(t[k] ~= nil, "a key of another table")
+    end
+    local it = walkAll(t)
+    while it() ~= nil do end
+    assert(it() == nil and it() == nil, "a finished walk stays finished")
+    complete(t)
+end
 print("lastonesstanding_sweep_test ok")
