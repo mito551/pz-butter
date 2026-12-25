@@ -112,7 +112,7 @@ while IFS='|' read -r id scene env props extra <&3; do
     { echo "enabled=$lj"; if (( bcoff )); then echo bytecodeCache=false; fi; if (( stats )); then echo stats=true; fi; } > "$LJ"
     if (( ! keepjson )); then swap reset "$PJ" || { echo "$id launcher json reset failed"; continue; }; fi
     if [[ -n $ljjar ]]; then cp -p "$ljjar" "$LJAR"; else swap reset "$LJAR"; fi || { echo "$id pz-luajit.jar failed"; continue; }
-    if (( bccold )); then aside "$Z/pz-luajit/bytecode.cache"; fi
+    if (( bccold )); then aside "$Z/pz-luajit/bccache.pack"; fi
     if (( wovencold )); then aside "$Z"/pzbutter/woven/woven*.jar; fi
     if (( bakecold )); then aside "$Z/pzbutter/aot" "$Z/pzbutter/luajit" "$Z/pzbutter/woven"; fi
     if (( pzbcold )); then cache_out "$Z/pzbutter/cache"; fi
