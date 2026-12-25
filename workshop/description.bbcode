@@ -11,18 +11,6 @@
 [h1]Butter Smooth Frames[/h1]
 Butter Smooth Frames makes Project Zomboid Build 42 run smoother. Does bare minimum to give you the bare maximum! One mod covering many performance mods; works out of the box: subscribe, enable, play. Features sit in ~24 groups with one switch each in Options > Mods, and anything switched off runs stock.
 
-[h2]Vanilla vs PZ Optimization vs Butter Smooth Frames[/h2]
-[table]
-[tr][th]Scene[/th][th]Metric[/th][th]Vanilla[/th][th]PZ Optimization[/th][th]Butter Smooth Frames[/th][/tr]
-[tr][td]Town walk[/td][td]p50 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Town walk[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Town walk[/td][td]1% low fps[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Horde[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Boot[/td][td]seconds to main menu[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Load[/td][td]seconds to playable[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[/table]
-[i]Intel i7-8700K, RTX 3080, 16 GB RAM, Fedora Linux 45, Proton Experimental, Build 42.22, no other mods. Median of three runs.[/i]
-
 [h2]Component microbenchmarks (offline, Build 42.23)[/h2]
 Isolated JDK 25 / LuaJIT path timings (not whole-frame FPS):
 [list]
@@ -31,7 +19,7 @@ Isolated JDK 25 / LuaJIT path timings (not whole-frame FPS):
 [*][b]Mod patches:[/b] Repairable Windows sprite map −56.6%, Last Ones Standing zone filter −28–50% & LuaJIT pairs −45–54%
 [/list]
 
-[h2]What does it cover?[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-what-does-it-cover.gif[/img]
 [list]
 [*][b]Picture:[/b] frame pacing, lighting, ground and glass, see-through walls, roofs and trees, rain, puddles and fog, graphics card work, zombie and player animations, line of sight
 [*][b]World:[/b] zombies, animals and vehicles (far-away things update less often), world loading while you walk and drive, sound
@@ -42,21 +30,22 @@ Isolated JDK 25 / LuaJIT path timings (not whole-frame FPS):
 [/list]
 A few features change what you see or hear a little. Each one says so in its setting.
 
-[h2]Does it speed up other mods?[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-does-it-speed-up-other-mods.gif[/img]
 [b]Built in, on by themselves when you have the mod:[/b] Better Generator Info, Convenience (Lockable Doors & Gates, Large Gates, Structure Health Bars), Fitted Barricades, Fletcher: Archery Overhaul, Gradual Stress, Horse Mod, Hotsco's New Body, KI5 vehicle mods, KJ Every Wall 3D, Legendary Utility Loot, LiveWater, Moodle Quarters, NeatUI Game Options, Project Viewpoint QOL, Repairable Windows, REVIVAL, Shelf Contents 3D, SMB QOL, SMB Steps, that DAMN Library, True 3D Items, Vanilla Firearms Expansion, Vehicle Handling & Crash Physics, Viewpoint, Viewpoint - Physics & Collision, Viewpoint - Visible Loot.
 [b]Extra mods in this item[/b] (enable "Butter Smooth for ..." next to the original): Authentic Z, Companion Dogs, Cye's Push Doors, Evolving Traits World, Expanded Storage, Last Ones Standing, Long Term Preservation Extended, Ping Items! Friends!, Project Cook, QoL Compendium, This Is Your Life, True Ragdolls & Tripping Zombies, TVRadio ReInvented, Viewpoint Advanced Flashlight, Living Props Revived, Viewpoint Wind Sway, Visual Sounds KA, Wind Sway, Xen's Enhanced GUI.
 Some are still being tuned. Last Ones Standing and Viewpoint Advanced Flashlight get repairs.
 
 [h2]Which mods is it made compatible with?[/h2]
-Nothing to set up:
+Made for and tested with the mod list linked through Steam. Nothing to set up:
 [list]
+[*][b]pz-luajit:[/b] it takes priority, and this mod keeps out of its way.
 [*][b]Clashes fixed:[/b] Atmospheric Light & Smoke, Console Fixes, Dynamic Body Shape Redux, Hotsco's New Body EX, Lugli - Dead Man's Stash and other mods with their own tiles, MCO Modern combat overhaul, Physical Bullets, Project Real Limbs, Real Water, Viewpoint
 [*][b]Shared work:[/b] Lugli - Fast Loading and Lugli - Optimizations. Each step goes to the faster mod.
 [*][b]Broken by a game or Viewpoint update, repaired:[/b] Companion Dogs 3D Fix, True Ragdolls: Real Limbs Bridge, Viewpoint - Physics & Collision, Xen's Enhanced GUI
 [/list]
 This part is new. If one still misbehaves, tell me.
 
-[h2]Read this first[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-read-this-first.gif[/img]
 [list]
 [*]Do not run with other optimizer mods except the two Lugli mods above; overlaps can conflict (modCompat=auto tries to step aside, not guaranteed).
 [*]Results vary from system to system.
@@ -64,7 +53,8 @@ This part is new. If one still misbehaves, tell me.
 [*]Unsubscribing leaves cache files in [i]Zomboid/pzbutter[/i]; delete that folder by hand after uninstalling.
 [/list]
 
-[h2]Optional switches (all off by default)[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-optional-switches.gif[/img]
+All off by default.
 [list]
 [*][b]wovenJar:[/b] saves patched game code for faster later boots. See the warning at the top.
 [*][b]AOT cache:[/b] Java startup cache for faster loads (not FPS); idea from PZ Optimization.
@@ -72,7 +62,7 @@ This part is new. If one still misbehaves, tell me.
 [*][b]zbsKeyCacheHours:[/b] caches mod authors' signing keys up to 6 hours for faster ZombieBuddy startup (removed keys stay trusted that long).
 [/list]
 
-[h2]Why bother?[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-why-bother.gif[/img]
 [list]
 [*]I feel iffy about allegations of stolen code in PZ_Optimization, so I made my own.
 [*]I dislike optimizers that ask for an outside install. ZombieBuddy is arguably one, but if you already use it, nothing extra is needed.
@@ -80,22 +70,24 @@ This part is new. If one still misbehaves, tell me.
 [*]Workshop optimizer fragmentation (yes, the xkcd comic: now 15 standards — hope this one earns its spot :)
 [/list]
 
-[h2]What's next?[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-whats-next.gif[/img]
 [list]
 [*]Bug fixes!
 [*]Multiplayer and dedicated server testing
+[*]Support for Build 42.21 and 42.22
+[*]Compatibility with Chad Optimizer
 [*]A separate Lua speedup mod, if the research shows it works
 [*]Compatibility with more optimizer mods, and a list of which mods overlap
 [*]Speeding up mods in general, not only specific ones
 [/list]
 
-[h2]For mod authors[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-for-mod-authors.gif[/img]
 If this mod patches your mod and you want it removed, or god forbid any of your code got in, tell me in the comments and I will remove it. Happy to share any optimization code so you can use it yourself.
 
-[h2]How do I install it?[/h2]
+[img]https://raw.githubusercontent.com/mito551/pz-butter/art/heading-how-do-i-install-it.gif[/img]
 [b]You only need ZombieBuddy.[/b] No extra programs, no files to copy.
 [list]
-[*]Project Zomboid Build 42.21+.
+[*]Project Zomboid Build 42.23 or later.
 [*]Subscribe to and enable ZombieBuddy and this mod.
 [*]On first start, approve it in ZombieBuddy and trust the author (all my Java packages are signed).
 [*]Restart once for it to take effect.
