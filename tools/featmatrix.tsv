@@ -250,7 +250,7 @@ mod:PZButter_SizeMatter	mod			mod optimization	S6	SizeMatter,PZButter_SizeMatter
 mod:PZButter_TienCoolers	mod			mod optimization	S9	TienCoolers,PZButter_TienCoolers	Sandbox/pzb-test-PZButter_TienCoolers	none	item classification on container walks	
 mod:PZButter_TrippingZombies	mod			mod optimization	S6	TrippingZombies,PZButter_TrippingZombies	Sandbox/pzb-test-PZButter_TrippingZombies	none	per-zombie ModData per tick	
 mod:PZButter_ViewpointExtendedSupport	mod			mod optimization	S3	Viewpoint,ViewpointExtendedSupport,PZButter_ViewpointExtendedSupport	Sandbox/pzb-test-PZButter_ViewpointExtendedSupport	none	per-tick window search	
-mod:PZButter_ViewpointLivingProps	mod			mod optimization	S3,S4	Viewpoint,ViewpointLivingProps,PZButter_ViewpointLivingProps	Sandbox/pzb-test-PZButter_ViewpointLivingProps	none	clock check + per-square campfire skip	
+mod:PZButter_LivingPropsRevived	mod			mod optimization	S3,S4	Viewpoint,LivingPropsRevived,PZButter_LivingPropsRevived	Sandbox/pzb-test-PZButter_LivingPropsRevived	none	clock check + per-square campfire skip	
 mod:PZButter_XensEnhancedGUI	mod			mod optimization	S3,S9	XensEnhancedGUI,PZButter_XensEnhancedGUI	Sandbox/pzb-test-PZButter_XensEnhancedGUI	none	hotbar key wrapper, cursor checks	
 mod:PZButter_ViewpointWindSway	mod			mod optimization	S8	Viewpoint,ViewpointWindSway,PZButter_ViewpointWindSway	Sandbox/pzb-test-PZButter_ViewpointWindSway	none	wind sound FMOD skip; windy forest	
 mod:PZButter_EnhancedWeapons	mod			mod optimization	S3	EnhancedWeapons,PZButter_EnhancedWeapons	Sandbox/pzb-test-PZButter_EnhancedWeapons	none	retired-item purge at load; loot tables (modopt-24)	

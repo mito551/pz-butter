@@ -1,4 +1,4 @@
--- PZ Butter (VLP_Perf) helper for ViewpointLivingProps (1.0.3).
+-- PZ Butter (VLP_Perf) helper for LivingPropsRevived (1.1.0).
 -- ViewpointLivingPropsIsActive is answered ~156 k times per profile round and the upstream global
 -- builds a closure + pcall on every call. This wrapper caches the answer for the rest of the tick
 -- and re-checks the wrapped original only every 64th call; a stale cache heals itself within

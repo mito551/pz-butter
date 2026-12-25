@@ -1,12 +1,10 @@
--- VLP_Perf override of ViewpointLivingProps 1.0.3 and of its 42.22 community patch (COMMUNITY below: what that one changed). A newer original is shadowed by this copy.
+-- VLP_Perf override of LivingPropsRevived 1.1.0. A newer original is shadowed by this copy.
 if not PZButter then return end
-local COMMUNITY = false
 do
-    local m = getModInfoByID and getModInfoByID("ViewpointLivingProps")
+    local m = getModInfoByID and getModInfoByID("LivingPropsRevived")
     local v = m and m:getModVersion()
-    COMMUNITY = v == "1.0.3-b42.22-communitypatch"
-    if v and v ~= "1.0.3" and v ~= "1.0.3-b42.22-communitypatch" then
-        print("[VLP_Perf] WARNING: ViewpointLivingProps is " .. tostring(v) .. ", this override was built from 1.0.3; disable VLP_Perf until it is rebuilt")
+    if v and v ~= "1.1.0" then
+        print("[VLP_Perf] WARNING: LivingPropsRevived is " .. tostring(v) .. ", this override was built from 1.1.0; disable PZButter_LivingPropsRevived until it is rebuilt")
     end
 end
 
@@ -18,7 +16,7 @@ end
 --   * the minute hand is the object's overlay sprite  lp_clkm_<kind>_<0..59>   (one 3D hand per minute)
 --   * the hour hand is an attached sprite             lp_clkh_<kind>_<0..59>   (one 3D hand per 12 minutes = 6 degrees)
 -- Both names are "virtual" sprites (no picture of their own): they only exist so the pack can bind a 3D hand to each of them.
--- Like the game's own clock, a clock that has no power stops (it keeps the last time it was powered).
+-- A clock always shows the time of the game, also without power.
 -- Only while Project Viewpoint's view is showing: in the game's normal isometric view everything this script hung on a clock is taken off again,
 -- so the isometric view is exactly the game's. Nothing is written to any game or mod file; only in-memory state of the objects near you.
 -- An empty text file called ViewpointLivingProps_clocks_still.txt in the Zomboid\Lua folder (restart the game) makes every clock show 10:10
@@ -30,8 +28,8 @@ P.tag("Clocks")
 local RANGE = 12              -- tiles around the player where clocks are looked for / kept moving
 local FLOOR_RANGE = 8         -- include tower clocks above/below the player's floor
 local SCAN_TICKS = 12         -- one floor per step: spread the search over time
-local MIN_MS = COMMUNITY and 500 or 1500           -- a clock changes its picture at most this often (real time), so a fast game speed does not rebuild the map piece all the time
-local FAST_MS = COMMUNITY and 250 or 500           -- ... but when the game runs fast (the hands are FAST_GAP minutes or more behind) it may change this often, so the hands keep turning
+local MIN_MS = 500           -- a clock changes its picture at most this often (real time), so a fast game speed does not rebuild the map piece all the time
+local FAST_MS = 250           -- ... but when the game runs fast (the hands are FAST_GAP minutes or more behind) it may change this often, so the hands keep turning
 local FAST_GAP = 3
 local ONSCREEN_ONLY = true    -- a clock the Viewpoint camera does not show keeps its last time until it is looked at again
 
@@ -153,45 +151,9 @@ end
 
 local function getTimeOfDay() return GameTime.getInstance():getTimeOfDay() end
 -- ---------------------------------------------------------------- what time does this clock show?
-local function conv(v) return tonumber(tostring(v)) end
-local function toNum(v)
-    if type(v) == "number" then return v end
-    if v ~= nil then
-        -- PZ Butter: F7 -- no per-call closure
-        local ok, n = pcall(conv, v)
-        if ok then return n end
-        return nil
-    end
-    return nil
-end
-
--- the same test the game uses for its own clock hands: inside a building with the grid on, or a generator powering the square
--- PZ Butter: F7 -- named probes (no per-call closures)
-local function insideCheck(sq) return sq:isInARoom() or sq:getBuilding() ~= nil end
-local function gridCheck(o) return o:hasGridPower() end
-local function genCheck(sq) return sq:haveElectricity() end
-local function powered(o)
-    local sq = o:getSquare()
-    if not sq then return false end
-    local inside, grid, gen = false, false, false
-    -- PZ Butter: F7 -- named probes, no per-call closures
-    local oki, iv = pcall(insideCheck, sq); if oki then inside = iv end
-    local okg, gv = pcall(gridCheck, o); if okg then grid = gv end
-    local oke, ev = pcall(genCheck, sq); if oke then gen = ev end
-    return (inside and grid) or gen
-end
-
 local function shownTime(o, tod)
     if STILL then return 10 + 10 / 60 end
-    if COMMUNITY then return tod end          -- it shows the game time without power too
-    local md = o:getModData()
-    if powered(o) then
-        md.lpClkT = tod                       -- the time it stopped at if the power goes off (our own key: the game's "LastTimeofDay" must stay a Float)
-        return tod
-    end
-    local t = toNum(md.lpClkT)
-    if t == nil then t = toNum(md.LastTimeofDay) end
-    return t or 7.0                           -- the game's own default for a clock that never had power
+    return tod
 end
 
 local function two(n) return (n < 10 and "0" or "") .. n end

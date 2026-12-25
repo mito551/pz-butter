@@ -1,7 +1,7 @@
 -- VLP DoorCurtains: probes without per-call closures, the legacy door clear (and the
 -- Viewpoint-off host sweep) once per door, scanNear gated on the player's square / 10 s.
 dofile("test/lua/stubs.lua")
-local F = "mod/PZButter_ViewpointLivingProps/42/media/lua/client/ViewpointLivingPropsDoorCurtains.lua"
+local F = "mod/PZButter_LivingPropsRevived/42/media/lua/client/ViewpointLivingPropsDoorCurtains.lua"
 function require() end
 
 local now, active = 0, false

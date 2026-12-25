@@ -1,4 +1,4 @@
--- PZ Butter: ViewpointLivingProps squares (Plan 13, VLP-2).
+-- PZ Butter: Living Props Revived squares (Plan 13, VLP-2).
 -- The target's Campfire and Fireplace scripts walk every object of every loaded and
 -- reused square in Lua to find what almost no square has. VLPFix.jar answers both
 -- questions in one native look (vlpSquareMask: bit 1 campfire sprite, bit 2 IsoFireplace,
@@ -19,12 +19,12 @@ end
 
 local function install()
     if not PZButter.Census then
-        print("[PZButter_ViewpointLivingProps] squares off (needs handlerCensus=true in PZButter.properties)")
+        print("[PZButter_LivingPropsRevived] squares off (needs handlerCensus=true in PZButter.properties)")
         return
     end
     PZButter.Census.finish()
     if type(vlpSquareMask) ~= "function" then
-        print("[PZButter_ViewpointLivingProps] squares off (VLPFix.jar not loaded)")
+        print("[PZButter_LivingPropsRevived] squares off (VLPFix.jar not loaded)")
         return
     end
     local campLoad = route("LoadGridsquare", "viewpointlivingpropscampfire.lua")
@@ -37,7 +37,7 @@ local function install()
         if fireLoad then Events.LoadGridsquare.Add(fireLoad) end
         if campReuse then Events.ReuseGridsquare.Add(campReuse) end
         if fireReuse then Events.ReuseGridsquare.Add(fireReuse) end
-        print("[PZButter_ViewpointLivingProps] squares off (handlers changed)")
+        print("[PZButter_LivingPropsRevived] squares off (handlers changed)")
         return
     end
     Events.LoadGridsquare.Add(function(sq)
@@ -50,7 +50,7 @@ local function install()
         if m == 1 or m == 3 then campReuse(sq) end
         if m == 2 or m == 3 then fireReuse(sq) end
     end)
-    print("[PZButter_ViewpointLivingProps] squares on")
+    print("[PZButter_LivingPropsRevived] squares on")
 end
 
 Events.OnGameStart.Add(install)

@@ -4,7 +4,7 @@ local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
 dofile(root .. "/test/lua/stubs.lua")
 
-local FILE = root .. "/mod/PZButter_ViewpointLivingProps/42/media/lua/client/ViewpointLivingPropsSwitches.lua"
+local FILE = root .. "/mod/PZButter_LivingPropsRevived/42/media/lua/client/ViewpointLivingPropsSwitches.lua"
 local now, active, px = 100000, false, 10
 local onTick
 Events = { OnTick = { Add = function(f) onTick = f end, Remove = function() end },

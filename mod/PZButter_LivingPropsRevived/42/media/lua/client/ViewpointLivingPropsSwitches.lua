@@ -1,15 +1,13 @@
--- VLP_Perf build of ViewpointLivingPropsSwitches.lua (ViewpointLivingProps 1.0.3). Same behaviour, less work per tick.
+-- VLP_Perf build of ViewpointLivingPropsSwitches.lua (LivingPropsRevived 1.1.0). Same behaviour, less work per tick.
 -- Changes vs upstream: the 24 overlay sprite names are precomputed (upstream concatenated them per switch update),
 -- isPowered and viewChanged probe without a per-call closure, and scanNear re-runs only when the player's square
 -- changed or 10 s passed (upstream rescans every 90 ticks regardless). Regenerate from upstream on a VLP update.
 if not PZButter then return end
-local COMMUNITY = false   -- the 42.22 community patch: it redraws at once when a switch changes
 do
-    local m = getModInfoByID and getModInfoByID("ViewpointLivingProps")
+    local m = getModInfoByID and getModInfoByID("LivingPropsRevived")
     local v = m and m:getModVersion()
-    COMMUNITY = v == "1.0.3-b42.22-communitypatch"
-    if v and v ~= "1.0.3" and v ~= "1.0.3-b42.22-communitypatch" then
-        print("[VLP_Perf] WARNING: ViewpointLivingProps is " .. tostring(v) .. ", this override was built from 1.0.3; disable VLP_Perf until it is rebuilt")
+    if v and v ~= "1.1.0" then
+        print("[VLP_Perf] WARNING: LivingPropsRevived is " .. tostring(v) .. ", this override was built from 1.1.0; disable PZButter_LivingPropsRevived until it is rebuilt")
     end
 end
 
@@ -202,6 +200,7 @@ for id = SW_FIRST, SW_LAST do
     OFF_NAME[id] = OFF_PREFIX .. id
 end
 
+local function redrawNow(o) o:invalidateRenderChunkLevel(256) end
 local function overlayFor(o, id)
     if o:isActivated() then return ON_NAME[id], false end
     if isPowered(o) and not LED_OFF then return LED_NAME[id], true end
@@ -225,7 +224,7 @@ local function syncSwitch(o)
     if nameOf(o:getOverlaySprite()) ~= want then
         P.count("overlay changes (switches)")
         o:setOverlaySprite(want, false)
-        if COMMUNITY then pcall(function() o:invalidateRenderChunkLevel(256) end) end
+        pcall(redrawNow, o)          -- the 3D piece follows the switch at once
     end
     glowing[o] = led and id or nil
     pcall(setLamp, o, led)

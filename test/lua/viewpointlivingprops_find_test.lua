@@ -1,5 +1,5 @@
 -- VLP-3: each scan tracks the same objects with the Java vlpFind query as with its own Lua square walk.
-local D = "mod/PZButter_ViewpointLivingProps/42/media/lua/client/ViewpointLivingProps"
+local D = "mod/PZButter_LivingPropsRevived/42/media/lua/client/ViewpointLivingProps"
 local function cut(file, name)
     local src = assert(io.open(D .. file .. ".lua")):read("*a"):gsub("\r", "")
     return assert(src:match("\n(local function " .. name .. "%b().-\nend\n)"), file .. ": " .. name)

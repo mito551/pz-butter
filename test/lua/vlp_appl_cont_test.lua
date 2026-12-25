@@ -2,8 +2,8 @@
 -- gated on the player's square / 10 s; Contents keeps its incremental adopt/sync flow.
 dofile("test/lua/stubs.lua")
 function require() end
-local APPL = "mod/PZButter_ViewpointLivingProps/42/media/lua/client/ViewpointLivingPropsAppliances.lua"
-local CONT = "mod/PZButter_ViewpointLivingProps/42/media/lua/client/ViewpointLivingPropsContents.lua"
+local APPL = "mod/PZButter_LivingPropsRevived/42/media/lua/client/ViewpointLivingPropsAppliances.lua"
+local CONT = "mod/PZButter_LivingPropsRevived/42/media/lua/client/ViewpointLivingPropsContents.lua"
 
 local now = 0
 function getTimestampMs() return now end

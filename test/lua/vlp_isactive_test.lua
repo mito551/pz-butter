@@ -15,7 +15,7 @@ function ViewpointLivingPropsIsActive()
     return origResult
 end
 
-dofile("mod/PZButter_ViewpointLivingProps/42/media/lua/client/PZB_VLP_IsActive.lua")
+dofile("mod/PZButter_LivingPropsRevived/42/media/lua/client/PZB_VLP_IsActive.lua")
 local isActive = ViewpointLivingPropsIsActive
 
 -- one tick, 100 calls: the original is asked for the cache and at the 64th-call comparison only

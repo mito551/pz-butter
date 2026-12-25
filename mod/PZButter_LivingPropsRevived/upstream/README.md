@@ -1,12 +1,9 @@
-# Viewpoint Living Props: performance contributions (VLP_Perf)
+# Living Props Revived: performance contributions (VLP_Perf)
 
-Upstream (workshop 3816442251, modversion 1.0.3): the reviewed original of an overridden file is
-recorded in `upstream/client/<name>.lua.sha256` (the file itself is not kept; compare a new
-upstream copy against that checksum).
-
-The 42.22 community patch (workshop 3840916373, version 1.0.3-b42.22-communitypatch, same mod id) changes three of these
-files. Its behaviour is in the overrides too, switched by the installed version (`COMMUNITY`): clocks move at 0.5 s / 0.25 s
-and show the game time without power, a switch redraws at once. Its error prints are left out. Checksums hold both versions.
+Target: `LivingPropsRevived` 1.1.0 (repository pz-mods), which continues "Viewpoint: Living Props" (workshop 3816442251) and its
+42.22 community patch (3840916373) as one mod. Until 2026-12-25 this add-on was `PZButter_ViewpointLivingProps`, for those two.
+The reviewed original of an overridden file is recorded in `upstream/client/<name>.lua.sha256` (the file itself is not kept).
+The target reports a failing update once in the log; the overrides leave that out.
 
 Five files are overridden:
 
@@ -31,5 +28,5 @@ The earlier map+array rewrites of the other modules were dropped: they allocated
 update for no gain (and leaked/broke clock and fireplace tracking), so those modules now load
 from the original mod.
 
-On a VLP update: copy the new upstream files here, re-apply the hunks above and bump the version
+On an update of the mod: copy the new upstream files here, re-apply the hunks above and bump the version
 in the guard at the top of each override.

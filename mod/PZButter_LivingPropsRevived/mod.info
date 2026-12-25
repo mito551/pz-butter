@@ -1,0 +1,9 @@
+name=Butter Smooth for Living Props Revived
+id=PZButter_LivingPropsRevived
+versionMin=42.23
+require=\ZombieBuddy,\Viewpoint,\LivingPropsRevived,\PZButter
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/VLPFix.jar
+javaPkgName=vlpfix
+description=Load-after performance patch for Living Props Revived: caches the per-clock Viewpoint on-screen check (250 ms). Squares without a campfire or fireplace are skipped with one native check. Overrides five of its Lua files (built from 1.1.0).
+loadModAfter=LivingPropsRevived

@@ -3,7 +3,7 @@ local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
 dofile(root .. "/test/lua/stubs.lua")
 
-local FILE = root .. "/mod/PZButter_ViewpointLivingProps/42/media/lua/client/ViewpointLivingPropsClocks.lua"
+local FILE = root .. "/mod/PZButter_LivingPropsRevived/42/media/lua/client/ViewpointLivingPropsClocks.lua"
 local looks, now, px = 0, 100000, 10
 local onTick
 Events.OnTick = { Add = function(f) onTick = onTick or f end, Remove = function() end }
@@ -36,14 +36,7 @@ assert(run(cycle) == FLOORS * SQUARES, "after a step every floor is walked once 
 now = now + 5001
 assert(run(cycle) == FLOORS * SQUARES, "after 5 s standing still every floor is walked again")
 
--- 42.22 community patch installed: its faster clocks are kept; the original keeps its own pace
-local function constants(version)
-    getModInfoByID = function() return { getModVersion = function() return version end } end
-    local src = io.open(FILE):read("*a") .. "\nVLP_TEST = { MIN_MS, FAST_MS, COMMUNITY }"
-    assert(loadstring(src))()
-    return VLP_TEST
-end
-local own, community = constants("1.0.3"), constants("1.0.3-b42.22-communitypatch")
-assert(own[1] == 1500 and own[2] == 500 and not own[3], "original pace changed")
-assert(community[1] == 500 and community[2] == 250 and community[3], "community pace not used")
+-- the mod's own pace is kept
+assert(loadstring(io.open(FILE):read("*a") .. "\nVLP_TEST = { MIN_MS, FAST_MS }"))()
+assert(VLP_TEST[1] == 500 and VLP_TEST[2] == 250, "the clocks' pace changed")
 print("vlp_clock_scan_test: ok")

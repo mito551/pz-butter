@@ -3,7 +3,7 @@ local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
 dofile(root .. "/test/lua/stubs.lua")
 
-local PATCH = root .. "/mod/PZButter_ViewpointLivingProps/42/media/lua/client/PZB_VLP_Squares.lua"
+local PATCH = root .. "/mod/PZButter_LivingPropsRevived/42/media/lua/client/PZB_VLP_Squares.lua"
 local calls = {}    -- name of every original handler called, in order
 local maskArg      -- the square the stub mask last saw
 
@@ -11,7 +11,7 @@ local function targetFn(name) return function() calls[#calls + 1] = name end end
 local campLoad, campReuse = targetFn("campLoad"), targetFn("campReuse")
 local fireLoad, fireReuse = targetFn("fireLoad"), targetFn("fireReuse")
 
-local CAMP = "/steamapps/workshop/content/108600/3816442251/mods/ViewpointLivingProps/42/media/lua/client/ViewpointLivingPropsCampfire.lua"
+local CAMP = "/steamapps/workshop/content/108600/1/mods/LivingPropsRevived/42/media/lua/client/ViewpointLivingPropsCampfire.lua"
 local FIRE = CAMP:gsub("Campfire", "Fireplace")
 
 -- stubs.lua wraps only the census's tick events; the square events are plain ones
@@ -42,7 +42,7 @@ PZButter.Census = {
         routeCalls[#routeCalls + 1] = event
         for _, r in ipairs(recs) do
             if r.event == event then
-                local ok, hit = pcall(match, { file = r.file, line = 1, count = 1, owner = "ViewpointLivingProps" })
+                local ok, hit = pcall(match, { file = r.file, line = 1, count = 1, owner = "LivingPropsRevived" })
                 if ok and hit then
                     if r.key == missKey then return nil end
                     Events[event].Remove(r.fn)   -- the real census removes what it routes out
@@ -107,7 +107,7 @@ do
     start()
     assert(#routeCalls == 4, "all four routed: " .. #routeCalls)
     local last = Stubs.prints[#Stubs.prints]
-    assert(last == "[PZButter_ViewpointLivingProps] squares on", "on line: " .. tostring(last))
+    assert(last == "[PZButter_LivingPropsRevived] squares on", "on line: " .. tostring(last))
     assert(Stubs.count("LoadGridsquare", campLoad) == 0 and Stubs.count("LoadGridsquare", fireLoad) == 0,
         "originals removed from LoadGridsquare")
     assert(Stubs.count("ReuseGridsquare", campReuse) == 0 and Stubs.count("ReuseGridsquare", fireReuse) == 0,

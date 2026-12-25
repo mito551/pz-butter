@@ -53,7 +53,7 @@ OVERRIDES = {
         "server/items/SeedDistribution_Tea.lua", "server/items/SeedDistribution_Oat.lua")},
     "PZButter_QoLCompendium": {r: "QoLCompendium" for r in ("client/qolc_immersive_overlays.lua", "server/Items/qolc_nutritionist_distributions.lua")},
     "PZButter_TrippingZombies": {"server/TrippingZombies/TrippingZombies.lua": "TrippingZombies"},
-    "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
+    "PZButter_LivingPropsRevived": {"client/ViewpointLivingPropsClocks.lua": "LivingPropsRevived"},
     "PZButter_WhoseKeyIsThis": {r: "WhoseKeyIsThis" for r in ("client/WKT_GroundKeys.lua", "client/WKT_InventoryMark.lua")},
     "PZButter_WindSway": {"client/WindSway_Options.lua": "WindSway"},
     "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI", "client/XEG/XEG_Hud.lua": "XensEnhancedGUI",
