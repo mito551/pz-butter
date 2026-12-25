@@ -32,7 +32,6 @@ public final class DevAutoBoot {
     /** True while it is busy. The reload runs in the menu's own update; the menu it builds is another Lua table. */
     private static boolean resetTick(Object menu, long now) {
         if (resetStage == 0) return false;
-        if (resetStage >= 4) { hunt(now); return true; }
         if (resetNs == 0) resetNs = now;
         if (resetStage == 2 ? menu == oldMenu : now - resetNs < (resetStage == 1 ? 35_000_000_000L : 20_000_000_000L)) return true;
         switch (resetStage) {
@@ -45,39 +44,15 @@ public final class DevAutoBoot {
             case 2 -> Log.say("devResetLua: reloaded");
             default -> {
                 zombie.core.Core.getInstance().TakeFullScreenshot(shotName + "reset-after.png");
-                resetStage = -1;
                 oldMenu = null;
-                if (shotName.startsWith("menu")) resetStage = 3;   // on to the hunt
+                resetStage = 0;
+                if (shotName.startsWith("menu")) { Log.say("devResetLua: done, quitting"); autoContinued = true; zombie.core.Core.getInstance().quitToDesktop(); return true; }
+                return false;
             }
         }
         resetStage++;
         resetNs = now;
-        return resetStage != 0;
-    }
-
-    private static final int HUNT = 12;
-    private static java.util.List<Guard> hunted;
-
-    /**
-     * What makes the menu's characters come back: every 3 s one more group of PZ Butter's switches goes off, a picture after each, then the game
-     * ends. The first step only forgets the values the character shaders were sent.
-     */
-    private static void hunt(long now) {
-        if (now - resetNs < 3_000_000_000L) return;
-        resetNs = now;
-        int step = resetStage++ - 4;
-        if (step == 0) {
-            hunted = Guard.ALL.stream().filter(g -> g.on && g != guard).toList();
-            ModelPatches.suLast.clear();
-            Log.say("devResetLua: hunt 0: the character shaders' values are sent again");
-            return;
-        }
-        zombie.core.Core.getInstance().TakeFullScreenshot(shotName + "hunt-%02d.png".formatted(step - 1));
-        int from = (step - 1) * HUNT, to = Math.min(from + HUNT, hunted.size());
-        if (from >= to) { Log.say("devResetLua: done, quitting"); zombie.core.Core.getInstance().quitToDesktop(); resetStage = 0; autoContinued = true; return; }
-        var names = new java.util.StringJoiner(",");
-        for (Guard g : hunted.subList(from, to)) { g.off(); names.add(g.name); }
-        Log.say("devResetLua: hunt " + step + " off: " + names);
+        return true;
     }
 
     static void init() {

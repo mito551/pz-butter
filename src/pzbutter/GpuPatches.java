@@ -92,10 +92,6 @@ public final class GpuPatches {
             try { ShaderBinaryCache.drainPendingSaves(); }
             catch (Throwable t) { ShaderBinaryCache.guard.fail(t); }
         }
-        if (MipTailStreaming.guard.on) {
-            try { MipTailStreaming.drainRenderStep(); }
-            catch (Throwable t) { MipTailStreaming.guard.fail(t); }
-        }
         if (SmartRelease.guard.on) {
             try { SmartRelease.onSwapDone(); }
             catch (Throwable t) { SmartRelease.guard.fail(t); }
