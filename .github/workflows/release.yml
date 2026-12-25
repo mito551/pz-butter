@@ -1,6 +1,10 @@
 # Build: every push (any branch) and a manual run build the mod and run the self-tests.
 # Release: a push to main whose newest commit message contains "[build]" also publishes a GitHub release tagged
 # v<modversion> from mod/PZButter/42/mod.info. Bump modversion first: an existing tag fails the run.
+# Workshop: a green push to main also updates the Workshop item, while the repo variable WORKSHOP_AUTO is "true" (set it to anything else to
+# stop). Needs the repo variable WORKSHOP_ID and, in the environment "workshop" (main only), the secrets STEAM_USERNAME and STEAM_CONFIG_VDF:
+# base64 of the config.vdf steamcmd wrote after one login by hand. The login expires after a while; then the upload fails and a new one is
+# needed. A dedicated server must restart after an upload that changed Lua files, or players with the new version cannot join.
 name: Build
 
 on:
@@ -15,9 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ZB_VERSION: v2.3.4
-      # 42.22 is the public branch of the dedicated server ('unstable' no longer exists).
+      # 42.23 is the public branch of the dedicated server ('unstable' no longer exists).
       PZ_SERVER_BETA: public
-      PZ_SERVER_KEY: "42.22"
+      PZ_SERVER_KEY: "42.23"
     steps:
       - uses: actions/checkout@v7
 
@@ -107,3 +111,86 @@ jobs:
       - name: Remove the signing key
         if: always()
         run: rm -rf ~/.config/pz-butter
+
+      - name: Pack for the Workshop
+        if: hashFiles('build/mod/PZButter/42/media/java/common/PZButter.jar.zbs') != ''   # unsigned (no secrets): nothing to publish
+        run: tools/workshop.sh build/workshop
+
+      - uses: actions/upload-artifact@v7
+        if: hashFiles('build/workshop/PZButter/workshop.txt') != ''
+        with:
+          name: workshop
+          path: build/workshop
+          retention-days: 7
+
+  workshop:
+    needs: build
+    if: github.ref == 'refs/heads/main' && vars.WORKSHOP_AUTO == 'true'
+    runs-on: ubuntu-latest
+    environment: workshop
+    concurrency:
+      group: workshop
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # the tag workshop/last is the commit of the last upload
+      - name: Is there anything new for players
+        id: new
+        run: |
+          if git rev-parse -q --verify refs/tags/workshop/last > /dev/null && { git merge-base --is-ancestor HEAD workshop/last \
+              || git diff --quiet workshop/last HEAD -- src mod workshop build.sh tools; }; then
+            echo "nothing new since the last upload"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v8
+        if: steps.new.outputs.go == 'true'
+        with:
+          name: workshop
+          path: build/workshop
+
+      - name: Write the steamcmd file
+        if: steps.new.outputs.go == 'true'
+        env:
+          WORKSHOP_ID: ${{ vars.WORKSHOP_ID }}
+        run: |
+          python3 tools/workshop_vdf.py --id "$WORKSHOP_ID" --content build/workshop/PZButter/Contents \
+            --title-file workshop/title.txt --version "$(sed -n 's/^modversion=//p' mod/PZButter/42/mod.info)" \
+            --desc-file workshop/description.bbcode --note "$(git log -1 --format='%s (%h)')" --out build/workshop/item.vdf
+
+      - name: Install steamcmd
+        if: steps.new.outputs.go == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lib32gcc-s1 > /dev/null
+          mkdir -p "$RUNNER_TEMP/steamcmd" && cd "$RUNNER_TEMP/steamcmd"
+          curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar xz
+          echo "STEAMCMD=$RUNNER_TEMP/steamcmd/steamcmd.sh" >> "$GITHUB_ENV"
+
+      - name: Upload to the Workshop
+        if: steps.new.outputs.go == 'true'
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+        run: |
+          test -n "$STEAM_USERNAME" && test -n "$STEAM_CONFIG_VDF" || { echo "::error::set the STEAM_USERNAME and STEAM_CONFIG_VDF secrets"; exit 1; }
+          umask 077
+          mkdir -p ~/.local/share/Steam/config
+          printf '%s' "$STEAM_CONFIG_VDF" | base64 -d > ~/.local/share/Steam/config/config.vdf
+          set -o pipefail
+          "$STEAMCMD" +login "$STEAM_USERNAME" +workshop_build_item "$GITHUB_WORKSPACE/build/workshop/item.vdf" +quit < /dev/null 2>&1 | tee "$RUNNER_TEMP/upload.log"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then echo "::error::steamcmd exited $rc"; exit 1; fi
+          if grep -q "ERROR!" "$RUNNER_TEMP/upload.log"; then echo "::error::steamcmd reported a Workshop error"; exit 1; fi
+          grep -q "Success" "$RUNNER_TEMP/upload.log" || { echo "::error::steamcmd did not report success (login expired?)"; exit 1; }
+
+      - name: Remember what was uploaded
+        if: steps.new.outputs.go == 'true'
+        run: git tag -f workshop/last && git push -f origin refs/tags/workshop/last
+
+      - name: Remove the login
+        if: always()
+        run: rm -rf ~/.local/share/Steam/config

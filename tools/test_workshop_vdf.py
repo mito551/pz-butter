@@ -6,7 +6,7 @@ import workshop_vdf
 
 class VdfTest(unittest.TestCase):
     def test_escape(self):
-        self.assertEqual(workshop_vdf.esc('a "b"\\c\nd'), 'a \\"b\\"\\\\c\\nd')
+        self.assertEqual(workshop_vdf.esc('a "b"\\c\nd'), "a 'b'\\\\c\nd")
 
     def run_cli(self, ident):
         d = tempfile.mkdtemp()
@@ -27,8 +27,20 @@ class VdfTest(unittest.TestCase):
         with open(out) as f:
             s = f.read()
         self.assertIn('"publishedfileid"\t\t"123"', s)
-        self.assertIn('[b]Hi[/b] \\"q\\"\\nline2', s)
+        self.assertIn("[b]Hi[/b] 'q'\nline2", s)
         self.assertNotIn('"visibility"', s)
+
+    def test_version_and_no_picture(self):
+        d = tempfile.mkdtemp()
+        for n in "td":
+            with open(os.path.join(d, n), "w") as f:
+                f.write(n)
+        out = os.path.join(d, "o.vdf")
+        workshop_vdf.main(["--id", "1", "--content", d, "--title-file", os.path.join(d, "t"), "--desc-file", os.path.join(d, "d"), "--version", "1.0", "--out", out])
+        with open(out) as f:
+            s = f.read()
+        self.assertIn('"title"\t\t"t 1.0"', s)
+        self.assertNotIn("previewfile", s)
 
     def test_id_zero_refused(self):
         self.assertNotEqual(self.run_cli("0")[0].returncode, 0)
@@ -36,7 +48,7 @@ class VdfTest(unittest.TestCase):
 
 class WorkflowTest(unittest.TestCase):
     def test_login_success_with_workshop_error_is_rejected(self):
-        workflow_path = os.path.join(HERE, "..", ".github", "workflows", "workshop-publish.yml")
+        workflow_path = os.path.join(HERE, "..", ".github", "workflows", "release.yml")
         with open(workflow_path) as f:
             workflow = f.read()
         block = workflow.split("      - name: Upload to the Workshop\n", 1)[1]
@@ -56,7 +68,7 @@ class WorkflowTest(unittest.TestCase):
                             "a Workshop error after a successful login was accepted:\n" + result.stdout + result.stderr)
 
     def test_corrupt_zombiebuddy_download_is_rejected(self):
-        workflow_path = os.path.join(HERE, "..", ".github", "workflows", "workshop-publish.yml")
+        workflow_path = os.path.join(HERE, "..", ".github", "workflows", "release.yml")
         with open(workflow_path) as f:
             workflow = f.read()
         block = workflow.split("      - name: Fetch ZombieBuddy and collect the game jars\n", 1)[1]
