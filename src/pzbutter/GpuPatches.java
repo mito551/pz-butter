@@ -242,6 +242,36 @@ public final class GpuPatches {
         }
     }
 
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glClearColor")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class ClearColour {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) float r, @Patch.Argument(1) float g, @Patch.Argument(2) float b, @Patch.Argument(3) float a) { if (GlPops.MORE) VpGlShadow.clearColour(r, g, b, a); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glGetFloatv")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class GetFloatv {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int pname, @Patch.Argument(1) Object out) { return GlPops.MORE && VpGlShadow.floats(pname, out); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glIsProgram")
+    @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
+    public static class IsProgram {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int id, @Patch.Local("known") int known) {
+            known = GlPops.MORE ? VpGlShadow.program(id) : Integer.MIN_VALUE;
+            return known != Integer.MIN_VALUE;
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int id, @Patch.Local("known") int known, @Patch.Return(readOnly = false) boolean ret) {
+            if (known != Integer.MIN_VALUE) ret = true;
+            else if (GlPops.MORE) VpGlShadow.learnProgram(id, ret);
+        }
+    }
+
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glEnable")
     @Uses({"modViewpoint", "bakes", "bakeNoSyncCheck"})
     public static class Enable {

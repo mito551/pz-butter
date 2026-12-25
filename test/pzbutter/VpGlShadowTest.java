@@ -10,13 +10,14 @@ public final class VpGlShadowTest {
 
     /** The driver. */
     private static final class Model implements Cloneable {
-        int unit, vao, array, unpack, func = 513, asked;
+        int unit, vao, array, unpack, func = 513, restored = 192;   // restored: how many texture units a pop brings back, no rule says it
         boolean write = true;
         int[] texture = new int[192], scissor = new int[4], view = new int[4];
+        float[] clear = new float[4];
         boolean[] cap = new boolean[CAPS.length];
 
         Model copy() {
-            try { Model m = (Model) clone(); m.texture = texture.clone(); m.scissor = scissor.clone(); m.view = view.clone(); m.cap = cap.clone(); return m; }
+            try { Model m = (Model) clone(); m.texture = texture.clone(); m.scissor = scissor.clone(); m.view = view.clone(); m.clear = clear.clone(); m.cap = cap.clone(); return m; }
             catch (CloneNotSupportedException e) { throw new AssertionError(e); }
         }
 
@@ -27,7 +28,8 @@ public final class VpGlShadowTest {
             if ((mask & 0x100) != 0) { func = was.func; write = was.write; }
             if ((mask & 0x80000) != 0) scissor = was.scissor.clone();
             if ((mask & 0x800) != 0) view = was.view.clone();
-            if ((mask & 0x40000) != 0) { unit = was.unit; texture = was.texture.clone(); }
+            if ((mask & 0x40000) != 0) { unit = was.unit; System.arraycopy(was.texture, 0, texture, 0, restored); }
+            if ((mask & 0x4000) != 0) clear = was.clear.clone();
         }
 
         int integer(int name) {
@@ -69,13 +71,14 @@ public final class VpGlShadowTest {
             VpGlShadow.resetForTest();
             NoSync.state.forget();
             Model gl = new Model();
+            gl.restored = new int[] {192, 8, 1}[round % 3];
             int fbo = 0;
             for (int u = 0; u < 5; u++) gl.texture[u] = r.nextInt(6);   // whatever happened before we listened
             gl.cap[r.nextInt(7)] = true;
             var stack = new ArrayDeque<Object[]>();
             for (int step = 0; step < 2000; step++) {
                 int id = r.nextInt(6), u = r.nextInt(5);
-                switch (r.nextInt(20)) {
+                switch (r.nextInt(21)) {
                     case 0 -> { gl.unit = u; VpGlShadow.active(33984 + u); }
                     case 1, 2 -> { gl.texture[gl.unit] = id; VpGlShadow.bound(3553, id); }
                     case 3 -> VpGlShadow.bound(35866, id);   // another kind of texture
@@ -92,6 +95,7 @@ public final class VpGlShadowTest {
                     case 15 -> { gl.vao = r.nextInt(6); gl.array = r.nextInt(6); gl.unpack = r.nextInt(6); assert !VpGlShadow.popped(true); }   // glPopClientAttrib
                     case 16 -> { if (id != 0) { for (int i = 0; i < 192; i++) if (gl.texture[i] == id) gl.texture[i] = 0; if (r.nextBoolean()) VpGlShadow.deleted(id); else VpGlShadow.deletedAll(r.nextBoolean() ? new int[] {id} : IntBuffer.wrap(new int[] {9, id, 9}, 1, 1)); for (var s : stack) for (int i = 0; i < 192; i++) if (((Model) s[0]).texture[i] == id) ((Model) s[0]).texture[i] = 0; } }
                     case 17 -> { gl.texture[u] = id; VpGlShadow.unitsBound(u, 1); }
+                    case 19 -> { gl.clear = new float[] {id / 5f, u / 4f, 0, 1}; if (r.nextInt(3) == 0) gl.clear[2] = r.nextBoolean() ? 2 : -0f; VpGlShadow.clearColour(gl.clear[0], gl.clear[1], gl.clear[2], gl.clear[3]); }
                     case 18 -> { gl.cap[3] = r.nextBoolean(); VpGlShadow.enabled(3042, VpGlShadow.UNKNOWN); }   // glEnablei
                     default -> { fbo = id; NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, id); }
                 }
@@ -109,6 +113,11 @@ public final class VpGlShadowTest {
                 IntBuffer b = IntBuffer.allocate(6).position(1);
                 if (VpGlShadow.four(s ? 3088 : 2978, a)) { known++; assert java.util.Arrays.equals(a, s ? gl.scissor : gl.view); assert VpGlShadow.four(s ? 3088 : 2978, b) && b.get(1) == a[0] && b.get(4) == a[3] && b.position() == 1; }
                 else { asked++; VpGlShadow.learnFour(s ? 3088 : 2978, s ? gl.scissor.clone() : gl.view.clone()); }
+                float[] c = new float[4];
+                var d = java.nio.FloatBuffer.allocate(6).position(1);
+                if (VpGlShadow.floats(3106, c)) { known++; assert java.util.Arrays.equals(c, gl.clear) && gl.clear[2] <= 1 : round + "/" + step; assert VpGlShadow.floats(3106, d) && d.get(1) == c[0] && d.get(4) == c[3] && d.position() == 1; }
+                else asked++;
+                assert !VpGlShadow.floats(2982, c) && !VpGlShadow.floats(3106, new float[3]);
             }
         }
         assert known > asked * 2 : known + " known, " + asked + " asked";
@@ -183,9 +192,26 @@ public final class VpGlShadowTest {
         assert VpGlShadow.integer(32969) == 770 && VpGlShadow.integer(32968) == 771 && VpGlShadow.integer(32971) == 1 && VpGlShadow.integer(32970) == 0 && VpGlShadow.integer(32777) == 32774 && VpGlShadow.integer(34877) == 32775 : "colour does";
         VpGlShadow.blend(VpGlShadow.UNKNOWN, VpGlShadow.UNKNOWN, VpGlShadow.UNKNOWN, VpGlShadow.UNKNOWN);
         assert VpGlShadow.integer(32969) == VpGlShadow.UNKNOWN;
+        VpGlShadow.bound(35866, 7); VpGlShadow.sampler(60, 9);
         VpGlShadow.pushed(0x40000);
+        VpGlShadow.bound(3553, 1); VpGlShadow.bound(3553, 8);
         VpGlShadow.popped(false);
-        assert VpGlShadow.integer(35869) == VpGlShadow.UNKNOWN && VpGlShadow.integer(35097) == VpGlShadow.UNKNOWN : "textures: asked again";
+        assert VpGlShadow.integer(35869) == 7 && VpGlShadow.integer(35097) == 9 && VpGlShadow.integer(32873) == 8 : "the same as before the push: brought back or not, it is that";
+        VpGlShadow.pushed(0x40000);
+        VpGlShadow.bound(35866, 2); VpGlShadow.sampler(60, 3); VpGlShadow.bound(3553, 1);
+        VpGlShadow.popped(false);
+        assert VpGlShadow.integer(35869) == VpGlShadow.UNKNOWN && VpGlShadow.integer(35097) == VpGlShadow.UNKNOWN && VpGlShadow.integer(32873) == VpGlShadow.UNKNOWN : "changed in between: which units come back is the driver's affair";
+        VpGlShadow.bound(35866, 7); VpGlShadow.sampler(60, 9);
+        VpGlShadow.pushed(0x40000);
+        VpGlShadow.deleted(7); VpGlShadow.samplersUnknown();
+        VpGlShadow.bound(35866, 7); VpGlShadow.sampler(60, 9);   // new ones that got the same names
+        VpGlShadow.popped(false);
+        assert VpGlShadow.integer(35869) == VpGlShadow.UNKNOWN && VpGlShadow.integer(35097) == VpGlShadow.UNKNOWN : "what was pushed is gone";
+        assert VpGlShadow.program(5) == VpGlShadow.UNKNOWN;
+        VpGlShadow.learnProgram(5, false); VpGlShadow.learnProgram(6, true);
+        assert VpGlShadow.program(5) == VpGlShadow.UNKNOWN && VpGlShadow.program(6) == 1 : "only a yes is kept";
+        NoSync.onProgramGone(6);
+        assert VpGlShadow.program(6) == VpGlShadow.UNKNOWN;
     }
 
     static void otherThreadsAndOff() throws Exception {
