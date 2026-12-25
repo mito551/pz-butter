@@ -1,6 +1,6 @@
 -- PZ Butter fix for Long Term Preservation Extended: the overridden SeedDistribution_Tea/Oat files are copies of the upstream files pinned by
 -- upstream/server/items/*.sha256 (checked at build time against the installed mod).
-local BUILT_FOR = "1.31.16"
+local BUILT_FOR = "1.31.18"
 local m = getModInfoByID and getModInfoByID("LongTermPreservationExtended")
 local v = m and m:getModVersion()
 if v and v ~= BUILT_FOR then
