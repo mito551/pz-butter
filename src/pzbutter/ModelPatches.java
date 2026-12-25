@@ -267,6 +267,17 @@ public final class ModelPatches {
         return false;
     }
 
+    /** A compiled program starts with every value at 0, alpha too: what was sent to the old one is not in it. */
+    @Guarded("suGuard")
+    public static void suForget(Object s) { suLast.remove(s); }
+
+    @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "onProgramCompiled")
+    @Uses({"characters"})
+    public static class SuCompiled {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object s) { suForget(s); }
+    }
+
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setAlpha")
     @Uses({"characters"})
     public static class SuAlpha {

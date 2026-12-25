@@ -182,6 +182,9 @@ public class ModelTest {
         assert ModelPatches.suSkip3(sh, 7, 1, 2, 3) : "a same vector skips";
         assert !ModelPatches.suSkip3(sh, 7, 1, 2, 4) : "a changed vector uploads";
         assert ModelPatches.suSkip1(sh, 0, 0.5f) : "vector slots do not disturb scalar slots";
+        ModelPatches.suForget(sh);
+        assert !ModelPatches.suSkip1(sh, 0, 0.5f) && !ModelPatches.suSkip3(sh, 7, 1, 2, 4) : "a program compiled again gets every value again";
+        assert ModelPatches.suSkip1(other, 0, 0.5f) : "another shader keeps its own";
 
         SelfTest.load("enabled=true\n");
         ModelPatches.initSkinnedUniform();
