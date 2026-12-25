@@ -178,8 +178,9 @@ jobs:
         run: |
           test -n "$STEAM_USERNAME" && test -n "$STEAM_CONFIG_VDF" || { echo "::error::set the STEAM_USERNAME and STEAM_CONFIG_VDF secrets"; exit 1; }
           umask 077
-          mkdir -p ~/.local/share/Steam/config
-          printf '%s' "$STEAM_CONFIG_VDF" | base64 -d > ~/.local/share/Steam/config/config.vdf
+          export HOME="$RUNNER_TEMP/steamhome"   # steamcmd in an empty home keeps its login in ~/Steam/config
+          mkdir -p ~/Steam/config
+          printf '%s' "$STEAM_CONFIG_VDF" | base64 -d > ~/Steam/config/config.vdf
           set -o pipefail
           "$STEAMCMD" +login "$STEAM_USERNAME" +workshop_build_item "$GITHUB_WORKSPACE/build/workshop/item.vdf" +quit < /dev/null 2>&1 | tee "$RUNNER_TEMP/upload.log"
           rc=${PIPESTATUS[0]}
@@ -193,4 +194,4 @@ jobs:
 
       - name: Remove the login
         if: always()
-        run: rm -rf ~/.local/share/Steam/config
+        run: rm -rf "$RUNNER_TEMP/steamhome"
