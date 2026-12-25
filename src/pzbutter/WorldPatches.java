@@ -84,12 +84,15 @@ public final class WorldPatches {
         // the guard is then off, so the other two run too
     }
 
-    /** CalculateBuildingsToCollapse and checkHiddenBuildingLevels entry: Boolean.FALSE (nothing changed) skips; null runs stock. */
-    public static Boolean onGridEnter() {
-        if (!gridGuard.on || !FrameClock.on) return null;
-        try { return GridGate.skipped(zombie.iso.IsoCamera.frameState.playerIndex) ? Boolean.FALSE : null; }
-        catch (Throwable t) { gridGuard.fail(t); return null; }
+    /** CalculateBuildingsToCollapse and checkHiddenBuildingLevels entry: true skips stock (returning false). */
+    public static boolean onGridSkip() {
+        if (!gridGuard.on || !FrameClock.on) return false;
+        try { return GridGate.skipped(zombie.iso.IsoCamera.frameState.playerIndex); }
+        catch (Throwable t) { gridGuard.fail(t); return false; }
     }
+
+    /** Legacy boxed entry kept for test callers; hot advice uses primitive {@link #onGridSkip()}. */
+    public static Boolean onGridEnter() { return onGridSkip() ? Boolean.FALSE : null; }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculatePointsOfInterest")
     @Uses({"cutaway"})
@@ -102,14 +105,14 @@ public final class WorldPatches {
     @Uses({"cutaway"})
     public static class HiddenLevels {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Local("v") Object v) {
-            v = onGridEnter();
-            return v != null;
+        public static boolean enter(@Patch.Local("s") boolean s) {
+            s = onGridSkip();
+            return s;
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Object v) {
-            if (v != null) ret = (Boolean) v;
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("s") boolean s) {
+            if (s) ret = false;
         }
     }
 
@@ -130,14 +133,14 @@ public final class WorldPatches {
     @Uses({"cutaway"})
     public static class BuildingsInFront {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Local("v") Object v) {
-            v = onGridEnter();
-            return v != null;
+        public static boolean enter(@Patch.Local("s") boolean s) {
+            s = onGridSkip();
+            return s;
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Object v) {
-            if (v != null) { ret = (Boolean) v; onGridScanSkipped(self); }   // skipped scan: the debounce stays as it is
+        public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("s") boolean s) {
+            if (s) { ret = false; onGridScanSkipped(self); }   // skipped scan: the debounce stays as it is
             else onGridScanExit(self);
         }
     }

@@ -21,6 +21,25 @@ Three groups of mods are listed below: [mods that inspire Butter Smooth Frames](
 
 <sub>Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux 45, Project Zomboid Build 42.22 on Proton Experimental, vanilla game with no other mods. Three runs per setting, median shown.</sub>
 
+### Component microbenchmarks
+
+Offline JDK 25 / LuaJIT microbenchmarks of individual optimized paths on Build 42.23 (median across repeated runs on an idle CPU). These measure each isolated function or patch, not whole-frame FPS.
+
+| Area | Metric | Before | After | Faster |
+|---|---|---:|---:|---:|
+| `UIElement.DrawText` | 5-deep UI coordinate resolve + dispatch | 136.65 ns | 18.41 ns | −86.5 % |
+| `IsoMetaGrid.getBuildingsIntersecting` | Multi-cell query (25 buildings) | 5799.6 ns | 2200.9 ns | −62.1 % |
+| `hotsaveIntervalSec` | 2 MB bulk write / 200-job sweep | 6.62 ms / 610.8 ns | 0.54 ms / 4.01 ns | −91.8 % / −99.3 % |
+| `corpseFliesCap` | 25×25 `CorpseCount` chunk scan | 2995.5 ns | 1553.4 ns | −48.1 % |
+| `gridStackInterval` / `roofHideDebounceFrames` | `shouldRun` skip / `debounce` | 2.871 / 1.879 ns | 1.458 / 1.003 ns | −49.2 % / −46.6 % |
+| `luaFrameKeep` | Coroutine / `LuaCallFrame` call loop | 33.77 ms | 23.13 ms | −31.5 % |
+| `soundTickHz` | `SoundTick.shouldSkip` (2000/frame) | 4.705 ns | 3.253 ns | −30.9 % |
+| `modClassReadAhead` | 4k class list / 4-thread read-ahead | 2.06 / 1.39 ms | 0.80 / 0.90 ms | −61.2 % / −35.3 % |
+| `bootCanonCache` | Load 4k / hit 12k / `PZFolder` fill 4k | 3.85 / 2.18 / 3.57 ms | 2.39 / 1.30 / 1.38 ms | −37.9 % / −40.4 % / −61.3 % |
+| `aotCache` | Unsigned jar (1500 cls) / manifest / flags / shapes | 21.61 / 8.00 / 4.72 / 320.14 ms | 4.42 / 0.060 / 0.066 / 6.84 ms | −79.5 % to −99.3 % |
+| Last Ones Standing (`PZButter_LastOnesStanding`) | Zone filter (10% / 30% match) & LuaJIT `selfPairs` (empty / 500-key) | 6.02 / 4.40 ms & 49.23 / 67.67 ms | 3.04 / 3.15 ms & 22.45 / 37.13 ms | −49.5 % / −28.3 % & −54.4 % / −45.1 % |
+| Repairable Windows (`modRepairableWindows`) | Sprite map build (20k sprites, Java direct vs table scan) | 3.37 ms | 1.46 ms | −56.6 % |
+
 ## What it covers
 
 Every part below is on by default and has one switch. Switching a part off puts that whole area back to the game's own behaviour. A part may also offer a few choices where you can see or hear a difference (at most three per part). If one feature inside a part fails, it switches itself off and the rest of the part keeps running.
@@ -278,7 +297,7 @@ These mods stay as they are. For each one there is a mod patch, either built in 
 | Gradual Stress | Evanlet | [3777481047](https://steamcommunity.com/sharedfiles/filedetails/?id=3777481047) | no clear gain yet | PZ Butter covers it (`modGradualStress`, on while the mod is enabled): the per-update stress arithmetic runs as one Java call; the original Lua runs without the jar |
 | NeatUI Game Options | Soy | [3818300413](https://steamcommunity.com/sharedfiles/filedetails/?id=3818300413) | no clear gain yet | PZ Butter covers it (`modNeatUIGameOptions`, on while the mod is enabled): the option search keeps its page index, moves results with one list rewrite per panel, and skips unchanged section layouts. |
 | Vanilla Firearms Expansion | see Workshop page | [3761077099](https://steamcommunity.com/sharedfiles/filedetails/?id=3761077099) | no clear gain yet | PZ Butter covers it (`modVFE`, on while the mod is enabled): vanilla-gun removal walks each loot table once; weapon-light item checks are remembered. |
-| Repairable Windows | albion | [3378304610](https://steamcommunity.com/sharedfiles/filedetails/?id=3378304610) | no clear gain yet | PZ Butter covers it (`modRepairableWindows`, on while the mod is enabled): the broken-window sprite map is built at first use, not at every world load. |
+| Repairable Windows | albion | [3378304610](https://steamcommunity.com/sharedfiles/filedetails/?id=3378304610) | no clear gain yet | PZ Butter covers it (`modRepairableWindows`, on while the mod is enabled): the broken-window sprite map is built at first use directly in Java from `IsoSpriteManager` (−56.6 % in offline microbenchmark; falls back to Lua), not at every world load. |
 | Convenience Door Locks | vicentegaspar | [3823290708](https://steamcommunity.com/sharedfiles/filedetails/?id=3823290708) | not measured | PZ Butter covers it (`modConvenienceDoorLocks`, on while the mod is enabled): square check only on squares with a door. |
 | SMB QOL | SIMBAproduz | [3771987192](https://steamcommunity.com/sharedfiles/filedetails/?id=3771987192) | saves work: its generator check, nearly all of it | PZ Butter covers it (`modSMBQOL`, on while the mod is enabled): its generator-range square check runs only on squares with special objects. |
 | Hotsco's New Body | Hotsco | [3834786169](https://steamcommunity.com/sharedfiles/filedetails/?id=3834786169) | saves work: horde frame −3 to −5 % | PZ Butter covers it (`modHNB`, on while the mod is enabled): its two per-zombie appearance handlers run once in 6 updates, since the mod's own 1 s / 2 s timers decide when work happens. |
@@ -304,7 +323,7 @@ These mods stay as they are. For each one there is a mod patch, either built in 
 | Viewpoint Physics & Collision | see Workshop page | [3817135911](https://steamcommunity.com/sharedfiles/filedetails/?id=3817135911) | no clear gain yet; also a repair | PZ Butter covers it (`modViewpointPhysicsProps`, on while the mod is enabled): makes the mod work on game 42.22 again (a list type it calls was removed from the game); its debug trail stays off outside debug mode, and repeated lookups are remembered |
 | Vehicle Handling & Crash Physics | see Workshop page | [3822754688](https://steamcommunity.com/sharedfiles/filedetails/?id=3822754688) | not measured | PZ Butter covers it (`modViewpointVehicleHandling`, on while the mod is enabled): a parked car's state is sent in multiplayer only when it changed (with a 2 s keep-alive), car-shader work is skipped for other models, and an occupied car with the engine off may sleep like a parked one |
 | Viewpoint Wind Sway | see Workshop page | [3823558761](https://steamcommunity.com/sharedfiles/filedetails/?id=3823558761) | no clear gain yet | `PZButter_ViewpointWindSway`: the wind sound's per-mix FMOD calls are skipped while name and volume have not changed |
-| Last Ones Standing | JGUAR | [3830310103](https://steamcommunity.com/sharedfiles/filedetails/?id=3830310103) | repair | `PZButter_LastOnesStanding`: its record sweep failed under LuaJIT and never ran; it runs again |
+| Last Ones Standing | JGUAR | [3830310103](https://steamcommunity.com/sharedfiles/filedetails/?id=3830310103) | repair | `PZButter_LastOnesStanding`: its record sweep failed under LuaJIT and never ran; it runs again, with a faster zone filter (−28 to −50 %) and pooled LuaJIT `pairs` iterator (−45 to −54 % in offline microbenchmarks). |
 | Ping Items! Friends! | see Workshop page | [3776262249](https://steamcommunity.com/sharedfiles/filedetails/?id=3776262249) | not measured | `PZButter_PingItemsFriends`: its settings are read once a second instead of every frame |
 | Project Cook | Rocco, Afyrmo | [3490188370](https://steamcommunity.com/sharedfiles/filedetails/?id=3490188370) | not measured | `PZButter_ProjectCook`: the sidebar flyout's texture lookups are remembered |
 | This Is Your Life | see Workshop page | [3773911887](https://steamcommunity.com/sharedfiles/filedetails/?id=3773911887) | not measured | `PZButter_ThisIsYourLife`: its three journal handlers run every tick for a character's first two seconds, then once a second. Trade-off: a journal can appear up to a second later. |

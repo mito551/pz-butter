@@ -58,12 +58,26 @@ final class JvmFlags {
         return out;
     }
 
+    private static final com.sun.management.HotSpotDiagnosticMXBean DIAG_BEAN = diagBean();
+    private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> KNOWN_FLAGS = new java.util.concurrent.ConcurrentHashMap<>(32);
+
+    private static com.sun.management.HotSpotDiagnosticMXBean diagBean() {
+        try { return java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class); }
+        catch (Throwable t) { return null; }
+    }
+
     static boolean knownFlag(String flag) {
+        Boolean cached = KNOWN_FLAGS.get(flag);
+        if (cached != null) return cached;
+        boolean ok = false;
         try {
-            var bean = java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
-            bean.getVMOption(flag);
-            return true;
-        } catch (Throwable t) { return false; }
+            if (DIAG_BEAN != null) {
+                DIAG_BEAN.getVMOption(flag);
+                ok = true;
+            }
+        } catch (Throwable t) { ok = false; }
+        KNOWN_FLAGS.put(flag, ok);
+        return ok;
     }
 
     static List<JvmJson.Edit> gcEdits(String mode, int cpus, int g1Cores, boolean tuned, int pauseMs, int javaRelease, Predicate<String> known) {
@@ -190,20 +204,35 @@ final class JvmFlags {
 
     /** True when the game folder holds class files outside its data folders: something loads code through ".", which the override drops. */
     static boolean looseClasses(Path game) throws java.io.IOException {
-        boolean[] hit = {false};
-        Files.walkFileTree(game, java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), 12, new java.nio.file.SimpleFileVisitor<>() {
-            @Override public java.nio.file.FileVisitResult preVisitDirectory(Path d, java.nio.file.attribute.BasicFileAttributes a) {
-                return !d.equals(game) && game.equals(d.getParent()) && GAME_DATA.contains(d.getFileName().toString())
-                    ? java.nio.file.FileVisitResult.SKIP_SUBTREE : java.nio.file.FileVisitResult.CONTINUE;
+        java.io.File root = game.toFile();
+        java.io.File[] top = root.listFiles();
+        if (top == null) return false;
+        var stack = new java.util.ArrayDeque<java.io.File>();
+        var depths = new java.util.ArrayDeque<Integer>();
+        for (java.io.File f : top) {
+            String n = f.getName();
+            if (f.isDirectory()) {
+                if (!GAME_DATA.contains(n)) { stack.push(f); depths.push(1); }
+            } else if (n.endsWith(".class")) {
+                return true;
             }
-            @Override public java.nio.file.FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a) {
-                if (!f.getFileName().toString().endsWith(".class")) return java.nio.file.FileVisitResult.CONTINUE;
-                hit[0] = true;
-                return java.nio.file.FileVisitResult.TERMINATE;
+        }
+        while (!stack.isEmpty()) {
+            java.io.File dir = stack.pop();
+            int depth = depths.pop();
+            if (depth >= 12) continue;
+            java.io.File[] kids = dir.listFiles();
+            if (kids == null) continue;
+            for (java.io.File f : kids) {
+                if (f.isDirectory()) {
+                    stack.push(f);
+                    depths.push(depth + 1);
+                } else if (f.getName().endsWith(".class")) {
+                    return true;
+                }
             }
-            @Override public java.nio.file.FileVisitResult visitFileFailed(Path f, java.io.IOException e) { return java.nio.file.FileVisitResult.CONTINUE; }
-        });
-        return hit[0];
+        }
+        return false;
     }
 
     /** The launcher json's classpath entries (empty when absent). */
@@ -366,16 +395,20 @@ final class JvmFlags {
             String fp = fingerprint(inputs);
             Files.createDirectories(cache.getParent());
             int tries = 0;   // state file: the fingerprint, then the number of record launches since the cache was last good
-            if (Files.isRegularFile(state)) {
-                String[] st = Files.readString(state).split("\n");
-                if (st.length > 0 && st[0].equals(fp)) tries = st.length > 1 ? Integer.parseInt(st[1].trim()) : 0;
+            String stateText = Files.isRegularFile(state) ? Files.readString(state) : null;
+            boolean fpMatch = stateText != null && stateText.startsWith(fp)
+                && (stateText.length() == fp.length() || stateText.charAt(fp.length()) == '\n');
+            if (fpMatch) {
+                int nl = stateText.indexOf('\n');
+                if (nl >= 0 && nl + 1 < stateText.length()) tries = Integer.parseInt(stateText.substring(nl + 1).trim());
             }
             tries = countRecord(tries, running);
-            boolean fileOk = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
+            boolean cacheExists = Files.isRegularFile(cache);
+            boolean fileOk = cacheExists && tries >= 0 && fpMatch;
             boolean ok = cacheGood(fileOk, running, running == Aot.USE ? sharingOn() : null);
             boolean twoStep = Settings.flag("aotTwoStep"), pending = false;
             if (twoStep && running == Aot.RECORD) AotAssemble.armOnExit(cache.getParent());
-            else if (twoStep && !Files.isRegularFile(cache) && Files.isRegularFile(state) && Files.readString(state).startsWith(fp) && AotAssemble.pending(cache.getParent())) {
+            else if (twoStep && !cacheExists && fpMatch && AotAssemble.pending(cache.getParent())) {
                 AotAssemble.assembleIfPending(cache.getParent());
                 pending = true;   // the next launch uses it; recording again now would throw this recording away
             }

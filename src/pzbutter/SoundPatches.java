@@ -17,7 +17,7 @@ import fmod.fmod.FMODManager;
 public final class SoundPatches {
     private SoundPatches() {}
 
-    static final Guard tickGuard = new Guard("soundTickHz");
+    static final Guard tickGuard = new Guard("soundTickHz", () -> SoundTick.on = false);
     static final Guard idleGuard = new Guard("emitterIdleSkip");
     static final Guard cleanupGuard = new Guard("worldSoundCleanupFast");
     static final Guard hearingGuard = new Guard("hearingHoist");
@@ -29,14 +29,9 @@ public final class SoundPatches {
 
     /** The ambience and parameter update entries: true skips this call (the shared gate is closed this frame). */
     public static boolean skipTick() {
-        if (!tickGuard.on || !SoundTick.on || !FrameClock.on) return false;   // a stopped frame counter can't freeze the memo
-        try {
-            if (SoundTick.forcing()) return false;
-            long f = FrameClock.frameNo;
-            int m = SoundTick.memo(f);
-            if (m >= 0) return m == 0;
-            return !SoundTick.gateOpen(f, SoundTick.nowMs());
-        } catch (Throwable t) { tickGuard.fail(t); return false; }
+        long f = FrameClock.frameNo;
+        if (f == SoundTick.skipFrame) return FrameClock.on & SoundTick.on;
+        return SoundTick.on && FrameClock.on && SoundTick.slowSkip(f);
     }
 
     /**

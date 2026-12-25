@@ -1,6 +1,10 @@
 package pzbutter;
 
 import java.io.DataInputStream;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import se.krka.kahlua.integration.annotations.LuaMethod;
@@ -15,8 +19,13 @@ import zombie.Lua.LuaManager;
 public final class LosZones {
     private LosZones() {}
 
-    // a line whose first type = "%a+" is one of these holds that text, so the kept lines are a superset of the used ones
-    private static final String[] KINDS = { "type = \"Forest\"", "type = \"DeepForest\"", "type = \"TownZone\"" };
+    private static final VarHandle LV = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final VarHandle IV = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final long W_TYPE = 0x22203D2065707974L; // "type = \""
+    private static final int W_DEEP = 0x70656544;           // "Deep"
+    private static final int W_TOWN = 0x6E776F54;           // "Town"
+    private static final int W_ONEQ = 0x22656E6F;           // "one\""
+    private static final int W_REST = 0x74736572;           // "rest"
 
     /** The kept lines as a Lua list (1..n), or nil when input is not the game's file stream (then Lua reads it itself). */
     @LuaMethod(name = "pzbLosZoneLines", global = true)
@@ -32,23 +41,123 @@ public final class LosZones {
     }
 
     /**
-     * Reads to the end, splitting lines as the stream's own readLine does (Lua's input:readLine(): \n, \r or \r\n; one char per
-     * byte, ISO-8859-1). The game's stream is an unbuffered DataInputStream(FileInputStream), so readLine costs a read() call
-     * per byte (6.2 s for the 3.8 MB base map in R-LOSZ); the BufferedReader reads 8 KB at a time. Never throws: an error ends the read.
+     * Single-pass 8-byte SWAR scan over L2-resident 128 KiB chunks: locates 'F' (Forest/DeepForest), 'Z' (TownZone),
+     * and '\n'/'\r' simultaneously at 8 bytes per step, validates prefix/suffix via single 64/32-bit word compares,
+     * and only allocates Strings for kept lines. Matches BufferedReader.readLine (\n, \r, \r\n; ISO-8859-1). Never throws.
      */
     static List<String> keep(DataInputStream in, int[] total) {
-        List<String> kept = new ArrayList<>(8192);
+        List<String> kept = new ArrayList<>(16384);
         try {
-            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.ISO_8859_1), 1 << 16);
-            for (String line; (line = r.readLine()) != null; ) {
-                total[0]++;
-                for (String k : KINDS) {
-                    if (line.contains(k)) { kept.add(line); break; }
+            byte[] buf = new byte[1 << 17];   // 128 KiB L2-resident buffer
+            int len = 0;
+            boolean skipLf = false;
+            int count = 0;
+            while (true) {
+                int r = in.read(buf, len, buf.length - len);
+                boolean eof = r < 0;
+                int end = eof ? len : len + r;
+                if (end == 0) break;
+                int start = 0;
+                if (skipLf) {
+                    if (buf[0] == '\n') start = 1;
+                    skipLf = false;
                 }
+                int scanEnd;
+                if (eof) {
+                    scanEnd = end;
+                } else {
+                    int nl = end - 1;
+                    while (nl >= start && buf[nl] != '\n' && buf[nl] != '\r') nl--;
+                    if (nl < start) {
+                        buf = java.util.Arrays.copyOf(buf, buf.length << 1);
+                        len = end;
+                        continue;
+                    }
+                    if (buf[nl] == '\r' && nl == end - 1) skipLf = true;
+                    scanEnd = nl + 1;
+                }
+                if (scanEnd > start) {
+                    count += scanChunkSwar(buf, start, scanEnd, eof, kept);
+                }
+                if (eof) break;
+                int rem = end - scanEnd;
+                if (rem > 0) System.arraycopy(buf, scanEnd, buf, 0, rem);
+                len = rem;
             }
+            total[0] = count;
         } catch (Throwable t) {
             Log.say("LOS zone read: stopped after " + kept.size() + " lines: " + t);
         }
         return kept;
+    }
+
+    private static int scanChunkSwar(byte[] buf, int from, int to, boolean eof, List<String> kept) {
+        int i = from, lim = to - 8;
+        int count = 0;
+        int lastLineEnd = from - 1;
+        final long LF = 0x0A0A0A0A0A0A0A0AL;
+        final long CR = 0x0D0D0D0D0D0D0D0DL;
+        final long CF = 0x4646464646464646L; // 'F'
+        final long CZ = 0x5A5A5A5A5A5A5A5AL; // 'Z'
+        final long LO = 0x0101010101010101L;
+        final long HI = 0x8080808080808080L;
+
+        while (i <= lim) {
+            long w = (long) LV.get(buf, i);
+            long xLf = w ^ LF;
+            count += Long.bitCount((xLf - LO) & ~xLf & HI);
+            long xCr = w ^ CR;
+            if (((xCr - LO) & ~xCr & HI) != 0L) {
+                for (int k = i, e = i + 8; k < e; k++) {
+                    if (buf[k] == '\r' && (k + 1 >= to || buf[k + 1] != '\n')) count++;
+                }
+            }
+            long xF = w ^ CF;
+            long xZ = w ^ CZ;
+            long mHit = ((xF - LO) & ~xF & HI) | ((xZ - LO) & ~xZ & HI);
+            while (mHit != 0L) {
+                int p = i + (Long.numberOfTrailingZeros(mHit) >>> 3);
+                mHit &= mHit - 1L;
+                if (p < lastLineEnd) continue;
+                if (matchAt(buf, from, to, p)) {
+                    int ls = p - 8;
+                    while (ls > from && buf[ls - 1] != '\n' && buf[ls - 1] != '\r') ls--;
+                    int le = p + 5;
+                    while (le < to && buf[le] != '\n' && buf[le] != '\r') le++;
+                    kept.add(new String(buf, ls, le - ls, StandardCharsets.ISO_8859_1));
+                    lastLineEnd = le;
+                }
+            }
+            i += 8;
+        }
+        for (; i < to; i++) {
+            byte b = buf[i];
+            if (b == '\n') count++;
+            else if (b == '\r') { if (i + 1 >= to || buf[i + 1] != '\n') count++; }
+            else if ((b == 'F' || b == 'Z') && i >= lastLineEnd && matchAt(buf, from, to, i)) {
+                int ls = i - 8;
+                while (ls > from && buf[ls - 1] != '\n' && buf[ls - 1] != '\r') ls--;
+                int le = i + 5;
+                while (le < to && buf[le] != '\n' && buf[le] != '\r') le++;
+                kept.add(new String(buf, ls, le - ls, StandardCharsets.ISO_8859_1));
+                lastLineEnd = le;
+            }
+        }
+        if (eof && to > from && buf[to - 1] != '\n' && buf[to - 1] != '\r') count++;
+        return count;
+    }
+
+    private static boolean matchAt(byte[] buf, int from, int to, int p) {
+        if (buf[p] == 'F') {
+            // Check "Forest\"" -> 'F', 'o', "rest", '"'
+            if (p + 7 > to || buf[p + 1] != 'o' || buf[p + 6] != '"' || (int) IV.get(buf, p + 2) != W_REST) return false;
+            return (p - from >= 8 && (long) LV.get(buf, p - 8) == W_TYPE)
+                || (p - from >= 12 && (int) IV.get(buf, p - 4) == W_DEEP && (long) LV.get(buf, p - 12) == W_TYPE);
+        }
+        // 'Z' -> "type = \"TownZone\""
+        return p - from >= 12 && p + 5 <= to
+            && (int) IV.get(buf, p + 1) == W_ONEQ
+            && (int) IV.get(buf, p - 4) == W_TOWN
+            && (long) LV.get(buf, p - 12) == W_TYPE;
     }
 }

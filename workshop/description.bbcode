@@ -2,14 +2,14 @@
 
 [h1][color=#ff2b2b]⚠ READ THIS BEFORE YOU INSTALL ⚠[/color][/h1]
 [list]
-[*][b]This mod is early in development and testing.[/b] It was tested to bits for performance and stability, but only in very limited circumstances. Bug reports are welcome, with details about your setup and the error messages. [b][color=#ff2b2b]I WILL IGNORE REPORTS THAT DO NOT INCLUDE DETAILS.[/color][/b]
+[*][b]This mod is early in development and testing.[/b] Tested for performance and stability, but in limited setups. Bug reports are welcome, with details about your setup and the error messages. [b][color=#ff2b2b]I WILL IGNORE REPORTS THAT DO NOT INCLUDE DETAILS.[/color][/b]
 [*][b][color=#ff2b2b]If you turned on wovenJar, turn it off and start the game once BEFORE you remove this mod or ZombieBuddy. Otherwise the game will not start.[/color][/b] If that happens, delete [i]Zomboid/pzbutter/woven/woven.jar[/i] or let Steam verify the game files.
 [*][b]While aotUnsigned is on, servers that do not run this mod will reject your connection.[/b]
 [*]To host a co-op game from the menu you also need ZombieBuddy Extensions. Nobody else needs it.
 [/list]
 
 [h1]Butter Smooth Frames[/h1]
-Butter Smooth Frames makes Project Zomboid Build 42 run smoother. Does bare minimum to give you the bare maximum! It is one mod that covers the work of many performance mods. It works out of the box: subscribe, enable, play. Its features come in about two dozen groups with one switch each in Options > Mods, and anything you switch off runs the way the game normally does.
+Butter Smooth Frames makes Project Zomboid Build 42 run smoother. Does bare minimum to give you the bare maximum! One mod covering many performance mods; works out of the box: subscribe, enable, play. Features sit in ~24 groups with one switch each in Options > Mods, and anything switched off runs stock.
 
 [h2]Vanilla vs PZ Optimization vs Butter Smooth Frames[/h2]
 [table]
@@ -22,6 +22,14 @@ Butter Smooth Frames makes Project Zomboid Build 42 run smoother. Does bare mini
 [tr][td]Load[/td][td]seconds to playable[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
 [/table]
 [i]Intel i7-8700K, RTX 3080, 16 GB RAM, Fedora Linux 45, Proton Experimental, Build 42.22, no other mods. Median of three runs.[/i]
+
+[h2]Component microbenchmarks (offline, Build 42.23)[/h2]
+Isolated JDK 25 / LuaJIT path timings (not whole-frame FPS):
+[list]
+[*][b]UI & world:[/b] UIElement.DrawText −86.5%, IsoMetaGrid.getBuildingsIntersecting −62.1%, corpse flies scan −48.1%, cutaway/roof gates −47–49%, sound tick −30.9%, Lua call frames −31.5%
+[*][b]Saving & loading:[/b] hotsave write −91.8% & sweep −99.3%, class read-ahead −35–61%, canonical path cache −38–61%, AOT prep −80–99%
+[*][b]Mod patches:[/b] Repairable Windows sprite map −56.6%, Last Ones Standing zone filter −28–50% & LuaJIT pairs −45–54%
+[/list]
 
 [h2]What does it cover?[/h2]
 [list]
@@ -50,26 +58,26 @@ This part is new. If one still misbehaves, tell me.
 
 [h2]Read this first[/h2]
 [list]
-[*]Do not run it together with other optimizer mods, except the two from Lugli above. Their changes overlap and can fight each other. With modCompat set to auto it tries to get out of the way, but that might not work perfectly.
+[*]Do not run with other optimizer mods except the two Lugli mods above; overlaps can conflict (modCompat=auto tries to step aside, not guaranteed).
 [*]Results vary from system to system.
 [*]If something looks or behaves wrong, switch that feature off and report it to me, not to the authors of other mods.
-[*]Unsubscribing does not delete everything. Cache files stay in [i]Zomboid/pzbutter[/i] in your user folder; delete it by hand after uninstalling.
+[*]Unsubscribing leaves cache files in [i]Zomboid/pzbutter[/i]; delete that folder by hand after uninstalling.
 [/list]
 
 [h2]Optional switches (all off by default)[/h2]
 [list]
-[*][b]wovenJar:[/b] saves the game's code as this mod changes it, so later boots are faster. See the warning at the top.
-[*][b]AOT cache:[/b] a file Java saves while the game runs, so the next start loads faster. It does not change frame rate. The idea comes from PZ Optimization.
-[*][b]aotUnsigned:[/b] starts the game from a copy of its jar without the signature, which the game reports as unverified. Before joining other servers, write -aotUnsigned into the overrides line of [i]Zomboid/PZButter.properties[/i] and restart.
-[*][b]zbsKeyCacheHours:[/b] remembers mod authors' signing keys for up to 6 hours so ZombieBuddy starts faster. A key an author removes stays trusted that long.
+[*][b]wovenJar:[/b] saves patched game code for faster later boots. See the warning at the top.
+[*][b]AOT cache:[/b] Java startup cache for faster loads (not FPS); idea from PZ Optimization.
+[*][b]aotUnsigned:[/b] runs an unsigned copy of the game jar (reported unverified). Before joining other servers, put -aotUnsigned in overrides in [i]Zomboid/PZButter.properties[/i] and restart.
+[*][b]zbsKeyCacheHours:[/b] caches mod authors' signing keys up to 6 hours for faster ZombieBuddy startup (removed keys stay trusted that long).
 [/list]
 
 [h2]Why bother?[/h2]
 [list]
-[*]I am feeling really iffy about allegations of stolen code in PZ_Optimization, so I wanted a way to not use it, hence this mod.
-[*]I don't like that the two best-known optimization mods require or suggest an outside installation, even if optional. ZombieBuddy is arguably the same, but if you already have it, nothing extra is required.
-[*]I wanted to optimize mods as well, as long as their authors are okay with that.
-[*]The fragmentation of optimization mods on the Workshop. I have seen the xkcd comic, and yes, there are now 15 competing standards. I hope I offer enough reason to pick this one :)
+[*]I feel iffy about allegations of stolen code in PZ_Optimization, so I made my own.
+[*]I dislike optimizers that ask for an outside install. ZombieBuddy is arguably one, but if you already use it, nothing extra is needed.
+[*]I wanted to optimize other mods too, where authors allow it.
+[*]Workshop optimizer fragmentation (yes, the xkcd comic: now 15 standards — hope this one earns its spot :)
 [/list]
 
 [h2]What's next?[/h2]
@@ -82,15 +90,15 @@ This part is new. If one still misbehaves, tell me.
 [/list]
 
 [h2]For mod authors[/h2]
-If this mod patches your mod and you want that removed, or god forbid some of your code made it into mine, tell me in the comments and I will remove it. I would gladly share any code that optimizes your mod so that you can use it on your side.
+If this mod patches your mod and you want it removed, or god forbid any of your code got in, tell me in the comments and I will remove it. Happy to share any optimization code so you can use it yourself.
 
 [h2]How do I install it?[/h2]
 [b]You only need ZombieBuddy.[/b] No extra programs, no files to copy.
 [list]
-[*]Project Zomboid Build 42.21 or later.
+[*]Project Zomboid Build 42.21+.
 [*]Subscribe to and enable ZombieBuddy and this mod.
-[*]On the first start ZombieBuddy asks you to approve it: approve and trust the author. I sign my Java packages, so do not trust unsigned ones.
-[*]Restart the game. It takes effect only after approval and a restart.
+[*]On first start, approve it in ZombieBuddy and trust the author (all my Java packages are signed).
+[*]Restart once for it to take effect.
 [/list]
 
 Source and full settings reference: https://github.com/mito551/pz-butter

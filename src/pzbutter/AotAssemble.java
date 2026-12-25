@@ -22,11 +22,22 @@ final class AotAssemble {
 
     private static String quote(String a) { return '"' + a.replace("\\", "\\\\").replace("\"", "\\\"") + '"'; }
 
+    private static final java.util.Set<String> SHAPE_BOOL_FLAGS = java.util.Set.of(
+        "UseG1GC", "UseZGC", "UseParallelGC", "UseSerialGC", "ZGenerational",
+        "UseCompactObjectHeaders", "UseCompressedOops", "UseCompressedClassPointers", "AOTClassLinking");
+
     /** The flags that shape the archive: the collector, the object layout and the module graph. Agents, logs and JFR stay out. */
     static boolean shapes(String a) {
-        return a.startsWith("--add-") || a.startsWith("--enable-native-access") || a.startsWith("-XX:G1HeapRegionSize=")
-            || a.startsWith("-XX:+UnlockExperimentalVMOptions") || a.startsWith("-XX:+UnlockDiagnosticVMOptions")
-            || a.matches("-XX:[+-](UseG1GC|UseZGC|UseParallelGC|UseSerialGC|ZGenerational|UseCompactObjectHeaders|UseCompressedOops|UseCompressedClassPointers|AOTClassLinking)");
+        if (a.startsWith("-XX:")) {
+            if (a.length() < 6) return false;
+            char sign = a.charAt(4);
+            if (sign == '+' || sign == '-') {
+                if (a.equals("-XX:+UnlockExperimentalVMOptions") || a.equals("-XX:+UnlockDiagnosticVMOptions")) return true;
+                return SHAPE_BOOL_FLAGS.contains(a.substring(5));
+            }
+            return a.startsWith("-XX:G1HeapRegionSize=");
+        }
+        return a.startsWith("--add-") || a.startsWith("--enable-native-access");
     }
 
     /** The @argfile of the create run (no command-line limit). The cache is written to .tmp, so a half-written one is never mapped. */
