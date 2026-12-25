@@ -11,18 +11,6 @@
 [h1]Butter Smooth Frames[/h1]
 Butter Smooth Frames makes Project Zomboid Build 42 run smoother. Does bare minimum to give you the bare maximum! One mod covering many performance mods; works out of the box: subscribe, enable, play. Features sit in ~24 groups with one switch each in Options > Mods, and anything switched off runs stock.
 
-[h2]Vanilla vs PZ Optimization vs Butter Smooth Frames[/h2]
-[table]
-[tr][th]Scene[/th][th]Metric[/th][th]Vanilla[/th][th]PZ Optimization[/th][th]Butter Smooth Frames[/th][/tr]
-[tr][td]Town walk[/td][td]p50 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Town walk[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Town walk[/td][td]1% low fps[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Horde[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Boot[/td][td]seconds to main menu[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]Load[/td][td]seconds to playable[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[/table]
-[i]Intel i7-8700K, RTX 3080, 16 GB RAM, Fedora Linux 45, Proton Experimental, Build 42.22, no other mods. Median of three runs.[/i]
-
 [h2]Component microbenchmarks (offline, Build 42.23)[/h2]
 Isolated JDK 25 / LuaJIT path timings (not whole-frame FPS):
 [list]
@@ -48,8 +36,9 @@ A few features change what you see or hear a little. Each one says so in its set
 Some are still being tuned. Last Ones Standing and Viewpoint Advanced Flashlight get repairs.
 
 [h2]Which mods is it made compatible with?[/h2]
-Nothing to set up:
+Made for and tested with the mod list linked through Steam. Nothing to set up:
 [list]
+[*][b]pz-luajit:[/b] it takes priority, and this mod keeps out of its way.
 [*][b]Clashes fixed:[/b] Atmospheric Light & Smoke, Console Fixes, Dynamic Body Shape Redux, Hotsco's New Body EX, Lugli - Dead Man's Stash and other mods with their own tiles, MCO Modern combat overhaul, Physical Bullets, Project Real Limbs, Real Water, Viewpoint
 [*][b]Shared work:[/b] Lugli - Fast Loading and Lugli - Optimizations. Each step goes to the faster mod.
 [*][b]Broken by a game or Viewpoint update, repaired:[/b] Companion Dogs 3D Fix, True Ragdolls: Real Limbs Bridge, Viewpoint - Physics & Collision, Xen's Enhanced GUI
@@ -95,7 +84,7 @@ If this mod patches your mod and you want it removed, or god forbid any of your 
 [h2]How do I install it?[/h2]
 [b]You only need ZombieBuddy.[/b] No extra programs, no files to copy.
 [list]
-[*]Project Zomboid Build 42.21+.
+[*]Project Zomboid Build 42.23 or later.
 [*]Subscribe to and enable ZombieBuddy and this mod.
 [*]On first start, approve it in ZombieBuddy and trust the author (all my Java packages are signed).
 [*]Restart once for it to take effect.
