@@ -37,6 +37,11 @@ Offline JDK 25 / LuaJIT microbenchmarks of individual optimized paths on Build 4
 | `modClassReadAhead` | 4k class list / 4-thread read-ahead | 2.06 / 1.39 ms | 0.80 / 0.90 ms | −61.2 % / −35.3 % |
 | `bootCanonCache` | Load 4k / hit 12k / `PZFolder` fill 4k | 3.85 / 2.18 / 3.57 ms | 2.39 / 1.30 / 1.38 ms | −37.9 % / −40.4 % / −61.3 % |
 | `aotCache` | Unsigned jar (1500 cls) / manifest / flags / shapes | 21.61 / 8.00 / 4.72 / 320.14 ms | 4.42 / 0.060 / 0.066 / 6.84 ms | −79.5 % to −99.3 % |
+| `luaJavaFast` / `luaJavaConvertCache` | Lua `ArrayList:get` / `size` (vs stock) & `LuaConvert` identity | 65.11 / 48.00 / 6.47 ns | 18.55 / 19.15 / 4.20 ns | −71.5 % / −60.1 % / −35.1 % |
+| `EdgeTest` / `GridObjects` | 8-object square edge check (single-pass `ArrayList`) | 19.33 ns | 14.00 ns | −27.6 % |
+| `ItemContainer` (`findItemOnce`) | `getCount` / `getCountRecurse` / `getFirstRecurse` / `getBestRecurse` / `getItemFromType` | 262 / 444 / 362 / 446 / 601 ns | 95 / 257 / 224 / 270 / 414 ns | −31.1 % to −63.6 % |
+| `IsoCell` (`cutawayFast`) | `CanBuildingSquareOccludePlayer` (12 buildings) | 32.05 ns | 16.36 ns | −49.0 % |
+| `IsoGridSquare` (`cutawayFast`) | `hasGrassLike` / `getWall` (6 objects) | 7.10 / 11.55 ns | 5.30 / 7.12 ns | −25.4 % / −38.3 % |
 | Last Ones Standing (`PZButter_LastOnesStanding`) | Zone filter (10% / 30% match) & LuaJIT `selfPairs` (empty / 500-key) | 6.02 / 4.40 ms & 49.23 / 67.67 ms | 3.04 / 3.15 ms & 22.45 / 37.13 ms | −49.5 % / −28.3 % & −54.4 % / −45.1 % |
 | Repairable Windows (`modRepairableWindows`) | Sprite map build (20k sprites, Java direct vs table scan) | 3.37 ms | 1.46 ms | −56.6 % |
 

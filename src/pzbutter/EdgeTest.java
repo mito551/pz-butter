@@ -32,31 +32,25 @@ final class EdgeTest {
         }
     }
 
-    /** One leaf (wall, window or door) on one facing of one square. */
-    private interface Facing { boolean test(IsoGridSquare sq, GridSquareEdgeFacingDirection dir); }
-
-    // stock's own leaf: 42.22 read it as "collide flag and not isWindow(dir)", 42.23 as "collide flag and not isWindowFrame(dir)" (C-320), so call it
-    private static final Facing WALL = (sq, dir) -> sq.isWall(dir);
-
-    // the object list is read through GridObjects: PZArrayList (backing array) on the early builds, a plain List on later ones
-    private static final Facing WINDOW = (sq, dir) -> {
+    /** Single pass over the square's objects testing both IsoWindow and blocked door (halves ArrayList.get traversal vs separate WINDOW + DOOR loops). */
+    private static boolean blockedWindowOrDoor(IsoGridSquare sq, GridSquareEdgeFacingDirection dir) {
         Object objs = GridObjects.of(sq);
+        if (objs instanceof java.util.ArrayList<?> al) {
+            for (int i = 0, n = al.size(); i < n; i++) {
+                Object o = al.get(i);
+                if (o instanceof IsoWindow w && w.isBlocked(dir)) return true;
+                if (IsoGridSquare.isBlockedDoor((IsoObject) o, dir)) return true;
+            }
+            return false;
+        }
         Object[] a = GridObjects.hasElements() ? GridObjects.elements(objs) : null;
         for (int i = 0, n = GridObjects.size(objs); i < n; i++) {
             Object o = a != null ? a[i] : GridObjects.get(objs, i);
             if (o instanceof IsoWindow w && w.isBlocked(dir)) return true;
+            if (IsoGridSquare.isBlockedDoor((IsoObject) o, dir)) return true;
         }
         return false;
-    };
-
-    private static final Facing DOOR = (sq, dir) -> {
-        Object objs = GridObjects.of(sq);
-        Object[] a = GridObjects.hasElements() ? GridObjects.elements(objs) : null;
-        for (int i = 0, n = GridObjects.size(objs); i < n; i++) {
-            if (IsoGridSquare.isBlockedDoor((IsoObject) (a != null ? a[i] : GridObjects.get(objs, i)), dir)) return true;
-        }
-        return false;
-    };
+    }
 
     /** Stock isBlockedTo(o, gs): wall, window, door, then the stair test; first true wins. */
     static boolean blockedTo(IsoGridSquare self, IsoGridSquare o, IsoGridSquare.GetSquare gs) {
@@ -71,7 +65,7 @@ final class EdgeTest {
                 }
                 GridSquareEdgeFacingDirection dir = (edge & 1) == 0
                     ? GridSquareEdgeFacingDirection.NORTH_SOUTH : GridSquareEdgeFacingDirection.EAST_WEST;
-                if (WALL.test(sq, dir) || WINDOW.test(sq, dir) || DOOR.test(sq, dir)) return true;
+                if (sq.isWall(dir) || blockedWindowOrDoor(sq, dir)) return true;
             }
         }
         return self.isStairBlockedTo(o);

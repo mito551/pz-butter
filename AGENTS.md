@@ -1,6 +1,6 @@
 <!-- claude-reflect: learned rules (saved from the band; edit freely) -->
 ## Learned rules
-- Implement features only from SPEC.md and the game's bytecode; never read or copy pzopt source code (clean-room requirement).
+- Never read or copy pzopt source code (clean-room requirement); work from the game's bytecode.
 - Do not launch the game for smoke runs without asking first; only run it when the user confirms the PC is unattended.
 - In the README, list every mod this project covers or is inspired by, and use the words "inspire" and "cover", not "(re-)implement".
 - Include fixes for third-party mods in scope, unless the mod author explicitly prohibits distributing their code.
@@ -33,7 +33,7 @@ If no point is open, skip the round and say why in the progress ledger.
   - the settled points as requirements;
   - the open points, each with its target percentile;
   - the benchmark and the win condition (section 3);
-  - the project constraints: clean room (SPEC.md and the game's bytecode only, never pzopt source), hooks never throw, `--release 25`, stdlib only.
+  - the project constraints: clean room (the game's bytecode, never pzopt source), hooks never throw, `--release 25`, stdlib only.
 - **What each subagent does not get:** anything about your implementation, including your choices on the open points. Its worktree has your code replaced by an interface stub and any plan text that describes your approach removed. It must not read git history from before that base.
 - **What each subagent must do:**
   1. For each open point, rank the options it would normally write with their percentiles, and pick one near its target. If no viable option is that rare, take the lowest viable one and say so.

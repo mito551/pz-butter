@@ -74,14 +74,20 @@ final class GridObjects {
     static java.util.List<zombie.iso.IsoObject> list(zombie.iso.IsoGridSquare square) { return (java.util.List<zombie.iso.IsoObject>) of(square); }
 
     static int size(Object list) {
+        if (list instanceof java.util.ArrayList<?> al) return al.size();
+        if (list instanceof java.util.List<?> l) return l.size();
         try { return (int) SIZE.invokeExact(list); } catch (Throwable t) { throw GridObjects.<RuntimeException>sneaky(t); }
     }
 
     static Object get(Object list, int i) {
+        if (list instanceof java.util.ArrayList<?> al) return al.get(i);
+        if (list instanceof java.util.List<?> l) return l.get(i);
         try { return (Object) GET.invokeExact(list, i); } catch (Throwable t) { throw GridObjects.<RuntimeException>sneaky(t); }
     }
 
     static boolean isEmpty(Object list) {
+        if (list instanceof java.util.ArrayList<?> al) return al.isEmpty();
+        if (list instanceof java.util.List<?> l) return l.isEmpty();
         try { return (boolean) IS_EMPTY.invokeExact(list); } catch (Throwable t) { throw GridObjects.<RuntimeException>sneaky(t); }
     }
 

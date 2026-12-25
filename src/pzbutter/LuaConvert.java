@@ -17,13 +17,16 @@ public final class LuaConvert {
     /** Set when the addJavaConverter rewrite applied: without it a converter added later would not drop the cache. */
     static volatile boolean armed;
 
-    private record Entry(KahluaConverterManager mgr, int epoch, JavaToLuaConverter conv) {}
+    private record Entry(Class<?> cls, KahluaConverterManager mgr, int epoch, JavaToLuaConverter conv) {}
 
     private static final class Slot { volatile Entry e; }
 
     private static final ClassValue<Slot> SLOTS = new ClassValue<>() { @Override protected Slot computeValue(Class<?> c) { return new Slot(); } };
+    private static final int FAST_MASK = 63;
+    private static final Entry[] FAST = new Entry[FAST_MASK + 1];
 
     private static final java.lang.invoke.MethodHandle LOOKUP = find();
+    private static final JavaToLuaConverter NULL_CONV = findNullConv();
 
     private static java.lang.invoke.MethodHandle find() {
         try {
@@ -36,6 +39,19 @@ public final class LuaConvert {
         }
     }
 
+    private static JavaToLuaConverter findNullConv() {
+        try {
+            var f = KahluaConverterManager.class.getDeclaredField("NULL_CONVERTER");
+            f.setAccessible(true);
+            return (JavaToLuaConverter) f.get(null);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Current converter epoch (read by LuaFastCall for direct int->Double / boolean returns). */
+    static int epoch() { return epoch; }
+
     /** The manager changed its converters (called at the start and before every return of addJavaConverter). */
     public static void bump() { epoch++; }
 
@@ -43,28 +59,59 @@ public final class LuaConvert {
     public static Object toLua(KahluaConverterManager mgr, Object obj) {
         if (obj == null) return null;
         if (!ok || !armed) return mgr.fromJavaToLua(obj);
+        Class<?> cls = obj.getClass();
+        int idx = (cls.hashCode() >>> 4) & FAST_MASK;
+        Entry e = FAST[idx];
+        int ep = epoch;
+        if (e != null && e.cls == cls && e.mgr == mgr && e.epoch == ep) {
+            JavaToLuaConverter c = e.conv;
+            if (c == null) return obj;
+            try {
+                Object r = c.fromJavaToLua(obj);
+                return r == null ? obj : r;
+            } catch (StackOverflowError so) {
+                throw new RuntimeException("Could not convert " + obj + ": it contained recursive elements.");
+            }
+        }
         try {
-            return convert(mgr, obj);
+            return convertSlow(mgr, obj, cls, idx, ep);
         } catch (StackOverflowError so) {
             throw new RuntimeException("Could not convert " + obj + ": it contained recursive elements.");
         }
     }
 
     static Object convert(KahluaConverterManager mgr, Object obj) {
-        Slot s = SLOTS.get(obj.getClass());
-        Entry e = s.e;
+        Class<?> cls = obj.getClass();
+        int idx = (cls.hashCode() >>> 4) & FAST_MASK;
+        Entry e = FAST[idx];
         int ep = epoch;
+        if (e != null && e.cls == cls && e.mgr == mgr && e.epoch == ep) {
+            JavaToLuaConverter c = e.conv;
+            if (c == null) return obj;
+            Object r = c.fromJavaToLua(obj);
+            return r == null ? obj : r;
+        }
+        return convertSlow(mgr, obj, cls, idx, ep);
+    }
+
+    private static Object convertSlow(KahluaConverterManager mgr, Object obj, Class<?> cls, int idx, int ep) {
+        Slot s = SLOTS.get(cls);
+        Entry e = s.e;
         if (e == null || e.mgr != mgr || e.epoch != ep) {
             JavaToLuaConverter c;
             try {
-                c = (JavaToLuaConverter) LOOKUP.invoke(mgr, obj.getClass());
+                c = (JavaToLuaConverter) LOOKUP.invoke(mgr, cls);
             } catch (Throwable t) {   // this call only: the handle itself is fine
                 return mgr.fromJavaToLua(obj);
             }
-            e = new Entry(mgr, ep, c);
+            JavaToLuaConverter stored = (c == NULL_CONV) ? null : c;
+            e = new Entry(cls, mgr, ep, stored);
             s.e = e;
         }
-        Object r = e.conv.fromJavaToLua(obj);
+        FAST[idx] = e;
+        JavaToLuaConverter c = e.conv;
+        if (c == null) return obj;
+        Object r = c.fromJavaToLua(obj);
         return r == null ? obj : r;
     }
 }

@@ -240,8 +240,10 @@ final class ChunkTrees {
             IsoGridSquare sq = k == 0 ? c.getGridSquare(0, 7, 0) : c.getGridSquare(7, 0, 0);
             if (sq == null) continue;
             Object objs = GridObjects.of(sq);   // PZArrayList or a plain List, depending on the game build
-            for (int i = 0; i < GridObjects.size(objs); i++) {
-                if (!(GridObjects.get(objs, i) instanceof IsoTree t)) continue;
+            int n = objs instanceof java.util.ArrayList<?> al ? al.size() : GridObjects.size(objs);
+            for (int i = 0; i < n; i++) {
+                Object o = objs instanceof java.util.ArrayList<?> al ? al.get(i) : GridObjects.get(objs, i);
+                if (!(o instanceof IsoTree t)) continue;
                 IsoGridSquare rs = renderSquare.apply(t);
                 if (rs == null || rs.chunk == null || rs.chunk == c) continue;
                 if (f == null) f = new Follow();

@@ -94,9 +94,10 @@ final class SoundFixes {
                         IsoGridSquare sq = cell.getGridSquare(x, y, z);
                         if (sq == null) continue;
                         Object objs = GridObjects.of(sq);   // PZArrayList or a plain List, depending on the game build
-                        for (int i = 0; i < GridObjects.size(objs); i++) {
-                            IsoObject o = (IsoObject) GridObjects.get(objs, i);
-                            o.checkHaveElectricity();
+                        if (objs instanceof java.util.ArrayList<?> al) {
+                            for (int i = 0, len = al.size(); i < len; i++) ((IsoObject) al.get(i)).checkHaveElectricity();
+                        } else {
+                            for (int i = 0, len = GridObjects.size(objs); i < len; i++) ((IsoObject) GridObjects.get(objs, i)).checkHaveElectricity();
                         }
                     }
                 }

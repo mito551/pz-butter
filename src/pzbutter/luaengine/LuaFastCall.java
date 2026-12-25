@@ -27,8 +27,13 @@ public final class LuaFastCall {
     private static final class State {
         int calls;
         volatile Plan plan;
+        volatile Mru mru;
         volatile boolean none;
     }
+
+    /** Immutable (invoker, plan) pair for atomic 1-slot MRU cache in front of IdentityTable. */
+    private record Mru(LuaJavaInvoker inv, Plan plan) {}
+    private static Mru mru;
 
     /** Lock-free read, copy-on-write grow identity table: eliminates global synchronizedMap monitor on every Lua->Java call. */
     private static final class IdentityTable {
@@ -57,9 +62,21 @@ public final class LuaFastCall {
     }
 
     private static final Object[] EMPTY_ARGS = new Object[0];
+    private static final java.lang.invoke.VarHandle COR_TOP = Game.field(se.krka.kahlua.vm.Coroutine.class, "top", int.class);
+
+    private static final byte KIND_GENERIC = 0;
+    private static final byte KIND_STUB = 1;
+    private static final byte KIND_AL_GET_CAST = 2;
+    private static final byte KIND_AL_GET_ROUND = 3;
+    private static final byte KIND_LIST_GET_CAST = 4;
+    private static final byte KIND_LIST_GET_ROUND = 5;
+    private static final byte KIND_AL_SIZE = 6;
+    private static final byte KIND_LIST_SIZE = 7;
+    private static final byte KIND_AL_EMPTY = 8;
+    private static final byte KIND_LIST_EMPTY = 9;
 
     private record Plan(KahluaConverterManager manager, Class<?> clazz, Class<?>[] types, boolean hasSelf, KahluaRuntime.Invoker inv,
-                        java.util.function.Function<Object, Object>[] conv, boolean[] bool, LuaStubs.Stub stub) {}
+                        java.util.function.Function<Object, Object>[] conv, boolean[] bool, LuaStubs.Stub stub, byte kind, int convEpoch) {}
 
     // ---- inline number conversion: only where the invoker's own manager is seen to answer the same ----
 
@@ -123,7 +140,7 @@ public final class LuaFastCall {
         stubs = Settings.flag("luaJavaFastStubs");
     }
 
-    static synchronized void reset() { states = new IdentityTable(256); }
+    static synchronized void reset() { states = new IdentityTable(256); mru = null; }
 
     private static synchronized State getOrCreate(Object inv) {
         IdentityTable t = states;
@@ -169,8 +186,29 @@ public final class LuaFastCall {
             conv[i] = probeNumber(mgr, types[i]);
             bool[i] = probeBoolean(mgr, types[i]);
         }
+        Class<?> clazz = KahluaRuntime.invokerClazz(inv);
+        boolean hasSelf = KahluaRuntime.invokerHasSelf(inv);
+        int convEpoch = LuaConvert.epoch();
+        byte kind = KIND_GENERIC;
+        java.lang.reflect.Method jm = KahluaRuntime.methodOf(mc);
+        if (hasSelf && jm != null && (clazz == java.util.ArrayList.class || clazz == java.util.List.class)) {
+            String mname = jm.getName();
+            if (types.length == 1 && types[0] == int.class && "get".equals(mname) && inlineNumbers) {
+                int rm = probeIdx(mgr, int.class);
+                if (rm == 0) kind = clazz == java.util.ArrayList.class ? KIND_AL_GET_CAST : KIND_LIST_GET_CAST;
+                else if (rm == 1) kind = clazz == java.util.ArrayList.class ? KIND_AL_GET_ROUND : KIND_LIST_GET_ROUND;
+            } else if (types.length == 0 && "size".equals(mname) && jm.getReturnType() == int.class) {
+                if (Double.valueOf(1.0).equals(mgr.fromJavaToLua(Integer.valueOf(1)))) {
+                    kind = clazz == java.util.ArrayList.class ? KIND_AL_SIZE : KIND_LIST_SIZE;
+                }
+            } else if (types.length == 0 && "isEmpty".equals(mname) && jm.getReturnType() == boolean.class) {
+                if (Boolean.TRUE.equals(mgr.fromJavaToLua(Boolean.TRUE)) && Boolean.FALSE.equals(mgr.fromJavaToLua(Boolean.FALSE))) {
+                    kind = clazz == java.util.ArrayList.class ? KIND_AL_EMPTY : KIND_LIST_EMPTY;
+                }
+            }
+        }
         LuaStubs.Stub stub = null;
-        if (stubs && inlineNumbers) {
+        if (kind == KIND_GENERIC && stubs && inlineNumbers) {
             int[] rounding = new int[types.length];
             boolean ok = true;
             for (int i = 0; i < types.length && ok; i++) {
@@ -179,24 +217,36 @@ public final class LuaFastCall {
                 else if (t == int.class || t == long.class || t == float.class || t == double.class || t == short.class || t == byte.class) { rounding[i] = probeIdx(mgr, t); ok = rounding[i] >= 0; }
                 else { ok = conv[i] == null && !bool[i] && !(Number.class.isAssignableFrom(t) || t == Boolean.class || t == Character.class || t == char.class); rounding[i] = -1; }
             }
-            if (ok) stub = LuaStubs.build(KahluaRuntime.methodOf(mc), rounding);
-            if (stub != null) stubbed++;
+            if (ok) stub = LuaStubs.build(jm, rounding);
+            if (stub != null) { stubbed++; kind = KIND_STUB; }
         }
-        return new Plan(mgr, KahluaRuntime.invokerClazz(inv), types, KahluaRuntime.invokerHasSelf(inv), target, conv, bool, stub);
+        return new Plan(mgr, clazz, types, hasSelf, target, conv, bool, stub, kind, convEpoch);
     }
 
     /** The number of results of the call, or -1 when stock must run it. Never throws. */
     @Guarded(value = "guard", orElse = "-1")
     public static int fast(LuaJavaInvoker inv, LuaCallFrame f, int n) {
         if (!guard.on) return -1;
-        State s = states.get(inv);
-        if (s == null) s = getOrCreate(inv);
-        Plan p = s.plan;
-        if (p == null) {
-            if (s.none || ++s.calls < AFTER) return -1;
-            try { p = planOf(inv); } catch (Throwable t) { p = null; }
-            if (p == null) { s.none = true; return -1; }
-            s.plan = p;
+        Mru m = mru;
+        Plan p;
+        if (m != null && m.inv == inv) {
+            p = m.plan;
+        } else {
+            State s = states.get(inv);
+            if (s == null) s = getOrCreate(inv);
+            p = s.plan;
+            if (p == null) {
+                if (s.none || ++s.calls < AFTER) return -1;
+                try { p = planOf(inv); } catch (Throwable t) { p = null; }
+                if (p == null) { s.none = true; return -1; }
+                s.mru = new Mru(inv, p);
+                s.plan = p;
+            }
+            mru = s.mru;
+        }
+        byte kind = p.kind;
+        if (kind >= KIND_AL_GET_CAST) {
+            return fastList(p, kind, f, n);
         }
         int off = p.hasSelf ? 1 : 0, np = p.types.length;
         if (n - off != np) return -1;                                  // too few or too many: stock reports or tolerates it
@@ -205,12 +255,12 @@ public final class LuaFastCall {
             self = n > 0 ? f.get(0) : null;
             if (self == null || !p.clazz.isInstance(self)) return -1;  // stock's syntax error
         }
-        if (p.stub != null) {
+        if (kind == KIND_STUB) {
             Object r;
             try { r = p.stub.call(p.hasSelf ? self : p.inv.owner, f, off); }   // FALL comes back before the method ran
             catch (Throwable t) { KahluaRuntime.logCallerError(t); return 0; }
             if (r == LuaStubs.FALL) return -1;
-            return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
+            return p.inv.hasRet ? pushFast(f, LuaConvert.toLua(p.manager, r)) : 0;
         }
         Object[] a = np == 0 ? EMPTY_ARGS : new Object[np];
         for (int i = 0; i < np; i++) {
@@ -237,6 +287,72 @@ public final class LuaFastCall {
             KahluaRuntime.logCallerError(t);
             return 0;
         }
-        return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
+        return p.inv.hasRet ? f.push(LuaConvert.toLua(p.manager, r)) : 0;
+    }
+
+    /** Fast LuaCallFrame.push avoiding getTop/setTop/set virtual calls when stack has room. */
+    private static int pushFast(LuaCallFrame f, Object val) {
+        se.krka.kahlua.vm.Coroutine cor = f.coroutine;
+        Object[] st = cor.objectStack;
+        int top = (int) COR_TOP.get(cor);
+        if (top < st.length) {
+            st[top] = val;
+            COR_TOP.set(cor, top + 1);
+            return 1;
+        }
+        return f.push(val);
+    }
+
+    /** Specialized inline fast path for ArrayList/List get(int), size(), and isEmpty(): zero megamorphic stub dispatch, zero Class.isInstance. */
+    private static int fastList(Plan p, byte kind, LuaCallFrame f, int n) {
+        se.krka.kahlua.vm.Coroutine cor = f.coroutine;
+        Object[] st = cor.objectStack;
+        int lb = f.localBase;
+        if (kind <= KIND_LIST_GET_ROUND) {
+            if (n != 2 || lb + 1 >= st.length) return -1;
+            Object self = st[lb];
+            Object arg = st[lb + 1];
+            if (!(arg instanceof Double d)) return -1;
+            int idx = (kind == KIND_AL_GET_CAST || kind == KIND_LIST_GET_CAST)
+                ? (int) d.doubleValue() : (int) Math.round(d.doubleValue());
+            Object r;
+            if (self instanceof java.util.ArrayList<?> al) {
+                try { r = al.get(idx); }
+                catch (Throwable t) { KahluaRuntime.logCallerError(t); return 0; }
+            } else if ((kind == KIND_LIST_GET_CAST || kind == KIND_LIST_GET_ROUND) && self instanceof java.util.List<?> l) {
+                try { r = l.get(idx); }
+                catch (Throwable t) { KahluaRuntime.logCallerError(t); return 0; }
+            } else {
+                return -1;
+            }
+            Object out = LuaConvert.toLua(p.manager, r);
+            int top = (int) COR_TOP.get(cor);
+            if (top < st.length) { st[top] = out; COR_TOP.set(cor, top + 1); return 1; }
+            return f.push(out);
+        }
+        if (n != 1 || lb >= st.length) return -1;
+        Object self = st[lb];
+        if (kind == KIND_AL_SIZE || kind == KIND_LIST_SIZE) {
+            int sz;
+            if (self instanceof java.util.ArrayList<?> al) sz = al.size();
+            else if (kind == KIND_LIST_SIZE && self instanceof java.util.List<?> l) sz = l.size();
+            else return -1;
+            Object out = LuaConvert.epoch() == p.convEpoch
+                ? se.krka.kahlua.vm.KahluaUtil.toDouble((long) sz)
+                : LuaConvert.toLua(p.manager, Integer.valueOf(sz));
+            int top = (int) COR_TOP.get(cor);
+            if (top < st.length) { st[top] = out; COR_TOP.set(cor, top + 1); return 1; }
+            return f.push(out);
+        }
+        boolean empty;
+        if (self instanceof java.util.ArrayList<?> al) empty = al.isEmpty();
+        else if (kind == KIND_LIST_EMPTY && self instanceof java.util.List<?> l) empty = l.isEmpty();
+        else return -1;
+        Object out = LuaConvert.epoch() == p.convEpoch
+            ? (empty ? Boolean.TRUE : Boolean.FALSE)
+            : LuaConvert.toLua(p.manager, Boolean.valueOf(empty));
+        int top = (int) COR_TOP.get(cor);
+        if (top < st.length) { st[top] = out; COR_TOP.set(cor, top + 1); return 1; }
+        return f.push(out);
     }
 }
