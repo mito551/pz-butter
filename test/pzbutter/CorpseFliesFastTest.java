@@ -25,15 +25,17 @@ final class CorpseFliesFastTest {
     static void sandboxOptions() throws Exception {
         var files = zombie.ZomboidFileSystem.instance;
         var media = (zombie.ZomboidFileSystem.PZFolder) Game.peek(zombie.ZomboidFileSystem.class, "workdir", files);
-        var before = media.canonicalFile;
         var game = new java.io.File(System.getProperty("pz.game", System.getenv("PZ_GAME")), "media").getCanonicalFile();
-        if (before == null) media.set(game);
-        if (files.base.canonicalFile == null) files.base.set(game.getParentFile());
+        var set = new java.util.ArrayList<zombie.ZomboidFileSystem.PZFolder>();   // unset again below: the next test loads files from other folders
+        if (media.canonicalFile == null) { media.set(game); set.add(media); }
+        if (files.base.canonicalFile == null) { files.base.set(game.getParentFile()); set.add(files.base); }
         if (zombie.Lua.LuaManager.thread == null) {
             zombie.Lua.LuaManager.env = zombie.Lua.LuaManager.platform.newTable();
             zombie.Lua.LuaManager.thread = new se.krka.kahlua.vm.KahluaThread(zombie.Lua.LuaManager.platform, zombie.Lua.LuaManager.env);
         }
-        try { SandboxOptions.instance.zombieHealthImpact.getValue(); } finally { media.canonicalFile = before; }
+        try { SandboxOptions.instance.zombieHealthImpact.getValue(); } finally {
+            for (var folder : set) { folder.absoluteFile = folder.canonicalFile = null; folder.canonicalUri = folder.lowercaseUri = null; }
+        }
     }
 
     static void run() throws Exception {
