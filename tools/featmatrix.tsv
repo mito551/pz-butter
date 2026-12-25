@@ -139,6 +139,7 @@ profilerThreadMemo	perf	profilerThreadMemo=true		Lua runtime / general game thre
 squareDefer	perf	squareDefer=true		chunk streaming, handoff	GAP:defers other mods' chunk/square handlers; the bare list has none (use the full list later)	bare	Sandbox/pzb-test-bare	none	sub-keys: squareDeferOnFoot	streaming
 squareDeferTiming	diag	squareDeferTiming=true	squareDefer=true	diagnostic / dev	GAP:needs squareDefer, which has no handlers on the bare list	bare	Sandbox/pzb-test-bare	none		
 sleepCheckMemo	perf	sleepCheckMemo=true		zombie simulation, zombie render, animation	S3,S6	bare	Sandbox/pzb-test-bare	sleepCheckMemo	needs a restart	present
+windowFocusMemo	perf	windowFocusMemo=true		frame pacing / delivery	S3	bare	Sandbox/pzb-test-bare	none	needs a restart; Linux over X11 only; counts: glfwGetWindowAttrib samples on the render thread	present
 gloveBoxFix	fix	gloveBoxFix=true		fix / guard (no perf intent)	GAP:trigger is a vehicle whose GloveBox part has no container; the driven car has one	bare	Sandbox/pzb-test-bare	none	Plan 10b check	fixes
 vehicleAnimIdleSkip	perf	vehicleAnimIdleSkip=true		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	none	default on	entity
 chunkHandoffDivisor	perf	chunkHandoffDivisor=8 chunkHandoffFrameBudgetUs=1500		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffDivisor	sub-keys: chunkHandoffFrameBudgetUs; Plan 10a check: no pop-in beyond stock	streaming

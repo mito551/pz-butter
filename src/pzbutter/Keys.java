@@ -535,6 +535,7 @@ final class Keys {
         r.key("squareDefer", FLAG, "true", BOTH, false, "WORLD TRADEOFF unit=streaming role=option reset=6", "squareDefer: other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick.");
         r.key("squareDeferOnFoot", FLAG, "true", BOTH, false, "WORLD SPEEDUP unit=streaming role=part", "squareDeferOnFoot: also defer the handlers while on foot. Off runs them as they arrive when the player is not driving.");
         r.key("squareDeferTiming", FLAG, "false", BOTH, false, "DIAG DIAG", "squareDeferTiming: a line a minute with the deferred squares, the drain and the stalls.");
+        r.key("windowFocusMemo", FLAG, "false", CLIENT, false, "ENGINE SPEEDUP unit=present role=part", "windowFocusMemo: on Linux, whether the window has the focus is asked 20 times a second instead of two to four times a frame; each question waits for the X server.");
         r.key("sleepCheckMemo", FLAG, "false", CLIENT, false, "ENGINE SPEEDUP unit=present role=part", "sleepCheckMemo: \"all players asleep\" is worked out once per frame. Needs a restart.");
         r.key("gloveBoxFix", FLAG, "false", CLIENT, false, "WORLD SPEEDUP unit=fixes role=fix", "gloveBoxFix: a vehicle whose GloveBox part has no item container no longer throws when adding a key.");
         r.key("vehicleAnimIdleSkip", FLAG, "true", CLIENT, false, "WORLD SPEEDUP unit=entity role=part", "vehicleAnimIdleSkip: parked car parts skip unchanged animation updates.");

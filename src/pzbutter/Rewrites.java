@@ -158,6 +158,8 @@ final class Rewrites {
         ALL.add(new R("profilerThreadMemo", FastTransform.PROFILER, false, FastTransform::profiler));
         ALL.add(new R("uiTickStagger", FastTransform.UI_ELEMENT, false, FastTransform::uiElementUpdate));
         ALL.add(new R("sleepCheckMemo", FastTransform.PLAYER, false, FastTransform::sleep));
+        ALL.add(new R("windowFocusMemo", WindowFocus.DISPLAY, false, (b, l) -> WindowFocus.rewrite(b, l, WindowFocus.DISPLAY)));
+        ALL.add(new R("modViewpoint", WindowFocus.MOUSE, false, (b, l) -> WindowFocus.rewrite(b, l, WindowFocus.MOUSE)));
         ALL.add(new R("lightSwitchCheckMs", FastTransform.SWITCH, true, FastTransform::lightSwitch));
         ALL.add(new R("animBonesParallel", FastTransform.ANIM, true, FastTransform::anim));
         ALL.add(new R("puddleDepthFast", FastTransform.PUDDLE, false, FastTransform::puddle));

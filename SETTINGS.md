@@ -857,6 +857,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `quietLog` | tradeoff | `false` | its unit | changes the log. Vanilla lines the game already worked around (font fallback, name sanitising, defaulted helper bone, skipped vehicle script part, a duplicate item id) are not printed; other lines print like before. |
 | `poolReturnGuard` | tradeoff | always on | fixed | an object handed back to its pool twice is ignored the second time instead of causing an error. |
 | `profilerThreadMemo` | speedup | `false` | its unit | the game thread's profiler instance is remembered instead of looked up per call. Needs a restart. |
+| `windowFocusMemo` | speedup | `false` | its unit | on Linux, whether the window has the focus is asked 20 times a second instead of two to four times a frame; each question waits for the X server. |
 | `sleepCheckMemo` | speedup | `false` | its unit | "all players asleep" is worked out once per frame. Needs a restart. |
 | `poolStatsBatched` | speedup | `false` | its unit | in single player the game stops counting pooled objects (worker threads contend on those counters; nothing reads them outside multiplayer and the debug animation recorder). Multiplayer and debug mode count as stock. Needs the signed preload start. |
 | `isLocalFast` | speedup | `false` | its unit | single player only: a character is local without the network component lookup. |
