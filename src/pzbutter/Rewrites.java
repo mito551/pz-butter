@@ -413,6 +413,7 @@ final class Rewrites {
         if (AddonGate.shippedOn("vp", "readbacksMapped")) {
             for (String c : VpReadbacks.READERS) ALL.add(new R("modViewpoint", c, false, (b, l) -> VpReadbacks.rewriteReader(b, l, c)));
             ALL.add(new R("modViewpoint", VpReadbacks.FLASH, false, VpReadbacks::rewriteFlash));
+            ALL.add(new R("modViewpoint", VpReadbacks.AIR, false, VpReadbacks::rewriteAir));
         }
         if (AddonGate.shippedOn("vp", "uniformsKept")) ALL.add(new R("modViewpoint", VpUniformsKept.CLS, false, VpUniformsKept::rewrite));
         vp("modelPassFast", VpModelPassFast.PASS, VpModelPassFast::rewritePass);

@@ -18,15 +18,16 @@ import org.lwjgl.system.MemoryUtil;
  * fence without blocking, then fetches the bytes with glGetBufferSubData: a threaded driver finishes all queued work before it hands them over, 0.35 ms
  * a frame together once {@link VpGlShadow} answers the questions before them (2026-12-24). These buffers now stay mapped, so the bytes are read from memory:
  * the mapping is coherent and the fence has passed, which is what OpenGL asks for. The flashlight's light table is copied every frame even while no
- * flashlight was on since the last copy; that copy is left out. Render thread. Off: {@code overrides=-vp.readbacksMapped}.
+ * flashlight was on since the last copy; that copy is left out. The six glReadPixels calls that fill these buffers
+ * wait the same way; {@link VpCopies} does them. Render thread. Off: {@code overrides=-vp.readbacksMapped}.
  */
 public final class VpReadbacks {
     private VpReadbacks() {}
 
     public static final AddonGate gate = AddonGate.shipped(Addons.VP, "readbacksMapped");
     static final String[] READERS = {"viewpoint/render/EyeMeter", "viewpoint/render/MousePick", "viewpoint/render/FarOcclusion", "viewpoint/render/ReflectionGate", "viewpoint/render/GrassStorage"};
-    static final String FLASH = "viewpoint/render/FlashBounce";
-    private static final String GL15_ = "org/lwjgl/opengl/GL15", GL11_ = "org/lwjgl/opengl/GL11";
+    static final String FLASH = "viewpoint/render/FlashBounce", AIR = "viewpoint/render/AirLuts";
+    private static final String GL15_ = "org/lwjgl/opengl/GL15", GL11_ = "org/lwjgl/opengl/GL11", GL30_ = "org/lwjgl/opengl/GL30";
 
     private static final int PACK = 0x88EB, COPY_WRITE = 0x8F37, STREAM_READ = 0x88E1;
     private static final int READ = 1, PERSISTENT = 0x40, COHERENT = 0x80, IN_MAIN_MEMORY = 0x200;
@@ -48,7 +49,7 @@ public final class VpReadbacks {
     public static void allocate(int target, long size, int usage) {
         int id = bound(target);
         if (id != 0 && usage == STREAM_READ && size > 0 && gate.on && GL.getCapabilities().glBufferStorage != 0L) {
-            GL44.glBufferStorage(target, size, READ | PERSISTENT | COHERENT | IN_MAIN_MEMORY);
+            GL44.glBufferStorage(target, size + 3 & ~3L, READ | PERSISTENT | COHERENT | IN_MAIN_MEMORY);
             try {
                 ByteBuffer m = GL30.glMapBufferRange(target, 0L, size, READ | PERSISTENT | COHERENT);
                 if (m != null) mapped.put(id, m);   // else it is a buffer like before, only of fixed size
@@ -78,12 +79,36 @@ public final class VpReadbacks {
         GL15.glDeleteBuffers(id);
     }
 
-    static byte[] rewriteReader(byte[] bytes, ClassLoader loader, String cls) {
+    public static void attach(int target, int at, int kind, int texture, int level) {
+        GL30.glFramebufferTexture2D(target, at, kind, texture, level);
+        VpCopies.attached(target, at, kind, texture, level);
+    }
+
+    /** glReadPixels into the buffer bound for it. */
+    public static void copy(int x, int y, int w, int h, int format, int type, long at) {
+        try {
+            if (gate.on && x == 0 && y == 0 && at == 0 && (type != GL11.GL_UNSIGNED_BYTE || mapped.containsKey(pack)) && VpCopies.queued(pack, w, h, format, type)) return;
+        } catch (Throwable t) { gate.fail(t); }
+        GL11.glReadPixels(x, y, w, h, format, type, at);
+    }
+
+    private static Edit ours(int want, String owner, String name, String type, String as) {
         ClassDesc self = ClassDesc.of(VpReadbacks.class.getName());
-        Edit.Put bind = (cb, e, n) -> cb.invokestatic(self, "bind", ((InvokeInstruction) e).typeSymbol()), allocate = (cb, e, n) -> cb.invokestatic(self, "allocate", ((InvokeInstruction) e).typeSymbol()),
-            fetch = (cb, e, n) -> cb.invokestatic(self, "fetch", ((InvokeInstruction) e).typeSymbol()), delete = (cb, e, n) -> cb.invokestatic(self, "delete", ((InvokeInstruction) e).typeSymbol());
-        return Edit.in(bytes, loader, cls, null, Edit.at(Edit.atLeast(4), Edit.call(GL15_, "glBindBuffer", "(II)V"), bind), Edit.at(Edit.atLeast(1), Edit.call(GL15_, "glBufferData", "(IJI)V"), allocate),
-            Edit.at(1, Edit.call(GL15_, "glGetBufferSubData", null), fetch), Edit.at(cls.endsWith("ReflectionGate") ? 1 : 0, Edit.call(GL15_, "glDeleteBuffers", "(I)V"), delete));
+        return Edit.at(want, Edit.call(owner, name, type), (cb, e, n) -> cb.invokestatic(self, as, ((InvokeInstruction) e).typeSymbol()));
+    }
+
+    private static Edit attach(int want) { return ours(want, GL30_, "glFramebufferTexture2D", "(IIIII)V", "attach"); }
+
+    private static Edit copy(int want) { return ours(want, GL11_, "glReadPixels", "(IIIIIIJ)V", "copy"); }
+
+    static byte[] rewriteReader(byte[] bytes, ClassLoader loader, String cls) {
+        int copies = cls.endsWith("GrassStorage") ? 0 : 1;
+        return Edit.in(bytes, loader, cls, null, ours(Edit.atLeast(4), GL15_, "glBindBuffer", "(II)V", "bind"), ours(Edit.atLeast(1), GL15_, "glBufferData", "(IJI)V", "allocate"), ours(1, GL15_, "glGetBufferSubData", null, "fetch"),
+            ours(cls.endsWith("ReflectionGate") ? 1 : 0, GL15_, "glDeleteBuffers", "(I)V", "delete"), attach(copies), copy(copies));
+    }
+
+    static byte[] rewriteAir(byte[] bytes, ClassLoader loader) {
+        return Edit.in(bytes, loader, AIR, null, ours(Edit.atLeast(4), GL15_, "glBindBuffer", "(II)V", "bind"), attach(1), copy(1));
     }
 
     // ---- the flashlight's light table ----
@@ -95,23 +120,23 @@ public final class VpReadbacks {
     public static void drawn() { drawn = true; }
 
     public static void bindTable(int target, int id) {
-        GL15.glBindBuffer(target, id);
+        bind(target, id);
         if (target == PACK && id != 0 && id != copiedInto) { drawn = true; copiedInto = id; }   // a new table
     }
 
     /** glReadPixels into the table. */
     public static void copyTable(int x, int y, int w, int h, int format, int type, long at) {
-        if (drawn || !gate.on) GL11.glReadPixels(x, y, w, h, format, type, at);
+        if (drawn || !gate.on) copy(x, y, w, h, format, type, at);
         drawn = false;
     }
 
     static byte[] rewriteFlash(byte[] bytes, ClassLoader loader) {
         ClassDesc self = ClassDesc.of(VpReadbacks.class.getName());
         Edit.Put mark = (cb, e, n) -> cb.with(e).invokestatic(self, "drawn", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void));
-        return Edit.in(bytes, loader, FLASH, "draw", Edit.at(1, Edit.call(FLASH, "eased", null), mark), Edit.at(1, Edit.call(GL11_, "glClear", "(I)V"), mark),
-            Edit.at(2, Edit.call(GL15_, "glBindBuffer", "(II)V"), (cb, e, n) -> cb.invokestatic(self, "bindTable", ((InvokeInstruction) e).typeSymbol())),
-            Edit.at(1, Edit.call(GL11_, "glReadPixels", "(IIIIIIJ)V"), (cb, e, n) -> cb.invokestatic(self, "copyTable", ((InvokeInstruction) e).typeSymbol())));
+        byte[] drawing = Edit.in(bytes, loader, FLASH, "draw", Edit.at(1, Edit.call(FLASH, "eased", null), mark), Edit.at(1, Edit.call(GL11_, "glClear", "(I)V"), mark),
+            ours(2, GL15_, "glBindBuffer", "(II)V", "bindTable"), ours(1, GL11_, "glReadPixels", "(IIIIIIJ)V", "copyTable"));
+        return drawing == null ? null : Edit.in(drawing, loader, FLASH, "fbo", attach(1));
     }
 
-    static void resetForTest() { mapped.clear(); pack = copyWrite = copiedInto = 0; drawn = false; }
+    static void resetForTest() { mapped.clear(); pack = copyWrite = copiedInto = 0; drawn = false; VpCopies.resetForTest(); }
 }
