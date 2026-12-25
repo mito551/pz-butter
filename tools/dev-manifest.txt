@@ -90,6 +90,7 @@ keep devAutoContinue
 keep devLuaZombieSplit
 keep devLosTiming
 keep devReenter
+keep devResetLua
 keep devVboRunCensus
 keep devGlAttribProbe
 keep devScene
