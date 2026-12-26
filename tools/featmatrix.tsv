@@ -380,6 +380,7 @@ renderJobPace	perf	renderJobPace=true		gpu	S6	bare	Sandbox/pzb-test-bare	none		g
 texDeleteLater	perf	texDeleteLater=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 hiddenVehicleSkip	perf	hiddenVehicleSkip=true		gpu	S6	bare	Sandbox/pzb-test-bare	none		gpu
 luaMinuteSpread	perf	luaMinuteSpread=true		luabudget	S6	bare	Sandbox/pzb-test-bare	none		luabudget
+bikeLampHold	fix	bikeLampHold=true		fix / guard (no perf intent)	GAP:needs a ridden Bicycle! bike with a lamp and Viewpoint Advanced Movement	bare	Sandbox/pzb-test-bare	none		fixes
 regionNullGuard	perf	regionNullGuard=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 entityTagRepair	perf	entityTagRepair=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 metaZoneShare	perf	metaZoneShare=true		memory	S6	bare	Sandbox/pzb-test-bare	none		memory

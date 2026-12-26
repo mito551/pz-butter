@@ -681,6 +681,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `applianceIdle` | speedup | `false` | overrides | washing machines, dryers and stoves that are off skip their update. |
 | `wornItemSlotGuard` | tradeoff | always on | fixed | clothing whose body slot no longer exists (a removed mod) is not put on, instead of causing an error. |
 | `carryWeightShare` | speedup | `false` | overrides | the heavy load moodle and the body temperature share one sum of everything you carry, renewed five times a second and when an item comes or goes, instead of adding it all up on every update each. |
+| `bikeLampHold` | tradeoff | always on | fixed | a bike with a lamp from the Bicycle! mod stays under its rider when Viewpoint Advanced Movement is installed, instead of hanging from the right hand like a flashlight. |
 | `zoneOutfitFallback` | tradeoff | always on | fixed | a zombie from a map zone whose outfit does not exist gets a random outfit instead of none. |
 | `glRestoreBatch` | speedup | `false` | overrides | while a character is drawn, the graphics state is restored after the first piece and once at the end instead of after every piece of clothing and every attachment. |
 | `blendAttribCache` | speedup | `false` | overrides | the two bone attribute positions of a model's vertex format are remembered instead of searched after every skinned draw. |
