@@ -640,6 +640,8 @@ final class WovenJarTest {
             JvmJson.afterUiWrite("jvmJson");
             JvmJson.afterUiWrite("aotCache");
             check(runs[0] == 3, "the launcher editor and the AOT cache switch too: unticking undoes our entries for the next start");
+            JvmJson.afterUiWrite("wovenJar");
+            check(runs[0] == 4, "unticking the saved jar takes it out of the launcher file for the next start");
             JvmFlags.recordCounted = false;
             check(JvmFlags.countRecord(0, JvmFlags.Aot.RECORD) == 1 && JvmFlags.countRecord(1, JvmFlags.Aot.RECORD) == 1,
                 "three rewrites in one recording launch are one attempt, not the three that switch the cache off");

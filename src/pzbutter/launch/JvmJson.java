@@ -237,10 +237,10 @@ final class JvmJson {
     static boolean run(Path file, List<Edit> edits) {
         try {
             if (!Files.isRegularFile(file)) return false;
-            String old = Files.readString(file), nu = apply(old, edits);
+            String old = Files.readString(file), nu = apply(old, launcherItems(file, edits));
             if (System.getProperty("pzbutter.harness") == null && ours(old, edits)) keepGood(file, old);
             if (nu == old) return false;
-            nu = apply(old, sized(old, checked(old, edits)));
+            nu = apply(old, sized(old, launcherItems(file, checked(old, edits))));
             if (nu.equals(old)) return false;
             writeAtomic(file, nu);
             Log.say("jvmJson: wrote " + file.getFileName() + " for the next launch");
@@ -303,6 +303,39 @@ final class JvmJson {
         return cur;
     }
 
+    /** ProjectZomboid64.exe prints each vmArgs item through a 1,024-byte buffer and ends itself when one does not fit (990 characters start, 1,020 do not). */
+    static final int ITEM_LIMIT = 950;
+    static boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+
+    /**
+     * For the Windows launcher: a class path over the limit goes into an options file beside the json, which Java reads itself. In the game
+     * folder and by its bare name, like the launcher's own class path: clearing the Zomboid folder must not take it away. Any other edit with
+     * an over-long item is left out.
+     */
+    static List<Edit> launcherItems(Path file, List<Edit> edits) throws IOException {
+        if (!windows) return edits;
+        List<Edit> out = new ArrayList<>(edits.size());
+        for (Edit e : edits) {
+            List<String> add = new ArrayList<>(e.add());
+            Predicate<String> has = e.playerHas();
+            for (int i = 0; i < add.size(); i++) {
+                String item = add.get(i);
+                if (!item.startsWith("-Djava.class.path=") || fits(item)) continue;
+                String name = file.getFileName().toString().replace(".json", "") + ".pzbutter.opts", text = '"' + item + "\"\n";
+                Path opts = file.resolveSibling(name), tmp = file.resolveSibling(name + ".tmp");
+                if (!Files.isRegularFile(opts) || !Files.readString(opts).equals(text)) { Files.writeString(tmp, text); mover.move(tmp, opts); }
+                add.set(i, "-XX:VMOptionsFile=" + name);
+                has = has.or(a -> a.startsWith("-XX:VMOptionsFile="));   // Java takes only one
+            }
+            boolean ok = fits(e.markerPrefix() + String.join(",", add.stream().map(JvmJson::shortKey).toList())) && add.stream().allMatch(JvmJson::fits);
+            if (!ok) Log.say("jvmJson: " + e.marker() + " not written, the Windows launcher does not start with an entry over " + ITEM_LIMIT + " characters");
+            out.add(ok ? new Edit(e.marker(), add, has, e.requires(), e.removes()) : undoOnly(e));
+        }
+        return out;
+    }
+
+    private static boolean fits(String item) { return item.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= ITEM_LIMIT; }
+
     /** Edits whose flags a dry run refuses become undo-only. One run for all of them; one per edit only when that fails. */
     static List<Edit> checked(String json, List<Edit> edits) {
         List<String> cp = JvmFlags.classpath(json), all = new ArrayList<>();
@@ -364,9 +397,9 @@ final class JvmJson {
     /** Seam for tests. */
     static Runnable rewrite = JvmJson::init;
 
-    /** After an options-page write: these two must reach the launcher now, so that one restart gives the signed jar, or the training run. */
+    /** After an options-page write: these must reach the launcher now, so that one restart gives the signed jar, the training run, or a start without the saved jar. */
     static void afterUiWrite(String key) {
-        if ("jvmJson".equals(key) || "aotCache".equals(key) || "aotUnsigned".equals(key) || "aotTraining".equals(key)) rewrite.run();
+        if ("jvmJson".equals(key) || "aotCache".equals(key) || "aotUnsigned".equals(key) || "aotTraining".equals(key) || "wovenJar".equals(key)) rewrite.run();
     }
 
     /** At Main, and again after wovenJar saved a jar: one writer at a time, the later one wins. */

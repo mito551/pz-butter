@@ -26,6 +26,7 @@ final class JvmJsonTest {
         jsonMissingFileNoop();
         jsonCorruptNoop();
         jsonBigEditKeptOffTheCommandLine();
+        jsonLongItemsForTheWindowsLauncher();
     }
 
     /** 2026-12-13: a 7.8 KB class path, written as item and marker into the top and the platform array, passed 32767 characters: no start. */
@@ -41,6 +42,43 @@ final class JvmJsonTest {
         assert JvmJson.cmdLineChars(once) < 2 * big.add().get(0).length() + 400 : "the marker no longer repeats the value";
         assert JvmJson.apply(once, List.of(new JvmJson.Edit("aot", List.of(), a -> false))).equals(base) : "undo removes the long item by its short key";
         assert JvmJson.sized(base, List.of(JIT)).size() == 1 && JvmJson.apply(base, JvmJson.sized(base, List.of(JIT))).contains("-XX:+Foo") : "small edits stay";
+    }
+
+    /** 2026-12-26: ProjectZomboid64.exe ends itself on a vmArgs item over about 1,000 characters; the saved jar's class path was 1,786. */
+    static void jsonLongItemsForTheWindowsLauncher() throws Exception {
+        Path dir = Files.createTempDirectory("pzb json"), f = dir.resolve("ProjectZomboid64.json"), opts = dir.resolve("ProjectZomboid64.pzbutter.opts");
+        boolean was = JvmJson.windows;
+        try {
+            String cp = "-Djava.class.path=" + "C:\\Program Files (x86)\\mods\\x.jar;".repeat(60);
+            java.util.function.Predicate<String> has = a -> a.startsWith("-Djava.class.path=");
+            JvmJson.Edit woven = new JvmJson.Edit("aot", List.of(cp, "-Dpzluajit.stockJar=g.jar"), has);
+            JvmJson.windows = false;
+            Files.writeString(f, BASE);
+            assert JvmJson.run(f, List.of(JIT, woven)) && Files.readString(f).contains("java.class.path") && !Files.exists(opts) : "the Linux launcher takes it as it is";
+            JvmJson.windows = true;
+            assert JvmJson.run(f, List.of(JIT, woven)) : "a file written before the fix is repaired";
+            String out = Files.readString(f);
+            for (String item : out.split("\"")) assert item.length() <= JvmJson.ITEM_LIMIT : "too long for the launcher: " + item.length();
+            assert count(out, "\"-XX:VMOptionsFile=ProjectZomboid64.pzbutter.opts\"") == 1 && out.contains("\"-Dpzluajit.stockJar=g.jar\"") && out.contains("\"-XX:+Foo\"") : out;
+            assert Files.readString(opts).equals('"' + cp + "\"\n") : Files.readString(opts);
+            assert !JvmJson.run(f, List.of(JIT, woven)) : "nothing to do the second time";
+            Process p = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Djava.class.path=wrong.jar",
+                "-XX:VMOptionsFile=" + opts.getFileName(), "-XshowSettings:properties", "-version").directory(dir.toFile()).redirectErrorStream(true).start();
+            String said = new String(p.getInputStream().readAllBytes());
+            assert p.waitFor() == 0 && said.contains("Program Files (x86)\\mods\\x.jar") && !said.contains("wrong.jar") : "Java takes the list from the file, spaces and all: " + said;
+            assert JvmJson.run(f, List.of(new JvmJson.Edit("jit", List.of(), has), new JvmJson.Edit("aot", List.of(), has))) && Files.readString(f).equals(BASE) : "undone: " + Files.readString(f);
+
+            String own = BASE.replace("\"-XX:+UseZGC\"", "\"-XX:VMOptionsFile=mine.txt\"");   // Java accepts one options file only
+            Files.writeString(f, own);
+            assert !JvmJson.run(f, List.of(woven)) && Files.readString(f).equals(own) : "the player's own options file keeps us out";
+            Files.writeString(f, BASE);
+            assert JvmJson.run(f, List.of(JIT, new JvmJson.Edit("big", List.of("-Dx=" + "y".repeat(1100)), a -> false))) : "the short edit is written";
+            assert !Files.readString(f).contains("yyy") && Files.readString(f).contains("-XX:+Foo") : "an over-long item of another kind is left out";
+        } finally {
+            JvmJson.windows = was;
+            try (var all = Files.list(dir)) { for (Path x : all.toList()) Files.delete(x); }
+            Files.delete(dir);
+        }
     }
 
     private static int count(String s, String sub) { int n = 0; for (int i = s.indexOf(sub); i >= 0; i = s.indexOf(sub, i + 1)) n++; return n; }
