@@ -17,7 +17,7 @@ PZAPI = { ModOptions = { create = function() return {   -- the fields the game's
 
 -- every row the page can have: the names in its own TEXT table (Keys.pageRows never sends another, KeysMetaTest)
 local MODES = { bootScreen = "butter,lugli", preset = "off,auto,low,balanced,fps", modCompat = "off,report,auto", jitMode = "tiered,c1play,c2idle,auto",
-    luajitMode = "off,on,auto", presentPacing = "off,on,auto,clock" }
+    luajitMode = "off,on,auto", zbsKeyCacheHours = "0,1,2,3,4,5,6", presentPacing = "off,on,auto,clock" }
 local rows = { "title\tTOP\tGeneral" }
 for line in io.lines(PAGE) do
     local key = line:match("^\t([%w_]+) = { \"")
@@ -38,7 +38,7 @@ PZButter = {
 }
 dofile(PAGE)
 
-assert(#ticks > 55 and #combos == 6, "boxes " .. #ticks .. ", dropdowns " .. #combos)
+assert(#ticks > 55 and #combos == 7, "boxes " .. #ticks .. ", dropdowns " .. #combos)
 assert(order[1] == "note" and order[2] == "note" and order[3] == "General" and #notes == 2, "both texts above everything")
 -- the warning names both hazards and the way out of each; the second text says that the rest runs without a tick
 for _, part in ipairs({ "<SIZE:large>", "<RGB:1,0", "WARNING", "wovenJar", "woven.jar", "ZombieBuddy", "will not start", "unverified", "join" }) do

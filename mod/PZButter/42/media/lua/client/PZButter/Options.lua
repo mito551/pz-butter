@@ -15,6 +15,7 @@ local TEXT = {
 	modCompat = { "Conflicts with other Java mods", "What happens when another Java mod changes the same part of the game. Report only: the conflicts are listed in the log. Auto: this mod's part is also switched off, which cost about 20 % of the frame rate in our test with many mods. Off: nothing." },
 	jitMode = { "Java compiler", "How Java speeds up the game's code while you play. Normal: the game's own way. Light: the heavy compiler stops after loading, which is steadier on 4 cores but costs about 7 % of the frame rate. Idle: it runs only while the processor is free (Linux only). Auto: Light on 4 cores or fewer." },
 	luajitMode = { "Script engine", "Who runs the mods' scripts. Auto and on: the mod pz-luajit. Off: this mod's own script engine, from the next start. Shown only while pz-luajit is installed." },
+	zbsKeyCacheHours = { "Remember mod signatures, hours", "At every start Steam is asked for the signing keys of each Java mod's author. This keeps the answers for up to 6 hours, so a restart waits less. Every mod is still checked at every start, but a key its author withdrew stays trusted that long." },
 	horde = { "Crowd engine", "Another way to handle big crowds, adapted from pz-horde by holydrug (MIT licence): zombies share animation work, and far ones are drawn and updated in a simpler way. Still being tested. Its parts have their own settings in Zomboid/PZButter.properties." },
 	-- frame delivery
 	presentPacing = { "Even out frame delivery", "Shows the frames at steady intervals, so movement looks smoother at the same frame rate. Auto: only on a screen with variable refresh (G-Sync, FreeSync). Clock: no frame waits, the game's clock is evened out instead, which changes its timing slightly." },
@@ -30,7 +31,7 @@ local TEXT = {
 	gcForced = { "Force memory cleanups", "Asks Java for a full memory cleanup at the main menu, after a world loads and when memory is short. Each one can freeze the game for a moment." },
 	-- start and loading
 	debugDumpSkip = { "Skip the game's debug lists", "The game no longer writes AllRecipes.txt and WorldDictionaryReadable.lua, so starting and saving get a little shorter. Leave this off if you make mods and read those files." },
-	wovenJar = { "Cache patched game code", "WARNING: before you remove this mod or ZombieBuddy, turn this off and start the game once. Otherwise the game will not start until Steam has verified the game files. It saves the game's code as the mods change it, so later starts load it from one file. Needs jvmJson. The gain differed between our tests." },
+	wovenJar = { "Cache patched game code", "WARNING: before you remove this mod or ZombieBuddy, turn this off and start the game once. Otherwise the game will not start until Steam has verified the game files. It saves the game's code as the mods change it, so later starts load it from one file. Needs jvmJson, and with aotCache also aotUnsigned. The gain differed between our tests." },
 	luaLoadPrefilter = { "Skip map scripts with nothing to do", "When a map square loads, a mod's script that did nothing on such a square before is not called for it. 1 in 64 is called anyway as a check. If a mod misses something on new map pieces, turn this off." },
 	modClassReadAhead = { "Load Java mods' code early", "Right after the start a background thread loads the code of your Java mods, so the game does not stop for it while you play. No gain measured so far." },
 	animFolderMissing = { "Skip missing animation folders", "Animation folders a mod does not have are skipped, and so is the error each of them wrote to the log. In an older test loading took a little longer with it." },
@@ -38,6 +39,8 @@ local TEXT = {
 	workshopAutoInstall = { "Confirm Workshop downloads", "When you join a server that needs Workshop mods, the install button is pressed for you, if no error showed and the download is under 3 GB. Hold Escape to decide yourself." },
 	bootDirCache = { "Remember mod folders at start", "At the start all mod folders are listed once and remembered. Does nothing on native Linux. In our tests the start took about 5 seconds longer with it." },
 	jvmJson = { "Edit the launcher file", "From the next start the game may use more memory than its usual 3 GB, unless you set a limit yourself: half of your RAM, or up to 5 GB on a PC with 16 GB or less. With many mods 3 GB can run out, and the game closes. Adds this and other start options to ProjectZomboid64.json. wovenJar needs it. Unticking removes only what this mod added." },
+	aotCache = { "Java startup cache", "One start saves the loaded Java code to a file and the next ones read it from there. It is meant to shorten loading, not to raise the frame rate, and is made again when the game or a mod changes. Needs jvmJson, and aotUnsigned to hold the game's own code." },
+	aotUnsigned = { "Start from an unsigned copy", "WARNING: the game then reports its files as unverified. Only with aotCache: the game starts from a copy of its main file without the signature, because Java saves no code from a signed file. To go back to the game's own file, turn this and wovenJar off and restart." },
 	noIntroWait = { "Skip logos and intro waits", "Skips the studio logos at the start. In a new game you can click to begin as soon as the world is loaded, not only after the intro." },
 	noClickToStart = { "Enter the world without a click", "Single player: once loading is done, the game goes straight into the world. A new game still waits for the intro unless noIntroWait is on." },
 	fastRejoin = { "Join a server without a click", "When you join a server, the game goes into the world by itself once loading is done. Hold Escape to keep the click." },
@@ -90,7 +93,7 @@ local TEXT = {
 	modHookSafety = { "Catch errors of other Java mods", "When another Java mod's change to the game throws an error, it is logged once and skipped instead of reaching the game. In our test the game started about 24 seconds later with it." },
 }
 
-local MODE_NAME = { off = "Off", on = "On", auto = "Auto", report = "Report only", clock = "Clock", low = "Low", balanced = "Balanced", fps = "Frame rate",
+local MODE_NAME = { ["0"] = "Off", off = "Off", on = "On", auto = "Auto", report = "Report only", clock = "Clock", low = "Low", balanced = "Balanced", fps = "Frame rate",
 	tiered = "Normal", c1play = "Light", c2idle = "Idle", butter = "Butter", lugli = "Lugli" }
 
 -- the game runs option text through String.format: a bare % in a name or tip throws and the page is lost (found in the 2026-11-29 S4 run)
@@ -116,7 +119,7 @@ opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING 
 	.. "1. Before you remove PZ Butter or ZombieBuddy with wovenJar on, turn wovenJar off and start the game once. "
 	.. "Otherwise the game will not start. If that happens, let Steam verify the game files; deleting woven.jar is not always enough. <LINE> "
 	.. "2. With either of them the game starts from a copy without its signature and reports its jar as unverified. "
-	.. "To run the game's own jar again, for example to join a server that wants it, turn wovenJar off, write -aotUnsigned into the overrides line of Zomboid/PZButter.properties and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")
+	.. "To run the game's own jar again, for example to join a server that wants it, turn both off and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")
 opts:addDescription(" <SIZE:medium> <RGB:1,1,1> The main speed-ups are already on. They are not on this page. <LINE> "
 	.. "These are extras. Most are off because they change something, help only on some PCs, or gave no gain in our tests: ticking them all does not make the game faster. "
 	.. "Point at a box to see what it does. The word in brackets is the setting's name in Zomboid/PZButter.properties, where the main speed-ups can be switched off. <LINE> ")

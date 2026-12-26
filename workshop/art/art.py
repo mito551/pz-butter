@@ -476,7 +476,7 @@ def warning(_):
         [("Removing this mod or ZombieBuddy with wovenJar", hot, 1), ("enabled", hot, 2), ("stops the game from starting.", hot, 1),
          NEWLINE, ("Avoid it:", YEL, 1), ("first turn wovenJar off, start the game once, then remove.", plain, 0),
          NEWLINE, ("Already stuck:", YEL, 1), ("in Steam, right-click Project Zomboid, Properties, Installed Files, Verify integrity of game files.", plain, 0)],
-        [("While aotUnsigned is on, servers that do not run this mod will reject your connection.", INK, 1)],
+        [("With aotUnsigned or wovenJar on, the game reports its files as unverified.", INK, 1), ("A server might refuse that.", plain, 0)],
         [("To host a co-op game from the menu you also need", plain, 0), ("ZombieBuddy Extensions.", YEL, 1), ("Nobody else needs it.", plain, 0)],
         [("Do not run it with other optimizer mods", YEL, 1), ("except the two Lugli mods: overlaps can conflict (modCompat=auto tries to step aside, not guaranteed).", plain, 0)],
         [("Results vary from system to system.", plain, 0)],

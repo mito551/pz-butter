@@ -546,7 +546,10 @@ public final class Settings {
     static boolean uiDefaultBool(String key) { return "true".equals(uiDefault(key)); }
     static String uiChoices(String key) {
         Keys.Key k = key == null ? null : Keys.BY_NAME.get(key);
-        return k != null && k.type() == Keys.Type.MODE ? String.join(",", Keys.choices(k.name())) : null;
+        if (k == null) return null;
+        int[] r = k.type() == Keys.Type.NUM && Keys.PAGE_EXTRA.contains(key) ? Keys.RANGE.get(key) : null;   // a small number is a dropdown of its range
+        if (r != null) return java.util.stream.IntStream.rangeClosed(r[0], r[1]).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(","));
+        return k.type() == Keys.Type.MODE ? String.join(",", Keys.choices(k.name())) : null;
     }
     static String uiRows() { return Keys.pageRows(); }
 

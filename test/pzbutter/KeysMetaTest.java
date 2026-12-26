@@ -1,5 +1,6 @@
 package pzbutter;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
@@ -72,6 +73,7 @@ final class KeysMetaTest {
 
     static void run() throws Exception {
         factsPinned();
+        ownLineDecides();
         modeAndActive();
         for (Keys.Key k : Keys.BY_NAME.values()) {
             assert k.group() != null && k.kind() != null : k.name();
@@ -131,10 +133,25 @@ final class KeysMetaTest {
         }));
         for (Keys.Key k : Keys.BY_NAME.values()) {
             boolean want = (k.name().equals("horde")   // horde: the one mod-options switch of the crowd engine (Ruling T2)
-                || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT && k.type() != Keys.Type.NUM && k.needs().isEmpty() && !safe.contains(k.name()))
+                || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT && k.type() != Keys.Type.NUM && k.needs().isEmpty() && !safe.contains(k.name())
+                || java.util.List.of("aotCache", "aotUnsigned", "zbsKeyCacheHours").contains(k.name()))   // user, 2026-12-26: the start-up extras are on the page
                 && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled()) && !(k.name().equals("luajitMode") && !LuajitCoord.present())
                 && !(k.name().startsWith("horde") && !k.name().equals("horde"));   // horde sub-keys: properties only (Ruling T2)
             assert page.contains(k.name()) == want : k.name() + (want ? " missing from" : " should not be on") + " the page";
         }
+    }
+
+    /** What the player writes decides these: as parts of their unit the first two were on with jvmJson whatever the file said, and the hours stayed 0. */
+    static void ownLineDecides() {
+        File f = SelfTest.writeRaw("enabled=true\njvmJson=true\naotCache=true\n");
+        Settings.load(f);
+        assert !Settings.flag("jitSteady") && !Settings.flag("aotUnsigned") && ZbsKeys.hours() == 0 : "off until the player asks";
+        assert Settings.setFromUi("aotUnsigned", "true").equals("true") && Settings.setValueFromUi("zbsKeyCacheHours", "6").equals("6");
+        assert Settings.uiChoices("zbsKeyCacheHours").equals("0,1,2,3,4,5,6") && Settings.uiValue("zbsKeyCacheHours").equals("6");
+        Settings.load(f);
+        assert Settings.flag("aotUnsigned") && ZbsKeys.hours() == 6 && !Settings.flag("jitSteady") : "the page's writes are read at the next start";
+        Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\noverrides=+jitSteady +aotUnsigned zbsKeyCacheHours=2\n"));
+        assert Settings.flag("jitSteady") && Settings.flag("aotUnsigned") && ZbsKeys.hours() == 2 : "the overrides line counts, too";
+        SelfTest.load("");
     }
 }
