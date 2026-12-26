@@ -69,8 +69,12 @@ def on(ids):
         else:
             base = "C:\\users\\steamuser\\Zomboid\\mods\\PZButter\\42\\"
             new = {"infPath": base + "mod.info", "jarPath": base + "media\\java\\common\\PZButter.jar"}
-        ours = c["preload_mods"].pop("PZButter", None) or new
-        c["preload_mods"] = {"PZButter": ours, **c["preload_mods"]}   # ZombieBuddy preloads in file order
+        c["preload_mods"].pop("PZButter", None)   # the user's entry may name a Workshop copy, which would be measured instead of this build
+        c["preload_mods"] = {"PZButter": new, **c["preload_mods"]}   # ZombieBuddy preloads in file order
+    for mod_id, entry in c["preload_mods"].items():   # the add-ons' entries too: this build's, not the upload folder's
+        if mod_id.startswith("PZButter_"):
+            for k, v in entry.items():
+                entry[k] = v.replace("/Zomboid/Workshop/PZButter/Contents/mods/", "/Zomboid/mods/")
     write_json(CFG, c)
     a = json.load(open(APPR))
     have = {(e["id"], e.get("jar_hash")) for e in a["mods"]}

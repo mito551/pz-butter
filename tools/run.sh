@@ -671,6 +671,11 @@ if [[ $SCENE != S7 ]] && ! grep -q "^mark scene.start " "$RUN_DIR/marks.out" 2>/
     echo "result=failed (no scene.start)" >> "$RUN_DIR/run.opts"
     exit 3
 fi
+if grep -qE '(Workshop/PZButter|content/108600)[^ ]*/PZButter\.jar' "$RUN_DIR/game-stdout.log" 2>/dev/null; then
+    echo "run FAILED: the game loaded another copy of PZButter.jar than the installed build: $RUN_DIR"
+    echo "result=failed (wrong PZButter.jar)" >> "$RUN_DIR/run.opts"
+    exit 3
+fi
 echo "[coverage]"
 python3 "$TOOLS/coverage.py" "$RUN_DIR" || true
 echo "run complete: $RUN_DIR"

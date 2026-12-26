@@ -73,9 +73,12 @@ if (( ! DRY )); then
         [[ $p == "$$" || $p == "$PPID" || $(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ') == "$$" ]] || die "another queue.sh runs (process $p)"
     done
     cache_in "${PROGRAMS[@]}" "$Z/pzbutter/cache"   # a killed queue left them out
-    swap begin --by queue.sh --owner $$ "$ZB" "$PJ" "$LJ" "$LJAR" "$Z/LuaBudget.properties" "$Z/mods/default.txt" "$Z/mods/PZButter*" "$Z/pzbutter/woven/woven*.jar" \
+    # the game loads a Workshop upload folder or a subscribed copy of PZ Butter before Zomboid/mods: saved, then moved aside for the queue
+    COPIES=("$Z/Workshop/PZButter" "$(python3 "$HERE/pzdir.py" workshop)/3863088840")
+    swap begin --by queue.sh --owner $$ "$ZB" "$PJ" "$LJ" "$LJAR" "$Z/LuaBudget.properties" "$Z/mods/default.txt" "$Z/mods/PZButter*" "$Z/pzbutter/woven/woven*.jar" "${COPIES[@]}" \
         || die "the user's files are not saved; nothing was changed"
     trap 'rc=$?; cache_in "${PROGRAMS[@]}" "$Z/pzbutter/cache"; if swap end --owner $$; then echo "restored $(date +%T)"; else (( rc )) || rc=5; fi; exit $rc' EXIT
+    for c in "${COPIES[@]}"; do aside "$c"; done
     trap 'exit 130' INT TERM
 fi
 
