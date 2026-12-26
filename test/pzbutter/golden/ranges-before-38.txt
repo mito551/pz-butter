@@ -17,6 +17,7 @@ devPopulation 0 1000000
 devSceneSec 0 86400
 devSceneShotFrame 0 100000
 metaEntitySaveSec 0 60
+playerUpdateTimeoutSec 0 600
 vehicleParkedSyncSec 0 60
 devSceneSettleSec 0 86400
 fileInflight -1 256

@@ -361,6 +361,7 @@ serverDisconnectLeakFix	perf	serverDisconnectLeakFix=true		server	S12	bare	Sandb
 mpZombieParseFast	perf	mpZombieParseFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 serverTickFast	perf	serverTickFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 metaEntitySaveSec	perf	metaEntitySaveSec=15		server	S12	bare	Sandbox/pzb-test-bare	none		server
+playerUpdateTimeoutSec	perf	playerUpdateTimeoutSec=75		server	S12	bare	Sandbox/pzb-test-bare	none		server
 emptyActionTick	perf	emptyActionTick=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 chunkChecksumFast	perf	chunkChecksumFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 bloodRelevanceCull	perf	bloodRelevanceCull=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
