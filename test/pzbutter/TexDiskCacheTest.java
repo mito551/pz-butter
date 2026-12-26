@@ -447,7 +447,8 @@ final class TexDiskCacheTest {
         boolean was = TexDiskCache.skipGuard.on;
         TexDiskCache.skipGuard.on = true;
         try {
-            srcKeyChangesWithBytes();
+            srcKeyChangesWithThePage();
+            uploadKeepsThePage();
             truncatedEntryMisses();
             stubReplaysCachedLevels();
             stubRefusedWhenNothingFits();
@@ -460,15 +461,60 @@ final class TexDiskCacheTest {
         }
     }
 
-    static void srcKeyChangesWithBytes() {
-        byte[] a = new byte[4096];
-        new java.util.Random(7).nextBytes(a);
-        byte[] b = a.clone();
-        b[1000] ^= 1;
-        long k = TexDiskCache.srcKey(ByteBuffer.wrap(a), "p/x");
-        assert k == TexDiskCache.srcKey(ByteBuffer.wrap(a.clone()), "p/x") : "same bytes and name, same key";
-        assert k != TexDiskCache.srcKey(ByteBuffer.wrap(b), "p/x") : "one changed byte";
-        assert k != TexDiskCache.srcKey(ByteBuffer.wrap(a), "p/y") : "another name";
+    /** A PNG as a pack holds it, with bytes of the next page behind it. */
+    private static byte[] packed(int seed, int behind) throws Exception {
+        var out = new java.io.ByteArrayOutputStream();
+        var d = new java.io.DataOutputStream(out);
+        d.writeLong(0x89504E470D0A1A0AL);
+        for (String type : new String[] {"IHDR", "IDAT", "IEND"}) {
+            byte[] data = new byte[type.equals("IDAT") ? 4096 : type.equals("IHDR") ? 13 : 0];
+            if (data.length > 13) new java.util.Random(seed).nextBytes(data);
+            var crc = new java.util.zip.CRC32();
+            crc.update(type.getBytes());
+            crc.update(data);
+            d.writeInt(data.length);
+            d.writeBytes(type);
+            d.write(data);
+            d.writeInt((int) crc.getValue());
+        }
+        d.write(new byte[behind]);
+        return out.toByteArray();
+    }
+
+    /** The game's page stream runs on to the end of the pack: reading it whole hashed up to 284 MB a page. */
+    static void srcKeyChangesWithThePage() throws Exception {
+        byte[] a = packed(7, 0), more = packed(7, 1 << 20);
+        long k = TexDiskCache.srcKey(new java.io.ByteArrayInputStream(a), "p/x");
+        var in = new java.io.ByteArrayInputStream(more);
+        assert k != 0 && k == TexDiskCache.srcKey(in, "p/x") : "same page and name, same key, whatever follows it";
+        assert in.available() == 1 << 20 : "nothing behind the picture is read";
+        assert k != TexDiskCache.srcKey(new java.io.ByteArrayInputStream(packed(8, 0)), "p/x") : "other pixels";
+        assert k != TexDiskCache.srcKey(new java.io.ByteArrayInputStream(a), "p/y") : "another name";
+        for (int cut : new int[] {0, 7, 30, 2000, a.length - 1})
+            assert TexDiskCache.srcKey(new java.io.ByteArrayInputStream(a, 0, cut), "p/x") == 0 : "cut at " + cut;
+        assert TexDiskCache.srcKey(new java.io.ByteArrayInputStream(new byte[100]), "p/x") == 0 : "not a PNG";
+    }
+
+    /** The order of the game's generateHwId: the levels go up, it disposes the image, it returns. The record must be on disk after that. */
+    static void uploadKeepsThePage() throws Exception {
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "A");
+        for (boolean fails : new boolean[] {false, true}) {
+            long key = fails ? 78 : 77;
+            var img = mipImage();
+            int levels = img.getMipMapCount(), w = img.getWidth();
+            Object task = new Object();
+            TexDiskCache.srcByTask.put(task, key);
+            TexDiskCache.onPackDecodedKey(task, img);
+            TexDiskCache.prepare(img, true);
+            TexCompress.gl = new FakeGl();
+            TexDiskCache.onGenerateEnterForTest(img, true, levels);
+            for (int i = 0; i < levels; i++) upload(img, i);
+            if (!fails) { TexDiskCache.onDispose(img); img.dispose(); }   // the hook on dispose, then dispose
+            TexDiskCache.endUpload();
+            flush();
+            var kept = TexDiskCache.readSrc(s, key);
+            assert fails ? kept == null : kept != null && kept.width() == w && kept.keys().length == levels && kept.mips() : "fails " + fails + ": " + kept;
+        }
     }
 
     private static TexDiskCache.SrcMeta metaOf(zombie.core.textures.ImageData img, boolean mips, int levels) {

@@ -466,17 +466,17 @@ public final class TexDiskCache {
     /** OnExit of generateHwId, also on a throw. */
     public static void endUpload() {
         Object image = uploading;
-        if (image != null) {
-            recordSrc(image, current);
-            prepared.remove(image);
-        }
+        if (image != null) prepared.remove(image);
         uploading = null;
         current = null;
         stubNow = false;
     }
 
     public static void onDispose(Object imageData) {
-        if (imageData != null) { prepared.remove(imageData); srcKeys.remove(imageData); }
+        if (imageData == null) return;
+        if (imageData == uploading) recordSrc(imageData, current);   // generateHwId disposes its image after the last level, before it returns
+        prepared.remove(imageData);
+        srcKeys.remove(imageData);
     }
 
     /** Stands where generateHwId's upload would be stock's: the cached payload, or stock's call and a readback of the result. */
@@ -547,7 +547,7 @@ public final class TexDiskCache {
     /** The images made without a decode: their pixel buffers are placeholders, so nothing but the cached upload may read them. */
     private static final Map<Object, Boolean> stubs = Collections.synchronizedMap(new WeakHashMap<>());
     /** A pack task to the key of the page it read, until its decode finished; then the image to the key, until its upload. */
-    private static final Map<Object, Long> srcByTask = Collections.synchronizedMap(new WeakHashMap<>());
+    static final Map<Object, Long> srcByTask = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Object, Src> srcKeys = Collections.synchronizedMap(new WeakHashMap<>());
 
     /** A decoded page's key and its packed click mask (null: the page has none). */
@@ -594,12 +594,29 @@ public final class TexDiskCache {
     /** BooleanGrid's own size: whole ints a row. */
     private static int maskBytes(int w, int h) { return Math.multiplyExact((w + 31) / 32 * 4, h); }
 
-    /** The hash of the page's undecoded bytes and its name: a changed file or a renamed page is another key. */
-    static long srcKey(ByteBuffer srcBytes, String name) {
-        long h = hash64(srcBytes);
-        h ^= hash64(ByteBuffer.wrap(name.getBytes(StandardCharsets.UTF_8))) * 0x9E3779B97F4A7C15L;
-        h *= 0xBF58476D1CE4E5B9L;
-        return h ^ (h >>> 31);
+    /**
+     * The page's name and the length, type and checksum of every PNG chunk: a changed or renamed page is another key. The game's decoder refuses a chunk
+     * whose checksum is wrong, so the data itself is skipped. Stops at the picture's end, because the stream runs on to the end of the pack (284 MB for
+     * Tiles2x). 0: not a whole PNG.
+     */
+    static long srcKey(java.io.InputStream page, String name) throws IOException {
+        var in = new DataInputStream(page);
+        try {
+            if (in.readLong() != 0x89504E470D0A1A0AL) return 0;
+            long h = hash64(ByteBuffer.wrap(name.getBytes(StandardCharsets.UTF_8)));
+            for (;;) {
+                long head = in.readLong();   // length, type
+                if (head < 0) return 0;
+                in.skipNBytes(head >>> 32);
+                h = mix(mix(h, head), in.readInt());
+                if ((int) head == 0x49454E44 /* IEND */) return h;
+            }
+        } catch (java.io.EOFException e) { return 0; }
+    }
+
+    private static long mix(long h, long v) {
+        h = (h ^ v) * 0x9E3779B97F4A7C15L;
+        return h ^ (h >>> 29);
     }
 
     static String srcFileName(long srcKey) { return String.format("%016x" + SRC_SUFFIX, srcKey); }
@@ -650,7 +667,7 @@ public final class TexDiskCache {
         return parseSrc(store.readSide(srcFileName(srcKey)), store.driver);
     }
 
-    /** At the end of an upload that was not a stub: the page's meta, so a later boot can skip its decode. */
+    /** After the last level of an upload that was not a stub: the page's meta, so a later boot can skip its decode. */
     private static void recordSrc(Object image, Preloaded p) {
         Src src = srcKeys.remove(image);
         if (src == null || p == null || !skipGuard.on || stubs.containsKey(image) || !(image instanceof ImageData img)) return;
@@ -715,7 +732,7 @@ public final class TexDiskCache {
 
     /**
      * OnEnter of FileTask_LoadPackImage.call (file worker): the stub for a page whose blocks are cached, else null and stock decodes
-     * (the page's key is kept for the upload's record). Reads the page's bytes once to key it; a decode costs far more than that.
+     * (the page's key is kept for the upload's record).
      */
     public static Object onPackEnter(Object task) {
         if (!skipGuard.on || !guard.on) return null;
@@ -728,14 +745,15 @@ public final class TexDiskCache {
             String pack = TexCompress.text(task, "packName"), page = TexCompress.text(task, "imageName");
             var fs = (zombie.fileSystem.FileSystem) Img.FS.get(task);
             if (pack == null || page == null || fs == null) return null;
-            byte[] bytes;
-            try (var in = fs.openStream(fs.getTexturePackDevice(pack), page)) { bytes = in.readAllBytes(); }
-            long key = srcKey(ByteBuffer.wrap(bytes), pack + "/" + page);
+            long key;
+            try (var in = fs.openStream(fs.getTexturePackDevice(pack), page)) { key = srcKey(in, pack + "/" + page); }
+            catch (IOException e) { return null; }   // the decode meets the same and reports it
+            if (key == 0) return null;
             SrcMeta m = readSrc(store, key);
             ImageData stub = m == null || (m.mask != null) != (boolean) Img.MASK.get(task) ? null : makeStub(m, flags, pack + "/" + page);
             if (stub == null) { srcByTask.put(task, key); return null; }
             zombie.core.textures.TextureIDAssetManager.instance.waitFileTask();   // what call() does first
-            decodeSkipped.incrementAndGet();
+            if (decodeSkipped.incrementAndGet() == 1) Log.say("texCompressSkipDecode: the first texture page was taken from the cache without a decode");
             return stub;
         } catch (Throwable t) {
             skipGuard.fail(t);
@@ -752,7 +770,7 @@ public final class TexDiskCache {
 
     static String stats() {
         return "texCompressDiskCache: bc3 hits " + bc3Hits.get() + " misses " + bc3Misses.get() + ", driver hits " + driverHits.get()
-            + " misses " + driverMisses.get() + " readbacks " + readbacks.get() + ", decode skipped " + decodeSkipped.get() + ", " + badFiles.get() + " bad files, store "
+            + " misses " + driverMisses.get() + " readbacks " + readbacks.get() + ", decode skipped " + decodeSkipped.get() + " pages kept " + srcWritten.get() + ", " + badFiles.get() + " bad files, store "
             + Fmt.f1(totalBytes() / 1048576.0) + " MB";
     }
 
