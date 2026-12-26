@@ -15,11 +15,13 @@ lua tools/test/chunkdefs_harness.lua || FAIL=1
 mkdir -p "$TMP/m/42/media"
 cp -r "$ORIG" "$TMP/m/42/media/lua"
 cp "$ORIG/../../mod.info" "$TMP/m/42/mod.info"
-if ! python3 -I tools/build_cd.py "$TMP/m/42/media/lua" "$TMP/dst" >/dev/null 2>&1; then
+# a copy of the generator: it writes ../upstream next to itself, and a test must not renew the checksums in the project
+mkdir -p "$TMP/tools" "$TMP/upstream" && cp tools/build_cd.py "$TMP/tools/"
+if ! python3 -I "$TMP/tools/build_cd.py" "$TMP/m/42/media/lua" "$TMP/dst" >/dev/null 2>&1; then
   echo "FAIL test_build_asserts_on_changed_original (control build failed)"; FAIL=1
 fi
 sed -i 's/local function drainPendingChunks()/local function drainPendingChunksX()/' "$TMP/m/42/media/lua/server/CompanionDogs_Spawn.lua"
-if python3 -I tools/build_cd.py "$TMP/m/42/media/lua" "$TMP/dst2" 2>&1 | grep -q AssertionError; then
+if python3 -I "$TMP/tools/build_cd.py" "$TMP/m/42/media/lua" "$TMP/dst2" 2>&1 | grep -q AssertionError; then
   echo "PASS test_build_asserts_on_changed_original"
 else
   echo "FAIL test_build_asserts_on_changed_original"; FAIL=1

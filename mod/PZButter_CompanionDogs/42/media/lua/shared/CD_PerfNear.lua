@@ -27,12 +27,6 @@ local function cfgOn(key)
     return not (type(c) == "table" and c[key] == false)
 end
 
-local CFG_NEAR_STRIDE = cfgOn("nearStride")
-local CFG_NEAR_SLICE = cfgOn("nearSlice")
-local CFG_PERCEPTION = cfgOn("perception")
-local CFG_NEAR_JAR = cfgOn("nearJar")
-local IS_SERVER = isServer and isServer() or false
-
 local SLICE_BUDGET = 400
 local SAFETY_NET_MS = 2000
 local PERCEPTION_AGE_MS = 250
@@ -166,7 +160,7 @@ end
 --- every 600 ticks forgets dogs nobody asked about for FORGET_MS.
 function M.step()
     stepN = stepN + 1
-    if CFG_NEAR_STRIDE and stepN % 2 == 0 then return end
+    if cfgOn("nearStride") and stepN % 2 == 0 then return end
     stepCount = stepCount + 1
     if stepCount % 600 == 0 then
         local now = getTimestampMs()
@@ -218,7 +212,7 @@ end
 local function source(dog, cat, cx, cy, z, R)
     local now = getTimestampMs()
     lastQuery[dog] = now
-    if R > FUSED_CAP or not CFG_NEAR_SLICE then
+    if R > FUSED_CAP or not cfgOn("nearSlice") then
         local b = newBox(cx, cy, z, R, { [cat] = true })
         walk(b, (2 * R + 1) * (2 * R + 1))
         safetyLast[dog] = now
@@ -297,7 +291,7 @@ end
 function M.zombies(dog, cx, cy, z, R, keep)
     cx, cy, z, R = math.floor(cx), math.floor(cy), math.floor(z), math.ceil(R)
     lastQuery[dog] = getTimestampMs()
-    if CFG_PERCEPTION and type(cdWatch) == "function" then
+    if cfgOn("perception") and type(cdWatch) == "function" then
         pcall(cdWatch, dog, true)
         local last = safetyLast[dog]
         if last and getTimestampMs() - last < SAFETY_NET_MS and type(cdSpottedZombies) == "function" then
@@ -308,19 +302,11 @@ function M.zombies(dog, cx, cy, z, R, keep)
             end
         end
     end
-    if CFG_NEAR_JAR and type(cdNear) == "function" then
+    if cfgOn("nearJar") and type(cdNear) == "function" then
         local ok, res = pcall(cdNear, cx, cy, z, R, true, false, false, nil)
         if ok and type(res) == "table" and res.zombies then
             safetyLast[dog] = getTimestampMs()
-            -- cdNear already checked bounds and isExistInTheWorld; only apply threat filter keep()
-            local list = res.zombies
-            keep = keep or CD.isThreatZombie
-            local out = {}
-            for i = 1, #list do
-                local o = list[i]
-                if keep(o) then out[#out + 1] = o end
-            end
-            return out
+            return liveZombies(res.zombies, cx, cy, z, R, keep)
         end
     end
     return liveZombies(source(dog, "zombies", cx, cy, z, R).zombies, cx, cy, z, R, keep)
@@ -331,12 +317,11 @@ function M.animals(dog, R)
     local cx, cy, z = dogTile(dog)
     R = math.ceil(R)
     lastQuery[dog] = getTimestampMs()
-    if CFG_NEAR_JAR and type(cdNear) == "function" then
+    if cfgOn("nearJar") and type(cdNear) == "function" then
         local ok, res = pcall(cdNear, cx, cy, z, R, false, true, false, nil)
         if ok and type(res) == "table" and res.animals then
             safetyLast[dog] = getTimestampMs()
-            -- cdNear already checked bounds, !isDead, isExistInTheWorld
-            return res.animals
+            return liveAnimals(res.animals, cx, cy, z, R)
         end
     end
     return liveAnimals(source(dog, "animals", cx, cy, z, R).animals, cx, cy, z, R)
@@ -348,11 +333,11 @@ function M.feed(dog, R)
     local cx, cy, z = dogTile(dog)
     R = math.ceil(R)
     lastQuery[dog] = getTimestampMs()
-    if CFG_NEAR_JAR and type(cdNear) == "function" then
+    if cfgOn("nearJar") and type(cdNear) == "function" then
         local ok, res = pcall(cdNear, cx, cy, z, R, false, false, true, CD.DISH_TYPE)
         if ok and type(res) == "table" and res.feed then
             safetyLast[dog] = getTimestampMs()
-            return res.feed
+            return livePlaced(res.feed, cx, cy, z, R)
         end
     end
     return livePlaced(source(dog, "feed", cx, cy, z, R).feed, cx, cy, z, R)

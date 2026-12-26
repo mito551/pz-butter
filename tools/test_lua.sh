@@ -17,4 +17,11 @@ one() {
     return $rc
 }
 export -f one
-ls "$HERE"/test/lua/*_test.lua 2>/dev/null | xargs -P8 -I{} bash -c 'one {}'
+ls "$HERE"/test/lua/*_test.lua 2>/dev/null | xargs -P8 -I{} bash -c 'one {}' || exit 1
+# The Companion Dogs add-on against the installed mod: its generated files, the patches for the author, the skipped steps
+CD="$HERE/mod/PZButter_CompanionDogs/tools/test"
+[[ -d "${PZ_WORKSHOP:-$HOME/.steam/steam/steamapps/workshop/content/108600}/3740052292" ]] || { echo "[lua] skipped (mod not installed): Companion Dogs scripts"; exit 0; }
+for s in run_cd run_near run_memo; do
+    out=$(bash "$CD/$s.sh" 2>&1) || { echo "[lua] $s"; echo "$out"; exit 1; }
+    echo "[lua] $s ok"
+done
