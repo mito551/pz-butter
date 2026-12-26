@@ -92,7 +92,7 @@ final class WovenUnified {
             if (wovenOverrides != null) {
                 for (var e : new TreeMap<>(wovenOverrides).entrySet()) {
                     String entryName = e.getKey().endsWith(".class") ? e.getKey() : e.getKey() + ".class";
-                    if (written.add(entryName)) {
+                    if (claim(written, entryName)) {
                         writeBytes(out, entryName, e.getValue());
                         count++;
                     }
@@ -125,6 +125,15 @@ final class WovenUnified {
         return new Result(mergedMods, separateMods, count);
     }
 
+    /**
+     * Takes the name of a class we write, and the names of its copies for newer Java versions: the class loader prefers such a copy, so LWJGL's
+     * MemoryUtil (META-INF/versions/25) ran without our rewrite and every texture was read through memory segments.
+     */
+    private static boolean claim(Set<String> written, String entry) {
+        if (entry.endsWith(".class")) for (int v = 9; v <= Runtime.version().feature(); v++) written.add("META-INF/versions/" + v + "/" + entry);
+        return written.add(entry);
+    }
+
     /** Copies all existing entries from {@code runningJar} into {@code nextJar} with {@code addEntries} added/replaced (ping-pong safe for Windows/Proton). */
     static void copyWithAdditions(Path runningJar, Path nextJar, Map<String, byte[]> addEntries, Set<String> dropEntries) throws IOException {
         Files.createDirectories(nextJar.getParent());
@@ -138,7 +147,7 @@ final class WovenUnified {
             if (addEntries != null) {
                 for (var e : new TreeMap<>(addEntries).entrySet()) {
                     String name = e.getKey();
-                    if (written.add(name)) writeBytes(out, name, e.getValue());
+                    if (claim(written, name)) writeBytes(out, name, e.getValue());
                 }
             }
             for (var en = jf.entries(); en.hasMoreElements(); ) {

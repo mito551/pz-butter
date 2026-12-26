@@ -66,7 +66,7 @@ final class WovenResources {
                 String name = e.getName();
                 if (!name.endsWith(".class")) continue;
                 for (Path jar : originals) {
-                    try (var o = new JarFile(jar.toFile(), false)) {
+                    try (var o = WovenManifest.open(jar)) {
                         var oe = o.getEntry(name);
                         if (oe == null) continue;
                         seen++;
@@ -131,10 +131,11 @@ final class WovenResources {
             if (!WovenManifest.isWovenName(file.substring(file.lastIndexOf('/') + 1))) return url;
             for (Path jar : originals) {
                 JarFile jf = files.computeIfAbsent(jar, p -> {
-                    try { return Files.isRegularFile(p) ? new JarFile(p.toFile(), false) : null; }
+                    try { return Files.isRegularFile(p) ? WovenManifest.open(p) : null; }
                     catch (Exception x) { return null; }
                 });
-                if (jf != null && jf.getEntry(name) != null) return java.net.URI.create("jar:" + jar.toUri() + "!/" + name).toURL();
+                var entry = jf == null ? null : jf.getJarEntry(name);
+                if (entry != null) return java.net.URI.create("jar:" + jar.toUri() + "!/" + entry.getRealName()).toURL();
             }
         } catch (Throwable t) { /* the woven entry is still a working answer */ }
         return url;

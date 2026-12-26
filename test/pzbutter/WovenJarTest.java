@@ -24,6 +24,7 @@ final class WovenJarTest {
         staleJarFallsBackToANormalStart();
         aStaleJarKeepsPzLuajitsClasses();
         anUpdateSendsBackTheUnwovenCopiesToo();
+        ourClassWinsOverItsCopyForNewerJava();
         anUpdatedModIsReadFromItsJar();
         keyOffOrBrokenListFallsBack();
         aLaunchThatDiedFallsBackAndIsNotSavedAgain();
@@ -365,6 +366,41 @@ final class WovenJarTest {
             else check(game != null && game[0] == (updated.equals("game") ? 7 : 5) && merged != null && merged[0] == (updated.equals("mod") ? 8 : 6),
                 updated + " updated: " + java.util.Arrays.toString(game) + ", " + java.util.Arrays.toString(merged));
         }
+    }
+
+    /** The game's jar holds LWJGL's MemoryUtil twice, for old Java and for Java 25: ours takes the place of both, and a hand-back gives the one the game runs. */
+    private static void ourClassWinsOverItsCopyForNewerJava() throws Exception {
+        try (var t = new Tmp()) {
+            var mf = new java.util.jar.Manifest();
+            mf.getMainAttributes().putValue("Manifest-Version", "1.0");
+            mf.getMainAttributes().putValue("Multi-Release", "true");
+            try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(t.game), mf)) {
+                byte b = 1;
+                for (String n : new String[] {"zombie/A", "META-INF/versions/9/zombie/A", "zombie/Plain", "META-INF/versions/9/zombie/Plain"}) {
+                    out.putNextEntry(new java.util.jar.JarEntry(n + ".class"));
+                    out.write(new byte[] {b++});
+                }
+            }
+            var woven = Map.of("zombie/A", new byte[] {9});
+            var res = WovenUnified.build(t.jar, t.game, woven, List.of());
+            check(loaded(t.jar, "zombie/A") == 9, "the class loader takes ours: " + loaded(t.jar, "zombie/A"));
+            check(loaded(t.jar, "zombie/Plain") == 4, "an unwoven class keeps its copy for newer Java: " + loaded(t.jar, "zombie/Plain"));
+            Path next = t.jar.resolveSibling("woven-2.jar");
+            WovenUnified.copyWithAdditions(t.jar, next, Map.of("zombie/Plain.class", new byte[] {8}), null);
+            check(loaded(next, "zombie/Plain") == 8 && loaded(next, "zombie/A") == 9, "a class saved later wins, too: " + loaded(next, "zombie/Plain"));
+            Files.delete(next);
+            var url = WovenResources.redirect("zombie/A.class", java.net.URI.create("jar:" + t.jar.toUri() + "!/zombie/A.class").toURL(), List.of(t.game), new java.util.concurrent.ConcurrentHashMap<>());
+            try (var in = url.openStream()) { check(in.read() == 2, "read as a resource it is the copy the game runs: " + url); }
+            WovenManifest.write(t.jar, t.list, woven, Map.of(), List.of(t.game), null, t.game, null, Map.of(), Map.of(), Set.of(), true, res.mergedModJars(), false);
+            t.start(true, false);
+            check(WovenJar.mode == WovenJar.Mode.FALLBACK, "key off: " + WovenJar.mode);
+            check(t.fallback("zombie/A")[0] == 2, "handed back is the copy the game runs: " + t.fallback("zombie/A")[0]);
+        }
+    }
+
+    /** The first byte of a class as the JVM's class loader would read it. */
+    private static int loaded(Path jar, String name) throws Exception {
+        try (var j = new java.util.jar.JarFile(jar.toFile(), false, java.util.zip.ZipFile.OPEN_READ, Runtime.version()); var in = j.getInputStream(j.getJarEntry(name + ".class"))) { return in.read(); }
     }
 
     /** pz-luajit serves from the jar and swaps nothing: its verifier halts the game when one of its classes is the game's again. */
