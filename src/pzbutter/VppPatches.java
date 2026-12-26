@@ -42,7 +42,7 @@ public final class VppPatches {
             try {
                 if (!VppState.ZombieGuard.gate.on) return false;
                 boolean player = c instanceof IsoPlayer;
-                p = VppState.ZombieGuard.predicts(player, player && ((IsoPlayer) c).isLocalPlayer());
+                p = VppState.ZombieGuard.predicts(player, player && VppState.RemoteFloor.local((IsoPlayer) c));
                 s = p && VppState.ZombieGuard.check.proven();
                 return s;
             } catch (Throwable t) { VppState.ZombieGuard.gate.fail(t); return false; }

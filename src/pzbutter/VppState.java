@@ -28,9 +28,11 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import zombie.characters.IsoPlayer;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 import zombie.iso.sprite.IsoSprite;
+import zombie.network.GameClient;
 
 /** ViewpointPhysicsProps mod patch state: startup check, PZArrayList compat rewriter, and all item gates/memos. */
 public final class VppState {
@@ -39,6 +41,7 @@ public final class VppState {
     /** Entry point run once by Addons.refresh when ViewpointPhysicsProps becomes enabled. */
     public static void start() {
         Compat.install();   // first: the target's classes must not run before they are rewritten
+        RemoteFloor.install();
         try {
             try { Addons.vppFound = String.valueOf(AddonGate.cls("vpp.Main").getField("VERSION").get(null)); } catch (Throwable ignored) { }
             Targets.check(VppState::bytes);
@@ -66,6 +69,8 @@ public final class VppState {
             new Target(Follow.gate, "vpp.Render", "follow", "(Lviewpoint/render/ModelDraws;ILjava/lang/Object;)V"),
             new Target(Nums.gate, "vpp.Shape", "nums", "(Ljava/lang/String;I)[F"),
             new Target(ZombieGuard.gate, "vpp.RealCollision", "ignoreSquare", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;Z)Z"),
+            new Target(RemoteFloor.gate, "vpp.RealCollision", "applies", "(Lzombie/characters/IsoGameCharacter;)Z"),
+            new Target(RemoteFloor.gate, "vpp.UnderStairs", "onFloor", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;)Z"),
             new Target(StepMemo.gate, "vpp.Steps", "heightAboveFloor", "(Lzombie/characters/IsoGameCharacter;F)F"),
             new Target(StepMemo.gate, "vpp.Engine", "frameNo", "()I"),
             new Target(ScanRate.gate, "vpp.Posed", "scan", "(III)V"),
@@ -123,7 +128,7 @@ public final class VppState {
         private Nums() {}
     }
 
-    /** P3: vpp.RealCollision.ignoreSquare can only change the game's answer for a local player. */
+    /** P3: vpp.RealCollision.ignoreSquare can only change the game's answer for a local player, and with {@link RemoteFloor} for another player's copy. */
     public static final class ZombieGuard {
         public static final AddonGate gate = new AddonGate(Addons.VPP, "zombieGuard");
         public static final AddonCheck check = new AddonCheck(gate, 5000);
@@ -362,6 +367,67 @@ public final class VppState {
         private Bake() {}
     }
 
+    /**
+     * C-506: in multiplayer the mod lets only the player at this PC step onto a square of measured furniture (or under stairs). Another
+     * player's copy still ran into the whole square, was sent on a detour round it and jumped after its owner. The mod's own two checks
+     * ask {@link #local} instead of IsoPlayer.isLocalPlayer(); every other rule in them stays the mod's.
+     */
+    public static final class RemoteFloor implements ClassFileTransformer {
+        public static final AddonGate gate = new AddonGate(Addons.VPP, "remoteFloor");
+        private static final ClassDesc PLAYER = ClassDesc.of("zombie.characters.IsoPlayer"), HERE = ClassDesc.of("pzbutter.VppState$RemoteFloor");
+        private static final MethodTypeDesc ASK = MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_boolean, PLAYER);
+
+        private RemoteFloor() {}
+
+        /** The player at this PC, or on a server's client any other player. */
+        public static boolean local(IsoPlayer p) { return p.isLocalPlayer() || gate.on && GameClient.client && !p.isAnimal(); }
+
+        static void install() {
+            try {
+                if (gate.on) weave(new RemoteFloor(), RemoteFloor::target, gate);
+            } catch (Throwable t) { gate.off("install: " + t); }
+        }
+
+        static boolean target(String internalName) { return internalName.equals("vpp/RealCollision") || internalName.equals("vpp/UnderStairs"); }
+
+        @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
+            if (className == null || !target(className)) return null;
+            try { return swap(bytes, loader); } catch (Throwable t) { gate.fail(t); return null; }
+        }
+
+        /** The class with that one question swapped, or null when it does not ask it. */
+        public static byte[] swap(byte[] bytes, ClassLoader loader) {
+            ClassModel m = ClassFile.of().parse(bytes);
+            if (!target(m.thisClass().asInternalName())) return null;
+            int[] n = {0};
+            CodeTransform body = (cb, e) -> {
+                if (e instanceof InvokeInstruction i && i.name().equalsString("isLocalPlayer") && i.owner().asInternalName().equals("zombie/characters/IsoPlayer")) {
+                    n[0]++;
+                    cb.invokestatic(HERE, "local", ASK);
+                } else cb.with(e);
+            };
+            byte[] out = classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+                x -> x.methodName().equalsString("applies") || x.methodName().equalsString("onFloor"), body));
+            return n[0] == 0 ? null : out;
+        }
+    }
+
+    /** Adds a rewriter for the target's classes and runs it over those already loaded. */
+    private static void weave(ClassFileTransformer t, Predicate<String> target, AddonGate gate) throws Exception {
+        Instrumentation inst = ZbAccess.instrumentation();
+        if (inst == null) { gate.off("no instrumentation from ZombieBuddy"); return; }
+        inst.addTransformer(t, true);
+        var loaded = new ArrayList<Class<?>>();
+        for (Class<?> c : inst.getAllLoadedClasses()) if (target.test(c.getName().replace('.', '/')) && inst.isModifiableClass(c)) loaded.add(c);
+        if (!loaded.isEmpty()) inst.retransformClasses(loaded.toArray(new Class<?>[0]));
+    }
+
+    private static ClassFile classFile(ClassLoader loader) {
+        ClassLoader l = loader != null ? loader : ClassLoader.getSystemClassLoader();
+        return ClassFile.of(ClassFile.ConstantPoolSharingOption.NEW_POOL,
+            ClassFile.ClassHierarchyResolverOption.of(ClassHierarchyResolver.ofResourceParsing(l).orElse(ClassHierarchyResolver.defaultResolver())));
+    }
+
     /** Build-42.16+ PZArrayList -> java.util.List bytecode remap for vpp.* classes. */
     public static final class Compat implements ClassFileTransformer {
         static final String OLD = "zombie/util/list/PZArrayList";
@@ -374,12 +440,7 @@ public final class VppState {
         public static void install() {
             try {
                 if (ClassLoader.getSystemResource(OLD + ".class") != null) { gate.on = false; return; }
-                Instrumentation inst = ZbAccess.instrumentation();
-                if (inst == null) { gate.off("no instrumentation from ZombieBuddy"); return; }
-                inst.addTransformer(new Compat(), true);
-                var loaded = new ArrayList<Class<?>>();
-                for (Class<?> c : inst.getAllLoadedClasses()) if (target(c.getName().replace('.', '/')) && inst.isModifiableClass(c)) loaded.add(c);
-                if (!loaded.isEmpty()) inst.retransformClasses(loaded.toArray(new Class<?>[0]));
+                weave(new Compat(), Compat::target, gate);
             } catch (Throwable t) {
                 gate.off("install: " + t);
             }
@@ -417,10 +478,7 @@ public final class VppState {
                     cb.with(e);
                 }
             };
-            ClassLoader l = loader != null ? loader : ClassLoader.getSystemClassLoader();
-            ClassFile cf = ClassFile.of(ClassFile.ConstantPoolSharingOption.NEW_POOL,
-                ClassFile.ClassHierarchyResolverOption.of(ClassHierarchyResolver.ofResourceParsing(l).orElse(ClassHierarchyResolver.defaultResolver())));
-            byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(body));
+            byte[] out = classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(body));
             return names(ClassFile.of().parse(out)) ? null : out;
         }
 

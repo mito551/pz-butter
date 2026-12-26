@@ -7,6 +7,7 @@ final class VppPhysicsGateTest {
         checkCounts();
         targetsResolve(jarArg());
         compatRemaps(jarArg());
+        remoteFloor(jarArg());
         failurePaths();
         followFailsClosed();
         zombieGuardPredicts();
@@ -170,6 +171,78 @@ final class VppPhysicsGateTest {
         }
         assert named > 0 && done == named : named + " named, " + done + " rewritten";
         assert VppState.Compat.remap(VppPhysicsGateTest.class.getResourceAsStream("VppPhysicsGateTest.class").readAllBytes(), null) == null : "an unrelated class is left alone";
+    }
+
+    /**
+     * C-506: the mod's own applies / onFloor, loaded from its jar, answer for another player's copy as for the player at this PC; everything
+     * else they ask (car, seat, animal, height) stays the mod's.
+     */
+    static void remoteFloor(String jar) throws Exception {
+        if (!new java.io.File(jar).isFile()) { System.out.println("remoteFloor skipped: no " + jar); return; }
+        var uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); uf.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) uf.get(null);
+        boolean client = zombie.network.GameClient.client;
+        var first = zombie.characters.IsoPlayer.players[0];
+        try (var stock = vpp(jar, false); var ours = vpp(jar, true)) {
+            var square = (zombie.iso.IsoGridSquare) unsafe.allocateInstance(zombie.iso.IsoGridSquare.class);
+            zombie.network.GameClient.client = true;
+            var other = person(unsafe, square);
+            assert !floor(stock, other, square)[0] && !floor(stock, other, square)[1] : "the mod alone leaves the other player's copy out";
+            assert floor(ours, other, square)[0] : "the other player's copy may step onto measured furniture's square";
+            assert floor(ours, other, square)[1] : "and under stairs";
+            var me = person(unsafe, square);
+            zombie.characters.IsoPlayer.players[0] = me;
+            assert floor(stock, me, square)[0] && floor(ours, me, square)[0] && floor(ours, me, square)[1] : "the player at this PC as before";
+            field(other, zombie.characters.IsoGameCharacter.class, "isSitOnFurniture", true);
+            assert !floor(ours, other, square)[0] && !floor(ours, other, square)[1] : "sitting";
+            var animal = person(unsafe, square); field(animal, zombie.characters.IsoGameCharacter.class, "animal", true);
+            assert !floor(ours, animal, square)[0] : "an animal";
+            var onTable = person(unsafe, square); field(onTable, zombie.iso.IsoMovingObject.class, "z", 0.4f);
+            assert !floor(ours, onTable, square)[0] : "up on a table";
+            var third = person(unsafe, square);
+            VppState.RemoteFloor.gate.on = false;
+            assert !floor(ours, third, square)[0] : "switched off";
+            VppState.RemoteFloor.gate.on = true;
+            zombie.network.GameClient.client = false;
+            assert !floor(ours, third, square)[0] : "only on a server's client";
+        } finally {
+            VppState.RemoteFloor.gate.on = true;
+            zombie.network.GameClient.client = client;
+            zombie.characters.IsoPlayer.players[0] = first;
+        }
+        assert VppState.RemoteFloor.swap(VppPhysicsGateTest.class.getResourceAsStream("VppPhysicsGateTest.class").readAllBytes(), null) == null : "an unrelated class is left alone";
+    }
+
+    private static zombie.characters.IsoPlayer person(sun.misc.Unsafe unsafe, zombie.iso.IsoGridSquare on) throws Exception {
+        var p = (zombie.characters.IsoPlayer) unsafe.allocateInstance(zombie.characters.IsoPlayer.class);
+        field(p, zombie.iso.IsoMovingObject.class, "current", on);
+        return p;
+    }
+
+    private static void field(Object o, Class<?> c, String name, Object v) throws Exception {
+        var f = c.getDeclaredField(name); f.setAccessible(true); f.set(o, v);
+    }
+
+    /** {RealCollision.applies, UnderStairs.onFloor}. */
+    private static boolean[] floor(ClassLoader l, zombie.characters.IsoPlayer p, zombie.iso.IsoGridSquare on) throws Exception {
+        var a = Class.forName("vpp.RealCollision", true, l).getDeclaredMethod("applies", zombie.characters.IsoGameCharacter.class); a.setAccessible(true);
+        var b = Class.forName("vpp.UnderStairs", true, l).getDeclaredMethod("onFloor", zombie.characters.IsoGameCharacter.class, zombie.iso.IsoGridSquare.class); b.setAccessible(true);
+        return new boolean[] {(boolean) a.invoke(null, p), (boolean) b.invoke(null, p, on)};
+    }
+
+    /** The mod's classes as the game gets them: through the list rewrite, and with {@code swap} through RemoteFloor. */
+    private static java.net.URLClassLoader vpp(String jar, boolean swap) throws Exception {
+        return new java.net.URLClassLoader(new java.net.URL[] {new java.io.File(jar).toURI().toURL()}, VppPhysicsGateTest.class.getClassLoader()) {
+            @Override protected Class<?> findClass(String name) throws ClassNotFoundException {
+                if (!name.startsWith("vpp.")) return super.findClass(name);
+                try (var in = getResourceAsStream(name.replace('.', '/') + ".class")) {
+                    byte[] b = in.readAllBytes(), out = VppState.Compat.remap(b, this);
+                    if (out != null) b = out;
+                    if (swap && (out = VppState.RemoteFloor.swap(b, this)) != null) b = out;
+                    return defineClass(name, b, 0, b.length);
+                } catch (java.io.IOException e) { throw new ClassNotFoundException(name, e); }
+            }
+        };
     }
 
     /** A missing class and a renamed method each switch the item off. Held items are forced on first so their entry is exercised too. */
