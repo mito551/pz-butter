@@ -25,7 +25,8 @@ final class KeysMetaTest {
             java.util.Map.entry(8, List.of("bakeScheduler")),
             java.util.Map.entry(9, List.of("bootDirCache")),
             java.util.Map.entry(10, List.of("inputLatch")),
-            java.util.Map.entry(11, List.of("lootOddsFast")), java.util.Map.entry(12, List.of("jvmJson")));
+            java.util.Map.entry(11, List.of("lootOddsFast")), java.util.Map.entry(12, List.of("jvmJson")),
+            java.util.Map.entry(13, List.of("chunkHandoffDivisor", "hotsaveIntervalSec", "animFolderMissing")));
         assert Keys.DEFAULT_RESETS.keySet().equals(want.keySet()) : Keys.DEFAULT_RESETS;
         for (var e : want.entrySet()) assert java.util.Set.copyOf(Keys.DEFAULT_RESETS.get(e.getKey())).equals(java.util.Set.copyOf(e.getValue())) && Keys.DEFAULT_RESETS.get(e.getKey()).size() == e.getValue().size() : e.getKey();   // order within a revision is META order
         assert Keys.choices("presentPacing").equals(List.of("off", "on", "auto", "clock"));
@@ -34,7 +35,7 @@ final class KeysMetaTest {
         assert Keys.choices("gcMode").equals(List.of("stock", "g1", "auto"));
         assert Keys.choices("jitMode").equals(List.of("tiered", "c1play", "c2idle", "auto"));
         assert Keys.choices("vrr").equals(List.of("off", "on", "auto"));
-        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("12");
+        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("13");
         assert Keys.BY_NAME.get("defaultsRev").dflt().equals(Integer.toString(java.util.Collections.max(Keys.DEFAULT_RESETS.keySet()))) : "defaultsRev is the highest reset revision";
         for (Keys.Key k : Keys.BY_NAME.values())
             if (k.type() == Keys.Type.MODE) assert Keys.choices(k.name()).contains(k.dflt()) : k.name();
@@ -48,7 +49,7 @@ final class KeysMetaTest {
         p.setProperty("defaultsRev", "6"); p.setProperty("zbPatchBatch", "false"); p.setProperty("bakeScheduler", "true"); p.setProperty("frameStartGate", "false"); p.setProperty("jvmJson", "false");
         Settings.applyDefaultResets(p);
         assert p.getProperty("zbPatchBatch") == null && p.getProperty("bakeScheduler") == null : p;
-        assert "false".equals(p.getProperty("frameStartGate")) && "12".equals(p.getProperty("defaultsRev")) && p.getProperty("jvmJson") == null : p;
+        assert "false".equals(p.getProperty("frameStartGate")) && "13".equals(p.getProperty("defaultsRev")) && p.getProperty("jvmJson") == null : p;
     }
 
     /** Arch Task 2 (Review Focus 4, 5): mode() follows Keys.choices and a gated key answers its stock value; active() never throws on a false FLAG. */
@@ -152,6 +153,16 @@ final class KeysMetaTest {
         assert Settings.flag("aotUnsigned") && ZbsKeys.hours() == 6 && !Settings.flag("jitSteady") : "the page's writes are read at the next start";
         Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\noverrides=+jitSteady +aotUnsigned zbsKeyCacheHours=2\n"));
         assert Settings.flag("jitSteady") && Settings.flag("aotUnsigned") && ZbsKeys.hours() == 2 : "the overrides line counts, too";
+        // user, 2026-12-26: a feature without a measured gain is off; as parts of their unit the first two ran all the same
+        f = SelfTest.writeRaw("enabled=true\ndefaultsRev=12\nanimFolderMissing=true\nchunkHandoffDivisor=5\nhotsaveIntervalSec=45\n");
+        Settings.load(f);
+        for (String k : List.of("modReadAhead", "smartTextureRelease", "animFolderMissing")) assert !Settings.flag(k) : k + " runs";
+        assert Settings.num("chunkHandoffDivisor") == 0 && Settings.num("hotsaveIntervalSec") == 0 : "the game's own values";
+        Settings.setFromUi("animFolderMissing", "true");
+        Settings.load(f);
+        assert Settings.flag("animFolderMissing") : "turned on by the player after the reset, it stays on";
+        Settings.load(SelfTest.writeRaw("enabled=true\noverrides=+modReadAhead +smartTextureRelease\n"));
+        assert Settings.flag("modReadAhead") && Settings.flag("smartTextureRelease") : "still there for who asks";
         SelfTest.load("");
     }
 }

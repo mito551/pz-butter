@@ -582,7 +582,7 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert SelfTest.dflt("chunkHandoffDivisor=5") : t;
+        assert SelfTest.dflt("chunkHandoffDivisor=0") : t;
         assert SelfTest.dflt("chunkHandoffFrameBudgetUs=3000") : t;
     }
 
@@ -926,6 +926,9 @@ final class StreamTest {
         assert !StreamPatches.hotsaveGuard.on;
         SelfTest.load("enabled=true\n");
         StreamPatches.init();
+        assert !StreamPatches.hotsaveGuard.on : "off by default";
+        SelfTest.load("enabled=true\ndefaultsRev=13\nhotsaveIntervalSec=45\n");
+        StreamPatches.init();
         assert StreamPatches.hotsaveGuard.on;
         StreamPatches.hotsaveGuard.on = false;
     }
@@ -952,7 +955,7 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert SelfTest.dflt("hotsaveIntervalSec=45") : t;
+        assert SelfTest.dflt("hotsaveIntervalSec=0") : t;
         assert SelfTest.dflt("hotsaveFlagIntervalSec=0") : t;
     }
 

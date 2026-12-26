@@ -122,19 +122,22 @@ opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING 
 	.. "To run the game's own jar again, for example to join a server that wants it, turn both off and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")
 opts:addDescription(" <SIZE:medium> <RGB:1,1,1> The main speed-ups are already on. They are not on this page. <LINE> "
 	.. "These are extras. Most are off because they change something, help only on some PCs, or gave no gain in our tests: ticking them all does not make the game faster. "
-	.. "Point at a box to see what it does. The word in brackets is the setting's name in Zomboid/PZButter.properties, where the main speed-ups can be switched off. <LINE> ")
+	.. "Point at a box to see what it does and what the setting is called in Zomboid/PZButter.properties, where the main speed-ups can be switched off. <LINE> ")
+
+-- the Workshop page names these three, so their names stay in the label; every other name is in the tooltip only (user, 2026-12-26)
+local NAMED = { wovenJar = true, aotUnsigned = true, modCompat = true }
 
 -- The page's rows come from Java (Keys.pageRows), in page order: "title<TAB>group<TAB>text" or "flag|mode<TAB>key<TAB>group".
 for line in string.gmatch(PZButter.settingRows and PZButter.settingRows() or "", "[^\n]+") do
 	local kind, key, rest = line:match("^(%w+)\t([^\t]+)\t(.*)$")
 	local text = TEXT[key]
-	local label = esc(text and text[1] .. " (" .. key .. ")" or tostring(key))   -- a key without a text shows its own name
+	local label = esc(text and text[1] .. (NAMED[key] and " (" .. key .. ")" or "") or tostring(key))   -- a key without a text shows its own name
 	local about = text and text[2] .. " " or ""
 	if kind == "title" then
 		opts:addTitle(esc(rest))
 	elseif kind == "flag" then
 		local read = function() return PZButter.setting(key) end
-		local option = opts:addTickBox(key, label, read(), esc(about .. "Default: " .. (PZButter.settingDefault(key) and "on" or "off") .. ". Restart to apply."))
+		local option = opts:addTickBox(key, label, read(), esc(about .. "Default: " .. (PZButter.settingDefault(key) and "on" or "off") .. ". Restart to apply. Setting: " .. key))
 		option.onChangeApply = function(self, v)
 			local applied = PZButter.setFromUi(key, v and "true" or "false")   -- a boolean back from Java
 			if applied ~= v and self.element ~= nil then
@@ -151,7 +154,7 @@ for line in string.gmatch(PZButter.settingRows and PZButter.settingRows() or "",
 			return 1
 		end
 		local read = function() return indexOf(PZButter.settingValue(key)) end
-		local tip = esc(about .. "Default: " .. name(PZButter.settingDefaultText(key)) .. ". Restart to apply.")
+		local tip = esc(about .. "Default: " .. name(PZButter.settingDefaultText(key)) .. ". Restart to apply. Setting: " .. key)
 		local option = opts:addComboBox(key, label, tip)
 		for i, choice in ipairs(choices) do option:addItem(name(choice), i == read()) end
 		option.onChangeApply = function(self, index)

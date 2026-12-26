@@ -116,7 +116,7 @@ If Butter Smooth Frames patches your mod and you don't want it to, or - god forb
 
 **What does it change in the game?** It patches game methods in memory; no game files are modified. Most features return the same result with less work. The ones that change what you see or hear (for example `audioLimiter`, `cutawayRadius`) say so in [SETTINGS.md](SETTINGS.md).
 
-**How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start). The optional extras are also in Options > Mods, each with its key in brackets. `enabled=false` turns everything off and the game runs stock.
+**How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start). The optional extras are also in Options > Mods, each with its key in the tooltip. `enabled=false` turns everything off and the game runs stock.
 
 **Can I run it with PZ Optimization, PzPerformanceFixes, Tempo or another optimizer?** You can, but you shouldn't: their patches can overlap and conflict. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch. The report covers the ZombieBuddy patches only: the class-file rewrites of the PZO-inspired keys are not listed there and `auto` cannot switch them off. One exception: Lugli - Optimizations and Lugli - Fast Loading. With either installed, each part both mods have runs on the faster side only (`lugliCoord`, on by default).
 
@@ -132,7 +132,7 @@ If Butter Smooth Frames patches your mod and you don't want it to, or - god forb
 
 - **Loading.** Butter Smooth Frames is a ZombieBuddy preload mod: a Java jar whose patches are applied to the game's classes in memory at start. No game code is copied, modified on disk or decompiled into the jar.
 - **Patches.** Each feature is a small patch on one game method or a few. It either skips work whose result cannot have changed, does the same work with fewer calls, or spreads work over frames under a time budget. A feature that changes output is documented as such in [Settings](#settings).
-- **Switches.** Each part has one key in `~/Zomboid/PZButter.properties`, read once at start. A part that is off leaves the game's own behaviour in place. Options > Mods lists only the trade-offs, each with its key in brackets; most of them are off by default, so unticked boxes there do not mean that the mod is off.
+- **Switches.** Each part has one key in `~/Zomboid/PZButter.properties`, read once at start. A part that is off leaves the game's own behaviour in place. Options > Mods lists only the trade-offs, each with its key in the tooltip; most of them are off by default, so unticked boxes there do not mean that the mod is off.
 - **Lua.** Mod Lua is timed per function. A Lua time budget (`LuaBudget`) can throttle callers that overrun, a retained-UI layer redraws windows from a recorded draw list when nothing they read has changed, and mod file writes can be batched.
 - **Frames.** Frame work is measured every frame (`frames.out`), so a change is judged on frame-time percentiles from a scripted run, not on how the game feels.
 - **Checks.** Each feature must pass the self-tests (`./build.sh`) and an A/B run in the game before it is switched on by default.

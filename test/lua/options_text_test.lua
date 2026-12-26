@@ -1,4 +1,4 @@
--- Butter Smooth Frames options page: every box carries a human name and the setting's own name, and a tooltip that states the default.
+-- Butter Smooth Frames options page: every box carries a human name, and a tooltip that states the default and the setting's own name.
 -- What the page shows is the settings file (Java), not the copy the game keeps in ModOptions.ini.
 local root = arg[0]:match("^(.*)/test/lua/[^/]+$") or "."
 local PAGE = root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua"
@@ -48,8 +48,10 @@ for _, part in ipairs({ "already on", "PZButter.properties" }) do assert(notes[2
 
 local seen = {}
 for _, w in ipairs(widgets) do
-    local name = w.label:match("^(.+) %(" .. w.key .. "%)$")
-    assert(name and name ~= w.key, "name or setting name missing: " .. w.label)
+    local named = w.key == "wovenJar" or w.key == "aotUnsigned" or w.key == "modCompat"   -- the Workshop page names them
+    local name = named and w.label:match("^(.+) %(" .. w.key .. "%)$") or not named and w.label
+    assert(name and name ~= w.key and (named or not name:find("(" .. w.key .. ")", 1, true)), "setting name missing or in the wrong place: " .. w.label)
+    assert(w.tip:find("Setting: " .. w.key .. "$"), "the tooltip ends with the setting's name: " .. w.key)
     assert(not seen[name], "duplicate name: " .. name)
     seen[name] = true
     assert(#w.label <= 60, "the page has a third of its width for a name: " .. w.label)

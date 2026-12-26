@@ -64,13 +64,13 @@ public class ModelTest {
         if (empty == null || !empty.isEmpty()) throw new AssertionError("skip must yield an empty list");
         if (ModelPatches.emptyList() != empty) throw new AssertionError("empty list should be the shared one");
 
-        // guard wiring: default template leaves it on, forced-off template switches it off
-        SelfTest.load("enabled=true\nanimFolderMissing=false\n");
-        ModelPatches.animFolderGuard.arm();
-        if (ModelPatches.animFolderGuard.on) throw new AssertionError("forced-off must disable the guard");
+        // guard wiring: off by default, on when the player asks
         SelfTest.load("enabled=true\n");
         ModelPatches.animFolderGuard.arm();
-        if (!ModelPatches.animFolderGuard.on) throw new AssertionError("default must be on");
+        if (ModelPatches.animFolderGuard.on) throw new AssertionError("default must be off");
+        SelfTest.load("enabled=true\ndefaultsRev=13\nanimFolderMissing=true\n");   // without the revision it is an old file and its line is reset once
+        ModelPatches.animFolderGuard.arm();
+        if (!ModelPatches.animFolderGuard.on) throw new AssertionError("the player's line must arm the guard");
     }
 
     // ---- animFolderScope: one dirs pass memoizes the state rels per root; files passes skip missing roots ----
