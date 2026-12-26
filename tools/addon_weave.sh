@@ -9,7 +9,7 @@ B="$HERE/build"
 [ -d "$B/classes" ] && [ -d "$B/test-classes" ] || { echo "addon_weave: run ./build.sh first" >&2; exit 2; }
 JARS=""
 for j in 3809306528/Viewpoint 3828905319/ShelfContents3D 3847503398/KJEveryWall3D 3819012597/XEGCamera 3843942344/ViewpointAtmospherics \
-         3822754688/ViewpointImmersiveWeathers; do
+         3822754688/ViewpointImmersiveWeathers 3821308495/ViewpointVisualFixes; do
     f=$(find "$W/${j%/*}" -name "${j#*/}.jar" 2>/dev/null | head -1)
     [ -n "$f" ] && JARS="$JARS:$f" || echo "addon_weave: ${j#*/}.jar not installed" >&2
 done
@@ -25,7 +25,7 @@ export OUT B CP
 printf '%s\n' "${tests[@]}" | xargs -P4 -I{} bash -c '
     if java -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading --sun-misc-unsafe-memory-access=allow \
         -cp "$OUT:$B/classes:$B/test-classes:$CP" pzbutter.{} >"$OUT/{}.log" 2>&1; then
-        echo "ok   {}"
+        echo "ok   {}   $(tail -1 "$OUT/{}.log")"
     else
         echo "FAIL {}"; grep -m4 -E "Exception|Error|^\s+at pzbutter" "$OUT/{}.log"; exit 1
     fi'

@@ -677,14 +677,50 @@ public final class VpPatches {
         }
     }
 
+    /** VpLampCopies: equal lamp texture copies share one array. */
+    @Patch(className = "viewpoint.render.LampReadbacks", methodName = "copy")
+    public static class LampCopy {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.nio.ByteBuffer bytes, @Patch.Argument(1) long from, @Patch.Argument(2) long to, @Patch.Local("r") byte[] r) {
+            try { r = VpLampCopies.same(bytes, from, to); } catch (Throwable t) { VpLampCopies.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) byte[] ret, @Patch.Local("r") byte[] r) {
+            if (r != null) ret = r;
+            else try { VpLampCopies.made(ret); } catch (Throwable t) { VpLampCopies.gate.fail(t); }
+        }
+    }
+
+    /**
+     * C-360: Viewpoint Visual Fixes asks for every object of a chunk build whether Viewpoint is a 0.1.6 build, and compiles the text pattern anew each time:
+     * 0.3 to 0.5 % of the game thread on the move, a tenth of the chunk builds (2026-12-26). The version is a constant of that mod, so the first answer stays.
+     */
+    @Patch(className = "boundaryfix.RuntimeProfile", methodName = "legacy")
+    public static class FixVersion {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpPatches.fixVersion != 0; }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean ret) {
+            if (VpPatches.fixVersion != 0) ret = VpPatches.fixVersion == 2;
+            else if (VpPatches.fixVersionGate.on) VpPatches.fixVersion = ret ? 2 : 1;
+        }
+    }
+
+    public static final AddonGate fixVersionGate = AddonGate.shipped(Addons.VP, "fixVersion");
+    /** RuntimeProfile.legacy(): 0 not asked yet, 1 no, 2 yes. */
+    public static volatile int fixVersion;
+
     /** VpPacing (held): the far-world budget shrinks while the frame is hot, restored on exit. */
     @Patch(className = "viewpoint.far.FarWorld", methodName = "update")
     public static class FarBudget {
         @Patch.OnEnter
-        public static void enter() { try { VpPacing.onFarEnter(); } catch (Throwable t) { VpPacing.gate.fail(t); } }
+        public static void enter() { try { VpPacing.onFarEnter(); VpArrival.onFarEnter(); } catch (Throwable t) { VpPacing.gate.fail(t); } }
 
         @Patch.OnExit(onThrowable = Throwable.class)
-        public static void exit() { try { VpPacing.onFarExit(); } catch (Throwable t) { VpPacing.gate.fail(t); } }
+        public static void exit() { try { VpArrival.onFarExit(); VpPacing.onFarExit(); } catch (Throwable t) { VpPacing.gate.fail(t); } }
     }
 
     /** VpOutlines (held): far outline alphas are negated through the pass and restored exactly on exit. */

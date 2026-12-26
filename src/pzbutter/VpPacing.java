@@ -14,7 +14,7 @@ public final class VpPacing {
     private static int starved;
 
     private static VarHandle budgetField;   // FarWorld.BUDGET (static)
-    private static VarHandle numberValue;   // LiveSettings$Number.value (float)
+    static VarHandle numberValue;           // LiveSettings$Number.value (float)
     private static Object owner;            // the BUDGET Number instance, latched on first use
     private static VpTiers.Swap swap;
 
@@ -98,6 +98,13 @@ public final class VpPacing {
     public static void onFarExit() {
         if (!gate.on || swap == null) return;
         try { swap.restore(); } catch (Throwable t) { gate.fail(t); }
+    }
+
+    /** Viewpoint's live setting object in a static field of cls. */
+    static Object number(String cls, String field) throws ReflectiveOperationException {
+        bind();
+        Class<?> c = AddonGate.cls(cls);
+        return MethodHandles.privateLookupIn(c, MethodHandles.lookup()).findStaticVarHandle(c, field, AddonGate.cls("viewpoint.platform.LiveSettings$Number")).get();
     }
 
     public static void bind() throws ReflectiveOperationException {

@@ -658,6 +658,18 @@ final class DevTest {
     }
 
     static void steerChoice() {
+        // C-373: standing with the gas held for 2 s: back 3 s, pass 1.5 s, then on; the other side on the next try
+        SceneDrive.Unstick u = new SceneDrive.Unstick();
+        int gas = SceneDrive.FORWARD;
+        assert u.bits(0, 50, gas) == gas && u.bits(1000, 0, gas) == gas && u.bits(2900, 0, gas) == gas && u.tries == 0;
+        assert u.bits(3000, 0, gas) == (SceneDrive.BACK | SceneDrive.LEFT) && u.tries == 1 && u.bits(5999, 9, gas) == (SceneDrive.BACK | SceneDrive.LEFT);
+        assert u.bits(6000, 0, gas) == (gas | SceneDrive.RIGHT) && u.bits(7499, 0, gas) == (gas | SceneDrive.RIGHT) && u.bits(7500, 20, gas) == gas;
+        assert u.bits(8000, 0, gas) == gas && u.bits(9000, 5, gas) == gas && u.bits(10500, 0, gas) == gas : "moving in between starts the 2 s anew";
+        assert u.bits(12500, 0, gas) == (SceneDrive.BACK | SceneDrive.RIGHT) && u.tries == 2;
+        SceneDrive.Unstick roll = new SceneDrive.Unstick();
+        assert roll.bits(0, 0, 0) == 0 && roll.bits(9000, 0, 0) == 0 && roll.tries == 0 : "without the gas wanted it is not stuck";
+        int[] a = {0, 194}, b = {0, 284};
+        assert SceneDrive.reached(3, 284, a, b) && SceneDrive.reached(10, 285, a, b) && !SceneDrive.reached(10, 280, a, b) && !SceneDrive.reached(20, 285, a, b);
         assert SceneDrive.steer(0, 0, 0, 60) == SceneDrive.FORWARD;
         assert SceneDrive.steer(0, 45, 0, 60) == (SceneDrive.FORWARD | SceneDrive.RIGHT);
         assert SceneDrive.steer(0, -45, 0, 60) == (SceneDrive.FORWARD | SceneDrive.LEFT);

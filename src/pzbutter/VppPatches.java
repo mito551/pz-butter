@@ -21,6 +21,19 @@ public final class VppPatches {
         }
     }
 
+    /** C-360: the numbers of a model file's line without a text pattern per line (0.4 to 0.6 % of the game thread in a drive, 2026-12-26). */
+    @Patch(className = "vpp.Shape", methodName = "nums")
+    public static class ShapeNums {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) String line, @Patch.Argument(1) int n, @Patch.Local("r") float[] r) {
+            try { r = VppState.Nums.of(line, n); } catch (Throwable t) { VppState.Nums.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) float[] ret, @Patch.Local("r") float[] r) { if (r != null) ret = r; }
+    }
+
     /** P3. Until proven the original runs and its answer is compared. */
     @Patch(className = "vpp.RealCollision", methodName = "ignoreSquare")
     public static class IgnoreSquare {

@@ -15,7 +15,29 @@ final class VppPhysicsGateTest {
         bakeDecision();
         bakeKeepsHidden();
         bakeSkipsTake();
+        shapeNumsAsStock();
         System.out.println("VppPhysicsGateTest ok");
+    }
+
+    /** C-360: the same numbers, and the same exception from the original, as the mod's own split by a text pattern. */
+    static void shapeNumsAsStock() {
+        String[] bits = {"v", "vt", "0.5", "-1", "1e-3", "x", "", " ", "  ", "\t", "\u000B", "7"};
+        var r = new java.util.Random(5);
+        int threw = 0;
+        for (int i = 0; i < 50_000; i++) {
+            StringBuilder sb = new StringBuilder();
+            for (int k = r.nextInt(9); k > 0; k--) sb.append(bits[r.nextInt(bits.length)]).append(r.nextInt(4) == 0 ? "" : " ");
+            String line = sb.toString();
+            int n = 2 + r.nextInt(2);
+            float[] want;
+            try {
+                String[] w = line.split("\\s+");
+                want = new float[n];
+                for (int k = 0; k < n && k + 1 < w.length; k++) want[k] = Float.parseFloat(w[k + 1]);
+            } catch (NumberFormatException e) { want = null; threw++; }
+            assert java.util.Arrays.equals(want, VppState.Nums.of(line, n)) : "[" + line + "] " + n;
+        }
+        assert threw > 1000;
     }
 
     static void checkCounts() {

@@ -17,7 +17,11 @@ import java.lang.constant.MethodTypeDesc;
  * Plan 34 V-SMOOTH: {@code vehicleSmooth=locked} and {@code physicsStepHz}. Stock steps Bullet at a fixed 100 Hz, so at most
  * frame rates a car advances an uneven number of steps per frame and the view judders. Locked: while frames come evenly, the
  * step rate is the smallest multiple of the frame rate that is at least 100 Hz, and the carried remainder is held at half a
- * step, so jitter never changes the number of steps in a frame. Uneven frames and multiplayer use stock's 100 Hz.
+ * step, so jitter never changes the number of steps in a frame. Multiplayer keeps stock's 100 Hz.
+ *
+ * C-004: uneven frames (no cap, VRR) get 400 Hz. With recorded frame times of a drive at about 400 fps (2026-12-26) the car stood still in 74 to 78 % of the frames
+ * at 100 Hz and in 10 to 17 % at 400 Hz, and a step costs little (100 a second: 0.2 to 0.4 % of the game thread). That is why there is no drawing between two steps here:
+ * nothing has to be shifted for the picture and put back. Viewpoint does its own drawing between ticks.
  */
 @On(Threads.Kind.MAIN)
 public final class PhysicsStep {
@@ -25,7 +29,7 @@ public final class PhysicsStep {
 
     public static final Guard guard = new Guard("vehicleSmooth");
 
-    private static final float STOCK_DT = 0.01f;
+    private static final float STOCK_DT = 0.01f, UNEVEN_DT = 0.0025f;
     /** Frames a rate must hold before it is taken. */
     private static final int HOLD = 60;
     /** Share of the debt forgotten per frame: absorbs a frame rate that is off its nominal value by up to 0.5 % (59.94). */
@@ -72,6 +76,12 @@ public final class PhysicsStep {
     /** In updatePhysic, in place of the 10 ms that advance the physics clock. */
     public static float dtMs() { return dt == STOCK_DT ? 10f : dt * 1000f; }
 
+    /**
+     * In place of the 30 that BaseVehicle multiplies a hit's push with: Bullet holds a force for one step (applyCentralForceToVehicle adds to the body's total
+     * force), so half the step needs twice the force for the same bump.
+     */
+    public static float push() { return dt == STOCK_DT ? 30f : 30f * STOCK_DT / dt; }
+
     /** Starts the step log on {@code out}; null flushes and ends it. */
     static void logTo(java.io.Writer out) {
         try {
@@ -112,7 +122,7 @@ public final class PhysicsStep {
             if (!locked) { dt = fixedDt; return delta; }
             if (!(delta > 0f)) return delta;   // paused: nothing to learn, the step stays
             watch(delta);
-            if (fps == 0) { dt = fixedDt > 0 ? fixedDt : STOCK_DT; return delta; }
+            if (fps == 0) { dt = fixedDt > 0 ? fixedDt : UNEVEN_DT; return delta; }
             int k = Math.max(1, (99 + fps) / fps);
             dt = 1f / (fps * k);
             // the game gets exactly n steps and keeps half a step; real time not yet simulated is the debt
@@ -162,7 +172,7 @@ public final class PhysicsStep {
 
     private static void report() {
         if (++reports > 20) return;
-        Log.say(fps == 0 ? "vehicleSmooth: frames uneven, physics at the game's 100 Hz"
+        Log.say(fps == 0 ? "vehicleSmooth: frames uneven, physics at " + Math.round(1 / (fixedDt > 0 ? fixedDt : UNEVEN_DT)) + " Hz"
             : "vehicleSmooth: frames even at " + fps + " fps, physics at " + fps * Math.max(1, (99 + fps) / fps) + " Hz");
     }
 
@@ -205,6 +215,20 @@ public final class PhysicsStep {
                     cb.invokestatic(me, "advance", MethodTypeDesc.of(ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_boolean));
                 } else cb.with(e);
             }));
+    }
+
+    /** BaseVehicle: the 30 of both push methods (hit objects, bodies under the car) comes from push(); null on any other shape. */
+    static byte[] rewritePush(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        java.util.Set<String> in = java.util.Set.of("applyAccumulatedImpulsesFromHitObjectsToPhysics", "applyAllImpulsesFromProneCharacters");
+        int n = 0;
+        for (MethodModel x : m.methods())
+            if (in.contains(x.methodName().stringValue()) && x.code().isPresent()) for (CodeElement e : x.code().get()) if (constant(e, 30f)) n++;
+        if (n != 14) return pzbutter.Miss.because("PhysicsStep.rewritePush: " + n + " constants of 30, not 14");
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> in.contains(x.methodName().stringValue()), (cb, e) -> {
+            if (constant(e, 30f)) cb.invokestatic(ClassDesc.of("pzbutter.PhysicsStep"), "push", MethodTypeDesc.of(ConstantDescs.CD_float));
+            else cb.with(e);
+        }));
     }
 
     private static boolean constant(CodeElement e, float v) {

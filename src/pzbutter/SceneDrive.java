@@ -7,6 +7,7 @@ public final class SceneDrive implements SceneDriver.Action {
     public static final int FORWARD = 1;
     public static final int LEFT = 2;
     public static final int RIGHT = 4;
+    public static final int BACK = 8;
 
     public SceneDrive() { this.driver = new GameDriver(); }
 
@@ -29,6 +30,7 @@ public final class SceneDrive implements SceneDriver.Action {
         void holdForward(boolean on);
         void holdLeft(boolean on);
         void holdRight(boolean on);
+        void holdBack(boolean on);
         boolean dead(Object player);
     }
 
@@ -67,6 +69,35 @@ public final class SceneDrive implements SceneDriver.Action {
         return bits;
     }
 
+    /**
+     * C-373: in the recorded drives of 2026-12-26 the car hit something in most runs and stood there with the gas held until the end. Below 3 km/h for
+     * 2 s with the gas wanted: back up for 3 s, then pass the thing for 1.5 s; the wheel goes to the other side on every try.
+     */
+    static final class Unstick {
+        private long slowSince = -1, backUntil, passUntil;
+        int tries;
+
+        /** The keys to hold now: those of the steering, or the recovery's. */
+        int bits(long now, double kmh, int steered) {
+            if (now < backUntil) return BACK | (tries % 2 == 1 ? LEFT : RIGHT);
+            if (now < passUntil) return FORWARD | (tries % 2 == 1 ? RIGHT : LEFT);   // the nose keeps turning the way it did backwards
+            if (kmh >= 3 || (steered & FORWARD) == 0) { slowSince = -1; return steered; }
+            if (slowSince < 0) slowSince = now;
+            if (now - slowSince < 2000) return steered;
+            slowSince = -1;
+            tries++;
+            backUntil = now + 3000;
+            passUntil = backUntil + 1500;
+            return bits(now, kmh, steered);
+        }
+    }
+
+    /** At the way point, or past it and at most 15 tiles beside it (a car that went around something would drive back to it). */
+    static boolean reached(double x, double y, int[] from, int[] to) {
+        double dx = x - to[0], dy = y - to[1], far = Math.hypot(dx, dy);
+        return far <= 4 || far <= 15 && dx * (to[0] - from[0]) + dy * (to[1] - from[1]) > 0;
+    }
+
     /** A car is up to 6 tiles long, so two centres 8 tiles apart never touch. */
     private static final float CAR_GAP = 8f;
 
@@ -84,6 +115,8 @@ public final class SceneDrive implements SceneDriver.Action {
     private int[][] route;
     private int originX, originY, originZ;
     private int index;
+    private int[] from = {0, 0};   // the way point before this one, as an offset from the start square
+    private Unstick unstick = new Unstick();
     private boolean hasRoute;
     private static int[] toward;   // the first way point in world squares, null without a route
     private Object player;
@@ -106,6 +139,8 @@ public final class SceneDrive implements SceneDriver.Action {
                 originZ = orig[2];
             }
             index = 0;
+            from = new int[] {0, 0};
+            unstick = new Unstick();
             toward = hasRoute ? new int[] {originX + route[0][0], originY + route[0][1]} : null;
 
             fwdCode = SceneDriver.world.keyBinding("Forward");
@@ -262,9 +297,8 @@ public final class SceneDrive implements SceneDriver.Action {
                 zombie.iso.Vector2 p = driver.position(vehicle);
                 int wx = originX + route[index][0];
                 int wy = originY + route[index][1];
-                double ddx = wx - (p == null ? 0 : p.x);
-                double ddy = wy - (p == null ? 0 : p.y);
-                if (Math.sqrt(ddx * ddx + ddy * ddy) <= 4) {
+                if (p != null && reached(p.x - originX, p.y - originY, from, route[index])) {
+                    from = route[index];
                     index = SceneWalk.next(index, route.length);
                 }
                 // target degrees from vehicle heading to waypoint
@@ -276,12 +310,16 @@ public final class SceneDrive implements SceneDriver.Action {
                 }
                 double headDeg = driver.heading(vehicle);
                 int bits = steer(headDeg, targetDeg, driver.speed(vehicle), p == null ? targetKmh : cap(p.x - originX, p.y - originY, route, index, targetKmh));
+                int tries = unstick.tries;
+                bits = unstick.bits(nowMs, driver.speed(vehicle), bits);
+                if (unstick.tries != tries) Log.say("devScene drive: stuck at " + (p == null ? "?" : (int) p.x + "," + (int) p.y) + ", backing up (try " + unstick.tries + ")");
                 lastSteer = " | steer: heading " + (int) headDeg + " target " + (int) targetDeg + " waypoint " + index + " (" + wx + "," + wy + ") bits " + bits;
                 long nowS = System.currentTimeMillis();
                 if (nowS >= nextSteerLog) { nextSteerLog = nowS + 2000; Log.say("devScene drive:" + lastSteer + ", speed " + driver.speed(vehicle) + " km/h at " + (p == null ? "?" : (int) p.x + "," + (int) p.y)); }
                 driver.holdForward((bits & FORWARD) != 0);
                 driver.holdLeft((bits & LEFT) != 0);
                 driver.holdRight((bits & RIGHT) != 0);
+                driver.holdBack((bits & BACK) != 0);
                 // also VirtualKeys for real driver? Game driver handles internally.
             } else {
                 // straight ahead: just hold forward by speed
@@ -318,7 +356,7 @@ public final class SceneDrive implements SceneDriver.Action {
     public void stop() {
         if (speedN > 0) Log.fmt("devScene drive: speed after 5 s: min %.1f mean %.1f max %.1f km/h over %d frames (target %d)",
             speedMin, speedSum / speedN, speedMax, speedN, targetKmh);
-        try { driver.holdForward(false); driver.holdLeft(false); driver.holdRight(false); }
+        try { driver.holdForward(false); driver.holdLeft(false); driver.holdRight(false); driver.holdBack(false); }
         catch (Throwable t) { SceneDriver.guard.fail(t); }
         VirtualKeys.releaseAll();
     }
@@ -466,6 +504,10 @@ public final class SceneDrive implements SceneDriver.Action {
         }
         public void holdRight(boolean on) {
             int c = code("Right");
+            if (on) VirtualKeys.hold(c); else VirtualKeys.release(c);
+        }
+        public void holdBack(boolean on) {
+            int c = code("Backward");
             if (on) VirtualKeys.hold(c); else VirtualKeys.release(c);
         }
         public boolean dead(Object playerObj) {

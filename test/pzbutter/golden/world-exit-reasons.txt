@@ -12,7 +12,7 @@ textures, images, shaders and buffers, not the world: CompositeReuse FileQueueFa
 the game keeps one for the whole session, or a pool of them: AsyncChunkSave AtmGates ChunkPacer CursorLatch FramePacer FrameStamps GcPauses HotSaveGame LogDedupe ProfilerFast ServerPatches ShadowPrep StallCapture TileVertexDepth VboMerge
 constants, enums, scripts and settings: EmptyPairs EnumPatches EnumValuesCache Keys LootOdds LuaConvert ScriptPatches Scratch Settings Side VpCharacters VpKnobs
 the server's world ends with the server: CellSpread LosColumns WarmCells
-Viewpoint's own objects, which it keeps for the session: VpDynRes VpLadders VpPacing VpPackChoice VpPoolCaps VpTiers
+Viewpoint's own objects, which it keeps for the session: VpArrival VpDynRes VpLadders VpPacing VpPackChoice VpPoolCaps VpTiers
 the world map's window, replaced when it opens again: MapPatches
 development only: CompositeCensus DevAutoBoot DrawRecorder SceneDrive SceneDriver UiCensus UiTiming
 the sprites go to the game's manager, which drops them with the world: TileDefs

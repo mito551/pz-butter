@@ -64,6 +64,7 @@ public final class VppState {
 
         public static final List<Target> ALL = List.of(
             new Target(Follow.gate, "vpp.Render", "follow", "(Lviewpoint/render/ModelDraws;ILjava/lang/Object;)V"),
+            new Target(Nums.gate, "vpp.Shape", "nums", "(Ljava/lang/String;I)[F"),
             new Target(ZombieGuard.gate, "vpp.RealCollision", "ignoreSquare", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;Z)Z"),
             new Target(StepMemo.gate, "vpp.Steps", "heightAboveFloor", "(Lzombie/characters/IsoGameCharacter;F)F"),
             new Target(StepMemo.gate, "vpp.Engine", "frameNo", "()I"),
@@ -95,6 +96,31 @@ public final class VppState {
         }
 
         private Targets() {}
+    }
+
+    /** vpp.Shape.nums: the n numbers after a line's first word; missing ones are 0, more are left out, as {@code line.split("\\s+")} has it. */
+    public static final class Nums {
+        public static final AddonGate gate = new AddonGate(Addons.VPP, "shapeNums");
+
+        /** null: the original answers (switched off, or a number it would throw for). */
+        public static float[] of(String line, int n) {
+            if (!gate.on) return null;
+            try {
+                float[] out = new float[n];
+                int at = 0, len = line.length();
+                for (int word = 0; word <= n; word++) {
+                    int from = at;
+                    while (at < len && !space(line.charAt(at))) at++;
+                    if (word > 0 && at > from) out[word - 1] = Float.parseFloat(line.substring(from, at));
+                    while (at < len && space(line.charAt(at))) at++;
+                }
+                return out;
+            } catch (RuntimeException e) { return null; }
+        }
+
+        private static boolean space(char c) { return c == ' ' || c >= '\t' && c <= '\r'; }
+
+        private Nums() {}
     }
 
     /** P3: vpp.RealCollision.ignoreSquare can only change the game's answer for a local player. */

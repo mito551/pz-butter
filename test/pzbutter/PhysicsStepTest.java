@@ -12,7 +12,7 @@ final class PhysicsStepTest {
         lockedGivesTheSameCountEveryFrame(59.94f, 60);
         hitchesDoNotChangeTheRate();
         slowCapSnapsToItsNominalRate();
-        unevenPacingStaysStock();
+        unevenPacingGets400();
         fixedRate();
         pauseKeepsTheLock();
         stepLogCountsWhatTheGameWillRun();
@@ -28,6 +28,9 @@ final class PhysicsStepTest {
         check(stepConstants(stock) == 7 && stepConstants(out) == 0, "6 step lengths and 1 millisecond length: " + stepConstants(stock) + " -> " + stepConstants(out));
         check(PhysicsStep.rewrite(out, l) == null, "no stock constant left: another shape, left alone");
         check(PhysicsStep.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null, "another class");
+        byte[] car = FastTest.bytes("zombie/vehicles/BaseVehicle.class"), pushed = PhysicsStep.rewritePush(car, l);
+        check(pushed != null && FastTransform.verifyError(pushed, l) == null, "the push methods of the installed game");
+        check(PhysicsStep.rewritePush(pushed, l) == null && PhysicsStep.rewritePush(stock, l) == null, "no 30 left, and another class: left alone");
     }
 
     private static int stepConstants(byte[] cf) {
@@ -59,6 +62,7 @@ final class PhysicsStepTest {
     private static void offIsStock() {
         PhysicsStep.configure("off", 0);
         check(PhysicsStep.advance(0.016f, 0.003f, false) == 0.016f && PhysicsStep.dt() == 0.01f && PhysicsStep.dtMs() == 10f, "off: stock");
+        check(PhysicsStep.push() == 30f, "off: the game's own push");
     }
 
     private static void lockedGivesTheSameCountEveryFrame(float actualFps, int nominal) {
@@ -91,7 +95,7 @@ final class PhysicsStepTest {
             for (int i = 0; i < 3000; i++) {
                 s.frame(i % every == every - 1 ? 0.026f : 1f / 60);
                 float dt = PhysicsStep.dt();
-                check(dt == 0.01f || Math.abs(dt - 1f / 120) < 1e-7f, "a hitch every " + every + " frames, frame " + i + ": physics at " + 1 / dt + " Hz");
+                check(dt == 0.0025f || Math.abs(dt - 1f / 120) < 1e-7f, "a hitch every " + every + " frames, frame " + i + ": physics at " + 1 / dt + " Hz");
             }
             check(Math.abs(PhysicsStep.dt() - 1f / 120) < 1e-7f, "locked at 120 with a hitch every " + every);
             check(Math.abs(s.stepped - s.real) < s.real * 0.01, "and simulation time keeps up with the hitches: " + (s.stepped - s.real));
@@ -110,12 +114,13 @@ final class PhysicsStepTest {
         }
     }
 
-    private static void unevenPacingStaysStock() {
+    private static void unevenPacingGets400() {
         PhysicsStep.configure("locked", 0);
         Sim s = new Sim();
         Random r = new Random(7);
         for (int i = 0; i < 2000; i++) s.frame(0.004f + r.nextFloat() * 0.02f);
-        check(PhysicsStep.dt() == 0.01f, "uneven frames: stock step, got " + PhysicsStep.dt());
+        check(PhysicsStep.dt() == 0.0025f, "uneven frames: 400 Hz, got " + PhysicsStep.dt());
+        check(Math.abs(PhysicsStep.push() * PhysicsStep.dt() - 0.3f) < 1e-6f, "a hit's push over one step is the game's: 30 for 10 ms");
         check(Math.abs(s.stepped - s.real) < 0.02, "and stock time accounting");
         check(PhysicsStep.advance(0.016f, 0.003f, true) == 0.016f && PhysicsStep.dt() == 0.01f, "multiplayer is stock");
     }

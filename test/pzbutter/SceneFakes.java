@@ -70,7 +70,7 @@ final class SceneFakes {
         boolean enterOk = true, engineOk = true, inWorldOk = true, engineRunningOk = true, deadVal;
         float speedVal, headingVal;
         zombie.iso.Vector2 pos = new zombie.iso.Vector2(0, 0);
-        boolean heldF, heldL, heldR;
+        boolean heldF, heldL, heldR, heldB;
 
         @Override public Object player() { return playerVal; }
         @Override public Object spawn(Object player, int targetKmh) { return vehicle; }
@@ -86,6 +86,7 @@ final class SceneFakes {
         @Override public void holdForward(boolean on) { heldF = on; }
         @Override public void holdLeft(boolean on) { heldL = on; }
         @Override public void holdRight(boolean on) { heldR = on; }
+        @Override public void holdBack(boolean on) { heldB = on; }
         @Override public boolean dead(Object player) { return deadVal; }
     }
 }

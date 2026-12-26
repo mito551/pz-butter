@@ -9,10 +9,20 @@ import java.nio.file.Path;
  * disabled C1 finishes in about 4s. Matches LoadTileDefinitions only, not the separate
  * LoadTileDefinitionsPropertyStrings. No @Patch, no Guard: non-fatal; the reply string is
  * checked and anything unexpected is logged, leaving the JIT as it is.
+ *
+ * The second directive keeps the big compiler (C2) off methods that take it seconds and hardly run: in four recordings of 2026-12-26 these cost about
+ * 50 s of compiler time per session (HairRig.build 13 s, ByteBuddy's toFrame 15 s) for less than 0.1 s of their own running time each, in the same minutes
+ * the game needs those threads. C1 code stays. A method that is not there matches nothing.
  */
 public final class TileJit {
     static final String DIRECTIVE =
-        "[ { match: \"zombie/iso/IsoWorld.LoadTileDefinitions\", c1: { inline: \"-*.*\" }, c2: { inline: \"-*.*\" } } ]";
+        "[ { match: \"zombie/iso/IsoWorld.LoadTileDefinitions\", c1: { inline: \"-*.*\" }, c2: { inline: \"-*.*\" } },\n"
+        + "  { match: [ " + String.join(", ", java.util.stream.Stream.of(
+            "hairphys/HairRig.build", "ceilinglights/Lamps.square", "xeg/camera/XEGSceneAsset.<init>",
+            "me/zed_0xff/zombie_buddy/PatchEngine.applyPatches", "net/bytebuddy/asm/Advice$StackMapFrameHandler$Default$Initialization$2.toFrame",
+            "io/github/classgraph/Classfile.readMethods", "io/github/classgraph/Classfile.extendScanningUpwards",
+            "com/sun/org/apache/xerces/internal/impl/dtd/XMLDTDValidator.reset").map(m -> '"' + m + '"').toList())
+        + " ], c2: { Exclude: true } } ]";
 
     static volatile boolean tried;
     /** null not tried, true reply accepted, false reply unexpected. */
@@ -35,10 +45,10 @@ public final class TileJit {
                 Object reply = s.invoke(new javax.management.ObjectName("com.sun.management:type=DiagnosticCommand"),
                     "compilerDirectivesAdd",
                     new Object[] {new String[] {f.toString()}}, new String[] {String[].class.getName()});
-                ok = reply != null && reply.toString().startsWith("1 compiler directives added");
+                ok = reply != null && reply.toString().startsWith("2 compiler directives added");
             } finally { Files.deleteIfExists(f); }
             if (!Boolean.TRUE.equals(ok)) Log.say("tileJit: directive not accepted: " + replyOf());
-            else Log.say("tileJit: LoadTileDefinitions kept on C1");
+            else Log.say("tileJit: LoadTileDefinitions and eight rarely run methods kept on C1");
         } catch (Throwable t) {
             ok = false;
             Log.say("tileJit inert, JIT untouched: " + t);

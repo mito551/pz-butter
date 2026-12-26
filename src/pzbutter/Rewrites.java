@@ -374,6 +374,7 @@ final class Rewrites {
         ALL.add(new R("animClipCache", ClipCache.LOADANIM, false, ClipCache::clipCache));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
         ALL.add(new R("vehicleSmooth", "zombie/core/physics/WorldSimulation", false, PhysicsStep::rewrite));
+        ALL.add(new R("vehicleSmooth", "zombie/vehicles/BaseVehicle", false, PhysicsStep::rewritePush));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("hotsaveIntervalSec", HotSaveFast.WORKER, false, HotSaveFast::rewrite));
         ALL.add(new R("corpseFliesCap", CorpseFliesFast.CORPSE_COUNT, false, CorpseFliesFast::rewriteCorpseCount));
