@@ -45,9 +45,12 @@ final class ModMegapackTest {
 
             // Non-eligible extension returns null
             assert ModMegapack.tryOpenReader(tmp.resolve("tex.png").toString(), false) == null;
-            // Missing file returns null and increments misses
+            // a file the pack can never hold (missing, empty) is no reason to write the pack again; one it can hold is
             assert ModMegapack.tryOpenReader(tmp.resolve("missing.lua").toString(), false) == null;
-            assert ModMegapack.misses.sum() == 1;
+            assert ModMegapack.tryOpenReader(Files.createFile(tmp.resolve("empty.lua")).toString(), false) == null;
+            assert ModMegapack.misses.sum() == 0 : ModMegapack.misses.sum();
+            assert ModMegapack.tryOpenReader(Files.writeString(tmp.resolve("new.lua"), "x = 1\n").toString(), false) == null;
+            assert ModMegapack.misses.sum() == 1 : ModMegapack.misses.sum();
 
             assert !ModMegapack.worthPacking(1, 6334) && !ModMegapack.worthPacking(0, 5) : "a few files that always miss do not write the pack again";
             assert ModMegapack.worthPacking(64, 6334) && ModMegapack.worthPacking(1, 2) : "an updated mod does";
