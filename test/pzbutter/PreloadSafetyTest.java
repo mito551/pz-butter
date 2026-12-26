@@ -53,8 +53,35 @@ final class PreloadSafetyTest {
         SelfTest.load("enabled=true\n");
     }
 
+    /** A class ZombieBuddy hooks and that surrounds one of ours must be loaded in premain, or its hooks are lost (all other Java mods missing, 2026-12-26). */
+    static void hosts() throws Exception {
+        var zb = new java.util.TreeSet<String>();
+        Path jar = Path.of(me.zed_0xff.zombie_buddy.Patch.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        try (var z = new java.util.zip.ZipFile(jar.toFile())) {
+            for (var e : java.util.Collections.list(z.entries())) {
+                if (!e.getName().matches("me/zed_0xff/zombie_buddy/patches/Patch_.*\\.class")) continue;
+                var p = Class.forName(e.getName().substring(0, e.getName().length() - 6).replace('/', '.'), false, PreloadSafetyTest.class.getClassLoader())
+                    .getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+                if (p != null) zb.add(p.className());
+            }
+        }
+        assert zb.contains("zombie.ZomboidFileSystem") : "ZombieBuddy's own hooks were read: " + zb;
+        var need = new java.util.TreeSet<String>();
+        for (ModCompat.Target t : ModCompat.ours()) {
+            int i = t.className().indexOf('$');
+            if (i > 0 && zb.contains(t.className().substring(0, i))) need.add(t.className().substring(0, i));
+        }
+        assert need.equals(new java.util.TreeSet<>(Preload.HOSTS)) : "classes to load in premain: " + need + ", loaded: " + Preload.HOSTS;
+        var asked = new ArrayList<String>();
+        Preload.loadHosts(new ClassLoader(null) {
+            @Override protected Class<?> findClass(String n) throws ClassNotFoundException { asked.add(n); throw new ClassNotFoundException(n); }
+        });
+        assert asked.equals(Preload.HOSTS) : "a missing class is no error: " + asked;
+    }
+
     static void run() throws Exception {
         modPremain();
+        hosts();
         assert annotatedPacketSetting(Class.forName("zombie.network.packets.vehicle.VehicleFullUpdatePacket", false,
             PreloadSafetyTest.class.getClassLoader())) : "check must see the annotation";
         Path root = Path.of(PreloadSafetyTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());

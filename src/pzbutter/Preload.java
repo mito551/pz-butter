@@ -123,8 +123,20 @@ final class Preload {
         } catch (Throwable t) {
             reason = "premain: " + t; state = State.OFF;
         } finally {
+            loadHosts(ClassLoader.getSystemClassLoader());   // after our transformers, before ZombieBuddy installs our hooks
             running = false;
         }
+    }
+
+    /**
+     * Game classes ZombieBuddy itself hooks that surround a class we hook. Patching an already loaded inner class loads the one around it in
+     * the middle of the patch step, and such a class gets no hooks. For ZomboidFileSystem that is ZombieBuddy's loadMods hook: no Java mod
+     * but the preloaded ones ran, whenever a mod preloaded before us had loaded PZFolder. Loaded here, it is hooked like any other.
+     */
+    static final List<String> HOSTS = List.of("zombie.ZomboidFileSystem");
+
+    static void loadHosts(ClassLoader loader) {
+        for (String c : HOSTS) try { Class.forName(c, false, loader); } catch (Throwable ignored) { }
     }
 
     private static LogSink openLogQuietly() {
