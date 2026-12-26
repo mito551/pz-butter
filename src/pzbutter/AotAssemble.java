@@ -24,9 +24,13 @@ final class AotAssemble {
 
     private static final java.util.Set<String> SHAPE_BOOL_FLAGS = java.util.Set.of(
         "UseG1GC", "UseZGC", "UseParallelGC", "UseSerialGC", "ZGenerational",
-        "UseCompactObjectHeaders", "UseCompressedOops", "UseCompressedClassPointers", "AOTClassLinking");
+        "UseCompactObjectHeaders", "UseCompressedOops", "UseCompressedClassPointers", "AOTClassLinking",
+        "UseTypeSpeculation", "CompactStrings");   // jitSteady's -UseTypeSpeculation sets TypeProfileLevel to 0, and the JVM compares that
 
-    /** The flags that shape the archive: the collector, the object layout and the module graph. Agents, logs and JFR stay out. */
+    /**
+     * The flags that shape the archive: the collector, the object layout, the profile layout and the module graph. Agents, logs and JFR stay
+     * out. A flag that the JVM compares and that is missing here makes it refuse the recording ("setting (0) does not equal the current ...").
+     */
     static boolean shapes(String a) {
         if (a.startsWith("-XX:")) {
             if (a.length() < 6) return false;
@@ -35,7 +39,7 @@ final class AotAssemble {
                 if (a.equals("-XX:+UnlockExperimentalVMOptions") || a.equals("-XX:+UnlockDiagnosticVMOptions")) return true;
                 return SHAPE_BOOL_FLAGS.contains(a.substring(5));
             }
-            return a.startsWith("-XX:G1HeapRegionSize=");
+            return a.startsWith("-XX:G1HeapRegionSize=") || a.startsWith("-XX:TypeProfile") || a.startsWith("-XX:ObjectAlignmentInBytes=");
         }
         return a.startsWith("--add-") || a.startsWith("--enable-native-access");
     }

@@ -9,6 +9,7 @@ final class AotAssembleTest {
         Path d = Files.createTempDirectory("aot asm");
         try {
             createArgsQuoteAndKeepOnlyShapeFlags(d);
+            createAcceptsARecordingMadeWithJitSteady(d);
             pendingOnlyWhenConfigWaits(d);
             assembleRunsOnceAndRenames(d);
             jsonTopArrayOnlyAndSmallMarker();
@@ -27,6 +28,26 @@ final class AotAssembleTest {
                 "c.config.busy", "c.aot.tmp", "c.aot.create.log", "\"-Djava.class.path=C:\\\\my game\\\\a.jar;b.jar\""))
             assert a.contains(want) : want + " missing: " + a;
         for (String not : List.of("-Xmx8g", "-javaagent", "-agentlib", "FlightRecording", "Xlog:gc", "=record", "=old", "MaxGCPause")) assert !a.contains(not) : not + " kept: " + a;
+    }
+
+    /** Two real JVMs: the create run must take a recording made with the flags jitSteady writes into the launcher. */
+    static void createAcceptsARecordingMadeWithJitSteady(Path d) throws Exception {
+        Path p = Files.createTempDirectory(d, "real"), jar = p.resolve("empty.jar"), config = p.resolve("client.aot.config"), cache = p.resolve("client.aot");
+        try (var z = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) { z.putNextEntry(new java.util.zip.ZipEntry("x")); }
+        List<String> game = new java.util.ArrayList<>(List.of("-XX:+UseG1GC", "-XX:+UseCompactObjectHeaders", "-XX:-AOTClassLinking"));
+        game.addAll(JvmFlags.STEADY);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        List<String> rec = new java.util.ArrayList<>(List.of(java, "-Djava.class.path=" + jar, "-Xmx256m", "-XX:AOTMode=record", "-XX:AOTConfiguration=" + config));
+        rec.addAll(game); rec.add("-version");
+        exec(p, rec);
+        assert Files.isRegularFile(config) : "no recording: " + Files.readString(p.resolve("out"));
+        exec(p, List.of(java, "@" + AotAssemble.writeCreateArgs(p, config, cache, game, jar.toString())));
+        assert Files.isRegularFile(p.resolve("client.aot.tmp")) : "the create run refused the recording: " + Files.readString(p.resolve("out"));
+    }
+
+    private static void exec(Path p, List<String> cmd) throws Exception {
+        Process r = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(p.resolve("out").toFile()).start();
+        assert r.waitFor(60, java.util.concurrent.TimeUnit.SECONDS) : "still running: " + cmd;
     }
 
     static void pendingOnlyWhenConfigWaits(Path d) throws Exception {

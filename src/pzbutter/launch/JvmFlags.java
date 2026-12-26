@@ -412,6 +412,7 @@ final class JvmFlags {
                 AotAssemble.assembleIfPending(cache.getParent());
                 pending = true;   // the next launch uses it; recording again now would throw this recording away
             }
+            if (twoStep && running == Aot.USE && !cacheExists && !pending) Log.say("aotCache: no usable cache yet, recording again; if building it failed, the reason is in " + cache + ".create.log");
             if (twoStep && java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().anyMatch(b -> b.getName().contains("ZGC")))
                 Log.say("aotCache: ZGC leaves the archived heap and the method profiles out of the cache; gcMode=g1 gives the full gain");
             if (fileOk && !ok) Log.say("aotCache: this launch ran without the cache (the JVM rejected it), recording again");
