@@ -75,6 +75,7 @@ treesInChunkTexture	perf	treesInChunkTexture=true treeBakeMaxChunksPerSec=8		chu
 translucentTilesInChunkTexture	perf	translucentTilesInChunkTexture=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	translucentTilesInChunkTexture	sub-keys: glassTilesPerFrame translucentLightsPerFrame; Plan 6 check; user visual verdict before a default	bakes
 edgeTestFast	perf	edgeTestFast=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	edgeTestFast		cutaway
 bloodFadeFix	fix	bloodFadeFix=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	blood past the 1,000-splat limit; trigger rare: no-new-errors smoke	fixes
+zoneListTurns	fix	zoneListTurns=true		fix / guard (no perf intent)	S12	bare	Sandbox/pzb-test-bare	none	world save beside chunk loading; ZoneListTurnsTest races the real class, no launch needed	fixes
 bakeMipLevels	perf	bakeMipLevels=3		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	bakeMipLevels		bakes
 zoomEaseMs	ux	zoomEaseMs=300		user-facing change	S4	bare	Sandbox/pzb-test-bare	zoomEaseMs	sub-keys: zoomEase; zoom curve; scripted wheel input absent: smoke + subjective gap	present
 bakeScheduler	perf	bakeScheduler=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	bakeScheduler	sub-keys: bakeFrameBudget rebakeBudget rebakeMaxFrames lightingRebakeBudget lightingRebakeMaxFrames lightingRebakeMs lightingStrongDelta lightingStrongBudget lightingStrongFrameMs lightingGlobalDeltaPct bloodRebakeCoalesceMs; children below tested with it on	bakes

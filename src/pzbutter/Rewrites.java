@@ -381,6 +381,9 @@ final class Rewrites {
         ALL.add(new R("corpseFliesCap", CorpseFliesFast.CORPSE_COUNT, false, CorpseFliesFast::rewriteCorpseCount));
         ALL.add(new R("corpseFliesCap", CorpseFliesFast.FLIES_LEVEL, false, CorpseFliesFast::rewriteFliesLevel));
         ALL.add(new R("cutawayFast", MetaBuildingsFast.META_GRID, false, MetaBuildingsFast::rewrite));
+        // the world save walks the zone list while the thread that loads chunks adds forage zones to it: both wait for each other
+        ALL.add(new R("zoneListTurns", MetaBuildingsFast.META_GRID, true, (b, l) -> RealWaterCoord.synchronize(b, java.util.Map.of(
+            "addZone", "(Lzombie/iso/zones/Zone;)V", "removeZone", "(Lzombie/iso/zones/Zone;)V", "saveZone", "(Ljava/nio/ByteBuffer;)V"))));
         ALL.add(new R("cutawayFast", IsoCellListFast.CLS, false, IsoCellListFast::rewrite));
         ALL.add(new R("cutawayFast", GridSquareListFast.CLS, false, GridSquareListFast::rewrite));
         ALL.add(new R("findItemOnce", ItemContainerFast.CLS, false, ItemContainerFast::rewrite));
