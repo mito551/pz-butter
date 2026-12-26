@@ -21,7 +21,7 @@ public final class VpGapBuilds {
     private VpGapBuilds() {}
 
     public static final AddonGate gate = Addons.vpGap("gapBuilds");
-    static final long MIN_GAP_NS = 3_000_000L, STALE_NS = 200_000_000L;
+    static final long MIN_GAP_NS = 3_000_000L, STALE_NS = 200_000_000L, SAY_NS = 30_000_000_000L;
 
     // the game thread only
     private static boolean serving;
@@ -29,7 +29,8 @@ public final class VpGapBuilds {
     private static long at;                     // how far into the last update the queue came up
     private static int held, player;            // levels in the held queue
     private static long heldAt, budget, slowest;
-    static long served, missed, builtNs;
+    static long served, missed, tooShort, empty, builtNs;   // updates: built in the gap, held without a gap, gap too short to hold, nothing queued
+    private static long saidAt;
 
     /** Viewpoint's private parts, looked up on first use. */
     private static final class H {
@@ -65,8 +66,10 @@ public final class VpGapBuilds {
         held = 0;                               // the queue was refilled since; what the last gap did not build is in it again
         gap = 0;
         at = atNow;
+        if (now - saidAt > SAY_NS) say(now);
         int n = (int) H.QUEUED.get();
-        if (n == 0 || expect < need(slowest)) return false;
+        if (n == 0) { empty++; return false; }
+        if (expect < need(slowest)) { tooShort++; return false; }
         player = who;
         heldAt = now;
         budget = Math.max(0, deadline - now);
@@ -100,8 +103,15 @@ public final class VpGapBuilds {
         long took = System.nanoTime() - now;
         slowest = Math.max(took / Math.max(1, (int) H.BUILDS.get() - before), slowest - slowest / 32);
         builtNs += took;
-        if (++served % 1000 == 0) Log.say("gapBuilds: the chunk builds of " + served + " updates (" + builtNs / 1_000_000 + " ms) ran in the gap after them, " + missed + " found no gap");
+        served++;
         return true;
+    }
+
+    /** Every 30 s: a test drive ends without a World Exit. */
+    private static void say(long now) {
+        if (saidAt != 0) Log.say("gapBuilds: " + served + " updates built in the gap (" + builtNs / 1_000_000 + " ms), " + missed + " held but no gap came, "
+            + tooShort + " gap too short to hold, " + empty + " nothing queued");
+        saidAt = now;
     }
 
     /** A build threw: its level is marked again, so that the next update meets the same error where Viewpoint handles it. */
