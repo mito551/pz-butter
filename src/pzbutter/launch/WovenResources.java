@@ -129,7 +129,8 @@ final class WovenResources {
             if (bang < 0) return url;
             String file = spec.substring(0, bang);
             if (!WovenManifest.isWovenName(file.substring(file.lastIndexOf('/') + 1))) return url;
-            for (Path jar : originals) {
+            List<Path> goesBack = WovenJar.jarsOf(name);
+            for (Path jar : goesBack != null ? goesBack : originals) {
                 JarFile jf = files.computeIfAbsent(jar, p -> {
                     try { return Files.isRegularFile(p) ? WovenManifest.open(p) : null; }
                     catch (Exception x) { return null; }

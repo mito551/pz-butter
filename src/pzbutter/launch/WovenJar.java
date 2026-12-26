@@ -155,7 +155,8 @@ public final class WovenJar {
                 var origJars = new LinkedHashSet<>(m.modJars().keySet());
                 origJars.addAll(m.mergedJars().keySet());
                 if (m.game() != null) origJars.add(m.game());
-                originals = originalsFrom(withJars(classPath, separator, origJars), separator);
+                originalPath = withJars(classPath, separator, origJars);
+                originals = originalsFrom(originalPath, separator);
                 var keep = new java.util.HashSet<>(m.classes());
                 keep.removeAll(stale);
                 served = keep;
@@ -255,6 +256,7 @@ public final class WovenJar {
         for (String n : early) if (inJar.contains(n)) Log.say("wovenJar: " + n + " was already loaded from the jar and keeps that copy this launch");
         fallbackNames = inJar;
         fallbackOriginals = originalsFrom(paths, separator);
+        originalPath = paths;
         handBack(inJar, fallbackOriginals, install);
         LuaJitCache.discard(jar.getParent());
         try { Files.deleteIfExists(list); }   // never used again; the jar goes once a launch no longer names it
@@ -278,6 +280,19 @@ public final class WovenJar {
                 return original;
             }
         });
+    }
+
+    /** The class path and the jars merged into the saved one. */
+    private static volatile String originalPath = "";
+
+    /**
+     * The jars a class file read as a resource must come from, or null for a class this launch runs from the saved jar. A mod may redefine a
+     * class with the bytes it reads: with the saved ones the patches went onto it twice (Remove Inventory Limits, ItemContainer).
+     */
+    static List<Path> jarsOf(String classFile) {
+        if (mode != Mode.FALLBACK && !(mode == Mode.SERVE && recapture.contains(classFile.substring(0, classFile.length() - 6)))) return null;
+        return parseClasspath(originalPath, java.io.File.pathSeparator).stream().filter(e -> e.endsWith(".jar")).map(e -> Path.of(e).toAbsolutePath())
+            .filter(p -> !isWovenName(p.getFileName().toString())).toList();
     }
 
     /** The class path with these jars after it. */

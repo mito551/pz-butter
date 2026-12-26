@@ -25,6 +25,7 @@ final class WovenJarTest {
         aStaleJarKeepsPzLuajitsClasses();
         anUpdateSendsBackTheUnwovenCopiesToo();
         ourClassWinsOverItsCopyForNewerJava();
+        aModThatReadsAClassFileGetsTheOneThatRuns();
         anUpdatedModIsReadFromItsJar();
         keyOffOrBrokenListFallsBack();
         aLaunchThatDiedFallsBackAndIsNotSavedAgain();
@@ -395,6 +396,21 @@ final class WovenJarTest {
             t.start(true, false);
             check(WovenJar.mode == WovenJar.Mode.FALLBACK, "key off: " + WovenJar.mode);
             check(t.fallback("zombie/A")[0] == 2, "handed back is the copy the game runs: " + t.fallback("zombie/A")[0]);
+        }
+    }
+
+    /** Only the saved jar is on the class path. A mod that redefines a class with the bytes it reads must get the unwoven ones exactly when the patches still come. */
+    private static void aModThatReadsAClassFileGetsTheOneThatRuns() throws Exception {
+        for (boolean asked : new boolean[] {true, false}) try (var t = new Tmp()) {
+            jarOf(t.game, "zombie/A", new byte[] {1});
+            var woven = Map.of("zombie/A", new byte[] {9});
+            var res = WovenUnified.build(t.jar, t.game, woven, List.of());
+            WovenManifest.write(t.jar, t.list, woven, Map.of(), List.of(t.game), null, t.game, null, Map.of(), Map.of(), Set.of(), true, res.mergedModJars(), false);
+            WovenJar.reset();
+            WovenJar.start(t.dir, t.jar.toString(), ":", asked, Set.of(), t.installed::add);
+            check(WovenJar.mode == (asked ? WovenJar.Mode.SERVE : WovenJar.Mode.FALLBACK), "mode: " + WovenJar.mode);
+            var url = WovenResources.redirect("zombie/A.class", java.net.URI.create("jar:" + t.jar.toUri() + "!/zombie/A.class").toURL(), List.of(), new java.util.concurrent.ConcurrentHashMap<>());
+            try (var in = url.openStream()) { check(in.read() == (asked ? 9 : 1), "asked " + asked + ", read: " + url); }
         }
     }
 
