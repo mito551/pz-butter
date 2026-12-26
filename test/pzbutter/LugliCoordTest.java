@@ -277,7 +277,7 @@ final class LugliCoordTest {
             LugliCoord.installedMemo = Set.of();
             assert !Keys.pageRows().contains("mode\tbootScreen\t") : "hidden without Lugli Fast Loading";
             LugliCoord.installedMemo = Set.of("fl");
-            assert Keys.pageRows().contains("mode\tbootScreen\tBOOT") : "shown with Lugli Fast Loading";
+            assert Keys.pageRows().startsWith("title\tTOP\tGeneral\nmode\tbootScreen\tBOOT\n") : "first with Lugli Fast Loading";
         } finally {
             LugliCoord.installedMemo = saved;
         }

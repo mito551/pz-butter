@@ -16,6 +16,7 @@ final class PathCaseTest {
         directoryNotAccepted();
         hookReplacesOnlyAMiss();
         blockedModStaysStock();
+        lowerCasedModFolder();
     }
 
     private static Path root() throws IOException {
@@ -64,13 +65,13 @@ final class PathCaseTest {
         Path root = root();
         String miss = root.resolve("media/animsets/player/walk.xml").toString(), hit = root.resolve("media/AnimSets/Player/Walk.XML").toString();
         UnaryOperator<String> same = s -> s;
-        assert hit.equals(PathCase.fix(miss, same)) : PathCase.fix(miss, same);
-        assert hit.equals(PathCase.fix(hit, same));
+        assert hit.equals(PathCase.fix(hit, "walk.xml", miss, same)) : PathCase.fix(hit, "walk.xml", miss, same);
+        assert hit.equals(PathCase.fix(hit, "Walk.XML", hit, same));
         // the game maps a lower-case relative name to the real file: that is not a miss, so the name is left as it is
-        assert "media/mapped.xml".equals(PathCase.fix("media/mapped.xml", s -> hit));
+        assert "media/mapped.xml".equals(PathCase.fix("media/Other.xml", "Mapped.xml", "media/mapped.xml", s -> hit));
         String gone = root.resolve("media/none.xml").toString();
-        assert gone.equals(PathCase.fix(gone, same));
-        assert PathCase.fix(null, same) == null;
+        assert gone.equals(PathCase.fix(root.resolve("media/a.xml").toString(), "none.xml", gone, same));
+        assert PathCase.fix(hit, null, null, same) == null;
     }
 
     static void blockedModStaysStock() throws Exception {
@@ -79,7 +80,18 @@ final class PathCaseTest {
             Files.createDirectories(dir);
             Files.writeString(dir.resolve("Foo.txt"), "");
             String miss = dir.resolve("foo.txt").toString();
-            assert miss.equals(PathCase.fix(miss, s -> s)) : mod;
+            assert miss.equals(PathCase.fix(dir.resolve("a.txt").toString(), "foo.txt", miss, s -> s)) : mod;
         }
+    }
+
+    /** A Linux server: the game's path has the mod's own folder in lower case too, so nothing on the way to the file exists. */
+    static void lowerCasedModFolder() throws Exception {
+        Path dir = Files.createTempDirectory("pzbpath").resolve("mods/HorseMod/42/media/AnimSets/player/ext");
+        Files.createDirectories(dir);
+        String base = Files.writeString(dir.resolve("Horse_Ext01.xml"), "<a/>").toString(), src = dir.resolve("Horse_Cough.xml").toString();
+        String stock = base.replace(dir.toString(), dir.toString().replace("HorseMod", "horsemod").replace("AnimSets", "animsets")).replace("Horse_Ext01", "horse_ext01");
+        assert !Files.exists(Path.of(stock)) : stock;
+        assert base.equals(PathCase.fix(src, "Horse_Ext01.xml", stock, s -> s)) : "the name as written";
+        assert base.equals(PathCase.fix(src, "horse_ext01.xml", stock, s -> s)) : "and in the wrong case";
     }
 }

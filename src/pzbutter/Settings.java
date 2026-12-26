@@ -544,7 +544,6 @@ public final class Settings {
     /** UI metadata queries so LuaPatches does not reach past Settings into Keys. */
     static String uiDefault(String key) { Keys.Key k = key == null ? null : Keys.BY_NAME.get(key); return k == null ? null : k.dflt(); }
     static boolean uiDefaultBool(String key) { return "true".equals(uiDefault(key)); }
-    static int[] uiRange(String key) { return key == null ? null : Keys.RANGE.get(key); }
     static String uiChoices(String key) {
         Keys.Key k = key == null ? null : Keys.BY_NAME.get(key);
         return k != null && k.type() == Keys.Type.MODE ? String.join(",", Keys.choices(k.name())) : null;

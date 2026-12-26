@@ -133,7 +133,7 @@ final class Keys {
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "TOP TOP", "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "11", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "12", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "TOP TOP", "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -628,7 +628,7 @@ final class Keys {
         r.key("slackWork", FLAG, "false", CLIENT, false, "FRAME TRADEOFF role=component", "slackWork: at a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit.");
         r.key("frameBudgetShared", FLAG, "false", CLIENT, false, "FRAME TRADEOFF needs=slackWork unit=present role=part", "frameBudgetShared: with slackWork (a frame cap), chunk hand-offs, new zombie models, zombie spawns and deferred mod square handlers also stop for the frame when the next one no longer fits the time left before the cap, instead of each assuming the whole frame is theirs (each keeps its own budget too; the first of a frame always runs). On with the present unit.");
         r.key("luaMinuteSpread", FLAG, "false", CLIENT, false, "LUA TRADEOFF unit=luabudget role=option", "luaMinuteSpread: the mods' handlers that run every game minute or every ten run one after another over the next frames, 1.5 ms a frame, instead of all in one. They run in the same order, and before the game saves.");
-        r.key("jvmJson", FLAG, "false", CLIENT, false, "BOOT TRADEOFF unit=launch role=option", "jvmJson: PZ Butter edits the launcher's vmArgs in ProjectZomboid64.json for the next launch (a heap of half the RAM when you set none, plus the flag keys below). Off: it only undoes its own entries.");
+        r.key("jvmJson", FLAG, "true", CLIENT, false, "BOOT TRADEOFF unit=launch role=option reset=12", "jvmJson: PZ Butter edits the launcher's vmArgs in ProjectZomboid64.json for the next launch: a memory limit that fits your RAM in place of the game's 3 GB, which a large mod list can use up (half of the RAM; 3 to 5 GB on a PC with 16 GB or less), unless you set one yourself, plus the flag keys below. Off: it only undoes its own entries.");
         r.key("gcMode", MODE, "stock", CLIENT, false, "BOOT TRADEOFF needs=jvmJson unit=launch role=option choices=stock|g1|auto", "gcMode: the garbage collector of the next launch, written to the launcher JSON (needs jvmJson): stock = the launcher's own (undo), g1 = G1 in every vmArgs array that selects ZGC (an array that already selects G1 is left alone; the tuned set and pause target still go in), auto = G1 only at 4 logical cores or fewer. Applies on the next launch.");
         r.key("gcG1Tuned", FLAG, "false", CLIENT, false, "BOOT TRADEOFF needs=gcMode unit=launch role=part", "gcG1Tuned: with gcMode=g1 on Java 25, also write a tuned G1 flag set (short pauses, 5 ms target) when the running JVM knows every flag and your launcher JSON does not already set one of them.");
         r.key("gcPauseMs", NUM, "0", CLIENT, false, "BOOT TRADEOFF 0 1000 needs=gcMode unit=launch role=param", "gcPauseMs: G1 pause target in ms with gcMode=g1; 0 = G1's own default (5 ms with gcG1Tuned).");
@@ -710,7 +710,7 @@ final class Keys {
         r.key("texMipsGpu", FLAG, "false", CLIENT, false, "RENDER TRADEOFF needs=mipsOnLoader unit=gpu role=option", "texMipsGpu: with mipsOnLoader, a picture's smaller copies are built on the graphics card instead of the loading thread (OpenGL 4.3). Edges of see-through art stay crisper at a distance; this changes how distant art looks. Textures taken by texCompress keep the loading-thread build.");
         r.key("devTexMipsGpuCheck", FLAG, "false", CLIENT, false, "DEV DEV needs=texMipsGpu", "devTexMipsGpuCheck: with texMipsGpu, the first three built chains are read back and compared with the CPU reference, plus or minus one per channel; the first worse difference switches texMipsGpu off and logs where. Diagnostic.");
         r.key("meshBufferFree", FLAG, "false", CLIENT, false, "BOOT SPEEDUP unit=parsers role=part", "meshBufferFree: frees the memory the model loader used as soon as a model is loaded, instead of waiting for Java to clean it up. Experimental: if another Java mod still reads that memory, the game can crash.");
-        r.key("xmlPathCase", FLAG, "false", CLIENT, false, "BOOT TRADEOFF unit=loadcache role=part", "xmlPathCase: When an animation or other XML file names another file in the wrong letter case, PZ Butter looks for the one file that differs only in case. Does nothing where file names ignore letter case (Windows, Proton, macOS).");
+        r.key("xmlPathCase", FLAG, "false", BOTH, false, "BOOT TRADEOFF unit=fixes role=fix", "xmlPathCase: When an animation or other XML file names another file in the wrong letter case, PZ Butter looks for the one file that differs only in case. On a Linux server it also finds the files that Workshop mods share among their animations, which the game looks for under a lower-case path. Does nothing where file names ignore letter case (Windows, Proton, macOS).");
         r.key("luaChecksumSkip", FLAG, "false", CLIENT, false, "BOOT SPEEDUP unit=loadcache role=option", "luaChecksumSkip: joining a server with DoLuaChecksum=false, the Lua and script files are not read again to make a checksum the server does not ask for.");
         r.key("joinProgressBar", FLAG, "false", CLIENT, false, "BOOT TRADEOFF unit=loadcache role=option", "joinProgressBar: joining a server, the loading screen says so when no map data has arrived for 5 s.");
         r.key("squareFlagsHelper", FLAG, "false", CLIENT, false, "WORLD SPEEDUP unit=streaming role=part", "squareFlagsHelper: PZ Butter's shared square filter also answers whether a loaded square has a container or a resting object (a corpse), so mod handlers that only care about those skip every other square.");
@@ -1011,27 +1011,33 @@ final class Keys {
         "zombieLodDynamic", List.of("zombieAnimDistantSkip"),
         "bloodRelevanceCull", List.of("statIdleGate", "mpZeroDebugPing", "downloadDeflateFast"));
 
+    /** The dropdowns at the top of the options page, in this order. */
+    private static final List<String> PAGE_TOP = List.of("bootScreen", "preset", "modCompat", "jitMode", "luajitMode");
+
     /**
      * The options page, one row per line: "title<TAB>group<TAB>text" opens a section, "<type><TAB>id<TAB>group" is a
      * setting (flag or mode). User rule 2026-12-22: unsafe switches, modes and trade-offs, related ones merged (MERGED);
      * numbers, sub-switches (needs=), the master, group and unit switches and the safe clear wins are set in
-     * PZButter.properties only.
+     * PZButter.properties only. User rule 2026-12-26: the dropdowns stand at the top, those of frame delivery in their group.
      */
     static String pageRows() {
         java.util.Set<String> safe = offPage();
         MERGED.values().forEach(safe::addAll);
-        StringBuilder b = new StringBuilder("flag\thorde\tTOP\n");   // the crowd engine's one options-page switch; its sub-keys stay in the properties file
+        StringBuilder top = new StringBuilder("title\tTOP\tGeneral\n"), b = new StringBuilder();
+        Map<String, String> modes = new java.util.HashMap<>();
         for (Group g : Group.values()) {
             if (Overrides.groupSwitch(g) == null) continue;
             boolean titled = false;
             for (Key k : visibleIn(g)) {
                 if (k.kind() != Kind.TRADEOFF || k.type() == Type.TEXT || k.type() == Type.NUM || !k.needs().isEmpty() || safe.contains(k.name()) || k.name().startsWith("horde")
                         || k.name().equals("bootScreen") && !LugliCoord.flInstalled() || k.name().equals("luajitMode") && !LuajitCoord.present()) continue;
+                if (k.type() == Type.MODE && g != Group.FRAME) { modes.put(k.name(), "mode\t" + k.name() + '\t' + g + '\n'); continue; }
                 if (!titled) b.append("title\t").append(g).append('\t').append(groupTitle(g)).append('\n');
                 titled = true;
                 b.append(k.type().name().toLowerCase(java.util.Locale.ROOT)).append('\t').append(k.name()).append('\t').append(g).append('\n');
             }
         }
-        return b.toString();
+        for (String n : PAGE_TOP) top.append(modes.getOrDefault(n, ""));
+        return top.append("flag\thorde\tTOP\n").append(b).toString();   // horde: the crowd engine's one switch here; its sub-keys stay in the properties file
     }
 }

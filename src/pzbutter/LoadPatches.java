@@ -276,10 +276,10 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "resolveRelativePath")
-    @Uses({"loadCache"})
+    @Uses({"xmlPathCase"})
     public static class ResolveRelativePath {
         @Patch.OnExit(suppress = Throwable.class)
-        public static void exit(@Patch.Return(readOnly = false) String ret) { ret = PathCase.onResolved(ret); }
+        public static void exit(@Patch.Argument(0) String src, @Patch.Argument(1) String rel, @Patch.Return(readOnly = false) String ret) { ret = PathCase.onResolved(src, rel, ret); }
     }
 
     @Patch(className = "zombie.characters.animals.AnimalDefinitions", methodName = "loadAnimalDefinitions")

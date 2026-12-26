@@ -328,8 +328,11 @@ final class JvmJson {
         return !a.equals(STOCK_HEAP) && (a.startsWith("-Xmx") || a.startsWith("-Xms") || a.startsWith("-XX:MaxRAMPercentage") || a.startsWith("-XX:InitialRAMPercentage"));
     }
 
-    /** C-286: on <= 16 GiB RAM machines, half of RAM (~8 GiB) plus off-heap buffers + Proton/GL pushes the host into swap; cap at min(5120, ram/3). */
-    static long heapMb(long ramMb) { return ramMb <= 17_408 ? Math.max(2048, Math.min(5120, ramMb / 3)) : ramMb / 2; }
+    /**
+     * C-286: on <= 16 GiB RAM machines, half of RAM (~8 GiB) plus off-heap buffers + Proton/GL pushes the host into swap; cap at min(5120, ram/3).
+     * Never under the game's own 3 GB: the key is on by default since 2026-12-26 and must not take memory from an 8 GB machine.
+     */
+    static long heapMb(long ramMb) { return ramMb <= 17_408 ? Math.max(3072, Math.min(5120, ramMb / 3)) : ramMb / 2; }
 
     static Edit heapEdit(long ramMb) {
         long target = heapMb(ramMb);

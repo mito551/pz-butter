@@ -213,7 +213,7 @@ public final class LuaPatches {
                     return 1;
                 }
             });
-            // number and mode keys for the options page: settingValue(key) -> text, settingRange(key) -> min, max,
+            // mode keys for the options page: settingValue(key) -> text,
             // settingChoices(key) -> "off,on,auto", setValueFromUi(key, text) -> the stored text
             t.rawset("settingValue", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
@@ -229,17 +229,7 @@ public final class LuaPatches {
                     return 1;
                 }
             });
-            t.rawset("settingRange", new JavaFunction() {
-                public int call(LuaCallFrame frame, int n) {
-                    Object key = n > 0 ? frame.get(0) : null;
-                    int[] r = Settings.uiRange(key instanceof String s ? s : null);
-                    if (r == null) { frame.push(null); return 1; }
-                    frame.push(Double.valueOf(r[0]));
-                    frame.push(Double.valueOf(r[1]));
-                    return 2;
-                }
-            });
-            // the stock value of a number or mode key as text, for the page's tooltips
+            // the default of a mode key as text, for the page's tooltips
             t.rawset("settingDefaultText", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;

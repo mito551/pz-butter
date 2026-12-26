@@ -24,7 +24,7 @@ final class KeysMetaTest {
             java.util.Map.entry(8, List.of("bakeScheduler")),
             java.util.Map.entry(9, List.of("bootDirCache")),
             java.util.Map.entry(10, List.of("inputLatch")),
-            java.util.Map.entry(11, List.of("lootOddsFast")));
+            java.util.Map.entry(11, List.of("lootOddsFast")), java.util.Map.entry(12, List.of("jvmJson")));
         assert Keys.DEFAULT_RESETS.keySet().equals(want.keySet()) : Keys.DEFAULT_RESETS;
         for (var e : want.entrySet()) assert java.util.Set.copyOf(Keys.DEFAULT_RESETS.get(e.getKey())).equals(java.util.Set.copyOf(e.getValue())) && Keys.DEFAULT_RESETS.get(e.getKey()).size() == e.getValue().size() : e.getKey();   // order within a revision is META order
         assert Keys.choices("presentPacing").equals(List.of("off", "on", "auto", "clock"));
@@ -33,7 +33,7 @@ final class KeysMetaTest {
         assert Keys.choices("gcMode").equals(List.of("stock", "g1", "auto"));
         assert Keys.choices("jitMode").equals(List.of("tiered", "c1play", "c2idle", "auto"));
         assert Keys.choices("vrr").equals(List.of("off", "on", "auto"));
-        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("11");
+        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("12");
         assert Keys.BY_NAME.get("defaultsRev").dflt().equals(Integer.toString(java.util.Collections.max(Keys.DEFAULT_RESETS.keySet()))) : "defaultsRev is the highest reset revision";
         for (Keys.Key k : Keys.BY_NAME.values())
             if (k.type() == Keys.Type.MODE) assert Keys.choices(k.name()).contains(k.dflt()) : k.name();
@@ -44,10 +44,10 @@ final class KeysMetaTest {
         assert Keys.BY_NAME.get("uiLuaFast").revisionGated() && Keys.BY_NAME.get("cutawayRadius").revisionGated() && Keys.RANGE.containsKey("cutawayRadius");
         // Review Focus 1: defaultsRev=6 loses the rev 7 and 8 keys once, keeps frameStartGate (rev 6)
         var p = new java.util.Properties();
-        p.setProperty("defaultsRev", "6"); p.setProperty("zbPatchBatch", "false"); p.setProperty("bakeScheduler", "true"); p.setProperty("frameStartGate", "false");
+        p.setProperty("defaultsRev", "6"); p.setProperty("zbPatchBatch", "false"); p.setProperty("bakeScheduler", "true"); p.setProperty("frameStartGate", "false"); p.setProperty("jvmJson", "false");
         Settings.applyDefaultResets(p);
         assert p.getProperty("zbPatchBatch") == null && p.getProperty("bakeScheduler") == null : p;
-        assert "false".equals(p.getProperty("frameStartGate")) && "11".equals(p.getProperty("defaultsRev")) : p;
+        assert "false".equals(p.getProperty("frameStartGate")) && "12".equals(p.getProperty("defaultsRev")) && p.getProperty("jvmJson") == null : p;
     }
 
     /** Arch Task 2 (Review Focus 4, 5): mode() follows Keys.choices and a gated key answers its stock value; active() never throws on a false FLAG. */
@@ -120,6 +120,10 @@ final class KeysMetaTest {
         LugliCoord.installedMemo = java.util.Set.of();
         java.util.Set<String> page = new java.util.HashSet<>();
         for (String row : Keys.pageRows().split("\n")) { String[] f = row.split("\t"); if (!f[0].equals("title")) page.add(f[1]); }
+        // user rule 2026-12-26: every dropdown above the first tick box, except those of frame delivery
+        String rows = Keys.pageRows(), above = rows.substring(0, rows.indexOf("flag\t"));
+        assert above.startsWith("title\tTOP\tGeneral\nmode\t") : above;
+        for (String row : rows.split("\n")) if (row.startsWith("mode\t")) assert above.contains(row) != row.endsWith("\tFRAME") : row;
         java.util.Set<String> safe = Keys.offPage();
         Keys.MERGED.forEach((parent, followers) -> followers.forEach(f -> {
             assert Keys.BY_NAME.get(f).dflt().equals(Keys.BY_NAME.get(parent).dflt()) : f + " default differs from " + parent;

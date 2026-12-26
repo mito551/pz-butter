@@ -72,6 +72,7 @@ final class JvmJsonTest {
         + "\"windows\": {\"6.1\": {\"vmArgs\": [\"-XX:+UseG1GC\"]}, \"10.0.17134\": {\"vmArgs\": [\"-XX:+UseZGC\"]}}}";
 
     static void jsonStockHeapReplaced() {
+        assert JvmJson.heapMb(8_000) == 3072 && JvmJson.heapMb(15_883) == 5120 && JvmJson.heapMb(31_965) == 15_982 : "never under the game's own 3 GB";
         String out = JvmJson.apply(STOCK, List.of(JvmJson.heapEdit(15883)));
         assert !out.contains("\"-Xmx3072m\"") : "the stock heap goes: " + out;
         assert out.contains("\"-Dpzbutter.heap.was=-Xmx3072m\"") : "kept for the undo: " + out;

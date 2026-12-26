@@ -126,6 +126,7 @@ deadBodyFast	perf	deadBodyFast=true		unit	S6	bare	Sandbox/pzb-test-bare	none		en
 lotReadFast	perf	lotReadFast=true		boot / load / asset pipeline	S2,S4	bare	Sandbox/pzb-test-bare	none		parsers
 qualityGovernor	perf	qualityGovernor=true qualityTargetFps=144		frame pacing / delivery	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: qualityTargetFps qualityScaleBlood; target set above the uncapped fps so it acts; lowers visuals by design	present
 nullModelGuard	fix	nullModelGuard=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	default on	fixes
+xmlPathCase	fix	xmlPathCase=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	Linux only: a file named in the wrong letter case; count AnimNode.Parse errors on the server	fixes
 doorToggleNpeGuard	fix	doorToggleNpeGuard=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	default on; trigger needs a zombie toggling a door	fixes
 loaderCpuFixes	perf	loaderCpuFixes=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	default on	fixes
 scriptParserFast	perf	scriptParserFast=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	default on	parsers
@@ -298,7 +299,7 @@ entity	perf	entity=true		unit	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: proce
 gpu	perf	gpu=true		unit	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: renderPoolLeakFix queryCache vboQuadFast renderLastFast shaderWarmup mipmapArrays texMipsGpu stencilMaskProgram outlineBox characterStateLean atlasBatch atlasBatchFlush	
 launch	perf	launch=true		unit	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: wovenJar wovenJarMods aotTraining jvmJson gcMode gcG1Tuned gcPauseMs jitSteady aotCache aotUnsigned aotTwoStep aotNoIndy jitMode tileJit gcForced	
 lighting	perf	lighting=true		unit	S8	bare	Sandbox/pzb-test-bare	none	sub-keys: lightCheckFast shadowPrep lightingReadParallel lightingBudget lightingFlush lightInfoChunkGate lightingNewChunkBudget	
-loadCache	perf	loadCache=true		unit	S2	bare	Sandbox/pzb-test-bare	none	sub-keys: worldgenPatternCache zoneEdgePrefilter kidsRoomMemo packIndex animClipCache texCompressDiskCache texCompressDiskCacheMb xmlPathCase tileDefPreload roomSquareIndex shaderBinaryCache	
+loadCache	perf	loadCache=true		unit	S2	bare	Sandbox/pzb-test-bare	none	sub-keys: worldgenPatternCache zoneEdgePrefilter kidsRoomMemo packIndex animClipCache texCompressDiskCache texCompressDiskCacheMb tileDefPreload roomSquareIndex shaderBinaryCache	
 loadParallel	perf	loadParallel=true		unit	S2	bare	Sandbox/pzb-test-bare	none	sub-keys: scriptParserParallel demandPrio vehicleWarm tileGeoPrefetch bootPump earlyModels preloadAnimSets parallelDepthMaps earlyTilePacks bodyAtlasPrewarm modInfoPrefetch	
 logs	perf	logs=true		unit	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: luaErrorThrottle	
 lookups	perf	lookups=true		unit	S3,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: stateMachineNoIter actionGroupCache isLocalFast stateParamMemo boneIndexCache propIdCache zombieStatsFold lookupMemo ecsValuesCache propertySurfaceNoAlloc actionConditionFast separateEdgeCache separateEdgeBits itemParamSwitch	

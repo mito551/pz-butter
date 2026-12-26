@@ -10,7 +10,9 @@ import java.util.function.UnaryOperator;
 /**
  * xmlPathCase (Plan 35 Task 4): an XML file that names another one (x_extends, x_include) in the wrong letter case loads on
  * Windows and fails on native Linux. When the game's resolved path is not a file, this looks for the one file below the same
- * {@code media} folder that differs only in case. Where the file system folds case the wrong name is already a file, so
+ * {@code media} folder that differs only in case. A Linux server has its Workshop mods inside the game folder, and the game then
+ * writes the whole path in lower case, mod folder included: every such file failed there (881 on one server, 2026-12-26), so the
+ * search starts from the path as the XML file has it. Where the file system folds case the wrong name is already a file, so
  * nothing is looked up. Paths of the mods in {@link #BLOCKED}, which ship names differing only in case, stay as the game resolved them.
  */
 public final class PathCase {
@@ -55,18 +57,18 @@ public final class PathCase {
         return false;
     }
 
-    /** stock is resolveRelativePath's result; open is what the loader turns it into before opening it. */
-    static String fix(String stock, UnaryOperator<String> open) {
+    /** stock is resolveRelativePath's result for the name rel in the file src; open is what the loader turns it into before opening it. */
+    static String fix(String src, String rel, String stock, UnaryOperator<String> open) {
         if (stock == null) return stock;
         if (Files.isRegularFile(Path.of(open.apply(stock))) || blocked(Path.of(stock))) return stock;
-        Path found = resolve(Path.of(stock));
+        Path found = resolve(Path.of(src).resolveSibling(rel));
         return found == null ? stock : found.toString();
     }
 
-    public static String onResolved(String stock) {
+    public static String onResolved(String src, String rel, String stock) {
         if (!guard.on) return stock;
         try {
-            return fix(stock, s -> zombie.ZomboidFileSystem.instance.resolveFileOrGUID(s));
+            return fix(src, rel, stock, s -> zombie.ZomboidFileSystem.instance.resolveFileOrGUID(s));
         } catch (Throwable t) {
             guard.fail(t);
             return stock;
