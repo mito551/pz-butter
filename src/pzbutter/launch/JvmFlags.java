@@ -336,6 +336,17 @@ final class JvmFlags {
     }
 
     /**
+     * cp with ZombieBuddy's jar last, where its agent puts it. The JVM runs no agents while it builds the cache, so without this the mods'
+     * classes in the woven jar miss ByteBuddy there, and one missing class ends the build.
+     */
+    static String withZombieBuddy(String cp, Path zb, List<Path> added) {
+        String sep = java.io.File.pathSeparator;
+        for (String e : WovenManifest.parseClasspath(cp, sep)) if (Path.of(e).getFileName().equals(zb.getFileName())) return cp;
+        added.add(zb);
+        return cp + sep + zb;
+    }
+
+    /**
      * wovenJar without the AOT cache: only the class path changes (the unsigned game copy or unified jar, the Lua cache,
      * and non-merged mod jars), no AOT flag. An undo-only edit when there is no usable jar yet: that launch saves one.
      */
@@ -388,7 +399,7 @@ final class JvmFlags {
             Path[] inputs = aot.installed();
             if (woven != null) {
                 List<Path> added = new ArrayList<>();
-                cp = wovenClasspath(cp, woven, added);
+                cp = withZombieBuddy(wovenClasspath(cp, woven, added), Path.of(me.zed_0xff.zombie_buddy.Patch.class.getProtectionDomain().getCodeSource().getLocation().toURI()), added);
                 inputs = Arrays.copyOf(inputs, inputs.length + added.size());
                 for (int i = 0; i < added.size(); i++) inputs[inputs.length - added.size() + i] = added.get(i);   // a new jar, cache or mod list records again
             } else if (Settings.flag("wovenJar") && !Settings.flag("aotUnsigned")) Log.say("wovenJar: the launcher leaves it out without aotUnsigned");

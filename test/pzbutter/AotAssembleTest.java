@@ -10,6 +10,7 @@ final class AotAssembleTest {
         try {
             createArgsQuoteAndKeepOnlyShapeFlags(d);
             createAcceptsARecordingMadeWithJitSteady(d);
+            createFindsTheAgentsClasses(d);
             pendingOnlyWhenConfigWaits(d);
             assembleRunsOnceAndRenames(d);
             jsonTopArrayOnlyAndSmallMarker();
@@ -24,7 +25,7 @@ final class AotAssembleTest {
         List<String> jvm = List.of("-Xmx8g", "-XX:+UseG1GC", "-XX:+UseCompactObjectHeaders", "-XX:G1HeapRegionSize=4m", "-XX:-AOTClassLinking", "--add-opens=a/b=ALL-UNNAMED",
             "-javaagent:x.jar", "-agentlib:jdwp", "-XX:StartFlightRecording=x", "-Xlog:gc*:file=g", "-XX:AOTMode=record", "-XX:AOTConfiguration=old", "-XX:MaxGCPauseMillis=5");
         String a = Files.readString(AotAssemble.writeCreateArgs(d, d.resolve("c.config.busy"), d.resolve("c.aot"), jvm, "C:\\my game\\a.jar;b.jar"));
-        for (String want : List.of("-XX:+UseG1GC", "UseCompactObjectHeaders", "G1HeapRegionSize=4m", "-XX:-AOTClassLinking", "--add-opens=a/b", "-Xmx1024m", "-XX:AOTMode=create",
+        for (String want : List.of("-XX:+UseG1GC", "UseCompactObjectHeaders", "G1HeapRegionSize=4m", "-XX:-AOTClassLinking", "--add-opens=a/b", "--add-modules=java.instrument", "--add-modules=jdk.jfr", "-Xmx1024m", "-XX:AOTMode=create",
                 "c.config.busy", "c.aot.tmp", "c.aot.create.log", "\"-Djava.class.path=C:\\\\my game\\\\a.jar;b.jar\""))
             assert a.contains(want) : want + " missing: " + a;
         for (String not : List.of("-Xmx8g", "-javaagent", "-agentlib", "FlightRecording", "Xlog:gc", "=record", "=old", "MaxGCPause")) assert !a.contains(not) : not + " kept: " + a;
@@ -43,6 +44,49 @@ final class AotAssembleTest {
         assert Files.isRegularFile(config) : "no recording: " + Files.readString(p.resolve("out"));
         exec(p, List.of(java, "@" + AotAssemble.writeCreateArgs(p, config, cache, game, jar.toString())));
         assert Files.isRegularFile(p.resolve("client.aot.tmp")) : "the create run refused the recording: " + Files.readString(p.resolve("out"));
+    }
+
+    static final class Agent { public static void premain(String a) { } }
+    static class Lib { }
+    static final class App {
+        static Lib make(boolean child) { return child ? new Child() : null; }
+        public static void main(String[] a) { System.out.println("made " + make(a.length > 0) + App.class.getDeclaredMethods().length); }
+    }
+    static final class Child extends Lib { }
+
+    /** Real JVMs: like the mods with ZombieBuddy's ByteBuddy, a class on the class path uses one that only the agent brings. The cache is built and used. */
+    static void createFindsTheAgentsClasses(Path d) throws Exception {
+        Path p = Files.createTempDirectory(d, "agent"), app = p.resolve("app.jar"), agent = p.resolve("agent.jar"), config = p.resolve("client.aot.config");
+        jar(app, null, App.class, Child.class);
+        jar(agent, Agent.class.getName(), Agent.class, Lib.class);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString(), cp = JvmFlags.withZombieBuddy(app.toString(), agent, new java.util.ArrayList<>());
+        List<String> game = List.of("-XX:+UseG1GC", "-XX:-AOTClassLinking", "-javaagent:" + agent, "-XX:StartFlightRecording=filename=" + p.resolve("x.jfr"));
+        List<String> rec = new java.util.ArrayList<>(List.of(java, "-Djava.class.path=" + cp, "-Xmx256m", "-XX:AOTMode=record", "-XX:AOTConfiguration=" + config));
+        rec.addAll(game); rec.add(App.class.getName());
+        exec(p, rec);
+        assert Files.isRegularFile(config) : "no recording: " + Files.readString(p.resolve("out"));
+        exec(p, List.of(java, "@" + AotAssemble.writeCreateArgs(p, config, p.resolve("client.aot"), game, cp)));
+        String out = Files.readString(p.resolve("out"));
+        assert Files.isRegularFile(p.resolve("client.aot.tmp")) && !out.contains("[error]") : "the build: " + out;
+        List<String> use = new java.util.ArrayList<>(List.of(java, "-Djava.class.path=" + cp, "-Xmx256m", "-XX:AOTMode=on", "-XX:AOTCache=" + p.resolve("client.aot.tmp"), "-Xlog:class+load"));
+        use.addAll(game); use.add(App.class.getName());
+        exec(p, use);
+        out = Files.readString(p.resolve("out"));
+        assert out.contains("made null") && out.lines().anyMatch(l -> l.contains(App.class.getName() + " source: shared objects file")) : "not served from the cache: " + out.lines().filter(l -> l.contains("App") || l.contains("rror")).toList();
+    }
+
+    private static void jar(Path jar, String premain, Class<?>... classes) throws Exception {
+        var m = new java.util.jar.Manifest();
+        m.getMainAttributes().putValue("Manifest-Version", "1.0");
+        if (premain != null) m.getMainAttributes().putValue("Premain-Class", premain);
+        try (var z = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), m)) {
+            for (Class<?> c : classes) {
+                String n = c.getName().replace('.', '/') + ".class";
+                z.putNextEntry(new java.util.zip.ZipEntry(n));
+                try (var in = c.getClassLoader().getResourceAsStream(n)) { in.transferTo(z); }
+                z.closeEntry();
+            }
+        }
     }
 
     private static void exec(Path p, List<String> cmd) throws Exception {
