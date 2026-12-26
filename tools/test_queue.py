@@ -68,7 +68,7 @@ class Queue(unittest.TestCase):
         return p
 
     def wait_for(self, name):
-        for _ in range(200):
+        for _ in range(1200):   # up to a minute: a full build beside it makes the script slow
             if os.path.exists(os.path.join(self.home, name)):
                 return
             time.sleep(0.05)
@@ -80,7 +80,7 @@ class Queue(unittest.TestCase):
 
     def test_rows_run_on_the_build_and_the_users_files_come_back(self):
         p = self.start("one", "killed", "two")
-        out = p.communicate(timeout=30)[0]
+        out = p.communicate(timeout=120)[0]
         self.assertEqual(p.returncode, 0, out)
         self.assertEqual(self.read("runs.txt").splitlines(), [s + ' build {"vmArgs": []}' for s in ("one", "killed", "two")],
                          "every row starts on its checkout's build and the user's launcher json")
