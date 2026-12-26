@@ -1,9 +1,6 @@
 # Fix mods built but not packaged or installed: one PZButter_<Target> id per line.
 # Out: a mod whose licence explicitly forbids redistribution (user, 2026-11-12), a shelved target, or a patch that would break
 # its target. A patch with no measured gain ships and is worked on until it shows a result (user, 2026-11-30).
-# DamnSpawns: superseded. PZ Butter's own DamnLib module (modDamnlib) skips the same squares before any Lua runs and carries none of damnlib's files;
-# with this patch's DAMN_Spawns.lua in place that skip would switch itself off (DamnGate.sameShape), so every loaded square would run Lua again.
-PZButter_DamnSpawns
 # ProjectALifeNPCs: shelved (target not installed, patches unverified); not part of this release (user, 2026-11-17).
 PZButter_ProjectALifeNPCs
 # No gain in the 2026-11-08 A/B (S6 unless noted): held for 1.0, refinery round first (user, 2026-11-19).

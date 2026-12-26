@@ -7,6 +7,11 @@ public final class DamnGate {
     /** SHA-256 of damnlib's known DAMN_Spawns.lua (Workshop 3171167894, 42.20, checked 2026-11-18). */
     static final String KNOWN_SHA = "b77ae1f8adeaac04cd951b37171417778807875d5ae98c5b1cd79caa3a2c958a";
 
+    /** The same file as PZButter_DamnSpawns replaces it: its handler, too, only acts on squares in DAMN.Spawns.byLocation. */
+    static final String OUR_SHA = "37f142bd56251c164e762d6daf1da02e74734b6489398a36d87e2b5e07f6e7a9";
+
+    static boolean known(String sha) { return KNOWN_SHA.equals(sha) || OUR_SHA.equals(sha); }
+
     static Object handler;
 
     /**

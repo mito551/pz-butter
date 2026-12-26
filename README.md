@@ -214,7 +214,7 @@ These patches wrap another mod's Lua at run time, one module per target. They ar
 
 Mod patches that are still separate mods ship in the same Workshop item, one per target mod, named `PZButter_<Target>`. Enabling one switches its patch on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it.
 
-`mod/UNSHIPPED` lists mod patches that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (the DamnLib module does its work without damnlib's files) and patches held back for now (see the status list under 'Mods that get optimizations').
+`mod/UNSHIPPED` lists mod patches that are kept in the repository but not packed or installed: patches held back for now (see the status list under 'Mods that get optimizations').
 
 ## JVM flags (optional)
 
@@ -282,7 +282,7 @@ These mods stay as they are. For each one there is a mod patch, either built in 
 
 | Mod | Author | Workshop | Status | Mod patch |
 |---|---|---|---|---|
-| that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | saves work: −81 to −88 % script time | PZ Butter (DamnLib module): loaded squares that are no spawn location are skipped in Java, and the armor script runs only when a vehicle's armor changed |
+| that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | saves work: −81 to −88 % script time | PZ Butter (DamnLib module): loaded squares that are no spawn location are skipped in Java, and the armor script runs only when a vehicle's armor changed. `PZButter_DamnSpawns` (optional) also caches the checks on squares that are spawn locations |
 | KI5 vehicle mods | KI5 | several; see DAMN Library | no clear gain yet | PZ Butter (KI5 module) runs their `OnPlayerUpdate` handlers together |
 | KI5 Vehicle Performance Patch (Unofficial) | — | [3808100388](https://steamcommunity.com/sharedfiles/filedetails/?id=3808100388) | covered | covers: PZ Butter KI5 module (DamnLib for its square check); the TsarsLib module is off by default |
 | KI5 Performance Patch - Cache Fix | Cyrrp | [3841559119](https://steamcommunity.com/sharedfiles/filedetails/?id=3841559119) | covered | covers: the KI5 module replaces the dispatcher whose caches it bounds |

@@ -295,7 +295,7 @@ public final class LuaPatches {
                         se.krka.kahlua.vm.LuaClosure c = Callbacks.find("LoadGridsquare", "damn_spawns.lua");
                         if (c == null) { frame.push(false); frame.push("no handler"); return 2; }
                         String sha = Callbacks.sha256(GameCompat.fullName(c.prototype));
-                        boolean known = DamnGate.KNOWN_SHA.equals(sha);
+                        boolean known = DamnGate.known(sha);
                         if (!known && !DamnGate.sameShape(c.prototype.constants, c.prototype.code.length)) { frame.push(false); frame.push("unknown file " + sha); return 2; }
                         DamnGate.bind(c);
                         if (!known) Log.say("damnGate: following an updated DAMN_Spawns.lua (sha " + sha + ")");

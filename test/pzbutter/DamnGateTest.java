@@ -5,7 +5,14 @@ public final class DamnGateTest {
     private DamnGateTest() {}
     static final Object H = new Object(), OTHER = new Object();
 
-    public static void run() { shape(); index(); grows(); decideOnlyForHandler(); unbound(); nonSquareArgs(); reloadClears(); }
+    public static void run() { files(); shape(); index(); grows(); decideOnlyForHandler(); unbound(); nonSquareArgs(); reloadClears(); }
+
+    /** Our add-on replaces damnlib's file; its handler also does nothing on a square without a spawn, so the skip must know that file. */
+    static void files() {
+        String ours = Callbacks.sha256("mod/PZButter_DamnSpawns/42/media/lua/server/DAMN_Spawns.lua");
+        assert DamnGate.known(ours) : "PZButter_DamnSpawns' DAMN_Spawns.lua changed: check its handler, then put this into DamnGate: " + ours;
+        assert !DamnGate.known(null) && !DamnGate.known("00") : "any other file";
+    }
 
     static void shape() {
         assert DamnGate.sameShape(new Object[] {"DAMN", "Spawns", "checkSquare"}, 6) : "the one-line handler";
