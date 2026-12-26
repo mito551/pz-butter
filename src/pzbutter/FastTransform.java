@@ -213,11 +213,14 @@ public final class FastTransform implements ClassFileTransformer {
         } catch (Throwable t) { res = "verify failed: " + t; }
         if (key != null && VERIFY_CACHE.size() < 4096) VERIFY_CACHE.put(key, res == null ? VERIFY_OK : res);
         checkedNow.incrementAndGet();
+        if (hadDisk) try { again.merge(java.lang.classfile.ClassFile.of().parse(cf).thisClass().asSymbol().displayName(), 1, Integer::sum); } catch (Throwable ignored) { }
         if (key != null && res == null) rememberOk(key);
         return res;
     }
 
     private static final java.util.concurrent.atomic.AtomicInteger fromDisk = new java.util.concurrent.atomic.AtomicInteger(), checkedNow = new java.util.concurrent.atomic.AtomicInteger();
+    private static final Map<String, Integer> again = new ConcurrentHashMap<>();   // C-334: about 45 of 370 are checked again on every launch of the same build: which
+    private static volatile boolean hadDisk;
     private static final Map<String, long[]> SUMS = new ConcurrentHashMap<>();   // class -> CRC32 of the bytes it came with and of ours, first time only
 
     static void sums(String className, byte[] in, byte[] out) {
@@ -234,7 +237,8 @@ public final class FastTransform implements ClassFileTransformer {
     static String verifyLine() {
         long in = 0, out = 0;
         for (long[] s : SUMS.values()) { in += s[0]; out += s[1]; }
-        return "verify cache: " + fromDisk + " known from an earlier launch, " + checkedNow + " checked now; " + SUMS.size() + " classes, in " + Long.toHexString(in) + ", out " + Long.toHexString(out);
+        return "verify cache: " + fromDisk + " known from an earlier launch, " + checkedNow + " checked now; " + SUMS.size() + " classes, in " + Long.toHexString(in) + ", out " + Long.toHexString(out)
+            + (again.isEmpty() ? "" : "; checked again: " + new java.util.TreeMap<>(again).entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).collect(java.util.stream.Collectors.joining(", ")));
     }
 
     /** C-330: where the SHA-256s of rewritten classes that verified OK are kept between launches (emptied with the build: game revision or jar). Test seam. */
@@ -249,6 +253,7 @@ public final class FastTransform implements ClassFileTransformer {
                 if (f != null && java.nio.file.Files.isRegularFile(f)) set.addAll(java.nio.file.Files.readAllLines(f));
             } catch (Throwable ignored) { }
             okDisk = set;
+            hadDisk = !set.isEmpty();
         }
         return okDisk;
     }
@@ -262,7 +267,7 @@ public final class FastTransform implements ClassFileTransformer {
     }
 
     /** Test seam: forget the loaded disk set and the memory cache. */
-    static synchronized void resetVerifyCaches() { okDisk = null; VERIFY_CACHE.clear(); fromDisk.set(0); checkedNow.set(0); SUMS.clear(); }
+    static synchronized void resetVerifyCaches() { okDisk = null; VERIFY_CACHE.clear(); fromDisk.set(0); checkedNow.set(0); SUMS.clear(); again.clear(); }
 
     /** ClassFile.verify passes a local-variable table that names a slot past max_locals; the JVM then refuses the whole class. */
     private static String staleLocals(byte[] cf) {

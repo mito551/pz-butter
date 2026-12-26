@@ -372,6 +372,12 @@ final class BootFastTest {
             assert line.startsWith("verify cache: 1 known from an earlier launch, 0 checked now; 1 classes, in ") : line;
             FastTransform.resetVerifyCaches();
             FastTransform.sums("a/B", good, other);
+            assert !line.contains("again") : line;
+            java.nio.file.Files.writeString(f, "another class\n");
+            FastTransform.resetVerifyCaches();
+            assert FastTransform.verifyError(good, cl) == null && FastTransform.verifyLine().endsWith("; checked again: ImageData 1") : "a list was there and this class was not on it: " + FastTransform.verifyLine();
+            FastTransform.resetVerifyCaches();
+            FastTransform.sums("a/B", good, other);
             assert line.substring(line.indexOf("; ")).equals(FastTransform.verifyLine().substring(FastTransform.verifyLine().indexOf("; "))) : "the same bytes, the same sums";
         } finally {
             FastTransform.okFile = saved;
