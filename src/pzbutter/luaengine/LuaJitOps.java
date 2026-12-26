@@ -403,6 +403,9 @@ final class LuaJitOps {
         B.CF_RET_BASE.set(cf, returnBase);
         cf.nArguments = nArgs;
         B.CF_FROM_LUA.set(cf, false);
+        // The record is reused and the game sets this mark only at a call of its own. Left over from an earlier function it made the hook
+        // reset the top right before a call that counts its arguments by it: tonumber(f(x)) then got more than one (menu errors, 2026-12-26).
+        LuaJit.F.RESTORE_TOP.set(cf, false);
         cf.canYield = false;
         cf.pc = 0;
         B.COR_CF_TOP.set(cor, cfTop + 1);
@@ -568,6 +571,7 @@ final class LuaJitOps {
                     B.CF_RET_BASE.set(cf, returnBase);
                     cf.nArguments = 2;
                     B.CF_FROM_LUA.set(cf, false);
+                    LuaJit.F.RESTORE_TOP.set(cf, false);   // see CALL
                     cf.canYield = false;
                     cf.pc = 0;
                     B.COR_CF_TOP.set(cor, cfTop + 1);

@@ -19,6 +19,7 @@ final class LuaJitTest {
         backgroundInstalls();
         internalErrorTrips();
         differential();
+        reusedCallRecord();
         thresholdCounts();
         keyStable();
         keyIgnoresLineInfo();
@@ -267,6 +268,22 @@ final class LuaJitTest {
         }
         check((int) compiled.invoke(null) > 0, "the JIT compiled something during the differential run");
         System.out.println("luaJit: " + programs + " programs equal, " + compiled.invoke(null) + " classes compiled");
+    }
+
+    /** The menu errors of 2026-12-26: an interpreted function (dirty) leaves its call record marked, then compiled code enters h inline on the same record. */
+    private static void reusedCallRecord() throws Exception {
+        java.lang.reflect.Method run = new Woven().loadClass("pzbutter.LuaJitProbe").getMethod("run", String.class, boolean.class, int.class);
+        String src = """
+            local function g(v) return v end
+            local function h(a) local n = select('#', g(a)) return n end
+            local function top(a) local n = h(a) return n end
+            local function dirty(a) local s = tostring(a) return s end
+            local function deep(a) local s = dirty(a) return s end
+            local i = 0 while i < 20 do i = i + 1 local n = top(i) end
+            deep(1)
+            return top(1)""";
+        String stock = (String) run.invoke(null, src, false, 5), jit = (String) run.invoke(null, src, true, 5);   // 5: dirty and deep stay interpreted
+        check(stock.contains("1.0") && stock.equals(jit), "a counted call after a reused record: stock " + stock + ", jit " + jit);
     }
 
     /** A function called 999 times is not compiled; the 1000th call compiles it; the result is stock's. */
