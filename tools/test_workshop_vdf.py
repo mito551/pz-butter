@@ -95,5 +95,15 @@ class WorkflowTest(unittest.TestCase):
                             "a corrupt ZombieBuddy download was accepted:\n" + result.stdout + result.stderr)
 
 
+class ChangeNote(unittest.TestCase):
+    def test_credit_lines_go_and_long_text_is_cut(self):
+        import workshop_vdf
+        text = "Fix a (1)\n\nBody.\n\nCo-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>\n\nFix b (2)\n\nCo-Authored-By: Jo <jo@x>\n"
+        note = workshop_vdf.change_note(text)
+        self.assertEqual(note, "Fix a (1)\n\nBody.\n\nFix b (2)\n\nCo-Authored-By: Jo <jo@x>")
+        cut = workshop_vdf.change_note("x" * 40 + "\n" + "\u00e9" * 100, limit=80)
+        self.assertEqual(cut, "x" * 40 + "\n...")
+
+
 if __name__ == "__main__":
     unittest.main()

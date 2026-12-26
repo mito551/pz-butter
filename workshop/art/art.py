@@ -37,7 +37,7 @@ def font(name):
     return tt, tt.getGlyphSet(), hb.Font(hb.Face(hb.Blob.from_file_path(str(path))))
 
 
-def text(s, size, x, y, fill=INK, face="BlackOpsOne", anchor="start", fit=None, extra=""):
+def text(s, size, x, y, fill=INK, face="BlackOpsOne", anchor="start", fit=None, extra="", track=0):
     """Text as an outline, so the viewer needs no font. fit: scale to this width instead of size. Returns (svg, width)."""
     tt, glyphs, hbf = font(face)
     buf = hb.Buffer()
@@ -46,13 +46,13 @@ def text(s, size, x, y, fill=INK, face="BlackOpsOne", anchor="start", fit=None, 
     hb.shape(hbf, buf)
     adv = sum(p.x_advance for p in buf.glyph_positions)
     k = fit / adv if fit else size / tt["head"].unitsPerEm
-    width = adv * k
+    width = adv * k + track * len(buf.glyph_infos)
     x -= {"start": 0, "middle": width / 2, "end": width}[anchor]
     pen, cx = SVGPathPen(glyphs, ntos=lambda v: f"{v:.1f}".rstrip("0").rstrip(".")), 0
     for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
         t = (k, 0, 0, -k, x + (cx + pos.x_offset) * k, y - pos.y_offset * k)
         glyphs[tt.getGlyphName(info.codepoint)].draw(TransformPen(pen, t))
-        cx += pos.x_advance
+        cx += pos.x_advance + (track / k if track else 0)
     return f'<path d="{pen.getCommands()}" fill="{fill}" {extra}/>', width
 
 
@@ -255,35 +255,83 @@ def light_header(_):
 
 
 def butter_icon(_):
-    doc = Doc(512, 512, "I can't believe it's Butter! 42% more butter.")
+    """The tub lid: the words stand, the red strip unrolls, the claim smacks onto it, then a hand grabs the strip."""
+    loop = 8.0
+    doc = Doc(512, 512, "I can't believe it's not Butter! 38% more FPS.", loop)
+    doc.fps = 25
+    at = lambda s: round(100 * s / loop, 3)          # seconds -> percent of the loop
+    out = 7.7                                        # everything added goes again, so the loop starts clean
+    move = lambda keys: {at(s): css for s, css in keys}
     doc.add('<defs><radialGradient id="g" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#fffdf0"/><stop offset=".45" stop-color="#fff3b0"/>'
-            '<stop offset=".7" stop-color="#ffd23f"/><stop offset="1" stop-color="#e09a12"/></radialGradient></defs><rect width="512" height="512" fill="url(#g)"/>')
+            '<stop offset=".7" stop-color="#ffd23f"/><stop offset="1" stop-color="#e09a12"/></radialGradient></defs>'
+            '<rect x="-20" y="-20" width="552" height="552" fill="url(#g)"/>')
+    # the whole lid jolts when the claim hits
+    j = lambda x, y: f"transform:translate({x}px,{y}px)"
+    jolt = doc.anim(move(((0, j(0, 0)), (2.19, j(0, 0)), (2.23, j(-9, 12)), (2.29, j(10, -7)), (2.35, j(-7, -4)), (2.41, j(5, 5)), (2.49, j(-3, -1)), (2.6, j(0, 0)), (8, j(0, 0)))))
+    doc.add(f"<g {jolt}>")
     l1, _ = text("I can't believe", 0, 256, 96, NAVY, "Kaushan", "middle", fit=372)
-    l2, w2 = text("it's ", 76, 124, 180, NAVY, "Kaushan")
-    l3, w3 = text("not", 76, 124 + w2, 180, NAVY, "Kaushan")
     big, _ = text("Butter!", 0, 250, 326, NAVY, "Kaushan", "middle", fit=440)
-    x0, x1 = 124 + w2 - 6, 124 + w2 + w3 + 14
-    clip = lambda right, left: f"clip-path:inset(0 {right}% 0 {left}%)"
-    at = lambda px, o: f"transform:translateX({px:.0f}px);opacity:{o}"
-    wipe = doc.anim({0: clip(100, 0), 14: clip(100, 0), 28: clip(0, 0), 94: clip(0, 0), 100: clip(0, 100)})
-    slide = doc.anim({0: at(x0 - x1, 0), 10: at(x0 - x1, 0), 14: at(x0 - x1, 1), 28: at(0, 1), 94: at(0, 1), 100: at(30, 0)})
-    # a knife smears butter over "not": uneven edges, so that it reads as a smear
-    rnd, n = random.Random(8), 7
-    xs = [x0 + (x1 - x0) * i / n for i in range(n + 1)]
-    edge = lambda y, amp: [(x, y + rnd.uniform(-amp, amp)) for x in xs]
-    curve = lambda pts: "".join(f"Q{ax:.0f} {ay:.0f} {(ax + bx) / 2:.0f} {(ay + by) / 2:.0f}" for (ax, ay), (bx, by) in zip(pts, pts[1:]))
-    up, lo = edge(147, 6), edge(174, 7)[::-1]
-    smear = lambda dy, c: f'<path transform="translate(0 {dy})" d="M{x0 - 10:.0f} 160{curve(up)}L{x1:.0f} 160{curve(lo)}Z" fill="{c}"/>'
-    doc.add(f'<g transform="rotate(-7 256 200)">{l1}{l2}{l3}{big}<g {wipe}>{smear(5, YEL_LO)}{smear(0, YEL)}'
-            f'<path d="M{x0 + 14:.0f} 156H{x1 - 44:.0f}M{x0 + 34:.0f} 166H{x1 - 20:.0f}" stroke="{YEL_HI}" stroke-width="4" stroke-linecap="round"/></g>'
-            f'<g {slide}><g transform="translate({x1:.0f} 162) scale(.5) rotate(62)">{knife()}</g></g></g>')
-    # zombie fingers over the edge of the red band
+    l2, _ = text("it's not", 76, 256, 180, NAVY, "Kaushan", "middle")
+    doc.add(f'<g transform="rotate(-7 256 200)">{l1}{l2}{big}</g>')
+
+    op = lambda v: f"opacity:{v}"
+    fingers_at = [(352 + i * 34, dy) for i, dy in enumerate((14, 0, 3, 18))]
+    nail, skin, shade = "#d8d3a8", "#7d9a58", "#5a7340"
+    # behind the strip: the hand pops up
     t = lambda v: f"transform:translateY({v}px)"
-    up = doc.anim({0: t(80), 40: t(80), 50: t(0), 88: t(0), 97: t(80), 100: t(80)}, ease="ease-out")
-    fingers = "".join(f'<rect x="{352 + i * 34}" y="{338 + dy}" width="30" height="110" rx="15" fill="#7d9a58"/><rect x="{359 + i * 34}" y="{345 + dy}" width="16" height="19" rx="7" fill="#d8d3a8"/>'
-                      f'<path d="M{357 + i * 34} {378 + dy}h20" stroke="#5a7340" stroke-width="4" stroke-linecap="round"/>' for i, dy in enumerate((14, 0, 3, 18)))
-    band, _ = text("42% MORE BUTTER!", 0, 256, 488, "#fff", "Barlow", "middle", fit=448)
-    doc.add(f"<g {up}>{fingers}</g>", f'<path d="M0 420Q256 414 512 396V512H0Z" fill="{RED}"/>', band)
+    up = doc.anim(move(((0, t(200)), (3.25, t(200)), (3.55, t(-16)), (3.7, t(4)), (3.85, t(0)), (out, t(0)), (8, t(200)))), ease="ease-out")
+    behind = "".join(f'<rect x="{x}" y="{322 + dy}" width="30" height="110" rx="15" fill="{skin}"/><rect x="{x + 7}" y="{329 + dy}" width="16" height="19" rx="7" fill="{nail}"/>'
+                     f'<path d="M{x + 5} {362 + dy}h20" stroke="{shade}" stroke-width="4" stroke-linecap="round"/>' for x, dy in fingers_at)
+    pop = doc.anim(move(((0, op(1)), (3.95, op(1)), (4.02, op(0)), (out, op(0)), (7.75, op(1)), (8, op(1)))))
+    doc.add(f'<g {pop} style="opacity:0"><g {up}>{behind}</g></g>')
+
+    # the strip: flat, then dented a little where the fingers hold it. It reaches past the lid on three sides,
+    # so the jolt and the give never show yellow around it
+    # the same commands in both, so the outline can move from one to the other
+    flat = "M-30 392Q170 383 300 377C345 375 380 373 420 371C482 369 500 368 542 366V570H-30Z"
+    dent = "M-30 392Q170 381 300 376C345 375 360 389 420 388C482 387 500 368 542 366V570H-30Z"
+    wrinkles = "".join(f'<path d="{d}" stroke="#b30f28" stroke-width="3" fill="none" stroke-linecap="round"/>' for d in ("M346 390Q332 395 316 393", "M490 382Q500 390 511 391"))
+    first, last, start, end = 1.0, 1.85, -30, 700          # seconds; where the edge is, then and when it has left
+    steps = [first + (last - first) * i / 24 for i in range(25)]
+    edge = lambda s: start + (end - start) * ((s - first) / (last - first)) ** 2.2
+    clip = lambda x: f"clip-path:inset(0 {max(0, 100 - 100 * (x - start) / 572):.2f}% 0 0)"          # the strip is 572 wide from -30
+    unroll = doc.anim(move(((0, clip(start)), *((s, clip(edge(s))) for s in steps), (8, clip(end)))))
+    gone = doc.anim(move(((0, op(1)), (out, op(1)), (7.95, op(0)), (8, op(1)))))
+    give = doc.anim(move(((0, t(0)), (2.2, t(0)), (2.26, t(16)), (2.4, t(-6)), (2.55, t(4)), (2.7, t(0)), (8, t(0)))))
+    press = doc.anim(move(((0, f'd:path("{flat}")'), (3.95, f'd:path("{flat}")'), (4.15, f'd:path("{dent}")'), (out, f'd:path("{dent}")'), (7.96, f'd:path("{flat}")'), (8, f'd:path("{flat}")'))), ease="ease-out")
+    folds = doc.anim(move(((0, op(0)), (3.95, op(0)), (4.15, op(1)), (out, op(1)), (7.96, op(0)), (8, op(0)))))
+    band = f'<path {press} d="{dent}" fill="{RED}"/><g {folds}>{wrinkles}</g>'
+    doc.add(f'<g {gone}><g {give}><g {unroll}>{band}</g></g></g>')
+    # the unrolling edge is a page turning over: its lighter back curls up, with a soft shadow ahead of it
+    r = lambda x, o: f"transform:translateX({x:.1f}px);opacity:{o}"
+    run = doc.anim(move(((0, r(start, 0)), (first - 0.01, r(start, 0)), *((s, r(edge(s), 1)) for s in steps), (last + 0.02, r(end, 0)), (8, r(end, 0)))))
+    doc.add('<defs><linearGradient id="pg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8f0a1f"/><stop offset=".6" stop-color="#c30f29"/><stop offset="1" stop-color="#ea3a50"/></linearGradient></defs>',
+            f'<g {run} style="opacity:0"><path d="M0 385Q-96 440 -88 520Q-40 506 40 570H62Q30 455 0 385Z" fill="#3d0008" opacity=".16"/>'
+            '<path d="M0 385Q-74 428 -74 500Q-28 492 34 570Q30 455 0 385Z" fill="url(#pg)"/>'
+            '<path d="M0 385Q-74 428 -74 500Q-28 492 34 570" stroke="#f4667a" stroke-width="2.5" fill="none"/></g>')
+    # the claim smacks on: flies in huge, squashes, bounces back
+    s = lambda v, o=1: f"transform:scale({v});opacity:{o}"
+    smack = doc.anim(move(((0, s(3.4, 0)), (1.99, s(3.4, 0)), (2.0, s(3.4, 0.2)), (2.2, s(0.82)), (2.34, s(1.17)), (2.48, s(0.94)), (2.62, s(1.04)), (2.74, s(1)), (out, s(1)), (7.95, s(1, 0)), (8, s(3.4, 0)))), ease="ease-in")
+    burst = doc.anim(move(((0, s(0.3, 0)), (2.19, s(0.3, 0)), (2.22, s(0.8, 1)), (2.55, s(1.35, 0)), (8, s(1.35, 0)))))
+    rays = "".join(f'<path d="M{256 + 246 * math.cos(a):.0f} {448 + 66 * math.sin(a):.0f}L{256 + 312 * math.cos(a):.0f} {448 + 104 * math.sin(a):.0f}" stroke="#fff" stroke-width="10" stroke-linecap="round"/>'
+                   for a in (math.tau * i / 14 for i in range(14)))
+    claim, _ = text("38% MORE FPS!", 0, 256, 478, "#fff", "Barlow", "middle", fit=430)
+    origin = 'style="transform-origin:256px 448px;opacity:0"'
+    doc.add(f'<g {burst} {origin}>{rays}</g>', f'<g {give}><g {smack} style="transform-origin:256px 448px">{claim}</g></g>')
+
+    # in front of the strip: the fingers curl over its edge and squeeze, each with its shadow
+    g = lambda dy, sy, o: f"transform:translateY({dy}px) scaleY({sy});opacity:{o}"
+    grab = doc.anim(move(((0, g(-34, 0.5, 0)), (3.94, g(-34, 0.5, 0)), (3.96, g(-22, 0.7, 1)), (4.1, g(7, 1.12, 1)), (4.24, g(-4, 0.95, 1)), (4.36, g(0, 1, 1)), (out, g(0, 1, 1)), (7.85, g(-34, 0.5, 0)), (8, g(-34, 0.5, 0)))), ease="ease-out")
+    sh = doc.anim(move(((0, op(0)), (3.96, op(0)), (4.12, op(0.2)), (out, op(0.2)), (7.85, op(0)), (8, op(0)))))
+    front = ""
+    for x, dy in fingers_at:
+        y = 387 - (x - 344) * 0.046 + dy // 4
+        length = 48 - dy // 3
+        front += (f'<g transform="translate({x} {y:.0f})"><g {sh} style="opacity:.2"><rect x="4" y="-18" width="30" height="{length}" rx="15" fill="#2a0005"/></g>'
+                  f'<g {grab} style="transform-origin:15px -30px"><rect x="0" y="-34" width="30" height="{length + 14}" rx="15" fill="{skin}" stroke="#445c30" stroke-width="3"/>'
+                  f'<path d="M6 -16q9 -7 18 0M5 -6h20" stroke="{shade}" stroke-width="4" fill="none" stroke-linecap="round"/>'
+                  f'<rect x="7" y="{length - 44}" width="16" height="20" rx="7" fill="{nail}" stroke="#8f8a66" stroke-width="2"/></g></g>')
+    doc.add(f"{front}</g>")
     return doc
 
 
@@ -319,6 +367,131 @@ def heading(mod, title):
     return doc
 
 
+NEWLINE = None,
+
+
+def cards(points):
+    """One card per point, each a list of (words, colour, weight) parts and NEWLINE. Returns (svg parts, height of the picture)."""
+    size, lead, left, right, track = 31, 46, 110, W - 52, 1.8
+    space = text("n n", size, 0, 0, face="Barlow")[1] - text("nn", size, 0, 0, face="Barlow")[1]
+    body, y = [], 150
+    for point in points:
+        x, top = left, y
+        body.append(f'<rect x="62" y="{y - 20}" width="18" height="18" rx="4" fill="{YEL}"/>')
+        for part in point:
+            if part is NEWLINE:
+                x, y = left, y + lead + 6
+                continue
+            chunk, colour, weight = part
+            face = ("BarlowRegular", "BarlowMedium", "Barlow")[weight]
+            for word in chunk.split():
+                wide = text(word, size, 0, 0, face=face, track=track)[1]
+                if x + wide > right:
+                    x, y = left, y + lead
+                body.append(text(word, size, x, y, colour, face, track=track)[0])
+                x += wide + space + track
+        body.insert(0, f'<rect x="40" y="{top - 40}" width="{W - 80}" height="{y - top + 62}" rx="12" fill="{PANEL}" stroke="{LINE}" stroke-width="2"/>')
+        y += lead + 40
+    return body, y - 40
+
+
+def covers(_):
+    """The "what does it cover?" box: the heading and one card per area. A still picture."""
+    area = lambda name, what: [(name, YEL, 2), (what, INK2, 0)]
+    body, h = cards([
+        area("Picture:", "frame pacing, lighting, ground and glass, see-through walls, roofs and trees, rain, puddles and fog, graphics card work, zombie and player animations, line of sight"),
+        area("World:", "zombies, animals and vehicles (far-away things update less often), world loading while you walk and drive, sound"),
+        area("Mods and Lua:", "a time budget per frame for other mods' scripts, a faster Lua engine"),
+        area("Menus and loading:", "windows that did not change are not redrawn, faster game start, memory, CPU and GPU power"),
+        [("Dedicated servers", YEL, 2)],
+        area("Always on:", "fixes for crashes and small game bugs, and zombie visibility (fixing the vanilla vision cone)"),
+    ])
+    return section("What does it cover?", body, h)
+
+
+def section(heading_text, body, h):
+    """The heading (gear and yellow rule) over its cards. A still picture."""
+    doc = Doc(W, h, heading_text)
+    title, w = text(heading_text.upper(), 52, 136, 70, INK)
+    doc.add(f'<rect width="{W}" height="{h}" fill="{BG}"/>', f'<g transform="translate(66 46) scale(.4)">{gear(24, 6, 0, YEL)}</g>', title,
+            f'<path d="M136 82H{136 + w:.0f}a5 5 0 0 1 0 10H136a5 5 0 0 1 0-10Z" fill="{YEL}"/>', *body)
+    return doc
+
+
+def install(_):
+    """The "how do I install it?" box."""
+    step = lambda words: [(words, INK2, 0)]
+    body, h = cards([
+        [("You only need ZombieBuddy.", YEL, 2), ("No extra programs, no files to copy.", INK, 1)],
+        step("Project Zomboid Build 42.23 or later."),
+        step("Subscribe to and enable ZombieBuddy and this mod."),
+        step("On first start, approve it in ZombieBuddy and trust the author (all my Java packages are signed)."),
+        step("Restart once for it to take effect."),
+    ])
+    return section("How do I install it?", body, h)
+
+
+def about(_):
+    """What the mod is, the three sentences under the chart."""
+    body, h = cards([
+        [("Butter Smooth Frames makes Project Zomboid Build 42 run smoother.", YEL, 2), ("Does bare minimum to give you the bare maximum!", INK, 1)],
+        [("No custom UIs and no visual enhancements. Just optimizations, fixes and two settings files (PZButter.properties and LuaBudget.properties).", INK2, 0)],
+        [("Over 600 individual optimizations and fixes to the game, Project Viewpoint and other mods.", INK2, 0)],
+    ])
+    return section("Butter Smooth Frames", body, h)
+
+
+def why(_):
+    """The "why bother?" box."""
+    line = lambda words: [(words, INK2, 0)]
+    body, h = cards([
+        line("I feel iffy about allegations of stolen code in PZ_Optimization, so I made my own."),
+        line("I dislike optimizers that ask for an outside install. ZombieBuddy is arguably one, but if you already use it, nothing extra is needed."),
+        line("I wanted to optimize other mods too, where authors allow it."),
+        line("Workshop optimizer fragmentation (yes, the xkcd comic: now 15 standards \u2014 hope this one earns its spot :)"),
+    ])
+    return section("Why bother?", body, h)
+
+
+GITHUB_MARK = "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+
+
+def source(_):
+    """The link to the repository: the page wraps this picture in the URL."""
+    doc = Doc(W, 150, "Source code and full settings reference on GitHub")
+    title, _w = text("SOURCE CODE ON GITHUB", 46, 176, 72, INK)
+    under, _w = text("github.com/mito551/pz-butter  \u00b7  full settings reference", 30, 178, 116, YEL, "BarlowMedium", track=1.8)
+    doc.add(f'<rect width="{W}" height="150" fill="{BG}"/>', f'<rect x="40" y="10" width="{W - 80}" height="130" rx="16" fill="{PANEL}" stroke="{LINE}" stroke-width="2"/>',
+            f'<g transform="translate(68 31) scale(3.7)"><path d="{GITHUB_MARK}" fill="#fff"/></g>', title, under,
+            f'<path d="M1170 52l28 23-28 23" fill="none" stroke="{YEL}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>')
+    return doc
+
+
+def warning(_):
+    """The "read this before you install" box: a red head, one card per point, the dangerous words coloured. A still picture."""
+    hot, plain = "#ff5a6e", INK2
+    points = [
+        [("This mod is early in development and testing.", YEL, 1), ("Tested for performance and stability, but in limited setups. Bug reports are welcome, with details about your setup and the error messages.", plain, 0),
+         NEWLINE, ("I WILL IGNORE REPORTS THAT DO NOT INCLUDE DETAILS.", hot, 1)],
+        [("Removing this mod or ZombieBuddy with wovenJar", hot, 1), ("enabled", hot, 2), ("stops the game from starting.", hot, 1),
+         NEWLINE, ("Avoid it:", YEL, 1), ("first turn wovenJar off, start the game once, then remove.", plain, 0),
+         NEWLINE, ("Already stuck:", YEL, 1), ("in Steam, right-click Project Zomboid, Properties, Installed Files, Verify integrity of game files.", plain, 0)],
+        [("While aotUnsigned is on, servers that do not run this mod will reject your connection.", INK, 1)],
+        [("To host a co-op game from the menu you also need", plain, 0), ("ZombieBuddy Extensions.", YEL, 1), ("Nobody else needs it.", plain, 0)],
+        [("Do not run it with other optimizer mods", YEL, 1), ("except the two Lugli mods: overlaps can conflict (modCompat=auto tries to step aside, not guaranteed).", plain, 0)],
+        [("Results vary from system to system.", plain, 0)],
+        [("If something looks or behaves wrong, let me know, and I'll investigate.", plain, 0)],
+        [("Unsubscribing leaves cache files in", plain, 0), ("Zomboid/pzbutter;", YEL, 1), ("delete that folder by hand after uninstalling.", plain, 0)],
+    ]
+    body, h = cards(points)
+    doc = Doc(W, h, "Read this before you install")
+    title, w = text("READ THIS BEFORE YOU INSTALL", 52, 138, 70, "#fff")
+    doc.add(f'<rect width="{W}" height="{h}" fill="{BG}"/>', f'<rect width="{W}" height="94" fill="{RED}"/>',
+            f'<path d="M78 16L120 82H36Z" fill="{YEL}" stroke="{YEL}" stroke-width="8" stroke-linejoin="round"/>',
+            f'<rect x="73" y="36" width="10" height="24" rx="5" fill="{BG}"/><circle cx="78" cy="71" r="6" fill="{BG}"/>', title, *body)
+    return doc
+
+
 def delta(kind, row):
     """How the last series compares with the first."""
     a, b = row["values"][0], row["values"][-1]
@@ -338,8 +511,10 @@ def chart(out):
     colors, bar, gap = SERIES[n], 20, 5
     rh = n * (bar + gap) - gap + 34
     top, x0, x1 = 232, 420, 1000                             # bars run from x0 to at most x1; values follow them
-    h = top + rh * len(rows) + 62
-    doc = Doc(W, h, f'{" ".join(d["title"])} {d["subtitle"]}')
+    h = top + rh * len(rows) + (96 if d.get("footnote2") else 62)
+    loop = 34.0                                              # the numbers stand for 30 seconds
+    k = LOOP / loop                                          # the build-up keeps its old speed
+    doc = Doc(W, h, f'{" ".join(d["title"])} {d["subtitle"]}', loop)
     t1, w1 = text(d["title"][0], 56, 48, 84, INK)
     doc.add(f'<rect width="{W}" height="{h}" fill="{PANEL}"/>', t1, text(d["title"][1], 56, 48 + w1 + 22, 84, YEL)[0],
             text(d["subtitle"], 30, 50, 128, INK2, "Barlow")[0])
@@ -363,16 +538,18 @@ def chart(out):
                 continue
             bw, label = max(4, (x1 - x0) * v / peak), f'{v:,} {r["unit"]}'
             none, full = "clip-path:inset(0 100% 0 0)", "clip-path:inset(0 0 0 0)"
-            grow = doc.anim({0: none, start: none, start + 12: full, 100: full}, ease="ease-out")
-            show = doc.anim({0: o(0), start + 9: o(0), start + 13: o(1), 100: o(1)})
+            grow = doc.anim({0: none, start * k: none, (start + 12) * k: full, 100: full}, ease="ease-out")
+            show = doc.anim({0: o(0), (start + 9) * k: o(0), (start + 13) * k: o(1), 100: o(1)})
             q = min(4, bw / 2)
             doc.add(f'<path {grow} d="M{x0} {by}h{bw - q:.1f}a{q} {q} 0 0 1 {q} {q}v{bar - 2 * q}a{q} {q} 0 0 1-{q} {q}H{x0}Z" fill="{colors[j]}">'
                     f'<title>{escape(d["series"][j])}: {label}</title></path>',
                     f'<g {show}>{text(label, 25, x0 + bw + 10, by + 19, INK if j == n - 1 else INK2, "Barlow")[0]}</g>')
-        show = doc.anim({0: o(0), 18 + i * 5: o(0), 23 + i * 5: o(1), 100: o(1)})
+        show = doc.anim({0: o(0), (18 + i * 5) * k: o(0), (23 + i * 5) * k: o(1), 100: o(1)})
         doc.add(f'<g {show}>{text(delta(d["delta"], r), 44, 1224, mid + 16, INK, anchor="end")[0]}</g>')
-    doc.add(f'<path d="M48 {h - 79}H1224" stroke="{LINE}" stroke-width="2"/>',
-            text(d["footnote"] + " Each row has its own scale.", 24, 50, h - 34, MUTED, "Barlow")[0])
+    doc.add(f'<path d="M48 {h - (113 if d.get("footnote2") else 79)}H1224" stroke="{LINE}" stroke-width="2"/>',
+            text(d["footnote"] + " Each row has its own scale.", 24, 50, h - (68 if d.get("footnote2") else 34), MUTED, "Barlow")[0])
+    if d.get("footnote2"):
+        doc.add(text(d["footnote2"], 24, 50, h - 34, MUTED, "Barlow")[0])
     if d.get("placeholder"):
         t, w = text("SAMPLE DATA, NOT MEASURED", 28, 16, 32, "#fff", "Barlow")
         doc.add(f'<g transform="translate({1224 - w - 32:.0f} 150)"><rect width="{w + 32:.0f}" height="46" rx="4" fill="{RED}"/>{t}</g>')
@@ -380,7 +557,7 @@ def chart(out):
 
 
 HEADINGS = {
-    "butter": ["What does it cover?", "How does it compare?", "Does it speed up other mods?", "Read this first", "Optional switches",
+    "butter": ["What does it cover?", "How does it compare?", "What mods does it patch?", "Read this first", "Optional switches",
                "Why bother?", "What's next?", "For mod authors", "How do I install it?"],
     "light": ["What is it?", "What can you expect?", "How fast is it?", "How do you install it?", "How do you remove it?",
               "Found a problem?", "Was AI used?"],
@@ -391,6 +568,13 @@ def pieces(mod):
     yield "header", {"butter": butter_header, "light": light_header}[mod]
     yield "icon", {"butter": butter_icon, "light": light_icon}[mod]
     yield "chart", chart
+    if mod == "butter":
+        yield "warning", warning
+        yield "covers", covers
+        yield "install", install
+        yield "about", about
+        yield "why", why
+        yield "source", source
     for t in HEADINGS[mod]:
         slug = "".join(c if c.isalnum() else "-" for c in t.lower().replace("'", "")).strip("-")
         yield f"heading-{slug}", lambda _, t=t: heading(mod, t)
@@ -405,10 +589,11 @@ def export(page, doc, base):
     page.screenshot(path=f"{base}.png")
     page.emulate_media(reduced_motion="no-preference")
     with tempfile.TemporaryDirectory() as tmp:
-        for i in range(round(doc.loop * FPS)):
-            page.evaluate("t=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=t})", i * 1000 / FPS + .01)
+        fps = getattr(doc, "fps", FPS)
+        for i in range(round(doc.loop * fps)):
+            page.evaluate("t=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=t})", i * 1000 / fps + .01)
             page.screenshot(path=f"{tmp}/{i:03}.png")
-        ff = ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{tmp}/%03d.png"]
+        ff = ["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-i", f"{tmp}/%03d.png"]
         subprocess.run(ff + ["-vf", "split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", f"{base}.gif"], check=True)
         subprocess.run(ff + ["-c:v", "libwebp_anim", "-quality", "82", "-loop", "0", f"{base}.webp"], check=True)
 

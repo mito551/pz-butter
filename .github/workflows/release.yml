@@ -158,9 +158,13 @@ jobs:
         env:
           WORKSHOP_ID: ${{ vars.WORKSHOP_ID }}
         run: |
+          # the change note: every commit since the last upload, newest first, as a pull request lists them
+          range=HEAD~1..HEAD
+          if git rev-parse -q --verify refs/tags/workshop/last > /dev/null; then range=workshop/last..HEAD; fi
+          git log --no-merges --format='%s (%h)%n%n%b' "$range" > "$RUNNER_TEMP/note.txt"
           python3 tools/workshop_vdf.py --id "$WORKSHOP_ID" --content build/workshop/PZButter/Contents \
-            --title-file workshop/title.txt --version "$(sed -n 's/^modversion=//p' mod/PZButter/42/mod.info)" \
-            --desc-file workshop/description.bbcode --note "$(git log -1 --format='%s (%h)')" --out build/workshop/item.vdf
+            --title-file workshop/title.txt \
+            --desc-file workshop/description.bbcode --preview mod/preview.gif --note-file "$RUNNER_TEMP/note.txt" --out build/workshop/item.vdf
 
       - name: Install steamcmd
         if: steps.new.outputs.go == 'true'
