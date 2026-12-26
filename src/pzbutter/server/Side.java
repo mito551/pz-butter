@@ -29,12 +29,29 @@ public final class Side {
     /** True in a dedicated or hosted server process. */
     public static boolean server() {
         if (testSet) return testServer;
-        if (noLoad()) return serverCommand(System.getProperty("sun.java.command"));   // resolving GameServer/GameClient fields loads their field types (IsoPlayer, IsoGameCharacter ...): ask the command line
+        if (startedAsServer()) return true;   // also before GameServer.main sets its flag
+        if (noLoad()) return false;   // resolving GameServer/GameClient fields loads their field types (IsoPlayer, IsoGameCharacter ...)
         return read(serverHandle());
     }
 
     /** A dedicated server is started with GameServer as the main class; no class is loaded to know. */
     static boolean serverCommand(String cmd) { return cmd != null && cmd.trim().startsWith("zombie.network.GameServer"); }
+
+    private static final java.util.regex.Pattern SERVER_MAIN = java.util.regex.Pattern.compile("\"mainClass\"\\s*:\\s*\"zombie[/.]network[/.]GameServer\"");
+    private static volatile Boolean started;
+
+    /** The side of this process from how it was started, for the time before a game class may be asked. */
+    static boolean startedAsServer() {
+        Boolean s = started;
+        if (s == null) started = s = serverStart(System.getProperty("sun.java.command"), java.nio.file.Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json"));
+        return s;
+    }
+
+    /** The game's own launcher (every Linux server) makes Java itself: no command line then, and the main class stands in the launcher file. */
+    static boolean serverStart(String cmd, java.nio.file.Path launcher) {
+        if (cmd != null && !cmd.isBlank()) return serverCommand(cmd);
+        try { return SERVER_MAIN.matcher(java.nio.file.Files.readString(launcher)).find(); } catch (Throwable t) { return false; }
+    }
 
     /** True in a multiplayer client process (connected or not); false on a server and in single player. */
     public static boolean mpClient() {

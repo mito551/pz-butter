@@ -89,7 +89,7 @@ public final class BootScreen {
     public static void first(String text) {
         fromRewrite = true;
         // the command line knows the side; Side.server() would load the player and character classes before the mods can patch them
-        try { if (!Side.serverCommand(System.getProperty("sun.java.command"))) arm(); } catch (Throwable t) { guard.fail(t); }
+        try { if (!Side.startedAsServer()) arm(); } catch (Throwable t) { guard.fail(t); }
         report(text);
     }
 

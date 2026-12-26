@@ -13,6 +13,7 @@ final class SideTest {
         serverKeyOffOnClient();
         bothKeyEverywhere();
         noLoadInsideTransformer();
+        startedByTheGamesLauncher();
         Side.resetForTest();
     }
 
@@ -28,6 +29,21 @@ final class SideTest {
             assert Side.noLoad() : "nested exit must keep the outer call's guard";
         } finally { Side.exitTransform(); }
         assert !Side.noLoad();
+    }
+
+    /** 2026-12-26: the game's own launcher makes Java without a command line, so a Linux server passed for a client while its classes were rewritten. */
+    private static void startedByTheGamesLauncher() {
+        try {
+            java.nio.file.Path f = java.nio.file.Files.createTempFile("launcher", ".json");
+            java.nio.file.Files.writeString(f, "{\n\t\"mainClass\": \"zombie/network/GameServer\",\n\t\"classpath\": [\"java/.\"]\n}");
+            assert Side.serverStart(null, f) && Side.serverStart("", f) : "the launcher file names the server";
+            assert !Side.serverStart("zombie.gameStates.MainScreenState", f) : "a command line wins over the file";
+            java.nio.file.Files.writeString(f, "{\"mainClass\": \"zombie/gameStates/MainScreenState\"}");
+            assert !Side.serverStart(null, f) : "the game itself";
+            assert Side.serverStart("zombie.network.GameServer -servername x", f);
+            java.nio.file.Files.delete(f);
+            assert !Side.serverStart(null, f) : "no file: a client, as before";
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
     }
 
     private static void clientKeyOffOnServer() {
