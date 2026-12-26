@@ -677,6 +677,23 @@ public final class VpPatches {
         }
     }
 
+    /** VpGapBuilds (held): the queued chunk builds wait for the idle gap after the update. */
+    @Patch(className = "viewpoint.world.ChunkBuilds", methodName = "buildQueued")
+    public static class GapHold {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) long deadline, @Patch.Argument(1) int player) {
+            try { return VpGapBuilds.hold(deadline, player); } catch (Throwable t) { VpGapBuilds.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.game.FixedTick", methodName = "park")
+    public static class GapPark {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) long ns) {
+            try { return VpGapBuilds.onPark(ns); } catch (Throwable t) { VpGapBuilds.gate.fail(t); return false; }
+        }
+    }
+
     /** VpLampCopies: equal lamp texture copies share one array. */
     @Patch(className = "viewpoint.render.LampReadbacks", methodName = "copy")
     public static class LampCopy {
