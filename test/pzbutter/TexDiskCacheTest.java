@@ -218,7 +218,8 @@ final class TexDiskCacheTest {
         final java.util.List<ByteBuffer> uploaded = new java.util.ArrayList<>();
         final java.util.List<Integer> formats = new java.util.ArrayList<>();
         int lastWidth;
-        public void texImage2D(int t, int l, int f, int w, int h, int b, int fmt, int ty, ByteBuffer p) { stock++; lastWidth = w; }
+        boolean stockPixels;
+        public void texImage2D(int t, int l, int f, int w, int h, int b, int fmt, int ty, ByteBuffer p) { stock++; lastWidth = w; stockPixels = p != null; }
         public void compressedTexImage2D(int t, int l, int f, int w, int h, int b, ByteBuffer p) {
             formats.add(f);
             ByteBuffer copy = ByteBuffer.allocate(p.remaining()).put(p.duplicate()).flip();
@@ -450,6 +451,8 @@ final class TexDiskCacheTest {
             truncatedEntryMisses();
             stubReplaysCachedLevels();
             stubRefusedWhenNothingFits();
+            clickMaskComesBack();
+            lostStubSendsNoPixels();
             stubOnlyForPackPages();
             skipDecodeOffIsStock();
         } finally {
@@ -471,7 +474,7 @@ final class TexDiskCacheTest {
     private static TexDiskCache.SrcMeta metaOf(zombie.core.textures.ImageData img, boolean mips, int levels) {
         Key[] keys = new Key[levels];
         for (int i = 0; i < levels; i++) keys[i] = keyOf(img, i);
-        return new TexDiskCache.SrcMeta(mips, img.getWidth(), img.getHeight(), img.isSolid(), keys);
+        return new TexDiskCache.SrcMeta(mips, img.getWidth(), img.getHeight(), img.isSolid(), keys, img.mask == null ? null : TexDiskCache.packMask(img.mask, img.getWidth(), img.getHeight()));
     }
 
     static void truncatedEntryMisses() throws Exception {
@@ -530,6 +533,63 @@ final class TexDiskCacheTest {
         assert TexDiskCache.makeStub(meta, 4 | 64, "p/x") == null : "not before the first cached upload was checked";
         TexDiskCache.setReplayCheckedForTest(true);
         assert TexDiskCache.makeStub(meta, 4 | 64, "p/x") != null : "all there: a stub";
+    }
+
+    /** Every page of the game's own packs has a click mask: without it the skip never acted. */
+    static void clickMaskComesBack() throws Exception {
+        for (int[] size : new int[][] {{1, 1}, {31, 3}, {32, 4}, {33, 5}, {1000, 77}}) {
+            var mask = new zombie.core.utils.BooleanGrid(size[0], size[1]);
+            var rnd = new java.util.Random(size[0]);
+            for (int y = 0; y < size[1]; y++) for (int x = 0; x < size[0]; x++) mask.setValue(x, y, rnd.nextInt(3) == 0);
+            byte[] packed = TexDiskCache.packMask(mask, size[0], size[1]);
+            var back = TexDiskCache.unpackMask(packed, size[0], size[1]);
+            for (int y = 0; y < size[1]; y++) for (int x = 0; x < size[0]; x++)
+                assert back.getValue(x, y) == mask.getValue(x, y) : size[0] + "x" + size[1] + " at " + x + "," + y;
+            assert TexDiskCache.unpackMask(packed, size[0], size[1] + 1) == null && TexDiskCache.unpackMask(new byte[] {1, 2, 3}, size[0], size[1]) == null : "another size or broken bytes";
+            if (size[1] > 1) assert TexDiskCache.unpackMask(packed, size[0], size[1] - 1) == null : "a longer mask than the page";
+        }
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "A");
+        var img = mipImage();
+        img.mask = new zombie.core.utils.BooleanGrid(img.getWidth(), img.getHeight());
+        img.mask.setValue(1, 2, true);
+        int levels = img.getMipMapCount();
+        var meta = metaOf(img, true, levels);
+        for (int i = 0; i < levels; i++) s.put(meta.keys()[i], 0x83F1, random(16, 600 + i));
+        s.putSide(TexDiskCache.srcFileName(9L), TexDiskCache.srcBytes(s, meta));
+        flush();
+        TexDiskCache.setReplayCheckedForTest(true);
+        var stub = TexDiskCache.makeStub(TexDiskCache.readSrc(s, 9L), 4 | 64, "p/x");
+        assert stub != null && stub.mask.getValue(1, 2) && !stub.mask.getValue(2, 1) : "the page's mask, from the disk";
+        assert TexDiskCache.makeStub(new TexDiskCache.SrcMeta(true, meta.width(), meta.height(), false, meta.keys(), new byte[] {7}), 4 | 64, "p/x") == null : "a broken mask: the decode";
+        var plain = TexDiskCache.parseSrc(TexDiskCache.srcBytes(s, new TexDiskCache.SrcMeta(true, meta.width(), meta.height(), false, meta.keys(), null)), "A");
+        assert plain != null && plain.mask() == null && TexDiskCache.makeStub(plain, 4 | 64, "p/x").mask == null : "a page without one";
+    }
+
+    /** A placeholder's buffers hold four bytes: a stock upload of them would make the driver read past their end. */
+    static void lostStubSendsNoPixels() throws Exception {
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "A");
+        var img = mipImage();
+        int levels = img.getMipMapCount();
+        var meta = metaOf(img, true, levels);
+        for (int i = 0; i < levels; i++) s.put(meta.keys()[i], 0x83F1, random(16, 700 + i));
+        flush();
+        TexDiskCache.setReplayCheckedForTest(true);
+        var stub = TexDiskCache.makeStub(meta, 4 | 64, "p/x");
+        FakeGl gl = new FakeGl();
+        TexCompress.gl = gl;
+        boolean was = TexDiskCache.guard.on;
+        TexDiskCache.guard.on = false;   // the cache failed somewhere else between the load and this upload
+        try {
+            TexDiskCache.onGenerateEnterForTest(stub, true, levels);
+            for (int i = 0; i < levels; i++) upload(stub, i);
+            TexDiskCache.endUpload();
+            assert gl.stock == 0 && gl.uploaded.size() == levels : "its blocks still go up: " + gl.stock;
+        } finally { TexDiskCache.guard.on = was; }
+        TexDiskCache.onGenerateEnterForTest(stub, true, levels + 1);   // not the upload it was made for
+        gl.stockPixels = false;
+        upload(stub, 0);
+        TexDiskCache.endUpload();
+        assert gl.stock == 1 && !gl.stockPixels : "the size, and no pixels";
     }
 
     static void stubOnlyForPackPages() {

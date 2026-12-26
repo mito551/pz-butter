@@ -25,9 +25,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.zip.CRC32C;
+import java.util.zip.Deflater;
+import java.util.zip.Inflater;
 
 import zombie.core.textures.ImageData;
 import zombie.core.textures.MipMapLevel;
+import zombie.core.utils.BooleanGrid;
 import zombie.core.utils.WrappedBuffer;
 
 // TODO: Variant rounds (V-009)
@@ -286,7 +289,7 @@ public final class TexDiskCache {
             catch (Throwable t) { guard.fail(t); return null; }
         }
 
-        /** Queues a side file. Side files are not counted by the prune (a few dozen bytes each). */
+        /** Queues a side file. ponytail: the prune does not count or drop side files (about 10 KB each); count them if packs that change often pile them up. */
         void putSide(String name, byte[] bytes) {
             try { if (ready) CacheDir.queueWrite(dir.resolve(name), bytes, memoryCap(), () -> { }); }
             catch (Throwable t) { guard.fail(t); }
@@ -358,8 +361,8 @@ public final class TexDiskCache {
     /** The upload under way; render thread only. */
     private static Object uploading;
     private static Preloaded current;
-    private static boolean replay, replayed;
-    private static boolean firstReplayChecked, mixedLogged;
+    private static boolean replay, replayed, stubNow /* the image is a placeholder without pixels */;
+    private static boolean firstReplayChecked, mixedLogged, stubLost;
     private static ByteBuffer readBuffer;
 
     /** File worker, after a load task decoded imageData: mips when its chain is built. */
@@ -413,8 +416,10 @@ public final class TexDiskCache {
     public static void onGenerateEnter(Object textureId, boolean arg) {
         uploading = null;
         current = null;
-        if (!guard.on) return;
+        stubNow = false;
         try {
+            stubNow = !stubs.isEmpty() && textureId instanceof zombie.core.textures.TextureID t && stubs.containsKey(Fields.DATA.get(t));
+            if (!guard.on && !stubNow) return;   // a placeholder's blocks are in memory, and it has nothing else
             if (!FastTransform.active("texCompress")) return;
             if (driverStore == null) openDriverStore(TexCompress.gl);
             if (prepared.isEmpty() || !(textureId instanceof zombie.core.textures.TextureID texture)) return;
@@ -451,6 +456,7 @@ public final class TexDiskCache {
      */
     static void beginUpload(Object imageData, boolean mipPath, int levels) {
         Preloaded p = prepared.get(imageData);
+        stubNow = stubs.containsKey(imageData);
         uploading = p == null ? null : imageData;
         current = p != null && p.mips == mipPath && (!mipPath || p.keys.length == levels) ? p : null;
         replay = current != null && current.payloads != null && current.keys.length == levels;
@@ -466,6 +472,7 @@ public final class TexDiskCache {
         }
         uploading = null;
         current = null;
+        stubNow = false;
     }
 
     public static void onDispose(Object imageData) {
@@ -474,7 +481,7 @@ public final class TexDiskCache {
 
     /** Stands where generateHwId's upload would be stock's: the cached payload, or stock's call and a readback of the result. */
     static void upload(TexCompress.Gl gl, int target, int level, int internalFormat, int w, int h, int border, int format, int type, ByteBuffer pixels) {
-        Preloaded p = guard.on ? current : null;
+        Preloaded p = guard.on || stubNow ? current : null;
         boolean known = p != null && internalFormat == GL_COMPRESSED_RGBA && format == GL_RGBA && type == GL_UNSIGNED_BYTE
             && level >= 0 && level < p.keys.length && p.keys[level].w == w && p.keys[level].h == h && p.buffers[level] == pixels;
         if (known && replay && replayUpload(gl, p, target, level, w, h, border)) return;
@@ -482,6 +489,11 @@ public final class TexDiskCache {
         if (!known && replayed && !mixedLogged) {
             mixedLogged = true;
             Log.say("texCompressDiskCache: level " + level + " fell back after a cached level (mixed formats in one texture)");
+        }
+        if (stubNow && pixels != null) {   // four bytes stand for the whole level: the driver would read past them
+            if (!stubLost) Log.say("texCompressSkipDecode: a picture's cached blocks could not be used after its decode was skipped; it stays empty until the next start");
+            stubLost = true;
+            pixels = null;
         }
         gl.texImage2D(target, level, internalFormat, w, h, border, format, type, pixels);
         if (known && !replay) readBack(gl, p.keys[level], target, level);
@@ -526,17 +538,20 @@ public final class TexDiskCache {
     // ---- texCompressSkipDecode: a pack page's blocks found by its source bytes, no decode ----
 
     static final AtomicLong decodeSkipped = new AtomicLong(), srcWritten = new AtomicLong();
-    private static final int MAGIC_SRC = 0x505A4253 /* PZBS */;
+    private static final int MAGIC_SRC = 0x505A4253 /* PZBS */, FORMAT_SRC = 2 /* 2: with the click mask */;
     private static final String SRC_SUFFIX = ".pzbs";
 
-    /** The images made without a decode: their pixel buffers are placeholders, so nothing but the cached upload may read them. */
     /** C-298: true when the disk cache holds state keyed on this image (its buffers must stay). */
     static boolean tracked(Object image) { return prepared.containsKey(image) || stubs.containsKey(image); }
 
+    /** The images made without a decode: their pixel buffers are placeholders, so nothing but the cached upload may read them. */
     private static final Map<Object, Boolean> stubs = Collections.synchronizedMap(new WeakHashMap<>());
     /** A pack task to the key of the page it read, until its decode finished; then the image to the key, until its upload. */
     private static final Map<Object, Long> srcByTask = Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<Object, Long> srcKeys = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Object, Src> srcKeys = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** A decoded page's key and its packed click mask (null: the page has none). */
+    private record Src(long key, byte[] mask) {}
 
     /** Test seam: what onGenerateEnter does after it found the image prepared. */
     static void onGenerateEnterForTest(Object image, boolean mipPath, int levels) { beginUpload(image, mipPath, levels); }
@@ -546,8 +561,38 @@ public final class TexDiskCache {
 
     static boolean isStub(Object imageData) { return imageData != null && stubs.containsKey(imageData); }
 
-    /** What the cache knows of one source page: how the upload goes and the key of every level. */
-    record SrcMeta(boolean mips, int width, int height, boolean solid, Key[] keys) {}
+    /** What the cache knows of one source page: how the upload goes, the key of every level, and the packed click mask (null: none). */
+    record SrcMeta(boolean mips, int width, int height, boolean solid, Key[] keys, byte[] mask) {}
+
+    /** The page's click mask (one bit a pixel, set where the picture is not see-through), packed. File worker: 0.5 MB for a 2048x2048 page. */
+    static byte[] packMask(BooleanGrid mask, int w, int h) {
+        ByteBuffer raw = ByteBuffer.allocate(maskBytes(w, h));
+        mask.PutToByteBuffer(raw);
+        Deflater d = new Deflater(Deflater.BEST_SPEED);
+        try {
+            d.setInput(raw.array());
+            d.finish();
+            byte[] out = new byte[raw.capacity() + raw.capacity() / 1000 + 64];   // more than the worst case of incompressible bytes
+            return java.util.Arrays.copyOf(out, d.deflate(out));
+        } finally { d.end(); }
+    }
+
+    /** packMask's opposite; null when the bytes are not a mask of that size. */
+    static BooleanGrid unpackMask(byte[] packed, int w, int h) {
+        Inflater f = new Inflater();
+        try {
+            byte[] raw = new byte[maskBytes(w, h)];
+            f.setInput(packed);
+            if (f.inflate(raw) != raw.length || f.inflate(new byte[1]) != 0 || !f.finished()) return null;
+            BooleanGrid mask = new BooleanGrid(w, h);
+            mask.LoadFromByteBuffer(ByteBuffer.wrap(raw));
+            return mask;
+        } catch (java.util.zip.DataFormatException e) { return null; }
+        finally { f.end(); }
+    }
+
+    /** BooleanGrid's own size: whole ints a row. */
+    private static int maskBytes(int w, int h) { return Math.multiplyExact((w + 31) / 32 * 4, h); }
 
     /** The hash of the page's undecoded bytes and its name: a changed file or a renamed page is another key. */
     static long srcKey(ByteBuffer srcBytes, String name) {
@@ -564,7 +609,7 @@ public final class TexDiskCache {
             var out = new ByteArrayOutputStream();
             var d = new DataOutputStream(out);
             d.writeInt(MAGIC_SRC);
-            d.writeInt(FORMAT);
+            d.writeInt(FORMAT_SRC);
             d.writeUTF(store.driver);
             d.writeBoolean(m.mips);
             d.writeInt(m.width);
@@ -572,6 +617,8 @@ public final class TexDiskCache {
             d.writeBoolean(m.solid);
             d.writeInt(m.keys.length);
             for (Key k : m.keys) { d.writeInt(k.crc32c); d.writeLong(k.hash64); d.writeInt(k.w); d.writeInt(k.h); d.writeInt(k.level); }
+            d.writeInt(m.mask == null ? -1 : m.mask.length);
+            if (m.mask != null) d.write(m.mask);
             d.writeInt(crc(ByteBuffer.wrap(out.toByteArray())));   // over everything above
             return out.toByteArray();
         } catch (IOException e) { return null; }
@@ -582,7 +629,7 @@ public final class TexDiskCache {
         try {
             if (file == null || file.length < 8) return null;
             var in = new DataInputStream(new ByteArrayInputStream(file));
-            if (in.readInt() != MAGIC_SRC || in.readInt() != FORMAT || !in.readUTF().equals(driver)) return null;
+            if (in.readInt() != MAGIC_SRC || in.readInt() != FORMAT_SRC || !in.readUTF().equals(driver)) return null;
             boolean mips = in.readBoolean();
             int w = in.readInt(), h = in.readInt();
             boolean solid = in.readBoolean();
@@ -590,9 +637,12 @@ public final class TexDiskCache {
             if (n <= 0 || n > 20 || w <= 0 || h <= 0) return null;
             Key[] keys = new Key[n];
             for (int i = 0; i < n; i++) keys[i] = new Key(in.readInt(), in.readLong(), in.readInt(), in.readInt(), in.readInt());
+            int packed = in.readInt();
+            if (packed < -1 || packed != -1 && packed != in.available() - 4) return null;
+            byte[] mask = packed == -1 ? null : in.readNBytes(packed);
             int check = in.readInt();
             if (in.available() != 0 || crc(ByteBuffer.wrap(file, 0, file.length - 4)) != check) return null;
-            return new SrcMeta(mips, w, h, solid, keys);
+            return new SrcMeta(mips, w, h, solid, keys, mask);
         } catch (IOException e) { return null; }
     }
 
@@ -602,13 +652,13 @@ public final class TexDiskCache {
 
     /** At the end of an upload that was not a stub: the page's meta, so a later boot can skip its decode. */
     private static void recordSrc(Object image, Preloaded p) {
-        Long key = srcKeys.remove(image);
-        if (key == null || p == null || !skipGuard.on || stubs.containsKey(image) || !(image instanceof ImageData img)) return;
+        Src src = srcKeys.remove(image);
+        if (src == null || p == null || !skipGuard.on || stubs.containsKey(image) || !(image instanceof ImageData img)) return;
         Store store = driverStore;
         if (store == null || !store.ready()) return;
-        byte[] bytes = srcBytes(store, new SrcMeta(p.mips, img.getWidth(), img.getHeight(), img.isSolid(), p.keys));
+        byte[] bytes = srcBytes(store, new SrcMeta(p.mips, img.getWidth(), img.getHeight(), img.isSolid(), p.keys, src.mask));
         if (bytes == null) return;
-        store.putSide(srcFileName(key), bytes);
+        store.putSide(srcFileName(src.key), bytes);
         srcWritten.incrementAndGet();
     }
 
@@ -630,6 +680,8 @@ public final class TexDiskCache {
         if (store == null || !store.ready() || !firstReplayChecked || (flags & 384) != 0) return null;
         boolean mipPath = TexCompress.packMips(flags);
         if (m.mips != mipPath || PzvoYield.yields(m.keys[0].w, m.keys[0].h, flags, name)) return null;
+        BooleanGrid mask = m.mask == null ? null : unpackMask(m.mask, m.width, m.height);
+        if (m.mask != null && mask == null) return null;
         ImageData img = new ImageData(m.width, m.height, new WrappedBuffer(4));
         try {
             MipMapLevel base = img.data;
@@ -648,6 +700,7 @@ public final class TexDiskCache {
             Img.PREMUL.set(img, true);
             Img.SOLID.set(img, m.solid);
             img.alphaPaddingDone = true;
+            img.mask = mask;
             Preloaded p = preload(m.mips, m.keys, buffers);
             if (p.payloads == null) { img.dispose(); return null; }
             stubs.put(img, Boolean.TRUE);
@@ -671,7 +724,7 @@ public final class TexDiskCache {
             Store store = driverStore;
             if (store == null || !store.ready() || !firstReplayChecked) return null;
             int flags = TexCompress.reflectFlags(task);
-            if ((flags & 4) == 0 || (flags & 384) != 0 || (boolean) Img.MASK.get(task)) return null;
+            if ((flags & 4) == 0 || (flags & 384) != 0) return null;
             String pack = TexCompress.text(task, "packName"), page = TexCompress.text(task, "imageName");
             var fs = (zombie.fileSystem.FileSystem) Img.FS.get(task);
             if (pack == null || page == null || fs == null) return null;
@@ -679,7 +732,7 @@ public final class TexDiskCache {
             try (var in = fs.openStream(fs.getTexturePackDevice(pack), page)) { bytes = in.readAllBytes(); }
             long key = srcKey(ByteBuffer.wrap(bytes), pack + "/" + page);
             SrcMeta m = readSrc(store, key);
-            ImageData stub = m == null ? null : makeStub(m, flags, pack + "/" + page);
+            ImageData stub = m == null || (m.mask != null) != (boolean) Img.MASK.get(task) ? null : makeStub(m, flags, pack + "/" + page);
             if (stub == null) { srcByTask.put(task, key); return null; }
             zombie.core.textures.TextureIDAssetManager.instance.waitFileTask();   // what call() does first
             decodeSkipped.incrementAndGet();
@@ -690,10 +743,11 @@ public final class TexDiskCache {
         }
     }
 
-    /** OnExit of that call, after a decode: the image takes over its page's key. */
+    /** OnExit of that call, after a decode: the image takes over its page's key; its mask is packed here, the texture takes it before the upload. */
     public static void onPackDecodedKey(Object task, Object ret) {
         Long key = srcByTask.remove(task);
-        if (key != null && ret instanceof ImageData && !stubs.containsKey(ret)) srcKeys.put(ret, key);
+        if (key == null || !(ret instanceof ImageData img) || stubs.containsKey(ret)) return;
+        srcKeys.put(ret, new Src(key, img.mask == null ? null : packMask(img.mask, img.getWidth(), img.getHeight())));
     }
 
     static String stats() {
