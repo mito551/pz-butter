@@ -23,6 +23,7 @@ final class WovenJarTest {
         freshJarIsServed();
         staleJarFallsBackToANormalStart();
         aStaleJarKeepsPzLuajitsClasses();
+        anUpdateSendsBackTheUnwovenCopiesToo();
         anUpdatedModIsReadFromItsJar();
         keyOffOrBrokenListFallsBack();
         aLaunchThatDiedFallsBackAndIsNotSavedAgain();
@@ -344,6 +345,26 @@ final class WovenJarTest {
             t.start(false, false);
             check(!Files.exists(t.jar), "the next launch, off the class path, deletes it");
                     }
+    }
+
+    /** The one-file jar also holds plain copies of the game's and the merged mods' classes: after an update they are old, and no list names them. */
+    private static void anUpdateSendsBackTheUnwovenCopiesToo() throws Exception {
+        for (String updated : new String[] {"game", "mod", "nothing"}) try (var t = new Tmp()) {
+            Path mod = t.dir.resolve("some-mod.jar");
+            jarOf(t.game, "zombie/Plain", new byte[] {5});
+            jarOf(mod, "mod/Plain", new byte[] {6});
+            var res = WovenUnified.build(t.jar, t.game, Map.of("zombie/A", new byte[] {9}), List.of(mod));
+            WovenManifest.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), Map.of(), List.of(t.game), null, t.game, null, Map.of(), Map.of(), Set.of(),
+                true, res.mergedModJars(), false);
+            if (updated.equals("game")) jarOf(t.game, "zombie/Plain", new byte[] {7, 7});
+            if (updated.equals("mod")) jarOf(mod, "mod/Plain", new byte[] {8, 8});
+            t.start(true, !updated.equals("nothing"));
+            check(WovenJar.mode == WovenJar.Mode.FALLBACK, updated + " updated: " + WovenJar.mode);
+            byte[] game = t.fallback("zombie/Plain"), merged = t.fallback("mod/Plain");
+            if (updated.equals("nothing")) check(game == null && merged == null, "key off, no update: the plain copies are still right");
+            else check(game != null && game[0] == (updated.equals("game") ? 7 : 5) && merged != null && merged[0] == (updated.equals("mod") ? 8 : 6),
+                updated + " updated: " + java.util.Arrays.toString(game) + ", " + java.util.Arrays.toString(merged));
+        }
     }
 
     /** pz-luajit serves from the jar and swaps nothing: its verifier halts the game when one of its classes is the game's again. */

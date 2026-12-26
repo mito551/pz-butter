@@ -305,6 +305,11 @@ public final class WovenManifest {
         return why;
     }
 
+    /** The jars a unified jar was copied from have not changed, so its unwoven copies are still theirs. */
+    static boolean sameJars(Manifest m) {
+        return changed(m.inputs(), WovenManifest::hash, null) == null && changed(m.mergedJars(), WovenManifest::hash, null) == null;
+    }
+
     /** C-292: the classes whose mod jar changed or cannot be read; the rest still serve. */
     static Set<String> staleClasses(Manifest m) {
         var bad = new java.util.HashSet<Path>();

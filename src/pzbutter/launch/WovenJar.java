@@ -238,8 +238,9 @@ public final class WovenJar {
         } catch (Exception x) {
             Log.say("wovenJar: no list, mod classes keep the saved copy: " + x);
         }
-        if (m != null && m.unified()) {
-            // Unified jar holds all stock game classes too; only hand back the woven/modified classes.
+        if (m != null && m.unified() && WovenManifest.sameJars(m)) {
+            // Unified jar holds all stock game classes too; only hand back the woven/modified classes. After an update of the game or a
+            // merged mod those copies are old as well: then every class goes back.
             inJar.addAll(m.classes());
         } else {
             try (var j = new JarFile(jar.toFile(), false)) {   // its own entries, not the list, which may be the broken part
