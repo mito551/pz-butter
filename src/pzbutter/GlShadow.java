@@ -378,6 +378,14 @@ public final class GlShadow {
         try { tcUnit = unit; } catch (Throwable ignored) { }
     }
 
+    /** The argument of any glDeleteTextures: a name, a buffer or an array of names. */
+    @Guarded(value = "tcGuard", check = true)
+    public static void tcDeletedAll(Object names) {
+        if (names instanceof java.nio.IntBuffer b) for (int i = b.position(); i < b.limit(); i++) tcDeleted2(b.get(i));
+        else if (names instanceof int[] a) for (int name : a) tcDeleted2(name);
+        else tcDeleted2((Integer) names);
+    }
+
     @Guarded(value = "tcGuard", check = true)
     public static void tcDeleted2(int name) {
         long targetName = name & 0xffffffffL;

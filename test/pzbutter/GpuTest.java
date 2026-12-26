@@ -1063,9 +1063,19 @@ final class GpuTest {
         GlShadow.onParam(3553, 10241, 9729);
         java.nio.IntBuffer freed = java.nio.IntBuffer.wrap(new int[] {7, 35});
         freed.position(1);
-        GpuPatches.TcDeleteBuf.enter(freed);
+        GpuPatches.TcDelete.enter(new Object[] {freed});
         assert !GlShadow.tcParam(35, 3553, 10241, 9729) : "a name freed through the IntBuffer overload loses its params";
         assert freed.position() == 1 : "the caller's buffer is left as it was";
+        // Viewpoint frees its occlusion textures through glDeleteTextures(int[]); the new one under the old name never got its
+        // GL_TEXTURE_MAX_LEVEL, so "the occlusion's level 1 target is incomplete: 0x8cd6" switched Viewpoint off
+        GlShadow.tcBind(3553, 36);
+        GlShadow.onParam(3553, 33085, 4);
+        GpuPatches.TcDelete.enter(new Object[] {new int[] {7, 36}});
+        assert !GlShadow.tcParam(36, 3553, 33085, 4) : "a name freed through the int[] overload loses its params";
+        GlShadow.tcBind(3553, 37);
+        GlShadow.onParam(3553, 10241, 9729);
+        GpuPatches.TcDelete.enter(new Object[] {37});
+        assert !GlShadow.tcParam(37, 3553, 10241, 9729) : "a single freed name loses its params";
 
         // R18S-T8: bindings are per texture unit; a param goes to the texture bound on the active one
         GlShadow.tcClearAll();
