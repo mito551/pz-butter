@@ -8,8 +8,8 @@ import java.util.Arrays;
  * absorbs every jump. Pure: no game types, main thread only. Every constant is SmoothRide's balanced preset
  * (docs/specs/SmoothRide.md §3.3-3.7).
  *
- * A sample and the drawn pose use the game's own pose buffer layout (VehicleInterpolation.interpolationDataGet):
- * [0..2] x y z, [3..6] qx qy qz qw, [7..9] vx vy vz, [10] wheel count, then per wheel steering, rotation, skid,
+ * A sample and the drawn pose use the physics engine's axes, height second: [0..2] x height y, [3..6] qx qy qz qw,
+ * [7..9] speed along x height y, [10] wheel count, then per wheel steering, rotation, skid,
  * suspension; a sample also carries engine speed and throttle at {@link #ENGINE}.
  */
 public final class VehTrack {

@@ -44,7 +44,7 @@ public final class RemoteVehicles {
     private static Field fTime, fX, fY, fZ, fQx, fQy, fQz, fQw, fVx, fVy, fVz, fEngine, fThrottle, fWheels, fSteer, fRot, fSkid, fSusp;
     private static Field fNetworkUpdated, fLimit;
 
-    private static final Map<Object, VehTrack> TRACKS = new WeakHashMap<>();
+    static final Map<Object, VehTrack> TRACKS = new WeakHashMap<>();
 
     // ---- statistics ----
     static long echoes, retimed, taken;
@@ -129,7 +129,7 @@ public final class RemoteVehicles {
             selfTesting = true;
             selfTestNow = now;
             returned = selfTestGet.get(vi, out, eng);
-            pass = returned && Math.abs(out[0] - 1234.5f) < 1e-3f && Math.abs(out[1] - 0.25f) < 1e-3f && Math.abs(out[2] - 678.75f) < 1e-3f;
+            pass = returned && Math.abs(out[0] - 1234.5f) < 1e-3f && Math.abs(out[1] - 678.75f) < 1e-3f && Math.abs(out[2] - 0.25f) < 1e-3f;
         } catch (Throwable t) {
             Log.say("remote vehicles: self-test threw " + t);
         } finally {
@@ -190,8 +190,8 @@ public final class RemoteVehicles {
         return driver instanceof IsoPlayer p && !p.isLocalPlayer();
     }
 
-    private static void read(VehicleInterpolationData d, float[] s) throws IllegalAccessException {
-        s[0] = fX.getFloat(d); s[1] = fY.getFloat(d); s[2] = fZ.getFloat(d);
+    static void read(VehicleInterpolationData d, float[] s) throws IllegalAccessException {
+        s[0] = fX.getFloat(d); s[1] = fZ.getFloat(d); s[2] = fY.getFloat(d);   // the game's place is x, y, height; its speed (below) and VehTrack are x, height, y
         s[3] = fQx.getFloat(d); s[4] = fQy.getFloat(d); s[5] = fQz.getFloat(d); s[6] = fQw.getFloat(d);
         s[7] = fVx.getFloat(d); s[8] = fVy.getFloat(d); s[9] = fVz.getFloat(d);
         float[] steer = (float[]) fSteer.get(d), rot = (float[]) fRot.get(d), skid = (float[]) fSkid.get(d), susp = (float[]) fSusp.get(d);
@@ -224,6 +224,7 @@ public final class RemoteVehicles {
             long dt = t.lastPoseNow == 0 ? 0 : now - t.lastPoseNow;
             t.lastPoseNow = now;
             answered = t.pose(now, dt, out, engine, tow, frame);
+            if (answered) { float height = out[1]; out[1] = out[2]; out[2] = height; }   // back to the game's x, y, height
             return answered;
         } catch (Throwable x) { guard.fail(x); answered = false; return false; }
     }

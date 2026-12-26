@@ -29,6 +29,8 @@ final class VehTrackTest {
         turnAndSpeedShaping();
         predictionArcs();
         selfTestFailLeavesVanilla();
+        try { heightStaysOnTheRoad(0, -16.67f); heightStaysOnTheRoad(16.67f, 0); }
+        catch (Exception e) { throw new AssertionError(e); }
         RemoteVehicles.resetForTest();
     }
 
@@ -45,6 +47,47 @@ final class VehTrackTest {
         assert RemoteVehicles.retime(150, 33) == 33 : "150 is retimed";
         assert RemoteVehicles.retime(300, 33) == 300 : "the parked 300 ms ease-off stays";
         assert RemoteVehicles.retime(100, 33) == 100 : "another mod's period stays";
+    }
+
+    /**
+     * The game's places are x, y, height; its speeds are x, height, y. A car on a flat road, sent every 150 ms and then
+     * silent for half a second, through the game's own packet class and out in the game's own order.
+     */
+    static void heightStaysOnTheRoad(float vx, float vy) throws Exception {
+        RemoteVehicles.resetForTest();
+        RemoteVehicles.probe();
+        RemoteVehicles.testOnline = true;
+        RemoteVehicles.keyOn = true;
+        RemoteVehicles.selfTest = 1;
+        Object vi = new Object();
+        VehTrack t = new VehTrack();
+        RemoteVehicles.TRACKS.put(vi, t);
+        float[] out = new float[VehTrack.POSE + 4 * VehTrack.WHEELS_MAX], eng = new float[2];
+        float up = 0, off = 0;
+        for (int ms = 0; ms <= 3500; ms += 10) {
+            if (ms % 150 == 0 && ms <= 3000) {
+                var d = new zombie.vehicles.VehicleInterpolationData();
+                float s = ms / 1000f;
+                put(d, "x", 5000 + vx * s); put(d, "y", 6000 + vy * s); put(d, "z", 0.2f);
+                put(d, "qw", 1); put(d, "vx", vx); put(d, "vz", vy);
+                float[] sample = VehTrack.newSample();
+                RemoteVehicles.read(d, sample);
+                t.add(100_000 + ms, 100_000 + ms, sample, false);
+            }
+            RemoteVehicles.nowMs = 100_000 + ms;
+            if (ms < 1000) { RemoteVehicles.onPose(vi, out, eng, null); continue; }   // the delay settles first
+            assert RemoteVehicles.onPose(vi, out, eng, null) : "drawn at " + ms;
+            float at = (ms - t.delayMs()) / 1000f;
+            up = Math.max(up, Math.abs(out[2] - 0.2f));
+            off = Math.max(off, Math.max(Math.abs(out[0] - (5000 + vx * at)), Math.abs(out[1] - (6000 + vy * at))));
+        }
+        assert up < 0.01f && off < 0.1f : "speed " + vx + "," + vy + ": the car leaves the road by " + up + " m in height, " + off + " m along it";
+    }
+
+    private static void put(Object d, String field, float v) throws Exception {
+        var f = d.getClass().getDeclaredField(field);
+        f.setAccessible(true);
+        f.setFloat(d, v);
     }
 
     static void hermiteFallsBack() {
