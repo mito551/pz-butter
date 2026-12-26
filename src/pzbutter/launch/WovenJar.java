@@ -301,7 +301,7 @@ public final class WovenJar {
                 synchronized (opened) {
                     if (!opened.containsKey(p)) {
                         opened.put(p, null);
-                        try { opened.put(p, new JarFile(p.toFile(), false)); }
+                        try { opened.put(p, WovenManifest.open(p)); }
                         catch (Exception x) { Log.say("wovenJar: " + p + ": " + x); }
                     }
                     j = opened.get(p);

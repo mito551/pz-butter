@@ -30,6 +30,11 @@ public final class WovenManifest {
      */
     public static boolean isWovenName(String fileName) { return fileName.equals("woven.jar") || fileName.equals("woven-2.jar"); }
 
+    /** A jar as the class loader reads it: of a class with copies for newer Java versions, the copy this Java takes. */
+    static java.util.jar.JarFile open(Path jar) throws IOException {
+        return new java.util.jar.JarFile(jar.toFile(), false, java.util.zip.ZipFile.OPEN_READ, Runtime.version());
+    }
+
     /** The class path split into its entries (a Windows or Unix separator, as given). */
     static List<String> parseClasspath(String classPath, String separator) {
         return List.of(classPath.split(java.util.regex.Pattern.quote(separator)));
