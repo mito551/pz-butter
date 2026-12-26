@@ -1,9 +1,10 @@
 {
   "title": ["SAME TOWN.", "LESS WAITING."],
-  "subtitle": "Stock game, with Butter Smooth Frames, and with pz-luajit on top",
-  "series": ["Stock", "Butter Smooth Frames", "BSF + pz-luajit"],
+  "subtitle": "Stock game, Butter Smooth Frames, and Light as Lightning (PZ-LuaJIT) on top",
+  "series": ["Stock", "Butter Smooth Frames", "BSF + Light as Lightning (PZ-LuaJIT)"],
   "delta": "percent",
-  "footnote": "Build 42.23, i7-8700K, RTX 3080, Linux, two runs. Percent: BSF + pz-luajit vs Stock.",
+  "footnote": "Build 42.23, i7-8700K, RTX 3080, Linux, two runs. Percent: BSF + Light as Lightning (PZ-LuaJIT) vs Stock.",
+  "footnote2": "Modlist used: linked above through the Workshop.",
   "rows": [
     {"label": "Zombie horde", "metric": "no other mods, fps, higher is better", "unit": "fps", "higher": true, "values": [164, 199, 208]},
     {"label": "Driving", "metric": "no other mods, fps, higher is better", "unit": "fps", "higher": true, "values": [215, 217, 217]},
