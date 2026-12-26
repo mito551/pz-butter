@@ -293,6 +293,7 @@ public final class WovenManifest {
         if (why == null) {
             var later = coordinatedLater();
             for (var e : m.keys().entrySet()) {
+                if (e.getKey().equals("aotTraining") || Training.overlay(e.getKey()) != null) continue;   // the training run unticks its own key and holds the scene's settings in memory: none changes a class
                 // R-310b (2026-12-17): LugliCoord.main and ChadCoord force their keys off after premain, so the dump at the first frame
                 // saved "false" where this premain check still reads "true" (findItemOnce); both sides reach the same answer by the first frame
                 if (e.getValue().equals("false") && later.contains(e.getKey())) continue;

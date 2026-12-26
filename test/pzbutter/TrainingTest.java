@@ -16,6 +16,8 @@ final class TrainingTest {
         thePlannerRecordsWhileTrainingWaits();
         stepsRunInOrderAndStopOutsideTheTrainingWorld();
         theKeyDoesNotMakeTheJarStale();
+        thePlayerOptsInOnce();
+        theRunKeepsTheSavedJar();
         Training.reset();
         System.out.println("TrainingTest ok");
     }
@@ -125,6 +127,32 @@ final class TrainingTest {
             Files.writeString(settings, "wovenJar=true\naotTraining=false\n");
             check(WovenManifest.stale(WovenManifest.read(list)) == null, "the run unticks its own key");
         }
+    }
+
+    /** The startup cache alone never starts a training run, and the run unticks its key for good: a cache in use is kept (it was dropped at every start). */
+    private static void thePlayerOptsInOnce() throws Exception {
+        try {
+            Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\naotCache=true\n"));
+            check(!Settings.flag("aotTraining"), "the startup cache does not ask for the training run");
+            check(JvmFlags.usableWhileTraining(true, Settings.flag("aotTraining"), JvmFlags.Aot.USE), "its cache stays in use");
+            Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\naotCache=true\naotTraining=true\n"));
+            check(Settings.flag("aotTraining"), "asked for in the file");
+            Settings.setFromUi("aotTraining", "false");
+            check(!Settings.flag("aotTraining"), "unticked by the run");
+        } finally { Settings.load(SelfTest.writeRaw("enabled=true\n")); }
+    }
+
+    /** The run holds the scene's settings in memory and unticks its key; a jar saved with other answers for those still serves the next launch. */
+    private static void theRunKeepsTheSavedJar() throws Exception {
+        try (var t = new Tmp()) {
+            Path jar = t.state.resolve("woven.jar"), list = t.state.resolve("woven.txt");
+            var keys = java.util.Map.of("aotTraining", "true", "devScene", Settings.effective("devScene"));
+            WovenManifest.write(jar, list, java.util.Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), null, t.state.resolve("game.jar"), null, keys);
+            t.begin(true, RECORDING, false, new int[1]);
+            Settings.load(SelfTest.writeRaw("enabled=true\n"));   // Main loads the settings again, now with the run's on top
+            check(Settings.effective("devScene").equals("training"), "the run is on");
+            check(WovenManifest.stale(WovenManifest.read(list)) == null, "during the run: " + WovenManifest.stale(WovenManifest.read(list)));
+        } finally { Settings.load(SelfTest.writeRaw("enabled=true\n")); }
     }
 
     private static final class Tmp implements AutoCloseable {
