@@ -49,6 +49,9 @@ final class AotAssemble {
         List<String> a = new ArrayList<>();
         a.add("-Djava.class.path=" + cp);
         for (String f : jvmArgs) if (shapes(f)) a.add(f);
+        // an agent and a flight recording each added their module to the recording, and the JVM compares that list
+        if (jvmArgs.stream().anyMatch(f -> f.startsWith("-javaagent:"))) a.add("--add-modules=java.instrument");
+        if (jvmArgs.stream().anyMatch(f -> f.startsWith("-XX:StartFlightRecording"))) a.add("--add-modules=jdk.jfr");
         a.add("-Xmx1024m");
         a.add("-XX:AOTMode=create");
         a.add("-XX:AOTConfiguration=" + config);

@@ -328,6 +328,10 @@ final class JvmFlagsTest {
         assert cp.startsWith(woven + java.io.File.pathSeparator) : cp;
         assert cp.endsWith("game.jar" + java.io.File.pathSeparator + "other.jar") : "the launcher's own entries stay, in order: " + cp;
         assert added.get(0).equals(woven) : added;
+        Path zb = Path.of("game", "ZombieBuddy.jar");
+        String with = JvmFlags.withZombieBuddy(cp, zb, added);
+        assert with.equals(cp + java.io.File.pathSeparator + zb) && added.get(added.size() - 1).equals(zb) : "last, where the agent puts it, and watched for updates: " + with;
+        assert JvmFlags.withZombieBuddy(with, zb, added).equals(with) && java.util.Collections.frequency(added, zb) == 1 : "only once";
     }
 
     /** C-309: a saved jar whose manifest lists a mod jar needs that jar on the class path, wovenJarMods or not. */
