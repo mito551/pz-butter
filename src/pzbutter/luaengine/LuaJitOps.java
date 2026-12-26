@@ -376,8 +376,7 @@ final class LuaJitOps {
         int calleeBase = returnBase + 1;
         int nArgs = b - 1;
         Object fun = st[returnBase];
-        // Java functions go to the interpreter: calling them from here broke the argument count of a later call inside a directly
-        // entered callee ("expected 1 argument, got 2" in two mods; game launches 2026-12-25, either half off: no error).
+        if (fun instanceof se.krka.kahlua.integration.expose.LuaJavaInvoker java) return callJava(t, f, cor, cfs, cfTop, st, base, returnBase, pc, nArgs, c, java);
         if (!(fun instanceof LuaClosure callee)) return true;
         Prototype cp = callee.prototype;
         int calleeEnd = calleeBase + cp.maxStacksize;
@@ -435,6 +434,37 @@ final class LuaJitOps {
             }
         }
         return callFinishSlow(t, f, cor, base, c);
+    }
+
+    /** A method of the game's Java objects, as KahluaThread.callJava does it. Other Java functions (pcall, coroutine, ...) run Lua of their own and stay with the interpreter. */
+    private static boolean callJava(KahluaThread t, LuaCallFrame f, se.krka.kahlua.vm.Coroutine cor, LuaCallFrame[] cfs, int cfTop, Object[] st, int base, int returnBase, int pc,
+            int nArgs, int c, se.krka.kahlua.integration.expose.LuaJavaInvoker java) {
+        f.pc = pc + 1;
+        int argEnd = returnBase + 1 + nArgs;
+        for (int k = argEnd, top = (int) B.COR_TOP.get(cor); k < top; k++) st[k] = null;
+        B.COR_TOP.set(cor, argEnd);
+        LuaCallFrame cf = cfs[cfTop];
+        if (cf == null) cfs[cfTop] = cf = new LuaCallFrame(cor);
+        cf.closure = null;
+        cf.javaFunction = java;
+        cf.localBase = returnBase + 1;
+        B.CF_RET_BASE.set(cf, returnBase);
+        cf.nArguments = nArgs;
+        B.CF_FROM_LUA.set(cf, false);
+        cf.canYield = false;
+        cf.pc = 0;
+        B.COR_CF_TOP.set(cor, cfTop + 1);
+        int n = java.call(cf, nArgs);
+        Object[] cur = cor.objectStack;   // the method may have run Lua that grew it
+        int curTop = (int) B.COR_TOP.get(cor), end = returnBase + n;
+        if (n == 1) cur[returnBase] = cur[curTop - 1];
+        else if (n > 0) System.arraycopy(cur, curTop - n, cur, returnBase, n);
+        for (int k = end; k < curTop; k++) cur[k] = null;
+        B.COR_CF_TOP.set(cor, cfTop);
+        int nextTop = c != 0 ? base + f.closure.prototype.maxStacksize : end;
+        if (nextTop > cur.length) cor.setTop(nextTop);
+        else B.COR_TOP.set(cor, nextTop);
+        return false;
     }
 
     private static boolean callFinishSlow(KahluaThread t, LuaCallFrame f, se.krka.kahlua.vm.Coroutine cor, int base, int c) {

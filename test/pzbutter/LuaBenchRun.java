@@ -135,13 +135,31 @@ public final class LuaBenchRun {
         end
         """;
 
+    /** Methods of a Java object, as the game's handlers call them on players and zombies. */
+    static final String JAVA = """
+        local cfg = {low = 10}
+        local function effective(v) return ((v - cfg.low) / (100 - cfg.low)) * 100 end
+        local function one(b, k)
+            if b:isDead() then return 0 end
+            local v = b:get()
+            if v > 60 then b:set(50) else b:set(v + k % 3) end
+            return effective(v)
+        end
+        function work(n)
+            local s = 0
+            for k = 1, n do for i = 1, 20 do s = s + one(body, k + i) end end
+            return s
+        end
+        """;
+
     /** Median ns of one work(n) round, after warming for warmMs; also returns every round. */
     public static long[] run(String workload, int warmMs, int rounds, int n) throws Exception {
-        String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; case "W2i" -> WORLD_INLINED; case "WC" -> CALLS; default -> throw new IllegalArgumentException(workload); };
+        String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; case "W2i" -> WORLD_INLINED; case "WC" -> CALLS; case "WJ" -> JAVA; default -> throw new IllegalArgumentException(workload); };
         if (Boolean.getBoolean("pzb.jit")) { LuaJit.testSync = true; LuaJit.threshold = 100; LuaJit.guard.on = true; }
         J2SEPlatform platform = J2SEPlatform.getInstance();
         KahluaTable env = platform.newTable();
         se.krka.kahlua.stdlib.BaseLib.register(env);
+        LuaJitProbe.exposeBody(platform, env);
         java.io.Reader r = new java.io.StringReader(src);
         Prototype p = GameCompat.compile(r, "bench", "bench", null);
         KahluaThread th = new KahluaThread(platform, env);

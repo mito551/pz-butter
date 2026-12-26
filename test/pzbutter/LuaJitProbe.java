@@ -18,6 +18,7 @@ public final class LuaJitProbe {
         se.krka.kahlua.stdlib.BaseLib.register(env);
         se.krka.kahlua.stdlib.CoroutineLib.register(platform, env);
         se.krka.kahlua.stdlib.StringLib.register(platform, env);
+        exposeBody(platform, env);
         java.io.Reader r = new java.io.StringReader("local function main(...)\n" + source + "\nend\nreturn main()");
         Prototype p = GameCompat.compile(r, "t", "t", null);
         LuaJit.testSync = jit;
@@ -29,6 +30,24 @@ public final class LuaJitProbe {
         zombie.core.Core.debug = false;
         try { return Arrays.deepToString(th.pcall(new LuaClosure(p, env), new Object[0])); }
         finally { zombie.core.Core.debug = dbg; }
+    }
+
+    /** A Java object as the game gives Lua: its methods are LuaJavaInvokers, which refuse a wrong number of arguments. */
+    public static final class Body {
+        private double v = 50;
+        public double get() { return v; }
+        public void set(double x) { v = x; }
+        public boolean isDead() { return false; }
+        public String name(String prefix) { return prefix + v; }
+        public double fail(double x) { throw new IllegalStateException("no " + x); }
+    }
+
+    static void exposeBody(J2SEPlatform platform, KahluaTable env) throws Exception {
+        var converters = new se.krka.kahlua.converter.KahluaConverterManager();
+        zombie.Lua.KahluaNumberConverter.install(converters);
+        var exposer = new se.krka.kahlua.integration.expose.LuaJavaClassExposer(converters, platform, env);
+        for (var m : Body.class.getDeclaredMethods()) exposer.exposeMethod(Body.class, m, env);
+        env.rawset("body", new Body());
     }
 
     public static String selfCheck() {

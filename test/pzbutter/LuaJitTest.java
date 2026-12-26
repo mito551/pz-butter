@@ -20,6 +20,7 @@ final class LuaJitTest {
         internalErrorTrips();
         differential();
         reusedCallRecord();
+        javaMethods();
         thresholdCounts();
         keyStable();
         keyIgnoresLineInfo();
@@ -284,6 +285,27 @@ final class LuaJitTest {
             return top(1)""";
         String stock = (String) run.invoke(null, src, false, 5), jit = (String) run.invoke(null, src, true, 5);   // 5: dirty and deep stay interpreted
         check(stock.contains("1.0") && stock.equals(jit), "a counted call after a reused record: stock " + stock + ", jit " + jit);
+    }
+
+    /** Methods of a Java object called from compiled code: the same answers, argument counts and errors as in the interpreter. */
+    private static void javaMethods() throws Exception {
+        java.lang.reflect.Method run = new Woven().loadClass("pzbutter.LuaJitProbe").getMethod("run", String.class, boolean.class, int.class);
+        String loop = " local i = 0 while i < 20 do i = i + 1 top(i) end ";
+        String[] programs = {
+            // a result passed straight on, on a call record an interpreted function used before (expected 1 argument, got 2)
+            "local function g(v) return v end local function h(a) body:set(g(a)) return body:get() end local function top(a) local n = h(a) return n end local function dirty(a) local s = tostring(a) return s end"
+                + " local function deep(a) local s = dirty(a) return s end" + loop + "deep(1) return top(1), body:get()",
+            "local function h(a) body:set(body:get() + a) if body:isDead() then return 1 end return body:name('n') end local function top(a) local n = h(a) return n end" + loop + "return top(3), body:get()",
+            "local function h(a) return select('#', body:get()), select('#', body:set(a)), (body:name('x')) end local function top(a) local a1, b1, c1 = h(a) return a1, b1, c1 end" + loop + "return top(4)",
+            "local function h(a) local ok, e = pcall(function() body:fail(a) end) return ok end local function top(a) local n = h(a) return n end" + loop + "body:set(7) return top(1), body:get()",
+            "local function h(a) local ok = pcall(function() body:set() end) return ok end local function top(a) local n = h(a) return n end" + loop + "return top(1), body:get()",
+            "local t = {} local function h(a) t[a] = body:get() body:set(t[a] + 1) for k = 1, 3 do body:set(body:get() + k) end return t[a] end local function top(a) local n = h(a) return n end" + loop + "return top(5), body:get()",
+        };
+        for (String src : programs)
+            for (int threshold : new int[] {1, 5}) {
+                String stock = (String) run.invoke(null, src, false, threshold), jit = (String) run.invoke(null, src, true, threshold);
+                check(stock.startsWith("[true") && stock.equals(jit), "Java methods, threshold " + threshold + "\n" + src + "\n  stock " + stock + "\n  jit   " + jit);
+            }
     }
 
     /** A function called 999 times is not compiled; the 1000th call compiles it; the result is stock's. */
