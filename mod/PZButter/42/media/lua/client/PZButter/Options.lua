@@ -120,6 +120,9 @@ opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING 
 	.. "Otherwise the game will not start. If that happens, let Steam verify the game files; deleting woven.jar is not always enough. <LINE> "
 	.. "2. With either of them the game starts from a copy without its signature and reports its jar as unverified. "
 	.. "To run the game's own jar again, for example to join a server that wants it, turn both off and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")
+local info = getModInfoByID and getModInfoByID("PZButter")   -- mod.info's modversion, stamped by the build
+local version = info and info:getModVersion()
+if version and version ~= "" then opts:addDescription(esc(" <SIZE:medium> <RGB:1,1,1> Version " .. version)) end
 opts:addDescription(" <SIZE:medium> <RGB:1,1,1> The main speed-ups are already on. They are not on this page. <LINE> "
 	.. "These are extras. Most are off because they change something, help only on some PCs, or gave no gain in our tests: ticking them all does not make the game faster. "
 	.. "Point at a box to see what it does and what the setting is called in Zomboid/PZButter.properties, where the main speed-ups can be switched off. <LINE> ")
