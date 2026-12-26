@@ -1,5 +1,9 @@
 package pzbutter;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import se.krka.kahlua.integration.annotations.LuaMethod;
+
 public class Main {
     /** enabled=false: the early-loaded classes whose patches the dev harness needs (Patches.Frame drives onFrameEnd). */
     static final java.util.Set<String> HARNESS_CLASSES = java.util.Set.of("zombie.GameWindow");
@@ -13,6 +17,7 @@ public class Main {
             return;
         }
         Settings.load();
+        noteStart(Settings.enabled, Preload.ran, System.getProperty("pzbutter.harness") != null);
         if (Settings.enabled) {
             if (Settings.flag("horde"))
                 try { ZbAccess.applyHorde(null); } catch (Throwable t) { Log.say("horde: its own hooks were not installed: " + t); }
@@ -30,6 +35,22 @@ public class Main {
         }
         Features.start(Features.ALL);
     }
+
+    private static final AtomicBoolean late = new AtomicBoolean();
+
+    /**
+     * C-497: ZombieBuddy starts the early part only when Steam confirmed the author at that moment; on "HTTP 429" it skips it and loads the mod
+     * later. The same happens when a player has just switched the mod on.
+     */
+    static void noteStart(boolean enabled, boolean early, boolean harness) {
+        if (!enabled || early) return;
+        Log.say("started late: ZombieBuddy did not run the early part, so what needs it is off until the game is restarted");
+        late.set(!harness);
+    }
+
+    /** For the main menu: true once after a late start. */
+    @LuaMethod(name = "pzbLateNotice", global = true)
+    public static boolean lateNotice() { return late.getAndSet(false); }
 
     /** True when the system class loader can load the class (not initialised). */
     public static boolean classPresent(String name) {
