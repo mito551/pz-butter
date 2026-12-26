@@ -26,6 +26,7 @@ final class JvmFlagsTest {
         cleanManifestDropsDigestsKeepsHeaders();
         usableRebuildsV1Stamp();
         wovenWithoutAot();
+        startsWithoutTheSavedJar();
         wovenNeedsModJars();
         gcWorksOnG1OnlyArrays();
         playerEqualItemSurvivesUndo();
@@ -333,6 +334,26 @@ final class JvmFlagsTest {
         assert with.equals(cp + java.io.File.pathSeparator + zb) && added.get(added.size() - 1).equals(zb) : "last, where the agent puts it, and watched for updates: " + with;
         assert JvmFlags.withZombieBuddy(with, zb, added).equals(with) && java.util.Collections.frequency(added, zb) == 1 : "only once";
     }
+
+    /** C-502: the saved copies are in the Zomboid folder; with that folder deleted the game's own jar must still start the game. */
+    static void startsWithoutTheSavedJar() throws Exception {
+        String sep = java.io.File.pathSeparator;
+        Path dir = Files.createTempDirectory("woven502"), game = dir.resolve("projectzomboid.jar");
+        try {
+            try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(game)); var in = JvmFlagsTest.class.getResourceAsStream("JvmFlagsTest$Started.class")) {
+                out.putNextEntry(new java.util.jar.JarEntry("pzbutter/JvmFlagsTest$Started.class")); in.transferTo(out); out.closeEntry();
+            }
+            String cp = JvmFlags.withGame("gone/woven/woven.jar" + sep + "gone/aot/game-unsigned.jar", game);
+            assert cp.endsWith(sep + "projectzomboid.jar") : "last, so nothing loads from it while the copies are there: " + cp;
+            assert JvmFlags.withGame(cp, game).equals(cp) : "only once";
+            Process p = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx64m", "-Djava.class.path=" + cp, "pzbutter.JvmFlagsTest$Started")
+                .directory(dir.toFile()).redirectErrorStream(true).start();
+            String said = new String(p.getInputStream().readAllBytes());
+            assert p.waitFor() == 0 && said.contains("started") : said;
+        } finally { Files.deleteIfExists(game); Files.deleteIfExists(dir); }
+    }
+
+    public static final class Started { public static void main(String[] a) { System.out.println("started"); } }
 
     /** C-309: a saved jar whose manifest lists a mod jar needs that jar on the class path, wovenJarMods or not. */
     static void wovenNeedsModJars() throws Exception {

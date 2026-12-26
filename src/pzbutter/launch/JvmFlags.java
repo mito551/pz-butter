@@ -347,6 +347,15 @@ final class JvmFlags {
     }
 
     /**
+     * C-502: cp with the game's own jar last. The saved copies before it are in the Zomboid folder: once a player deletes that, the JVM skips
+     * the missing entries and the game starts from this one. A cache recorded without the extra entry stays valid (its class path is a prefix).
+     */
+    static String withGame(String cp, Path game) {
+        String sep = java.io.File.pathSeparator, name = game.getFileName().toString();
+        return WovenManifest.parseClasspath(cp, sep).contains(name) ? cp : cp + sep + name;
+    }
+
+    /**
      * wovenJar without the AOT cache: only the class path changes (the unsigned game copy or unified jar, the Lua cache,
      * and non-merged mod jars), no AOT flag. An undo-only edit when there is no usable jar yet: that launch saves one.
      */
@@ -363,7 +372,7 @@ final class JvmFlags {
                 if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
                 cp = UnsignedJar.swap(cp, game.getFileName().toString(), copy);
             }
-            cp = wovenClasspath(cp, woven, new ArrayList<>());
+            cp = withGame(wovenClasspath(cp, woven, new ArrayList<>()), game);
             List<String> flags = new ArrayList<>();
             flags.add("-Djava.class.path=" + cp);
             if (WovenManifest.hasBakedLuajit(woven)) flags.add("-Dpzluajit.stockJar=" + game.toAbsolutePath());
@@ -433,7 +442,9 @@ final class JvmFlags {
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
             if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches gave no usable cache (no normal exit, or the JVM rejected it each time); off until a game file changes"); return undo("aot"); }
             // the woven jar's fallback cannot reach classes that AOT class linking loads before our preload
-            JvmJson.Edit edit = aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok || pending), cache, Settings.flag("aotNoIndy") || woven != null, cp, twoStep);
+            Aot next = nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok || pending);
+            // not while recording: the JVM then parses that jar's 3 MB of signatures (about 5 s) and could not open its log in a deleted folder anyway
+            JvmJson.Edit edit = aotEdit(next, cache, Settings.flag("aotNoIndy") || woven != null, next == Aot.USE ? withGame(cp, aot.installed()[0]) : cp, twoStep);
             if (woven != null && WovenManifest.hasBakedLuajit(woven) && !edit.add().isEmpty()) {
                 List<String> withStock = new ArrayList<>(edit.add());
                 withStock.add("-Dpzluajit.stockJar=" + aot.installed()[0].toAbsolutePath());
