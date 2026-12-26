@@ -116,8 +116,10 @@ public final class UpdateBatch {
         WorldExit.join("entityUpdateParallel", () -> java.util.Arrays.fill(items, null)).holds(() -> WorldExit.filled(items));
         boolean wanted = Settings.enabled && Settings.flag("entityUpdateParallel");
         // 8b-2 F-SOUND: without emitterDefer the characters' sound tick would run on workers, which is not shown to be safe
-        guard.on = wanted && Settings.flag("emitterDefer");
-        if (wanted && !guard.on) Log.say("entityUpdateParallel: off, it needs emitterDefer=true");
+        // with -debug, IsoZombie.updateInternal asks for the outfit name, which dresses a zombie in the middle of its update;
+        // HumanVisual dresses through a static list, so two workers break each other (IndexOutOfBoundsException, 2026-12-26)
+        guard.on = wanted && Settings.flag("emitterDefer") && !zombie.core.Core.debug;
+        if (wanted && !guard.on) Log.say("entityUpdateParallel: off, " + (zombie.core.Core.debug ? "not with -debug" : "it needs emitterDefer=true"));
         safeStates = Settings.flag("entityUpdateSafeStates");
         attackHooked = guard.on && hooksAttack(ModCompat.theirs());
         if (attackHooked) Log.say("entityUpdateParallel: another mod hooks zombie attacks, attacking zombies stay on the game thread");
