@@ -123,6 +123,7 @@ final class BakeMiscTest {
 
     static void objectDirtImmediate() {
         long u = BakeMisc.URGENT;
+        assert (u & zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_CORPSE) != 0 : "a changed body redraws at once";
         for (long f : new long[] {zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_OBJECT_ADD, zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_ITEM_MODIFY,
                                   zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_OBSCURING, zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_CREATE}) assert (u & f) != 0;
         for (long f : new long[] {zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_LIGHTING, zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_REDRAW,
@@ -130,9 +131,10 @@ final class BakeMiscTest {
     }
 
     static void zoomRetainResetsOnWorldExit() {
-        ZoomRetain.budget = 12; ZoomRetain.lastFrameMs = 30;
+        ZoomRetain.budget = 4; ZoomRetain.lastFrameMs = 30;
         ZoomRetain.reset();
-        assert ZoomRetain.budget == 4 && ZoomRetain.lastFrameMs == 0 && ZoomRetain.state[0].pending.isEmpty();
+        assert ZoomRetain.budget == 12 : "the first plan may take 12";
+        assert ZoomRetain.lastFrameMs == 0 && ZoomRetain.state[0].pending.isEmpty();
         boolean on = ZoomRetain.on;
         try {
             ZoomRetain.on = false;

@@ -19,7 +19,7 @@ public final class ZoomRetain {
 
     static volatile boolean on;
     static int budgetMax = 12, frameMs = 10;
-    static int budget = 4;
+    static int budget = budgetMax;
     static long lastFrameAt;
     static float lastFrameMs;
 
@@ -39,7 +39,7 @@ public final class ZoomRetain {
 
     static void reset() {
         for (State s : state) { s.pending.clear(); s.allowed.clear(); }
-        budget = 4; lastFrameAt = 0; lastFrameMs = 0;
+        budget = budgetMax; lastFrameAt = 0; lastFrameMs = 0;
     }
 
     static long bit(int level) { return 1L << (level + 32 & 63); }

@@ -106,7 +106,7 @@ final class BakeMisc {
         return best;
     }
 
-    /** Dirt that bakes at once while a returned level waits: object, item and obscuring changes and a texture never drawn. */
-    static final long URGENT = FBORenderChunk.DIRTY_OBJECT_ADD | FBORenderChunk.DIRTY_OBJECT_REMOVE | FBORenderChunk.DIRTY_OBJECT_MODIFY
+    /** Dirt that bakes at once while a returned level waits: object, item, body and obscuring changes and a texture never drawn. */
+    static final long URGENT = FBORenderChunk.DIRTY_CORPSE | FBORenderChunk.DIRTY_OBJECT_ADD | FBORenderChunk.DIRTY_OBJECT_REMOVE | FBORenderChunk.DIRTY_OBJECT_MODIFY
         | FBORenderChunk.DIRTY_ITEM_ADD | FBORenderChunk.DIRTY_ITEM_REMOVE | FBORenderChunk.DIRTY_ITEM_MODIFY | FBORenderChunk.DIRTY_OBSCURING | FBORenderChunk.DIRTY_CREATE;
 }
