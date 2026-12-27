@@ -168,7 +168,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-swap begin --by mp.sh --owner $$ "$CLIENT_MOD_LIST" "$Z/PZButter.properties" || die "the user's files are not saved; nothing was changed"
+# The mod under test deletes the user's saved copy (woven.jar) and edits the launcher json: with a json that still names the jar their game does not start.
+swap begin --by mp.sh --owner $$ "$CLIENT_MOD_LIST" "$Z/PZButter.properties" "$Z/pzbutter/woven" "$GAME_DIR/ProjectZomboid64.json" || die "the user's files are not saved; nothing was changed"
 
 # --- mod lists ---------------------------------------------------------------
 

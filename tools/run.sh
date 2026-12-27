@@ -276,7 +276,8 @@ fi
 
 # step 3: save the user's files (first recovers what a killed run left); the trap puts them back
 SWAPPED=("$Z/mods/default.txt" "$Z/options.ini" "$Z/PZButter.properties" "$Z/latestSave.ini")
-if (( PROTON )); then SWAPPED+=("$PZ_DIR/ProjectZomboid64.json"); fi
+# The mod under test deletes the user's saved copy (woven.jar) and edits the launcher json: with a json that still names the jar their game does not start.
+if (( PROTON )); then SWAPPED+=("$PZ_DIR/ProjectZomboid64.json"); elif [[ -z ${IN_QUEUE:-} ]]; then SWAPPED+=("$PZ_DIR/projectzomboid/ProjectZomboid64.json" "$Z/pzbutter/woven"); fi
 if (( DRY )); then
     echo "[step3] + would save ${SWAPPED[*]} and $Z/Lua (dry-run: skipped)"
 else

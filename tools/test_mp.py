@@ -59,6 +59,7 @@ class MpTest(unittest.TestCase):
             "#!/bin/sh\n"
             "sleep 0.1\n"
             "mkdir -p \"$Z/pzbutter\"\n"
+            "rm -f \"$Z/pzbutter/woven/\"*; echo test > \"$PZ_DIR/projectzomboid/ProjectZomboid64.json\"\n"
             "printf '1000 16.0\\n' > \"$Z/pzbutter/frames.out\"\n"
             "exit 0\n")
         for p in (self.server_ok, self.server_slow, self.client_ok):
@@ -117,6 +118,18 @@ class MpTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("waiting for server ready", r.stderr)
         self.assertIn("timeout 1s", r.stderr)
+
+    def test_the_saved_copy_and_the_launcher_file_come_back(self):
+        """The mod under test deletes the user's woven.jar; with a launcher file that still names it their game does not start (2026-12-27)."""
+        files = {self.z / "pzbutter" / "woven" / "woven.jar": "user", self.z / "pzbutter" / "woven" / "woven.txt": "user",
+                 self.pz / "projectzomboid" / "ProjectZomboid64.json": "names woven.jar"}
+        for p, text in files.items():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text)
+        r = self.run_mp(self.base(free_port()) + ["--timeout", "20"],
+                        env=self.env(MP_SERVER_CMD=str(self.server_ok), MP_CLIENT_CMD=str(self.client_ok)))
+        self.assertTrue((self.z / "pzbutter" / "frames.out").exists(), "the client ran: " + r.stdout + r.stderr)
+        self.assertEqual({p: p.read_text() if p.exists() else None for p in files}, files)
 
     def test_admin_password_passed(self):
         r = self.run_mp(self.base(free_port()) + ["--dry-run"])

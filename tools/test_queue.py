@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RUN = '''#!/usr/bin/env bash
 while [[ $# -gt 0 ]]; do case "$1" in --scene) scene=$2; shift ;; --timeout) echo "$scene $2" >> "$HOME/limits.txt"; shift ;; esac; shift; done
 echo "$scene $(cat "$HOME/Zomboid/mods/PZButter/42/media/java/common/PZButter.jar") $(cat "$PZ_DIR/projectzomboid/ProjectZomboid64.json")" >> "$HOME/runs.txt"
+rm -f "$HOME/Zomboid/pzbutter/woven/"*   # the mod does this without the user's settings
 python3 "%s/swap.py" begin --by run.sh --owner $$ "$HOME/Zomboid/mods/default.txt"
 echo run > "$HOME/Zomboid/mods/default.txt"
 echo '{"vmArgs": ["left by a run"]}' > "$PZ_DIR/projectzomboid/ProjectZomboid64.json"
@@ -35,7 +36,8 @@ class Queue(unittest.TestCase):
         self.user = {"Zomboid/" + jar: "installed", "Zomboid/mods/default.txt": "user", "Zomboid/pz-luajit.properties": "enabled=true\n",
                      "Zomboid/LuaBudget.properties": "user", ".zombie_buddy/config.json": json.dumps({"preload_mods": {"Lugli_FastLoading": {}}}),
                      ".zombie_buddy/mod_approvals.json": json.dumps({"mods": []}),
-                     "game/projectzomboid/ProjectZomboid64.json": '{"vmArgs": []}', "game/projectzomboid/pz-luajit.jar": "user"}
+                     "game/projectzomboid/ProjectZomboid64.json": '{"vmArgs": []}', "game/projectzomboid/pz-luajit.jar": "user",
+                     "Zomboid/pzbutter/woven/woven.jar": "user", "Zomboid/pzbutter/woven/woven.txt": "user"}
         for name, text in self.user.items():
             self.write(name, text)
         self.write("game/projectzomboid/projectzomboid.jar", "")

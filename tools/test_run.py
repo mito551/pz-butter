@@ -15,6 +15,7 @@ LIST = "mods\n{\n    mod = ZombieBuddy,\n    mod = PZButter,\n}\n"
 GAME = '''#!/usr/bin/env bash
 cp "$HOME/Zomboid/PZButter.properties" "$HOME/seen.properties"
 (
+    rm -f "$HOME/Zomboid/pzbutter/woven/"*; echo test > "$PZ_DIR/projectzomboid/ProjectZomboid64.json"   # as the mod does without the user's settings
     mkdir -p "$HOME/Zomboid/pzbutter"; echo "mark scene.start 1" > "$HOME/Zomboid/pzbutter/marks.out"
     echo game > "$HOME/Zomboid/Lua/ModOptions.ini"; echo volume=1 >> "$HOME/Zomboid/options.ini"
     if [[ -e $HOME/stay ]]; then exec sleep 60; fi
@@ -38,7 +39,8 @@ class Run(unittest.TestCase):
         self.addCleanup(t.cleanup)
         self.home = os.path.realpath(t.name)
         self.user = {"Zomboid/mods/default.txt": "the user's list", "Zomboid/options.ini": "uncappedFPS=false\nvolume=9\n",
-                     "Zomboid/latestSave.ini": "mine\nSandbox\n", "Zomboid/Lua/ModOptions.ini": "user"}
+                     "Zomboid/latestSave.ini": "mine\nSandbox\n", "Zomboid/Lua/ModOptions.ini": "user",
+                     "Zomboid/pzbutter/woven/woven.jar": "user", "Zomboid/pzbutter/woven/woven.txt": "user", "game/projectzomboid/ProjectZomboid64.json": "names woven.jar"}
         for name, text in self.user.items():
             self.write(name, text)
         for name, text in {"repo/src/x": "", "repo/mod/PZButter/x": "", "Zomboid/Saves/Sandbox/s/mods.txt": LIST, "game/projectzomboid/ZombieBuddy.jar": "",

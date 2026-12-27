@@ -18,6 +18,7 @@ Q="$(realpath -m -- "${1:?usage: SAVE=Sandbox/NAME tools/queue.sh QUEUE_DIR}")"
 SAVE="${SAVE:?SAVE=Sandbox/NAME, the save of the rows without a save= word}"
 DRY="${DRY:-0}"; GAP="${GAP:-30}"; MIN_MB="${MIN_MB:-8000}"
 STOP_AT=""; if [[ -n ${END:-} ]]; then STOP_AT="$(date -d "$END" +%s)" || die "END is not a date: $END"; fi
+export IN_QUEUE=1   # run.sh: the saved copy and the launcher json belong to the queue, one row may leave them to the next
 export PZ_DIR="${PZ_DIR:-$(python3 "$HERE/pzdir.py" root)}"
 Z="${Z:-$HOME/Zomboid}"; ZB="$HOME/.zombie_buddy"; GAME="$PZ_DIR/projectzomboid"
 PJ="$GAME/ProjectZomboid64.json"; LJAR="$GAME/pz-luajit.jar"; LJ="$Z/pz-luajit.properties"
@@ -75,7 +76,7 @@ if (( ! DRY )); then
     cache_in "${PROGRAMS[@]}" "$Z/pzbutter/cache"   # a killed queue left them out
     # the game loads a Workshop upload folder or a subscribed copy of PZ Butter before Zomboid/mods: saved, then moved aside for the queue
     COPIES=("$Z/Workshop/PZButter" "$(python3 "$HERE/pzdir.py" workshop)/3863088840")
-    swap begin --by queue.sh --owner $$ "$ZB" "$PJ" "$LJ" "$LJAR" "$Z/LuaBudget.properties" "$Z/mods/default.txt" "$Z/mods/PZButter*" "$Z/pzbutter/woven/woven*.jar" "${COPIES[@]}" \
+    swap begin --by queue.sh --owner $$ "$ZB" "$PJ" "$LJ" "$LJAR" "$Z/LuaBudget.properties" "$Z/mods/default.txt" "$Z/mods/PZButter*" "$Z/pzbutter/woven" "${COPIES[@]}" \
         || die "the user's files are not saved; nothing was changed"
     trap 'rc=$?; cache_in "${PROGRAMS[@]}" "$Z/pzbutter/cache"; if swap end --owner $$; then echo "restored $(date +%T)"; else (( rc )) || rc=5; fi; exit $rc' EXIT
     for c in "${COPIES[@]}"; do aside "$c"; done
