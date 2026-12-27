@@ -106,8 +106,14 @@ public final class Act {
         ArrayList<IActionCondition> l = (ArrayList<IActionCondition>) (Object) t.conditions;
         for (int i = 0, n = l.size(); i < n; i++) {
             IActionCondition c = l.get(i);
-            Boolean v = c instanceof CharacterVariableCondition vc ? passes(vc, x, st) : null;
-            if (v != null ? !v.booleanValue() : !c.passes(x, st)) return false;
+            if (c instanceof CharacterVariableCondition vc) {
+                int v;
+                try { v = fast(vc, x); } catch (Throwable err) { guard.fail(err); v = -1; }
+                if (v == 0) return false;
+                if (v < 0 && !c.passes(x, st)) return false;
+            } else if (!c.passes(x, st)) {
+                return false;
+            }
         }
         return true;
     }

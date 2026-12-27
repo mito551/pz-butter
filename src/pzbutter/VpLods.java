@@ -1,7 +1,6 @@
 package pzbutter;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.function.IntUnaryOperator;
 
 /** G8 runtime LODs (pure): flags, vertex clustering, 6-face box, build. Vertex = 9 floats:
@@ -39,19 +38,35 @@ public final class VpLods {
    * the first vertex of each group. Writes the compacted vertices into outVerts from index 0 and
    * returns the renumbered indices (degenerate triangles dropped). */
   public static int[] cluster(float[] v9, int[] idx, int cells, int uvBins, float[] outVerts) {
+    return cluster(v9, idx, cells, uvBins, outVerts, bounds(v9));
+  }
+
+  private static int[] cluster(float[] v9, int[] idx, int cells, int uvBins, float[] outVerts, float[] b) {
     int n = v9.length / 9;
-    float[] b = bounds(v9);
-    long[] keys = new long[n];
-    for (int i = 0; i < n; i++) keys[i] = key(v9, i * 9, b, cells, uvBins);
-    HashMap<Long, Integer> first = new HashMap<>();
+    // open-addressed long -> int table: no boxed keys
+    int cap = 16;
+    while (cap < n * 2) cap <<= 1;
+    int mask = cap - 1;
+    long[] tabK = new long[cap];
+    int[] tabV = new int[cap];
+    Arrays.fill(tabK, Long.MIN_VALUE);
     int[] map = new int[n];
     int used = 0;
-    for (int i = 0; i < n; i++) {
-      Integer rep = first.get(keys[i]);
-      if (rep == null) {
-        rep = used++;
-        first.put(keys[i], rep);
-        System.arraycopy(v9, i * 9, outVerts, rep * 9, 9);
+    for (int i = 0, o = 0; i < n; i++, o += 9) {
+      long k = key(v9, o, b, cells, uvBins);
+      int slot = (int) ((k ^ (k >>> 16)) * 0x9E3779B9L) & mask;
+      int rep;
+      for (;;) {
+        long ek = tabK[slot];
+        if (ek == k) { rep = tabV[slot]; break; }
+        if (ek == Long.MIN_VALUE) {
+          rep = used++;
+          tabK[slot] = k;
+          tabV[slot] = rep;
+          System.arraycopy(v9, o, outVerts, rep * 9, 9);
+          break;
+        }
+        slot = (slot + 1) & mask;
       }
       map[i] = rep;
     }
@@ -140,24 +155,22 @@ public final class VpLods {
     return out;
   }
 
-  /** Largest triangle facing each face -> its centroid uv. */
+  /** Largest triangle facing each face -> its centroid uv (axis-aligned normals checked directly, dead sqrt removed). */
   private static float[] faceUvs(float[] v9, int[] idx, float[] f) {
     float[] uv = new float[12];
-    float[] best = new float[6];
+    float b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0;
+    final float THIRD = 1f / 3f;
     for (int t = 0; t + 2 < idx.length; t += 3) {
       int a = idx[t] * 9, c = idx[t + 1] * 9, d = idx[t + 2] * 9;
       float ax = v9[c] - v9[a], ay = v9[c + 1] - v9[a + 1], az = v9[c + 2] - v9[a + 2];
       float bx = v9[d] - v9[a], by = v9[d + 1] - v9[a + 1], bz = v9[d + 2] - v9[a + 2];
       float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-      float area2 = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-      for (int face = 0; face < 6; face++) {
-        float dot = nx * f[face * 12 + 9] + ny * f[face * 12 + 10] + nz * f[face * 12 + 11];
-        if (dot > best[face]) {
-          best[face] = dot;
-          uv[face * 2] = (v9[a + 6] + v9[c + 6] + v9[d + 6]) / 3;
-          uv[face * 2 + 1] = (v9[a + 7] + v9[c + 7] + v9[d + 7]) / 3;
-        }
-      }
+      if (nx > b0) { b0 = nx; uv[0] = (v9[a + 6] + v9[c + 6] + v9[d + 6]) * THIRD; uv[1] = (v9[a + 7] + v9[c + 7] + v9[d + 7]) * THIRD; }
+      else if (-nx > b1) { b1 = -nx; uv[2] = (v9[a + 6] + v9[c + 6] + v9[d + 6]) * THIRD; uv[3] = (v9[a + 7] + v9[c + 7] + v9[d + 7]) * THIRD; }
+      if (ny > b2) { b2 = ny; uv[4] = (v9[a + 6] + v9[c + 6] + v9[d + 6]) * THIRD; uv[5] = (v9[a + 7] + v9[c + 7] + v9[d + 7]) * THIRD; }
+      else if (-ny > b3) { b3 = -ny; uv[6] = (v9[a + 6] + v9[c + 6] + v9[d + 6]) * THIRD; uv[7] = (v9[a + 7] + v9[c + 7] + v9[d + 7]) * THIRD; }
+      if (nz > b4) { b4 = nz; uv[8] = (v9[a + 6] + v9[c + 6] + v9[d + 6]) * THIRD; uv[9] = (v9[a + 7] + v9[c + 7] + v9[d + 7]) * THIRD; }
+      else if (-nz > b5) { b5 = -nz; uv[10] = (v9[a + 6] + v9[c + 6] + v9[d + 6]) * THIRD; uv[11] = (v9[a + 7] + v9[c + 7] + v9[d + 7]) * THIRD; }
     }
     return uv;
   }

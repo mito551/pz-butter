@@ -127,7 +127,7 @@ public final class HordeHooks {
     /** BaseVehicle.updateAnimationPlayer: true when the horde skipped the standing part's bones. */
     public static boolean carsUpdate(Object vehicle, Object player, Object part) {
         try {
-            if (!Sched.perfOn || !pzbutter.Settings.flag("hordeCars")) return false;
+            if (!Sched.carsOn) return false;
             return Cars.update((zombie.vehicles.BaseVehicle) vehicle, (zombie.core.skinnedmodel.animation.AnimationPlayer) player, (zombie.vehicles.VehiclePart) part).booleanValue();
         } catch (Throwable t) { Events.guard.fail(t); return false; }
     }

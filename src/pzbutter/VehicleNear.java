@@ -30,10 +30,10 @@ public final class VehicleNear {
         Object cell;
         int n;
         private Object[] items = new Object[64], raw = new Object[64];
-        private float[] near = new float[64], rawNear = new float[64];
+        private float[] nearSq = new float[64], rawNear = new float[64];
         private long[] order = new long[64];
-        /** The bearings (see {@link #bearing}) each circle covers: from lo round to hi, wrapping when lo > hi. */
-        private float[] lo = new float[64], hi = new float[64], rawLo = new float[64], rawHi = new float[64];
+        /** The bearings (see {@link #bearing}) each circle covers: interleaved [lo0, hi0, lo1, hi1, ...], wrapping when lo > hi. */
+        private float[] bounds = new float[128], rawLo = new float[64], rawHi = new float[64];
         private int at, end;
         private float toward;
 
@@ -42,11 +42,12 @@ public final class VehicleNear {
             if (items.length < count) {
                 int len = Integer.highestOneBit(count) << 1;
                 items = new Object[len]; raw = new Object[len];
-                near = new float[len]; rawNear = new float[len];
-                lo = new float[len]; hi = new float[len]; rawLo = new float[len]; rawHi = new float[len];
+                nearSq = new float[len]; rawNear = new float[len];
+                bounds = new float[len << 1]; rawLo = new float[len]; rawHi = new float[len];
                 order = new long[len];
+            } else if (n > 0) {
+                Arrays.fill(items, 0, n, null);
             }
-            Arrays.fill(items, null);
             n = 0;
         }
 
@@ -71,39 +72,53 @@ public final class VehicleNear {
 
         void sort() {
             Arrays.sort(order, 0, n);
+            float[] bd = bounds;
             for (int i = 0; i < n; i++) {
                 int from = (int) order[i];
                 items[i] = raw[from];
-                near[i] = rawNear[from];
-                lo[i] = rawLo[from];
-                hi[i] = rawHi[from];
+                float nr = rawNear[from];
+                nearSq[i] = nr > 0f ? Math.nextDown(nr * nr) : 0f;
+                int bi = i << 1;
+                bd[bi] = rawLo[from];
+                bd[bi + 1] = rawHi[from];
             }
             Arrays.fill(raw, 0, n, null);
         }
 
         /** Restarts the walk for a segment from the target to (x, y). */
         Sorted walk(float x, float y) {
-            float dx = x - tx, dy = y - ty;
-            float d = (float) Math.sqrt(dx * dx + dy * dy);
-            int low = 0, high = n;   // the first index with near > d
-            while (low < high) {
-                int mid = (low + high) >>> 1;
-                if (near[mid] > d) high = mid; else low = mid + 1;
-            }
             at = 0;
-            end = d == d ? low : n;
-            toward = d > 0f ? bearing(dx, dy) : Float.NaN;   // a zero-length segment has no bearing: nothing is passed over
+            int cnt = n;
+            if (cnt == 0) { end = 0; return this; }
+            float dx = x - tx, dy = y - ty;
+            float d2 = dx * dx + dy * dy;
+            float[] nsq = nearSq;
+            if (d2 < nsq[0]) { end = 0; return this; }
+            if (!(d2 == d2) || nsq[cnt - 1] <= d2) {
+                end = cnt;
+            } else {
+                int low = 1, high = cnt - 1;   // the first index with nearSq > d2 (nsq[0] <= d2, nsq[cnt-1] > d2)
+                while (low < high) {
+                    int mid = (low + high) >>> 1;
+                    if (nsq[mid] > d2) high = mid; else low = mid + 1;
+                }
+                end = low;
+            }
+            toward = d2 > 0f ? bearing(dx, dy) : Float.NaN;   // a zero-length segment has no bearing: nothing is passed over
             return this;
         }
 
         @Override public boolean hasNext() {
+            int i = at, lim = end;
+            if (i >= lim) return false;
             float b = toward;
-            while (at < end) {
-                float from = lo[at], to = hi[at];
-                boolean covered = from <= to ? !(b < from || b > to) : !(b < from && b > to);
-                if (covered) return true;
-                at++;
+            if (b != b) return true;
+            float[] bd = bounds;
+            for (int bi = i << 1, blim = lim << 1; bi < blim; bi += 2, i++) {
+                float from = bd[bi], to = bd[bi + 1];
+                if (from <= to ? (b >= from && b <= to) : (b >= from || b <= to)) { at = i; return true; }
             }
+            at = lim;
             return false;
         }
         @Override public Object next() { return items[at++]; }

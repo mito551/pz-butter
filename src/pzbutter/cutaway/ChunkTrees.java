@@ -153,7 +153,12 @@ final class ChunkTrees {
      * is marked, and its first bake (this frame, right after this call) leaves its trees per frame.
      */
     static void atGate(IsoChunk chunk, int level, float zoom) {
-        atGate(chunk, level, zoom, IsoCamera.frameState.playerIndex, System.nanoTime());
+        int p = IsoCamera.frameState.playerIndex;
+        FBORenderLevels levels = chunk.getRenderLevels(p);
+        if (level != levels.getMinLevel(level) || !levels.isDirty(level, zoom)) return;
+        FBORenderChunk fbo = levels.getFBOForLevel(level, zoom);
+        if (fbo != null && fbo.isInit) return;
+        atGateArrival(chunk, level, System.nanoTime());
     }
 
     static void atGate(IsoChunk chunk, int level, float zoom, int p, long nowNs) {
@@ -161,6 +166,10 @@ final class ChunkTrees {
         if (level != levels.getMinLevel(level) || !levels.isDirty(level, zoom)) return;
         FBORenderChunk fbo = levels.getFBOForLevel(level, zoom);
         if (fbo != null && fbo.isInit) return;
+        atGateArrival(chunk, level, nowNs);
+    }
+
+    private static void atGateArrival(IsoChunk chunk, int level, long nowNs) {
         long key = ChunkPatches.chunkKey(chunk.wx, chunk.wy);
         // split screen: every player has a texture of its own, but the chunk arrived once (counted once a second per chunk)
         Long last = arrivals.get(key);

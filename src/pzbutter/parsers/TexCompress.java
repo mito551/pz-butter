@@ -28,6 +28,8 @@ public final class TexCompress {
     static volatile int probedFormat;
     /** The ImageData generateHwId is uploading when its entry fits stock's path; render thread only. */
     static Object current;
+    private static Entry currentEntry;
+    private static boolean currentLarge;
     /** Whether a level of {@link #current} already went up compressed (the mixed-format check). */
     private static boolean currentCompressed;
     private static boolean firstCompressedDone, smallChecked, mixedLogged;
@@ -158,9 +160,10 @@ public final class TexCompress {
     public static void onPackImageExit(Object task, Object ret) {
         if (TexDiskCache.isStub(ret)) return;   // texCompressSkipDecode's stand-in holds no pixels
         int flags = reflectFlags(task);
-        if (yields(ret, flags, packName(task))) return;
+        String name = packName(task);
+        if (yields(ret, flags, name)) return;
         if (wouldCompressPack(flags)) encode(ret, packMips(flags));
-        else if (wouldCompressLarge(ret, flags, packName(task))) encodeLarge(ret, packMips(flags));
+        else if (wouldCompressLarge(ret, flags, name)) encodeLarge(ret, packMips(flags));
     }
 
     /** The same exit, for texCompressDiskCache's driver store: only a pack page with the compression flag is uploaded compressed. */
@@ -234,11 +237,20 @@ public final class TexCompress {
         try {
             int count = mips ? imageData.getMipMapCount() : 1;
             if (count <= 0) return;
+            zombie.core.textures.MipMapLevel[] mLevels = new zombie.core.textures.MipMapLevel[count];
+            int totalEncoded = 0;
+            for (int i = 0; i < count; i++) {
+                zombie.core.textures.MipMapLevel lvl = mips ? imageData.getMipMapData(i) : imageData.data;
+                mLevels[i] = lvl;
+                totalEncoded += Bc3.encodedSize(lvl.width, lvl.height);
+            }
+            ByteBuffer slab = ByteBuffer.allocateDirect(totalEncoded).order(java.nio.ByteOrder.LITTLE_ENDIAN);
             Level[] levels = new Level[count];
             byte[][] sc = ENCODE_SCRATCH.get();
             byte[] src = sc[0], dst = sc[1];
+            int slabOff = 0;
             for (int i = 0; i < count; i++) {
-                zombie.core.textures.MipMapLevel lvl = mips ? imageData.getMipMapData(i) : imageData.data;
+                zombie.core.textures.MipMapLevel lvl = mLevels[i];
                 int w = lvl.width, h = lvl.height, n = w * h * 4;
                 ByteBuffer rgba = lvl.getBuffer();
                 ByteBuffer dup = rgba.duplicate();
@@ -248,7 +260,8 @@ public final class TexCompress {
                 dup.get(src, 0, n);
                 int size = Bc3.encodedSize(w, h);
                 if (dst.length < size) { dst = new byte[size]; if (size <= (4 << 20)) sc[1] = dst; }
-                ByteBuffer bc3 = ByteBuffer.allocateDirect(size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                ByteBuffer bc3 = slab.slice(slabOff, size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                slabOff += size;
                 TexDiskCache.Key key = null;
                 ByteBuffer cached = null;
                 boolean seven = bc7On;
@@ -267,8 +280,8 @@ public final class TexCompress {
                     if (key != null) TexDiskCache.bc3.put(key, BC3_FORMAT, bc3);
                 }
                 if (i == 0 && !seven && TexQuality.guard.on) {
-                    bc3.duplicate().get(dst, 0, size);   // dst is stale after a cache hit
-                    if (!TexQuality.accept(src, dst, w, h)) return;   // no entry: the game uploads it uncompressed
+                    if (cached != null) bc3.duplicate().get(dst, 0, size);
+                    if (!TexQuality.accept(src, dst, w, h)) return;
                 }
                 levels[i] = new Level(rgba, w, h, bc3);
             }
@@ -297,6 +310,8 @@ public final class TexCompress {
     public static void onGenerateEnter(Object textureId, boolean arg) {
         if (Spans.guard.on) spanStartNs = System.nanoTime();
         current = null;
+        currentEntry = null;
+        currentLarge = false;
         currentCompressed = false;
         mipsCurrent = null;
         mipsTexture = 0;
@@ -339,7 +354,9 @@ public final class TexCompress {
             return;
         }
         current = data;
-        currentTexture = large.containsKey(data) ? textureId : null;
+        currentEntry = e;
+        currentLarge = large.containsKey(data);
+        currentTexture = currentLarge ? textureId : null;
     }
 
     /**
@@ -374,16 +391,24 @@ public final class TexCompress {
         spanStartNs = 0;
         if (start != 0) Spans.addOff(Spans.TEXTURE, start, System.nanoTime());
         Object tid = currentTexture, data = current;
+        Entry ce = currentEntry;
         Object mipsData = mipsCurrent;
         mipsCurrent = null;
         mipsTexture = 0;
         if (mipsData != null) GpuMips.forget(mipsData);   // its chain is on the card; no level-0 upload will come again
         if (tid != null && currentCompressed && data != null) {
-            Entry e = encoded.get(data);
-            if (e != null) largeUploads.put(tid, java.util.Arrays.stream(e.levels()).map(l -> new int[] {l.w, l.h}).toArray(int[][]::new));
+            Entry e = ce != null ? ce : encoded.get(data);
+            if (e != null) {
+                Level[] ls = e.levels();
+                int[][] dims = new int[ls.length][];
+                for (int i = 0; i < ls.length; i++) dims[i] = new int[] {ls[i].w, ls[i].h};
+                largeUploads.put(tid, dims);
+            }
         }
         currentTexture = null;
         current = null;
+        currentEntry = null;
+        currentLarge = false;
         currentCompressed = false;
     }
 
@@ -416,36 +441,46 @@ public final class TexCompress {
         try {
             Object cur = current;
             if (cur != null) {
-                if (internalFormat != 34030 && !(internalFormat == 6408 && large.containsKey(cur)) || format != 6408 || type != 5121) fallbackFormatCount.incrementAndGet();
-                else if (!encoded.containsKey(cur)) fallbackNoEntryCount.incrementAndGet();
+                Entry ce = currentEntry;
+                boolean isLarge = ce != null ? currentLarge : large.containsKey(cur);
+                if (internalFormat != 34030 && !(internalFormat == 6408 && isLarge) || format != 6408 || type != 5121) fallbackFormatCount.incrementAndGet();
                 else {
-                    Level L = pixels == null ? null : levelFor(cur, level, pixels, w, h);
-                    if (L == null) {
-                        fallbackMismatchCount.incrementAndGet();
-                        // ponytail: an earlier level already went up compressed, so this texture now mixes formats. onGenerateEnter's
-                        // path check should make this unreachable; if the log ever shows it, encode-or-skip a whole texture at enter.
-                        if (currentCompressed && !mixedLogged) { mixedLogged = true; Log.say("texCompress: level " + level + " fell back after a compressed level (mixed formats in one texture)"); }
-                    } else {
-                        // glGetError after the first compressed upload, and after the first one below 4x4 (a stricter driver may refuse those)
-                        boolean small = w < 4 || h < 4, check = !firstCompressedDone || (small && !smallChecked);
-                        if (check) drainErrors();
-                        gl.compressedTexImage2D(target, level, bc7On ? Bc7.GL_FORMAT : 0x83F3, w, h, border, L.bc3);
-                        stock = false;
-                        if (check) {
-                            int err = gl.getError();
-                            if (!firstCompressedDone || err != 0) firstCompressedError = err;
-                            firstCompressedDone = true;
-                            if (small) smallChecked = true;
-                            if (err != 0) {
-                                Log.say("texCompress off: glCompressedTexImage2D (" + w + "x" + h + ") gave GL error 0x" + Integer.toHexString(err));
-                                guard.on = false;
-                                current = null;
-                                stock = true;   // this level again the stock way, so the texture is complete
+                    Entry e = ce != null ? ce : encoded.get(cur);
+                    if (e == null) fallbackNoEntryCount.incrementAndGet();
+                    else {
+                        Level L = null;
+                        if (pixels != null) {
+                            Level[] arr = e.levels();
+                            if (arr != null && level >= 0 && level < arr.length) {
+                                Level cand = arr[level];
+                                if (cand != null && cand.rgba == pixels && cand.w == w && cand.h == h) L = cand;
                             }
                         }
-                        if (!stock) {
-                            compressedCount.incrementAndGet();
-                            currentCompressed = true;
+                        if (L == null) {
+                            fallbackMismatchCount.incrementAndGet();
+                            if (currentCompressed && !mixedLogged) { mixedLogged = true; Log.say("texCompress: level " + level + " fell back after a compressed level (mixed formats in one texture)"); }
+                        } else {
+                            boolean small = w < 4 || h < 4, check = !firstCompressedDone || (small && !smallChecked);
+                            if (check) drainErrors();
+                            gl.compressedTexImage2D(target, level, bc7On ? Bc7.GL_FORMAT : 0x83F3, w, h, border, L.bc3);
+                            stock = false;
+                            if (check) {
+                                int err = gl.getError();
+                                if (!firstCompressedDone || err != 0) firstCompressedError = err;
+                                firstCompressedDone = true;
+                                if (small) smallChecked = true;
+                                if (err != 0) {
+                                    Log.say("texCompress off: glCompressedTexImage2D (" + w + "x" + h + ") gave GL error 0x" + Integer.toHexString(err));
+                                    guard.on = false;
+                                    current = null;
+                                    currentEntry = null;
+                                    stock = true;
+                                }
+                            }
+                            if (!stock) {
+                                compressedCount.incrementAndGet();
+                                currentCompressed = true;
+                            }
                         }
                     }
                 }
@@ -510,6 +545,8 @@ public final class TexCompress {
         s3tc = false;
         s3tcKnown = true;   // tests have no GL context; they set s3tc themselves
         current = null;
+        currentEntry = null;
+        currentLarge = false;
         currentCompressed = firstCompressedDone = smallChecked = mixedLogged = printed = false;
         offReason = "not decided";
         probedFormat = 0;

@@ -40,7 +40,7 @@ public final class Events {
 
     public static Boolean trigger(Event e, KahluaTable env, LuaCaller caller, Object[] a) {
         boolean on = Sched.perfOn;
-        if ((Blood.waiting > 0 || Blood.drawn > 0) && "OnTick".equals(e.name)) try { Blood.flush(!pzbutter.Settings.flag("hordeBlood")); } catch (Throwable t) { Blood.clear(); guard.fail(t); }
+        if ((Blood.waiting > 0 || Blood.drawn > 0) && "OnTick".equals(e.name)) try { Blood.flush(!Sched.bloodOn); } catch (Throwable t) { Blood.clear(); guard.fail(t); }
         if (pzbutter.SoundCue.marker != null && "OnZombieUpdate".equals(e.name)) pzbutter.SoundCue.zombie(caller, a);
         if (!on && !(mods() && "OnZombieUpdate".equals(e.name))) return null;
         ArrayList<LuaClosure> cb = e.callbacks;
@@ -114,12 +114,12 @@ public final class Events {
         return false;
     }
 
-    private static Boolean modOn;
+    private static byte modOn;
     /** modEventFilters: the exact mod filters on OnZombieUpdate, without the horde switches. */
     static boolean mods() {
-        Boolean m = modOn;
-        if (m == null) modOn = m = pzbutter.Settings.flag("modEventFilters");
-        return m;
+        byte m = modOn;
+        if (m == 0) modOn = m = (byte) (pzbutter.Settings.flag("modEventFilters") ? 2 : 1);
+        return m == 2;
     }
 
     static void call(LuaCaller caller, LuaClosure c, Object[] a) {

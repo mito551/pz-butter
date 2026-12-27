@@ -31,10 +31,10 @@ public final class VpCharacters {
     static boolean thin(float distance, long frame, int id, boolean throttled) {
         float start = throttled ? THROTTLE_TILES : THIN_TILES;
         if (distance < start) return false;
-        int every = throttled
-            ? (distance >= start + FAR_EXTRA ? 12 : 6)
-            : (distance >= THIN_TILES + FAR_EXTRA ? 8 : 4);
-        return Math.floorMod(frame + (id & 255), every) != 0;
+        long sum = frame + (id & 255);
+        if (!throttled) return (sum & (distance >= THIN_TILES + FAR_EXTRA ? 7 : 3)) != 0;
+        int every = distance >= start + FAR_EXTRA ? 12 : 6;
+        return sum >= 0 ? (sum % every) != 0 : Math.floorMod(sum, every) != 0;
     }
 
     /** 1 up to 5.5 tiles a second, falling to 0.58 at 22; scaled down by throttle (0.82/0.68) and render-CPU pressure (0.72 at full). */

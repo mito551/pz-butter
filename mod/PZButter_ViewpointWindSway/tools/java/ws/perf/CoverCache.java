@@ -25,31 +25,95 @@ public final class CoverCache {
     /** The storeys of cover over one column; the live one asks the game's cell. */
     public interface Probe { int storeys(int x, int y); }
 
-    private static final class Block { byte[] v = new byte[64]; long at; Block() { java.util.Arrays.fill(v, (byte) -1); } }
+    private static final class Block { final byte[] v = new byte[64]; long at; Block() { java.util.Arrays.fill(v, (byte) -1); } }
 
-    private static final HashMap<Long, Block> blocks = new HashMap<>();
+    // Primitive open-addressed long -> Block table (zero Long boxing; block-hoisted lookups across 8-wide strips).
+    private static final long EMPTY = Long.MIN_VALUE;
+    private static long[] bKeys = new long[512];
+    private static Block[] bVals = new Block[512];
+    private static int bSize;
+    static { java.util.Arrays.fill(bKeys, EMPTY); }
+
     public static volatile LongSupplier clockMs = () -> System.nanoTime() / 1_000_000;
     static long hits, misses;
+
+    private static int mix(long k) {
+        k ^= (k >>> 33);
+        k *= 0xff51afd7ed558ccdL;
+        return (int) (k ^ (k >>> 33));
+    }
+
+    private static void growBlocks() {
+        int n = bKeys.length << 1, mask = n - 1;
+        long[] nk = new long[n];
+        Block[] nv = new Block[n];
+        java.util.Arrays.fill(nk, EMPTY);
+        for (int i = 0; i < bKeys.length; i++) {
+            long k = bKeys[i];
+            if (k == EMPTY) continue;
+            int s = mix(k) & mask;
+            while (nk[s] != EMPTY) s = (s + 1) & mask;
+            nk[s] = k; nv[s] = bVals[i];
+        }
+        bKeys = nk; bVals = nv;
+    }
+
+    private static Block getOrCreate(long key, long now) {
+        if (key == EMPTY) key = EMPTY + 1;
+        long[] ks = bKeys;
+        int mask = ks.length - 1, s = mix(key) & mask;
+        while (true) {
+            long k = ks[s];
+            if (k == key) {
+                Block b = bVals[s];
+                if (now - b.at > TTL_MS || now < b.at) {
+                    java.util.Arrays.fill(b.v, (byte) -1);
+                    b.at = now;
+                }
+                return b;
+            }
+            if (k == EMPTY) {
+                if ((bSize + 1) * 3 >= ks.length * 2) {
+                    growBlocks();
+                    ks = bKeys; mask = ks.length - 1; s = mix(key) & mask;
+                    while (ks[s] != EMPTY) s = (s + 1) & mask;
+                }
+                Block b = new Block();
+                b.at = now;
+                ks[s] = key;
+                bVals[s] = b;
+                bSize++;
+                return b;
+            }
+            s = (s + 1) & mask;
+        }
+    }
 
     /** Fills out[(row + 56) * 113 + col] for the rows [from, to] (clamped to -56..56) of the grid whose corner is (x0, y0). */
     public static void fill(byte[] out, int x0, int y0, int from, int to, Probe probe) {
         long now = clockMs.getAsLong();
-        if (blocks.size() > MAX_BLOCKS) blocks.clear();
-        for (int row = Math.max(from, -SIDE); row <= Math.min(to, SIDE); row++) {
+        if (bSize > MAX_BLOCKS) { java.util.Arrays.fill(bKeys, EMPTY); java.util.Arrays.fill(bVals, null); bSize = 0; }
+        int r0 = Math.max(from, -SIDE), r1 = Math.min(to, SIDE);
+        for (int row = r0; row <= r1; row++) {
             int y = y0 + SIDE + row;
-            for (int col = 0; col < WIDTH; col++) {
+            int by = y >> 3, ly = (y & 7) << 3;
+            int rowOff = (row + SIDE) * WIDTH;
+            int col = 0;
+            while (col < WIDTH) {
                 int x = x0 + col;
-                long key = ((long) (x >> 3) << 32) ^ ((y >> 3) & 0xffffffffL);
-                Block b = blocks.get(key);
-                if (b == null || now - b.at > TTL_MS || now < b.at) {
-                    b = new Block();
-                    b.at = now;
-                    blocks.put(key, b);
+                int bx = x >> 3;
+                long key = ((long) bx << 32) ^ (by & 0xffffffffL);
+                Block b = getOrCreate(key, now);
+                byte[] bv = b.v;
+                int lx = x & 7;
+                int run = Math.min(8 - lx, WIDTH - col);
+                for (int k = 0; k < run; k++) {
+                    int idx = ly | (lx + k);
+                    int n = bv[idx];
+                    if (n < 0) { n = probe.storeys(x + k, y); bv[idx] = (byte) n; misses++; } else hits++;
+                    out[rowOff + col + k] = (byte) n;
                 }
-                int i = ((y & 7) << 3) | (x & 7);
-                int n = b.v[i];
-                if (n < 0) { n = probe.storeys(x, y); b.v[i] = (byte) n; misses++; } else hits++;
-                out[(row + SIDE) * WIDTH + col] = (byte) n;
+                col += run;
             }
         }
     }
@@ -95,5 +159,5 @@ public final class CoverCache {
         }
     }
 
-    public static void forget() { blocks.clear(); hits = misses = 0; }
+    public static void forget() { java.util.Arrays.fill(bKeys, EMPTY); java.util.Arrays.fill(bVals, null); bSize = 0; hits = misses = 0; }
 }

@@ -3,11 +3,13 @@
 -- fill its MaxHitboxes (pzbutter.SkullyNear).
 if not PZButter then return end
 
-local maxDistSq, keep, known
+local maxDistSq, keep, interval, known
 Events.OnInitGlobalModData.Add(function()   -- when the mod reads it; a later change does not reach the mod either
-    local dist = SandboxVars.ZCollision and SandboxVars.ZCollision.MaxDistanceFromPlayer or 6
+    local zc = SandboxVars.ZCollision
+    local dist = zc and zc.MaxDistanceFromPlayer or 6
     maxDistSq = dist * dist
-    keep = SandboxVars.ZCollision and SandboxVars.ZCollision.MaxHitboxes or 6
+    keep = zc and zc.MaxHitboxes or 6
+    interval = zc and zc.CandidateCheckIntervalMs or 200
     known = pzbSkullyHandler and pzbSkullyHandler()   -- before Tripping Zombies can wrap it
 end)
 
@@ -30,7 +32,12 @@ Events.OnGameStart.Add(function()
     Events.OnPlayerUpdate.Remove(stock)
 
     local who
-    local cell = { getZombieList = function() return near(who, maxDistSq, keep) or who:getCell():getZombieList() end }
+    local lastScan = 0
+    local scanNow = 0
+    local cell = { getZombieList = function()
+        lastScan = scanNow
+        return near(who, maxDistSq, keep) or who:getCell():getZombieList()
+    end }
     local standIn = {
         isDead = function() return who:isDead() end,
         getX = function() return who:getX() end,
@@ -40,9 +47,14 @@ Events.OnGameStart.Add(function()
     }
     local function answer() return standIn end
     Events.OnPlayerUpdate.Add(function(player)
+        local now = getTimeInMillis()
+        if now >= lastScan and (now - lastScan) < interval then
+            return stock(player)
+        end
         local real = getPlayer
         who = real()
         if not who then return stock(player) end
+        scanNow = now
         getPlayer = answer
         local ok, err = pcall(stock, player)
         getPlayer = real

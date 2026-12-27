@@ -105,11 +105,10 @@ final class Cutaways {
     }
 
     /** Chunks where one of the n squares' flags differs between the start and the end of a visit. Entries with chunk -1 are skipped. */
-    static boolean[] changedChunks(int n, int[] chunkOfSquare, int[] oldFlag, int[] newFlag, int chunkCount) {
-        boolean[] changed = new boolean[chunkCount];
+    static void changedChunks(int n, int[] chunkOfSquare, int[] oldFlag, int[] newFlag, int chunkCount, boolean[] changed) {
+        Arrays.fill(changed, 0, chunkCount, false);
         for (int i = 0; i < n; i++)
             if (chunkOfSquare[i] >= 0 && oldFlag[i] != newFlag[i]) changed[chunkOfSquare[i]] = true;
-        return changed;
     }
 
     /**
@@ -174,9 +173,11 @@ final class Cutaways {
     private static final ArrayList<Object> S_SNAP_LAST = new ArrayList<>(), S_SNAP_N = new ArrayList<>(), S_SNAP_W = new ArrayList<>(),
         S_SNAP_VN = new ArrayList<>(), S_SNAP_VW = new ArrayList<>(), S_SQS = new ArrayList<>(), S_DROPPED = new ArrayList<>();
     private static final HashSet<Object> S_MASK_DONE = new HashSet<>();
-    private static final IdentityHashMap<Object, Integer> S_INDEX = new IdentityHashMap<>(), S_CHUNK_IDX = new IdentityHashMap<>();
+    private static final IdentityHashMap<Object, Object> S_INDEX = new IdentityHashMap<>();
+    private static final IdentityHashMap<Object, Integer> S_CHUNK_IDX = new IdentityHashMap<>();
     private static final ArrayList<IsoChunk> S_CHUNKS = new ArrayList<>();
     private static int[] S_STARTS = new int[256], S_CHUNK_OF = new int[256], S_BEFORE = new int[256], S_AFTER = new int[256];
+    private static boolean[] S_CHANGED = new boolean[128], S_INVALIDATED = new boolean[128];
 
     @SuppressWarnings("unchecked")
     static boolean visit(Object cut, int p, ArrayList<?> chunks) throws Throwable {
@@ -196,7 +197,7 @@ final class Cutaways {
         snapVisN.clear(); snapVisN.addAll(visN);
         snapVisW.clear(); snapVisW.addAll(visW);
         ArrayList<Object> sqs = S_SQS; sqs.clear();
-        IdentityHashMap<Object, Integer> index = S_INDEX; index.clear();
+        IdentityHashMap<Object, Object> index = S_INDEX; index.clear();
         ArrayList<Object> dropped = S_DROPPED; dropped.clear();
         HashSet<Object> maskDone = S_MASK_DONE; maskDone.clear();
         IdentityHashMap<Object, Integer> chunkIndex = S_CHUNK_IDX; chunkIndex.clear();
@@ -226,22 +227,26 @@ final class Cutaways {
                 walls.addAll(chunk.getCutawayDataForLevel(camZ).allWalls);
             }
 
-            // cutawayVisitPrefilter: drop walls that cannot cut; they still mark their squares (see dropped below)
+            // cutawayVisitPrefilter: O(W) in-place compaction (replaces O(W^2) ArrayList.remove(i))
             if (prefilter) {
                 boolean peeking = c.cell.playerWindowPeekingRoomId[p] != -1;
                 boolean idsEmpty = c.cell.tempPlayerCutawayRoomIds.get(p).isEmpty();
                 ArrayList<Object> collapsing = (ArrayList<Object>) buildingList.get(buildings.get(pd));
-                for (int i = walls.size() - 1; i >= 0; i--) {
+                int wOut = 0;
+                for (int i = 0, wn = walls.size(); i < wn; i++) {
                     Object w = walls.get(i);
                     boolean collapseHit = false;
-                    for (int b = 0; !collapseHit && b < collapsing.size(); b++)
+                    for (int b = 0, bn = collapsing.size(); !collapseHit && b < bn; b++)
                         collapseHit = (boolean) partOf.invoke(w, collapsing.get(b));
                     boolean cutBuilding = !idsEmpty && (boolean) shouldCut.invoke(w, p);
                     if (!mayCut(idsEmpty, collapseHit, cutBuilding, peeking)) {
                         dropped.add(w);
-                        walls.remove(i);
+                    } else {
+                        if (wOut != i) walls.set(wOut, w);
+                        wOut++;
                     }
                 }
+                if (wOut < walls.size()) walls.subList(wOut, walls.size()).clear();
             }
 
             // stock 198-309: each point of interest on camZ is visited unless its square is already in a visited set.
@@ -295,7 +300,7 @@ final class Cutaways {
                 sq.addPlayerCutawayFlag(p, WEST, now);
             }
 
-            // Chunk levels: only a chunk where a square's flag changed is invalidated (all touched chunks when the key is off).
+            // Chunk levels: only a chunk where a square's flag changed is invalidated (reuses scratch boolean[] arrays).
             int n = sqs.size();
             if (S_CHUNK_OF.length < n) { int m = Math.max(n, S_CHUNK_OF.length * 2); S_CHUNK_OF = new int[m]; S_BEFORE = new int[m]; S_AFTER = new int[m]; }
             int[] chunkOf = S_CHUNK_OF, before = S_BEFORE, after = S_AFTER;
@@ -316,10 +321,12 @@ final class Cutaways {
                 before[i] = S_STARTS[i];
                 after[i] = sq.getPlayerCutawayFlag(p, now);
             }
-            boolean[] changed = new boolean[chunkList.size()];
-            if (changedOnly) changed = changedChunks(n, chunkOf, before, after, chunkList.size());
-            else Arrays.fill(changed, true);
-            boolean[] invalidated = new boolean[chunkList.size()];
+            int cnList = chunkList.size();
+            if (S_CHANGED.length < cnList) { int m = Math.max(cnList, S_CHANGED.length * 2); S_CHANGED = new boolean[m]; S_INVALIDATED = new boolean[m]; }
+            boolean[] changed = S_CHANGED, invalidated = S_INVALIDATED;
+            if (changedOnly) changedChunks(n, chunkOf, before, after, cnList, changed);
+            else Arrays.fill(changed, 0, cnList, true);
+            Arrays.fill(invalidated, 0, cnList, false);
             for (int i = 0; i < n; i++) {
                 int k = chunkOf[i];
                 if (k < 0 || !changed[k] || invalidated[k]) continue;
@@ -328,7 +335,7 @@ final class Cutaways {
             }
 
             // stock 777-1055: the four edge booleans of each changed chunk; a change invalidates the neighbour chunk
-            for (int k = 0; k < chunkList.size(); k++) {
+            for (int k = 0; k < cnList; k++) {
                 if (!changed[k]) continue;
                 IsoChunk chunk = chunkList.get(k);
                 FBORenderCutaways.ChunkLevelData d = chunk.getCutawayData().getDataForLevel(camZ);
@@ -372,12 +379,11 @@ final class Cutaways {
         return true;
     }
 
-    /** Records a square's flag before this visit first changes it; later sightings keep the first value. */
-    private static void track(IdentityHashMap<Object, Integer> index, ArrayList<Object> sqs,
+    /** Records a square's flag before this visit first changes it; later sightings keep the first value (zero Integer boxing). */
+    private static void track(IdentityHashMap<Object, Object> index, ArrayList<Object> sqs,
                               IsoGridSquare sq, int p, long now) {
-        if (index.containsKey(sq)) return;
+        if (index.put(sq, Boolean.TRUE) != null) return;
         int i = sqs.size();
-        index.put(sq, i);
         sqs.add(sq);
         if (i >= S_STARTS.length) S_STARTS = Arrays.copyOf(S_STARTS, S_STARTS.length * 2);
         S_STARTS[i] = sq.getPlayerCutawayFlag(p, now);

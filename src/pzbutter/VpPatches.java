@@ -28,7 +28,13 @@ public final class VpPatches {
         private static final AtomicLong DIFFER = new AtomicLong();
         private static final ThreadLocal<String> VERIFYING = new ThreadLocal<>();
 
-        static String key(Path p) { return p.toAbsolutePath().normalize().toString(); }
+        static String key(Path p) {
+            if (p.isAbsolute()) {
+                String s = p.toString();
+                if (s.indexOf("/.") < 0 && s.indexOf("\\.") < 0 && s.indexOf("//") < 0 && (s.length() <= 1 || s.charAt(s.length() - 1) != '/')) return s;
+            }
+            return p.toAbsolutePath().normalize().toString();
+        }
 
         private static final AtomicLong DERIVED = new AtomicLong(), CHECKED = new AtomicLong();
         private static final ThreadLocal<Object[]> CHECK = new ThreadLocal<>();   // {key, derived answer}: stock answers this one, store() compares
@@ -546,7 +552,7 @@ public final class VpPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) boolean culled) {
             try {
-                return AnimalHold.enabled() && self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && AnimalHold.skip(self, culled);
+                return AnimalHold.enabled() && self instanceof zombie.characters.animals.IsoAnimal && AnimalHold.skip(self, culled);
             } catch (Throwable t) { AnimalHold.gate.fail(t); return false; }
         }
     }
@@ -683,6 +689,11 @@ public final class VpPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) long deadline, @Patch.Argument(1) int player) {
             try { return VpGapBuilds.hold(deadline, player); } catch (Throwable t) { VpGapBuilds.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() {
+            try { VpGapBuilds.afterBuild(); } catch (Throwable t) { VpGapBuilds.gate.fail(t); }
         }
     }
 

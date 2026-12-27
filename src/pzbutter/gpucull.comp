@@ -10,7 +10,7 @@ layout(std430, binding = 1) readonly buffer Table { uint tableData[]; };   // 20
 layout(std430, binding = 2) buffer Commands { uint cmdData[]; };           // 5 uints per command
 layout(std430, binding = 3) readonly buffer Slots { float slotData[]; };   // 10 floats per slot
 
-uniform float uPlanes[24];  // left,right,bottom,top,near,far (a,b,c,d)
+uniform vec4 uPlanes[6];    // left,right,bottom,top,near,far (a,b,c,d)
 uniform vec3 uEye;
 uniform int uCommands;
 uniform int uModels;
@@ -64,7 +64,7 @@ void main() {
     bool outside = false;
     for (int p = 0; p < 6; p++) {
         if (uKind == 2 && p == 4) continue;
-        vec4 pl = vec4(uPlanes[p * 4], uPlanes[p * 4 + 1], uPlanes[p * 4 + 2], uPlanes[p * 4 + 3]);
+        vec4 pl = uPlanes[p];
         vec3 corner = vec3(pl.x > 0.0 ? wlo.x : whi.x, pl.y > 0.0 ? wlo.y : whi.y, pl.z > 0.0 ? wlo.z : whi.z);
         if (dot(pl.xyz, corner) + pl.w > 0.0) { outside = true; break; }
     }
@@ -87,4 +87,13 @@ void main() {
 
     if (uDebug == 1) cmdData[base + 1u] = (decision == -1) ? 1u : 0u;
     else if (decision == -1) cmdData[base + 1u] = 0u;
+    else if (decision > 0) {
+        uint lo = t + uint(decision) * 3u;
+        uint cnt = tableData[lo + 1u];
+        if (cnt > 0u) {
+            cmdData[base] = cnt;
+            cmdData[base + 2u] = tableData[lo];
+            cmdData[base + 3u] = tableData[lo + 2u];
+        }
+    }
 }

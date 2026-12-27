@@ -110,37 +110,47 @@ public final class VpPackPump {
         catch (Throwable t) { gate.fail(t); }
     }
 
-    // upload budget: a per-call meter makes PackData.bytes() blow the budget once it is exceeded
+    // upload budget: reusable per-thread meter with startNs & limits computed once per upload pass
     private static final class Meter {
-        long startNs;
+        boolean active;
+        long startNs, limitNs, limitBytes;
         int count;
         long placed;
         boolean over;
     }
 
-    private static final ThreadLocal<Meter> METER = new ThreadLocal<>();
+    private static final ThreadLocal<Meter> METER = ThreadLocal.withInitial(Meter::new);
 
     public static void onUploadEnter() {
         if (!gate.on) return;
-        try { ensureBound(); METER.set(new Meter()); }
+        try {
+            ensureBound();
+            Meter m = METER.get();
+            VpTiers.Feed.Window w = VpTiers.Feed.window();
+            double fps = w == null || !(w.budgetMs() > 0) ? 60 : 1000.0 / w.budgetMs();
+            boolean stutter = VpTiers.Feed.stutter(w, VpTiers.Feed.lastHitchMs(), System.currentTimeMillis());
+            m.startNs = System.nanoTime();
+            m.limitNs = (long) (uploadMs(fps, VpTiers.cpu(), stutter) * 1e6);
+            m.limitBytes = uploadBytes(fps, stutter);
+            m.count = 0;
+            m.placed = 0;
+            m.over = false;
+            m.active = true;
+        }
         catch (ReflectiveOperationException e) { gate.off("cannot bind: " + e); }
         catch (Throwable t) { gate.fail(t); }
     }
 
-    public static void onUploadExit() { METER.remove(); }
+    public static void onUploadExit() { METER.get().active = false; }
 
     /** PackData.bytes() exit, render thread. Over budget, from the second model on: report 4 MiB (Viewpoint's own loop ends). */
     public static long onBytes(Object data, long ret) {
         if (!gate.on) return ret;
         Meter m = METER.get();
-        if (m == null) return ret;
+        if (!m.active) return ret;
         try {
             m.count++;
-            VpTiers.Feed.Window w = VpTiers.Feed.window();
-            double fps = w == null || !(w.budgetMs() > 0) ? 60 : 1000.0 / w.budgetMs();
-            boolean stutter = VpTiers.Feed.stutter(w, VpTiers.Feed.lastHitchMs(), System.currentTimeMillis());
-            if (m.count >= 2 && !m.over && (System.nanoTime() - m.startNs > uploadMs(fps, VpTiers.cpu(), stutter) * 1e6
-                    || m.placed > uploadBytes(fps, stutter))) m.over = true;
+            if (m.count >= 2 && !m.over && (m.placed > m.limitBytes || System.nanoTime() - m.startNs > m.limitNs)) m.over = true;
             if (m.over && cached(data)) return 4L << 20;
             m.placed += ret;
             return ret;

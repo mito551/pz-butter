@@ -221,6 +221,8 @@ if cfg.dataMemo ~= false then
     local frame, memoOn = 0, false
     local mdOf, dataFrame = {}, {}       -- dog -> its ModData table, frame it was read
     local keyOf, keyFrame = {}, {}       -- player -> owner key, frame it was computed
+    local lastAnimal, lastMd, lastMdFrame
+    local lastPl, lastPlKey, lastPlFrame
     local PRUNE_FRAMES = 600
 
     -- register only off the client: the handler's cost is the per-tick dispatch, and
@@ -231,6 +233,8 @@ if cfg.dataMemo ~= false then
             if frame == 0 then memoOn = not isClient() end
         frame = frame + 1
         if frame % PRUNE_FRAMES == 0 then
+            lastAnimal, lastMd, lastMdFrame = nil, nil, nil
+            lastPl, lastPlKey, lastPlFrame = nil, nil, nil
             for a, f in pairs(dataFrame) do
                 if frame - f > PRUNE_FRAMES then dataFrame[a], mdOf[a] = nil, nil end
             end
@@ -243,21 +247,36 @@ if cfg.dataMemo ~= false then
 
     function CD.data(animal)
         local md
-        if memoOn and dataFrame[animal] == frame then
-            md = mdOf[animal]
+        if memoOn then
+            if animal == lastAnimal and lastMdFrame == frame then
+                md = lastMd
+            elseif dataFrame[animal] == frame then
+                md = mdOf[animal]
+                lastAnimal, lastMd, lastMdFrame = animal, md, frame
+            else
+                md = animal:getModData()
+                mdOf[animal], dataFrame[animal] = md, frame
+                lastAnimal, lastMd, lastMdFrame = animal, md, frame
+            end
         else
             md = animal:getModData()
-            if memoOn then mdOf[animal], dataFrame[animal] = md, frame end
         end
-        md.CompanionDogs = md.CompanionDogs or {}
-        return md.CompanionDogs
+        local cd = md.CompanionDogs
+        if not cd then cd = {}; md.CompanionDogs = cd end
+        return cd
     end
 
     function CD.ownerKey(player)
         if not memoOn or player == nil then return origOwnerKey(player) end
-        if keyFrame[player] == frame then return keyOf[player] end
+        if player == lastPl and lastPlFrame == frame then return lastPlKey end
+        if keyFrame[player] == frame then
+            local k = keyOf[player]
+            lastPl, lastPlKey, lastPlFrame = player, k, frame
+            return k
+        end
         local key = origOwnerKey(player)
         keyOf[player], keyFrame[player] = key, frame
+        lastPl, lastPlKey, lastPlFrame = player, key, frame
         return key
     end
 end

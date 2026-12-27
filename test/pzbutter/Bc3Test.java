@@ -10,6 +10,7 @@ final class Bc3Test {
         bc3EdgesPadded();
         bc3ErrorBounded();
         bc3NearWhiteNoWrap();
+        bc3BrightBlocks();
         bc3AntiCorrelatedColours();
         gpuCheckReadsItsOutput();
     }
@@ -96,6 +97,26 @@ final class Bc3Test {
         Bc3.encodeTo(src, 4, 4, dst);
         byte[] out = decode(dst, 4, 4);
         for (int i = 0; i < out.length; i++) assert (out[i] & 255) >= 246 : i + ": " + (out[i] & 255);
+    }
+
+    /** Endpoints whose top bit is set (red 128 and up): the second endpoint must not run into the index bits, nor a solid block's into its own. */
+    static void bc3BrightBlocks() {
+        java.util.SplittableRandom r = new java.util.SplittableRandom(11);
+        for (int t = 0; t < 400; t++) {
+            byte[] src = new byte[64];
+            int step = t % 4 == 0 ? 0 : 1 + r.nextInt(3), base = 140 + r.nextInt(60);
+            for (int i = 0; i < 16; i++) {
+                for (int c = 0; c < 3; c++) src[i * 4 + c] = (byte) (base + c * 3 + i * step);
+                src[i * 4 + 3] = (byte) 255;
+            }
+            byte[] dst = new byte[Bc3.encodedSize(4, 4)];
+            Bc3.encodeTo(src, 4, 4, dst);
+            byte[] out = decode(dst, 4, 4);
+            for (int i = 0; i < 64; i++) {
+                int off = Math.abs((out[i] & 255) - (src[i] & 255));
+                assert off <= 16 : "block " + t + " (base " + base + ", step " + step + ") byte " + i + ": " + (out[i] & 255) + " vs " + (src[i] & 255);
+            }
+        }
     }
 
     static void bc3SizeIsBlockGrid() {

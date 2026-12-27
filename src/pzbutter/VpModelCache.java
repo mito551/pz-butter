@@ -176,7 +176,7 @@ public final class VpModelCache {
 
   // ---------------------------------------------------------------- held wiring (hook glue)
 
-  private static final class Payload {
+  static final class Payload {
     float[] allVerts; // lod0+lod1+lod2 concatenated, uv already remapped into the cropped texture
     int[] allIdx;
     final int[] vertCounts = new int[3];
@@ -250,19 +250,25 @@ public final class VpModelCache {
     return p;
   }
 
-  private static Payload parsePayload(ByteBuffer bb) {
+  static Payload parsePayload(ByteBuffer bb) {
     bb.order(java.nio.ByteOrder.LITTLE_ENDIAN);
     Payload p = new Payload();
     p.flags = bb.getInt();
-    for (int i = 0; i < 18; i++) bb.getFloat(); // bounds (the model recomputes them from the verts)
+    bb.position(bb.position() + 72); // bounds (the model recomputes them from the verts)
     for (int i = 0; i < 3; i++) p.vertCounts[i] = bb.getInt();
     for (int i = 0; i < 3; i++) p.idxCounts[i] = bb.getInt();
     int nv = p.vertCounts[0] + p.vertCounts[1] + p.vertCounts[2];
     p.allVerts = new float[nv * 9];
-    for (int i = 0; i < p.allVerts.length; i++) p.allVerts[i] = bb.getFloat();
+    if (p.allVerts.length > 0) {
+      bb.asFloatBuffer().get(p.allVerts);
+      bb.position(bb.position() + p.allVerts.length * 4);
+    }
     int ni = p.idxCounts[0] + p.idxCounts[1] + p.idxCounts[2];
     p.allIdx = new int[ni];
-    for (int i = 0; i < ni; i++) p.allIdx[i] = bb.getInt();
+    if (ni > 0) {
+      bb.asIntBuffer().get(p.allIdx);
+      bb.position(bb.position() + ni * 4);
+    }
     p.texFormat = bb.getInt();
     p.texCap = bb.getInt();
     p.texW = bb.getInt();
@@ -278,16 +284,22 @@ public final class VpModelCache {
     return p;
   }
 
-  private static ByteBuffer writePayload(Payload p) {
-    ByteBuffer bb = ByteBuffer.allocate(4 + 72 + 24 + p.allVerts.length * 4 + p.allIdx.length * 4 + 24
+  static ByteBuffer writePayload(Payload p) {
+    ByteBuffer bb = ByteBuffer.allocate(4 + 72 + 24 + p.allVerts.length * 4 + p.allIdx.length * 4 + 24 + 16
         + p.levels[0].length + p.levels[1].length + p.levels[2].length + p.levels[3].length);
     bb.order(java.nio.ByteOrder.LITTLE_ENDIAN);
     bb.putInt(p.flags);
-    for (int i = 0; i < 18; i++) bb.putFloat(0f); // bounds placeholder (recomputed from verts)
+    bb.position(bb.position() + 72); // zeroed bounds placeholder (recomputed from verts)
     for (int i = 0; i < 3; i++) bb.putInt(p.vertCounts[i]);
     for (int i = 0; i < 3; i++) bb.putInt(p.idxCounts[i]);
-    for (float f : p.allVerts) bb.putFloat(f);
-    for (int v : p.allIdx) bb.putInt(v);
+    if (p.allVerts.length > 0) {
+      bb.asFloatBuffer().put(p.allVerts);
+      bb.position(bb.position() + p.allVerts.length * 4);
+    }
+    if (p.allIdx.length > 0) {
+      bb.asIntBuffer().put(p.allIdx);
+      bb.position(bb.position() + p.allIdx.length * 4);
+    }
     bb.putInt(p.texFormat);
     bb.putInt(p.texCap);
     bb.putInt(p.texW);
@@ -580,26 +592,35 @@ public final class VpModelCache {
   /** Cheap validity scan: the obj, its mtllib and every map_* texture file (stat only, no parse). */
   private static List<VpModelCacheFiles.Source> liteSources(File obj) {
     try {
-      List<VpModelCacheFiles.Source> out = new ArrayList<>();
+      List<VpModelCacheFiles.Source> out = new ArrayList<>(4);
       out.add(stat(obj));
       File parent = obj.getParentFile();
       String mtlName = null;
-      for (String l : Files.readAllLines(obj.toPath(), StandardCharsets.UTF_8)) {
-        if (l.startsWith("mtllib")) {
-          mtlName = l.substring(6).trim();
-          break;
+      try (var br = Files.newBufferedReader(obj.toPath(), StandardCharsets.UTF_8)) {
+        String l;
+        while ((l = br.readLine()) != null) {
+          if (l.startsWith("mtllib")) {
+            mtlName = l.substring(6).trim();
+            break;
+          }
         }
       }
       if (mtlName == null) return null;
       File mtl = new File(parent, mtlName);
       out.add(stat(mtl));
-      for (String l : Files.readAllLines(mtl.toPath(), StandardCharsets.UTF_8)) {
-        String t = l.trim();
-        if (!t.startsWith("map_")) continue;
-        String[] parts = t.split("\\s+");
-        String name = parts[parts.length - 1];
-        if (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".tga") || name.endsWith(".bmp") || name.endsWith(".dds")) {
-          out.add(stat(new File(parent, name)));
+      try (var br = Files.newBufferedReader(mtl.toPath(), StandardCharsets.UTF_8)) {
+        String l;
+        while ((l = br.readLine()) != null) {
+          int start = 0, end = l.length();
+          while (start < end && l.charAt(start) <= ' ') start++;
+          while (end > start && l.charAt(end - 1) <= ' ') end--;
+          if (end - start < 5 || !l.regionMatches(start, "map_", 0, 4)) continue;
+          int sp = end - 1;
+          while (sp >= start && l.charAt(sp) > ' ') sp--;
+          String name = l.substring(sp + 1, end);
+          if (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".tga") || name.endsWith(".bmp") || name.endsWith(".dds")) {
+            out.add(stat(new File(parent, name)));
+          }
         }
       }
       return out;

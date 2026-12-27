@@ -88,17 +88,21 @@ public final class LoaderMips {
             return false;
         }
         java.util.ArrayList<?> frames = (java.util.ArrayList<?>) Fields.FRAMES.get(image);
-        if (!mipPath(flags) || frames != null && !frames.isEmpty()) {
+        if (frames != null && !frames.isEmpty()) {
             notMipPath.incrementAndGet();
             return false;
         }
-        if ((flags & LIMIT_FLAGS) != 0) {
+        if ((flags & LIMIT_FLAGS) != 0) {   // before the mip question: the game limits the size whether the texture gets mips or not (C-511)
             int max = maxSize.applyAsInt(flags);
             if (image.getWidth() > max || image.getHeight() > max) {
                 oversize.incrementAndGet();
-                shrinkFlags.set(flags);   // C-298: LoaderMips.shrinkLate builds TextureID.limitMaxSize's result, after the other loader steps
+                shrinkFlags.set(flags);   // C-298: LoaderMips.shrinkLate, the next loader step, builds TextureID.limitMaxSize's result
                 return false;
             }
+        }
+        if (!mipPath(flags)) {
+            notMipPath.incrementAndGet();
+            return false;
         }
         if (GpuMips.takesOver(image, flags, name)) {   // texMipsGpu: the graphics card makes the chain at the level-0 upload
             built.incrementAndGet();
@@ -113,7 +117,8 @@ public final class LoaderMips {
     private static final AtomicLong shrunk = new AtomicLong();
 
     /**
-     * C-298: the last loader step of an oversize image. Builds what TextureID.limitMaxSize builds on the game thread (same
+     * C-298: the loader step of an oversize image, before texCompress and its disk cache look at it (C-511: after them their blocks
+     * were made for the large image, which the game then threw away). Builds what TextureID.limitMaxSize builds on the game thread (same
      * steps, bytes and flags, read from the bytecode): the first level that fits the limit, copied into a new ImageData with
      * alphaPaddingDone, the old one disposed. The game's own limitMaxSize then finds it small enough and leaves it alone.
      * Returns the new image, or null when there is nothing to replace.

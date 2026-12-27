@@ -116,7 +116,7 @@ public final class VpGpuCull {
   // model flags in the table: 1 alpha cutout, 2 thin, 4 emissive (values of VpLods)
   private static final int ALPHA = 1, THIN = 2, EMISSIVE = 4;
   private static boolean bound;
-  private static Class<?> gl11, gl20, gl30, gl43;
+  private static Class<?> gl11, gl15, gl20, gl30, gl43;
   private static Class<?> modelClass, packDraws, frameStream, meshArena, glProgramClass;
   private static MethodHandle stateMH, boundsMH, getMH, bufferMH, byIndexGetter;
   private static VarHandle firstIndexVH, indicesVH, firstVertexVH, runCountVH, vertexBufferVH, nameVH, idVH;
@@ -196,6 +196,7 @@ public final class VpGpuCull {
     try {
       try {
         gl11 = AddonGate.cls("org.lwjgl.opengl.GL11");
+        gl15 = AddonGate.cls("org.lwjgl.opengl.GL15");
         gl20 = AddonGate.cls("org.lwjgl.opengl.GL20");
         gl30 = AddonGate.cls("org.lwjgl.opengl.GL30");
         gl43 = AddonGate.cls("org.lwjgl.opengl.GL43");
@@ -243,10 +244,10 @@ public final class VpGpuCull {
       getProgrami = gl(gl20, "glGetProgrami", int.class, int.class);
       programLog = gl(gl20, "glGetProgramInfoLog", int.class, int.class);
       deleteShader = gl(gl20, "glDeleteShader", int.class);
-      genBuffers = gl(gl11, "glGenBuffers");
-      bindBuffer = gl(gl11, "glBindBuffer", int.class, int.class);
-      bufferData = gl(gl11, "glBufferData", int.class, long.class, int.class);
-      bufferSubData = gl(gl11, "glBufferSubData", int.class, long.class, ByteBuffer.class);
+      genBuffers = gl(gl15, "glGenBuffers");
+      bindBuffer = gl(gl15, "glBindBuffer", int.class, int.class);
+      bufferData = gl(gl15, "glBufferData", int.class, long.class, int.class);
+      bufferSubData = gl(gl15, "glBufferSubData", int.class, long.class, ByteBuffer.class);
       bindBufferBase = gl(gl30, "glBindBufferBase", int.class, int.class, int.class);
       bindBufferRange = gl(gl30, "glBindBufferRange", int.class, int.class, int.class, long.class, long.class);
       dispatchCompute = gl(gl43, "glDispatchCompute", int.class, int.class, int.class);
@@ -278,7 +279,7 @@ public final class VpGpuCull {
       int commands = (int) runCountVH.get();
       if (commands <= 0) return;
 
-      registerModels();
+      if (kind == 0 || dirty || tableModels == 0) registerModels();
 
       // Cached uViewProjection and uEye locations per program ID (eliminates 2 glGetUniformLocation calls/pass).
       int slot = progId & (PROG_CACHE_SIZE - 1);
@@ -401,8 +402,8 @@ public final class VpGpuCull {
       tableBytes = ByteBuffer.allocateDirect(Math.max(80, tableModels * 80)).order(ByteOrder.nativeOrder());
     }
     tableBytes.clear();
-    for (int v : table) tableBytes.putInt(v);
-    tableBytes.flip();
+    tableBytes.asIntBuffer().put(table, 0, tableModels * 20);
+    tableBytes.limit(tableModels * 80);
     bindBuffer.invoke(0x90D2, tableBuf);
     bufferData.invoke(0x90D2, (long) tableModels * 80L, 0x88E8 /* GL_DYNAMIC_DRAW */);
     bufferSubData.invoke(0x90D2, 0L, tableBytes);

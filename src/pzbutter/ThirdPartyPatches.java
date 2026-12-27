@@ -20,19 +20,62 @@ public final class ThirdPartyPatches {
     static final long WINDOW_MS = 100;
     static volatile int everyDepth;
 
-    private static final Map<Long, Long> allowed = new LinkedHashMap<>();
-    private static final Map<Long, Pending> pending = new LinkedHashMap<>();
+    private static final long EMPTY = Long.MIN_VALUE;
+    private static long[] aKey = new long[64], aVal = new long[64];
+    private static int aSize;
+    private static long[] pKey = new long[32];
+    private static BaseVehicle[] pVeh = new BaseVehicle[32];
+    private static VehiclePart[] pPart = new VehiclePart[32];
+    private static int pSize;
+    static { java.util.Arrays.fill(aKey, EMPTY); java.util.Arrays.fill(pKey, EMPTY); }
+
     // Test seam: endEvery() calls this once per suppressed (vehicle, part).
     static BiConsumer<BaseVehicle, VehiclePart> sender = (v, p) -> v.transmitPartModData(p);
 
     private ThirdPartyPatches() {}
 
+    private static int mix(long k) {
+        k ^= (k >>> 33);
+        k *= 0xff51afd7ed558ccdL;
+        return (int) (k ^ (k >>> 33));
+    }
+
+    private static void growAllowed() {
+        int n = aKey.length << 1, mask = n - 1;
+        long[] nk = new long[n], nv = new long[n];
+        java.util.Arrays.fill(nk, EMPTY);
+        for (int i = 0; i < aKey.length; i++) {
+            long k = aKey[i];
+            if (k == EMPTY) continue;
+            int s = mix(k) & mask;
+            while (nk[s] != EMPTY) s = (s + 1) & mask;
+            nk[s] = k; nv[s] = aVal[i];
+        }
+        aKey = nk; aVal = nv;
+    }
+
+    private static void growPending() {
+        int n = pKey.length << 1, mask = n - 1;
+        long[] nk = new long[n];
+        BaseVehicle[] nv = new BaseVehicle[n];
+        VehiclePart[] np = new VehiclePart[n];
+        java.util.Arrays.fill(nk, EMPTY);
+        for (int i = 0; i < pKey.length; i++) {
+            long k = pKey[i];
+            if (k == EMPTY) continue;
+            int s = mix(k) & mask;
+            while (nk[s] != EMPTY) s = (s + 1) & mask;
+            nk[s] = k; nv[s] = pVeh[i]; np[s] = pPart[i];
+        }
+        pKey = nk; pVeh = nv; pPart = np;
+    }
+
     /** The mod list or a switch may have changed (ResetLua): drop the vehicle references and the held state. */
     @Guarded("guard")
     static void clearForReload() {
         everyDepth = 0;
-        allowed.clear();
-        pending.clear();
+        java.util.Arrays.fill(aKey, EMPTY); aSize = 0;
+        java.util.Arrays.fill(pKey, EMPTY); java.util.Arrays.fill(pVeh, null); java.util.Arrays.fill(pPart, null); pSize = 0;
     }
 
     public static void beginEvery() {
@@ -51,27 +94,73 @@ public final class ThirdPartyPatches {
     public static boolean partModGate(long vehicleId, int part, long nowMs) {
         if (everyDepth <= 0 || !Targets.ki5) return true;
         long key = key(vehicleId, part);
-        Long at = allowed.get(key);
-        if (at == null || nowMs - at >= WINDOW_MS || nowMs < at) {
-            allowed.put(key, nowMs);
-            return true;
+        if (key == EMPTY) key = EMPTY + 1;
+        long[] ks = aKey;
+        int mask = ks.length - 1, s = mix(key) & mask;
+        while (true) {
+            long k = ks[s];
+            if (k == key) {
+                long at = aVal[s];
+                if (nowMs - at >= WINDOW_MS || nowMs < at) {
+                    aVal[s] = nowMs;
+                    return true;
+                }
+                return false;
+            }
+            if (k == EMPTY) {
+                if ((aSize + 1) * 3 >= ks.length * 2) {
+                    growAllowed();
+                    ks = aKey; mask = ks.length - 1; s = mix(key) & mask;
+                    while (ks[s] != EMPTY) s = (s + 1) & mask;
+                }
+                ks[s] = key;
+                aVal[s] = nowMs;
+                aSize++;
+                return true;
+            }
+            s = (s + 1) & mask;
         }
-        return false;
     }
 
     /** Remember a suppressed call so the last state can be sent when the window closes. */
     @Guarded("guard")
     public static void notePart(long vehicleId, int part, BaseVehicle v, VehiclePart p) {
-        pending.put(key(vehicleId, part), new Pending(v, p));
+        long key = key(vehicleId, part);
+        if (key == EMPTY) key = EMPTY + 1;
+        long[] ks = pKey;
+        int mask = ks.length - 1, s = mix(key) & mask;
+        while (true) {
+            long k = ks[s];
+            if (k == key) { pVeh[s] = v; pPart[s] = p; return; }
+            if (k == EMPTY) {
+                if ((pSize + 1) * 3 >= ks.length * 2) {
+                    growPending();
+                    ks = pKey; mask = ks.length - 1; s = mix(key) & mask;
+                    while (ks[s] != EMPTY) s = (s + 1) & mask;
+                }
+                ks[s] = key; pVeh[s] = v; pPart[s] = p; pSize++;
+                return;
+            }
+            s = (s + 1) & mask;
+        }
     }
 
     static void flush() {
-        if (pending.isEmpty()) return;
-        Map<Long, Pending> copy = new LinkedHashMap<>(pending);
-        pending.clear();
-        for (Pending p : copy.values()) {
+        if (pSize == 0) return;
+        int n = pSize;
+        BaseVehicle[] vs = new BaseVehicle[n];
+        VehiclePart[] ps = new VehiclePart[n];
+        int j = 0;
+        for (int i = 0; i < pKey.length; i++) {
+            if (pKey[i] != EMPTY) {
+                vs[j] = pVeh[i]; ps[j++] = pPart[i];
+                pKey[i] = EMPTY; pVeh[i] = null; pPart[i] = null;
+            }
+        }
+        pSize = 0;
+        for (int i = 0; i < j; i++) {
             try {
-                if (p.v != null && p.part != null) sender.accept(p.v, p.part);
+                if (vs[i] != null && ps[i] != null) sender.accept(vs[i], ps[i]);
             } catch (Throwable t) {
                 guard.fail(t);
             }
@@ -83,33 +172,21 @@ public final class ThirdPartyPatches {
     }
 
     static int pendingForTest() {
-        return pending.size();
+        return pSize;
     }
 
     static int allowedForTest() {
-        return allowed.size();
+        return aSize;
     }
 
     static void resetForTest() {
-        everyDepth = 0;
-        allowed.clear();
-        pending.clear();
+        clearForReload();
         sender = (v, p) -> v.transmitPartModData(p);
-    }
-
-    private static final class Pending {
-        final BaseVehicle v;
-        final VehiclePart part;
-
-        Pending(BaseVehicle v, VehiclePart part) {
-            this.v = v;
-            this.part = part;
-        }
     }
 
     @Guarded(value = "guard", orElse = "false")
     public static boolean onPartModData(BaseVehicle self, VehiclePart part) {
-        if (self == null || part == null) return false;
+        if (everyDepth <= 0 || !Targets.ki5 || self == null || part == null) return false;
         long id = self.getId();
         int index = part.getIndex();
         if (partModGate(id, index, System.currentTimeMillis())) return false;

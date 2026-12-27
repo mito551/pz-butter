@@ -36,6 +36,20 @@ final class WovenUnified {
 
     record Result(Set<Path> mergedModJars, List<Path> separateModJars, int entryCount) {}
 
+    private static final byte[] GET_CODE_SOURCE = "getCodeSource".getBytes(StandardCharsets.US_ASCII);
+
+    private static boolean containsBytes(byte[] hay, byte[] needle) {
+        int lim = hay.length - needle.length;
+        if (lim < 0) return false;
+        byte first = needle[0];
+        outer: for (int i = 0; i <= lim; i++) {
+            if (hay[i] != first) continue;
+            for (int j = 1; j < needle.length; j++) if (hay[i + j] != needle[j]) continue outer;
+            return true;
+        }
+        return false;
+    }
+
     /** True if any class in {@code jar} calls getCodeSource (mod locates its own folder via ProtectionDomain). */
     static boolean isSelfLocatingJar(Path jar) {
         try (var jf = new JarFile(jar.toFile(), false)) {
@@ -44,7 +58,7 @@ final class WovenUnified {
                 if (!e.getName().endsWith(".class")) continue;
                 byte[] b;
                 try (InputStream in = jf.getInputStream(e)) { b = in.readAllBytes(); }
-                if (new String(b, StandardCharsets.ISO_8859_1).contains("getCodeSource")) return true;
+                if (containsBytes(b, GET_CODE_SOURCE)) return true;
             }
         } catch (Throwable t) {
             return true;   // fail safe: keep separate if unreadable
@@ -79,12 +93,12 @@ final class WovenUnified {
         int count = 0;
         byte[] buf = new byte[1 << 16];
 
-        try (var out = new JarOutputStream(Files.newOutputStream(part))) {
-            out.setLevel(Deflater.NO_COMPRESSION);
+        try (var out = new JarOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(part), 256 * 1024))) {
+            var crc = new java.util.zip.CRC32();
 
             // 1. Clean manifest first (93 bytes — avoids HotSpot 25's 46s CDS/AOT manifest parser stall)
             byte[] cleanMf = readCleanManifest(gameJar);
-            writeBytes(out, "META-INF/MANIFEST.MF", cleanMf);
+            writeBytes(out, "META-INF/MANIFEST.MF", cleanMf, crc);
             written.add("META-INF/MANIFEST.MF");
             count++;
 
@@ -93,7 +107,7 @@ final class WovenUnified {
                 for (var e : new TreeMap<>(wovenOverrides).entrySet()) {
                     String entryName = e.getKey().endsWith(".class") ? e.getKey() : e.getKey() + ".class";
                     if (claim(written, entryName)) {
-                        writeBytes(out, entryName, e.getValue());
+                        writeBytes(out, entryName, e.getValue(), crc);
                         count++;
                     }
                 }
@@ -112,7 +126,7 @@ final class WovenUnified {
             // 5. Merged META-INF/services/* providers
             for (var e : services.entrySet()) {
                 if (written.add(e.getKey())) {
-                    writeBytes(out, e.getKey(), e.getValue().toString().getBytes(StandardCharsets.UTF_8));
+                    writeBytes(out, e.getKey(), e.getValue().toString().getBytes(StandardCharsets.UTF_8), crc);
                     count++;
                 }
             }
@@ -140,14 +154,14 @@ final class WovenUnified {
         Path part = nextJar.resolveSibling(nextJar.getFileName() + ".part");
         Set<String> written = new HashSet<>(32768);
         byte[] buf = new byte[1 << 16];
-        try (var out = new JarOutputStream(Files.newOutputStream(part));
+        try (var out = new JarOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(part), 256 * 1024));
              var jf = new JarFile(runningJar.toFile(), false)) {
-            out.setLevel(Deflater.NO_COMPRESSION);
+            var crc = new java.util.zip.CRC32();
             // Write new/updated entries first so they override existing ones cleanly
             if (addEntries != null) {
                 for (var e : new TreeMap<>(addEntries).entrySet()) {
                     String name = e.getKey();
-                    if (claim(written, name)) writeBytes(out, name, e.getValue());
+                    if (claim(written, name)) writeBytes(out, name, e.getValue(), crc);
                 }
             }
             for (var en = jf.entries(); en.hasMoreElements(); ) {
@@ -207,15 +221,28 @@ final class WovenUnified {
     }
 
     private static void copyEntry(JarFile from, JarEntry e, JarOutputStream out, byte[] buf) throws IOException {
-        out.putNextEntry(new JarEntry(e.getName()));
+        JarEntry je = new JarEntry(e.getName());
+        long sz = e.getSize(), crcVal = e.getCrc();
+        if (sz >= 0 && crcVal >= 0) {
+            je.setMethod(JarEntry.STORED);
+            je.setSize(sz);
+            je.setCrc(crcVal);
+        }
+        out.putNextEntry(je);
         try (InputStream in = from.getInputStream(e)) {
             for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
         }
         out.closeEntry();
     }
 
-    private static void writeBytes(JarOutputStream out, String entryName, byte[] data) throws IOException {
-        out.putNextEntry(new JarEntry(entryName));
+    private static void writeBytes(JarOutputStream out, String entryName, byte[] data, java.util.zip.CRC32 crc) throws IOException {
+        JarEntry je = new JarEntry(entryName);
+        je.setMethod(JarEntry.STORED);
+        je.setSize(data.length);
+        crc.reset();
+        crc.update(data);
+        je.setCrc(crc.getValue());
+        out.putNextEntry(je);
         out.write(data);
         out.closeEntry();
     }

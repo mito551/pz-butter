@@ -107,6 +107,10 @@ final class LoaderMipsTest {
             ref.preserveTransparentColor = true;
             assert java.util.Arrays.equals(bytes(out.getData()), bytes(ref.getMipMapData(2)));
             assert LoaderMips.shrinkLate(out) == null : "nothing set aside the second time";
+            LoaderMips.remember("shrink-nomips.png", 128);   // mipmaps off in the options: no flag 64, the game still limits the size
+            assert !LoaderMips.onImageExit(task("shrink-nomips.png"), d = decode(png(256)));
+            out = (ImageData) LoaderMips.shrinkLate(d);
+            assert out != null && out.getWidth() == 64 && java.util.Arrays.equals(bytes(out.getData()), bytes(ref.getMipMapData(2)));
         } finally { LoaderMips.maxSize = prev; }
     }
 

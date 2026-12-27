@@ -45,10 +45,12 @@ _G.PZB_CD_AutoProtect_stats = apStats
 
 -- [pn] = { q = queue, first = ref, last = ref, n = count, vuln = bool }
 local apCache = {}
+local CFG_AP_SENTINEL = cfgOn("apSentinel")
 
 local function walkQueue(q)
-    for i = 1, #q.queue do
-        local a = q.queue[i]
+    local list = q.queue
+    for i = 1, #list do
+        local a = list[i]
         local t = a and a.Type
         if t then
             if CD.AUTO_PROTECT_ACTIONS[t] then return true end
@@ -58,22 +60,29 @@ local function walkQueue(q)
     return false
 end
 
-local function hasBlockingAction(pn, q)
-    if not cfgOn("apSentinel") then return walkQueue(q) end
-    local ok, res = pcall(function()
-        local queue = q.queue
-        local first, last, n
-        if queue then first = queue[1]; last = queue[#queue]; n = #queue end
-        local c = apCache[pn]
-        if c and c.q == q and c.first == first and c.last == last and c.n == n then
-            apHits = apHits + 1
-            return c.vuln
-        end
-        apMisses = apMisses + 1
-        local vuln = walkQueue(q)
+local function checkSentinel(pn, q)
+    local queue = q.queue
+    local n = queue and #queue or 0
+    local first = n > 0 and queue[1] or nil
+    local last = n > 0 and queue[n] or nil
+    local c = apCache[pn]
+    if c and c.q == q and c.first == first and c.last == last and c.n == n then
+        apHits = apHits + 1
+        return c.vuln
+    end
+    apMisses = apMisses + 1
+    local vuln = walkQueue(q)
+    if c then
+        c.q, c.first, c.last, c.n, c.vuln = q, first, last, n, vuln
+    else
         apCache[pn] = { q = q, first = first, last = last, n = n, vuln = vuln }
-        return vuln
-    end)
+    end
+    return vuln
+end
+
+local function hasBlockingAction(pn, q)
+    if not CFG_AP_SENTINEL then return walkQueue(q) end
+    local ok, res = pcall(checkSentinel, pn, q)
     if ok then return res end
     return walkQueue(q) -- stock fallback: full walk, hooks never throw
 end

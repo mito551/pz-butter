@@ -236,12 +236,19 @@ final class ModCompat {
     /** {ourWhere, class.method, theirWhere, side, theirMode} for each pair on one game method where at least one side replaces stock. */
     static List<String[]> conflicts(List<Target> ours, List<Target> theirs) {
         List<String[]> out = new ArrayList<>();
-        for (Target o : ours)
-            for (Target t : theirs) {
-                if (!o.className().equals(t.className()) || !nameMatches(t.methodName(), o.methodName())) continue;
+        if (ours.isEmpty() || theirs.isEmpty()) return out;
+        Map<String, List<Target>> byClass = java.util.HashMap.newHashMap(theirs.size());
+        for (Target t : theirs) byClass.computeIfAbsent(t.className(), k -> new ArrayList<>(2)).add(t);
+        for (Target o : ours) {
+            List<Target> bucket = byClass.get(o.className());
+            if (bucket == null) continue;
+            for (int i = 0, n = bucket.size(); i < n; i++) {
+                Target t = bucket.get(i);
                 if (!o.replaces() && !t.replaces()) continue;   // two observing advices compose
+                if (!nameMatches(t.methodName(), o.methodName())) continue;
                 out.add(new String[] {o.where(), o.className() + "." + o.methodName(), t.where(), o.replaces() && t.replaces() ? "both" : o.replaces() ? "ours" : "theirs", t.mode()});
             }
+        }
         return out;
     }
 

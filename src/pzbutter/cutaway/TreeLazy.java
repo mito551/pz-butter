@@ -33,12 +33,66 @@ public final class TreeLazy {
     }
     static Live live = t -> FBORenderCell.instance.isTranslucentTree(t);
 
-    private static final IdentityHashMap<IsoTree, long[]> linger = new IdentityHashMap<>();   // tree -> {expiry ns}
+    /**
+     * The trees that wait, each with its expiry and the chunk it stood in when it began to wait. A bake asks only for its own chunk's trees.
+     * The chunk is kept because a tree taken out of the world answers no square any more, and its chunk's list must lose it all the same.
+     */
+    static final class Waiting<T, C> {
+        record In<C>(C chunk, long until) {}
+        final IdentityHashMap<T, In<C>> all = new IdentityHashMap<>();
+        private final IdentityHashMap<C, java.util.ArrayList<T>> byChunk = new IdentityHashMap<>();
+
+        /** chunk: null when the tree has none; it then only expires. */
+        void put(T t, C chunk, long until) {
+            In<C> was = all.put(t, new In<>(chunk, until));
+            if (was != null) {
+                if (was.chunk == chunk) return;
+                drop(was.chunk, t);
+            }
+            if (chunk != null) byChunk.computeIfAbsent(chunk, k -> new java.util.ArrayList<>(4)).add(t);
+        }
+
+        void remove(T t) {
+            In<C> was = all.remove(t);
+            if (was != null) drop(was.chunk, t);
+        }
+
+        /** Takes the tree off its chunk's list. */
+        void drop(C chunk, T t) {
+            java.util.ArrayList<T> list = byChunk.get(chunk);
+            if (list == null) return;
+            list.remove(t);
+            if (list.isEmpty()) byChunk.remove(chunk);
+        }
+
+        /** Takes out the chunk's trees that match and hands them on; how many there were. */
+        int absorb(C chunk, java.util.function.Predicate<T> match, java.util.function.Consumer<T> back) {
+            java.util.ArrayList<T> list = byChunk.get(chunk);
+            if (list == null) return 0;
+            int n = 0;
+            for (int i = list.size() - 1; i >= 0; i--) {
+                T t = list.get(i);
+                if (!match.test(t)) continue;
+                list.remove(i);
+                all.remove(t);
+                back.accept(t);
+                n++;
+            }
+            if (list.isEmpty()) byChunk.remove(chunk);
+            return n;
+        }
+
+        int chunks() { return byChunk.size(); }
+        void clear() { all.clear(); byChunk.clear(); }
+    }
+    private static final Waiting<IsoTree, IsoChunk> waiting = new Waiting<>();
+    private static final IdentityHashMap<IsoTree, Waiting.In<IsoChunk>> linger = waiting.all;
+    private static long minExpiryNs = Long.MAX_VALUE;
     private static IsoTree snapTree;
-    private static boolean snapBaked;
+    private static boolean snapBaked, snapBakeableKnown, snapBakeable;
     private static final int CAP = 2048;
 
-    static void reset() { linger.clear(); snapTree = null; dirtied = 0; skipped = 0; }
+    static void reset() { waiting.clear(); minExpiryNs = Long.MAX_VALUE; snapTree = null; snapBakeableKnown = false; dirtied = 0; skipped = 0; }
 
     public static boolean lingering(Object o) {
         return on && !linger.isEmpty() && o instanceof IsoTree t && linger.containsKey(t);
@@ -52,6 +106,7 @@ public final class TreeLazy {
             if (!on) return;
             snapTree = t;
             snapBaked = baked(t);
+            snapBakeableKnown = false;
         } catch (Throwable e) { fail(e); }
     }
 
@@ -59,7 +114,9 @@ public final class TreeLazy {
     public static boolean changed(boolean prev, IsoTree t) {
         try {
             if (!on || snapTree != t) return true;
-            boolean bakeable = !live.translucent(t), fading = t.fadeAlpha < 1f;
+            boolean bakeable = snapBakeableKnown ? snapBakeable : (snapBakeable = !live.translucent(t));
+            snapBakeableKnown = true;
+            boolean fading = t.fadeAlpha < 1f;
             return prev || ChunkTrees.dirtyOnFlip(snapBaked, bakeable, fading, snapBaked != (bakeable && !fading));
         } catch (Throwable e) { fail(e); return true; }
     }
@@ -69,13 +126,18 @@ public final class TreeLazy {
         try {
             if (!on || snapTree != t) return flipped;
             if (!flipped) return false;
-            boolean bakeable = !live.translucent(t), fading = t.fadeAlpha < 1f;
+            boolean bakeable = snapBakeableKnown ? snapBakeable : !live.translucent(t);
+            boolean fading = t.fadeAlpha < 1f;
             boolean wasBaked = snapBaked, nowIn = bakeable && !fading;
             snapTree = null;
-            if (ChunkTrees.dirtyOnFlip(wasBaked, bakeable, fading, wasBaked != nowIn)) { dirtied++; linger.remove(t); return true; }
+            snapBakeableKnown = false;
+            if (ChunkTrees.dirtyOnFlip(wasBaked, bakeable, fading, wasBaked != nowIn)) { dirtied++; waiting.remove(t); return true; }
             if (ChunkTrees.lingers(wasBaked, bakeable, fading)) {
                 if (linger.size() >= CAP) releaseAll();
-                linger.put(t, new long[] {System.nanoTime() + lingerMs * 1_000_000L});
+                long exp = System.nanoTime() + lingerMs * 1_000_000L;
+                IsoGridSquare sq = t.getSquare();
+                waiting.put(t, sq == null ? null : sq.chunk, exp);
+                if (exp < minExpiryNs) minExpiryNs = exp;
             }
             skipped++;
             return false;
@@ -84,53 +146,45 @@ public final class TreeLazy {
 
     static long absorbed;
 
-    /** Takes out every waiting entry that matches and hands it on; how many there were. */
-    static <T> int absorb(java.util.Map<T, long[]> waiting, java.util.function.Predicate<T> match, java.util.function.Consumer<T> back) {
-        int n = 0;
-        for (var it = waiting.keySet().iterator(); it.hasNext(); ) {
-            T t = it.next();
-            if (!match.test(t)) continue;
-            it.remove();
-            back.accept(t);
-            n++;
-        }
-        return n;
-    }
-
-    /** A chunk level starts to bake for player p: its waiting trees go into this bake. */
+    /** A chunk level starts to bake for player p: its waiting trees go into this bake (it looks at the chunk's own trees only). */
     static void baking(IsoChunk chunk, int level, int p) {
         if (!on || linger.isEmpty()) return;
         try {
-            absorbed += absorb(linger, t -> {
+            absorbed += waiting.absorb(chunk, t -> {
                 IsoGridSquare sq = t.getSquare();
                 return sq != null && sq.chunk == chunk && sq.getZ() == level;
             }, t -> {
                 IsoGridSquare sq = t.getSquare(), crown = t.getRenderSquare();
-                for (int other = 0; other < 4; other++)   // split screen: the other players' textures of this level lack the tree
+                for (int other = 0; other < 4; other++)
                     if (other != p && zombie.characters.IsoPlayer.players[other] != null) chunk.getRenderLevels(other).invalidateLevel(level, FBORenderChunk.DIRTY_TREES);
                 if (crown != null && crown != sq && crown.chunk != chunk) crown.invalidateRenderChunkLevel(FBORenderChunk.DIRTY_TREES);
             });
         } catch (Throwable e) { fail(e); }
     }
 
-    /** checkChunksWithTrees, first thing: the trees whose linger has run out go back into the bake; their chunk level and the neighbour copy are redrawn. */
+    /** checkChunksWithTrees, first thing: the trees whose linger has run out go back into the bake (O(1) fast-out when none expired). */
     public static void expire(int p) {
         try {
             if (!on || linger.isEmpty()) return;
             long now = System.nanoTime();
+            if (now < minExpiryNs) return;
+            long nextMin = Long.MAX_VALUE;
             var it = linger.entrySet().iterator();
             while (it.hasNext()) {
                 var e = it.next();
-                if (e.getValue()[0] > now) continue;
-                it.remove();
+                long exp = e.getValue().until();
+                if (exp > now) { if (exp < nextMin) nextMin = exp; continue; }
+                IsoChunk gone = e.getValue().chunk();
                 IsoTree t = e.getKey();
+                it.remove();   // the entry is void after this
+                waiting.drop(gone, t);
                 IsoGridSquare sq = t.getSquare();
                 if (sq == null || sq.chunk == null) continue;
-                IsoChunk c = sq.chunk;
-                if (p >= 0) c.getRenderLevels(p).invalidateLevel(0, FBORenderChunk.DIRTY_TREES);
+                if (p >= 0) sq.chunk.getRenderLevels(p).invalidateLevel(0, FBORenderChunk.DIRTY_TREES);
                 IsoGridSquare rs = t.getRenderSquare();
                 if (rs != null && rs != sq) rs.invalidateRenderChunkLevel(FBORenderChunk.DIRTY_TREES);
             }
+            minExpiryNs = nextMin;
         } catch (Throwable e) { fail(e); }
     }
 
@@ -152,6 +206,7 @@ public final class TreeLazy {
                 if (rs != null && rs != sq) rs.invalidateRenderChunkLevel(FBORenderChunk.DIRTY_TREES);
             }
         } catch (Throwable e) { /* the set is dropped anyway */ }
-        linger.clear();
+        waiting.clear();
+        minExpiryNs = Long.MAX_VALUE;
     }
 }

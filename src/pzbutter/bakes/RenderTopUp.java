@@ -52,10 +52,19 @@ public final class RenderTopUp {
     static java.util.function.Function<Float, int[]> sizer = RenderTopUp::sizes;
     static java.util.function.Supplier<Float> zoom = () -> zombie.core.Core.getInstance().getZoom(0);
 
+    private static float cachedZoom = Float.NaN;
+    private static final int[] cachedSizes = new int[4];
+
     /** The sizes of a one-level and a two-level chunk at a zoom: {w1, h1, w2, h2}. */
     static int[] sizes(float zoom) {
-        return new int[] {FBORenderLevels.calculateTextureWidthForLevels(0, 0, zoom), FBORenderLevels.calculateTextureHeightForLevels(0, 0, zoom),
-                          FBORenderLevels.calculateTextureWidthForLevels(0, 1, zoom), FBORenderLevels.calculateTextureHeightForLevels(0, 1, zoom)};
+        if (zoom != cachedZoom) {
+            cachedSizes[0] = FBORenderLevels.calculateTextureWidthForLevels(0, 0, zoom);
+            cachedSizes[1] = FBORenderLevels.calculateTextureHeightForLevels(0, 0, zoom);
+            cachedSizes[2] = FBORenderLevels.calculateTextureWidthForLevels(0, 1, zoom);
+            cachedSizes[3] = FBORenderLevels.calculateTextureHeightForLevels(0, 1, zoom);
+            cachedZoom = zoom;
+        }
+        return cachedSizes;
     }
 
     /** One frame's top-up; returns the chunks made. */

@@ -255,12 +255,12 @@ public final class LoadPatches {
             catch (Throwable t) { TexCompress.guard.fail(t); }
             try { mips = LoaderMips.onImageExit(self, ret); }
             catch (Throwable t) { LoaderMips.guard.fail(t); }
+            try { Object small = LoaderMips.shrinkLate(ret); if (small != null) ret = small; }   // before the encoder: it must see the image the game uploads
+            catch (Throwable t) { LoaderMips.guard.fail(t); }
             try { TexCompress.onImageExit(ret, mips, TexCompress.imageName(self)); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
             try { TexDiskCache.prepare(ret, mips); }
             catch (Throwable t) { TexDiskCache.guard.fail(t); }
-            try { Object small = LoaderMips.shrinkLate(ret); if (small != null) ret = small; }
-            catch (Throwable t) { LoaderMips.guard.fail(t); }
         }
     }
 

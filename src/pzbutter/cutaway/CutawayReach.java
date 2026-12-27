@@ -87,18 +87,35 @@ public final class CutawayReach {
 
     private static int[][] frameBoxes;
     private static long frameOf = -1;
+    private static int frameMargin;
+
+    private static void refreshFrameBoxes() {
+        List<int[]> as = areas.get();
+        int n = as.size();
+        int[][] out = frameBoxes;
+        if (out == null || out.length != n) {
+            out = new int[n][4];
+            frameBoxes = out;
+        }
+        for (int i = 0; i < n; i++) {
+            int[] a = as.get(i), dst = out[i];
+            int[] b = i < boxes.length ? boxes[i] : null;
+            if (b == null) { dst[0] = a[0]; dst[1] = a[1]; dst[2] = a[2]; dst[3] = a[3]; }
+            else { dst[0] = a[0] + b[0] * 2; dst[1] = a[1] + b[1] * 2; dst[2] = a[0] + b[2] * 2; dst[3] = a[1] + b[3] * 2; }
+        }
+        frameMargin = marginPx * Math.max(1, tileScale.getAsInt()) / 2;
+    }
 
     /** isTranslucentTree's result: stock's true is kept only when the tree's box comes within the margin of a marked box. */
     public static boolean filter(boolean stock, Object tree) {
         try {
             if (!on || !stock || !(tree instanceof zombie.iso.objects.IsoTree t) || windSprites.getAsBoolean()) return stock;
             long frame = zombie.iso.IsoWorld.instance.getFrameNo();
-            if (frame != frameOf || frameBoxes == null) { frameBoxes = marked(); frameOf = frame; }
+            if (frame != frameOf || frameBoxes == null) { refreshFrameBoxes(); frameOf = frame; }
             var sq = t.square;
             if (sq == null) return stock;
             float sx = sq.cachedScreenX - zombie.iso.IsoCamera.frameState.offX, sy = sq.cachedScreenY - zombie.iso.IsoCamera.frameState.offY;
-            int margin = marginPx * Math.max(1, tileScale.getAsInt()) / 2;
-            boolean r = ChunkTrees.reaches(sx, sy, frameBoxes, margin);
+            boolean r = ChunkTrees.reaches(sx, sy, frameBoxes, frameMargin);
             if (r) reachedCount++; else kept++;
             return r;
         } catch (Throwable e) {

@@ -8,14 +8,18 @@ PJCK_CookingUI.players = {}
 require "Project_Cook/PJCK_ControllerAccess"
 -- print("Reload Lua")
 
+local _pjckTutorialMode = nil
 local function PJCK_isTutorialMode()
+    if _pjckTutorialMode ~= nil then return _pjckTutorialMode end
     -- Older B42 builds return a String, while B42.22+ returns a GameMode object.
     -- tostring() is compatible with both because GameMode:toString() returns its ID.
     local core = getCore and getCore()
     if not core then return false end
 
-    return tostring(core:getGameMode()) == "Tutorial"
+    _pjckTutorialMode = (tostring(core:getGameMode()) == "Tutorial")
+    return _pjckTutorialMode
 end
+Events.OnGameStart.Add(function() _pjckTutorialMode = nil end)   -- the next world may be another mode
 
 function PJCK_CookingUI.GetWindowInstance(playerNum, windowKey)
     windowKey = windowKey or "CookingWindow"
@@ -130,27 +134,35 @@ function PJCK_SidebarPatch.updatePopupGeometry(panel)
         return
     end
 
+    local popup = panel.craftingPopup
     local textureWidth = getTextureWidth()
+    local absX = panel:getAbsoluteX() + panel.craftingBtn:getX()
+    local absY = panel:getAbsoluteY() + panel.craftingBtn:getY()
+    if popup._pjckX == absX and popup._pjckY == absY and popup._pjckW == textureWidth then
+        return
+    end
+    popup._pjckX, popup._pjckY, popup._pjckW = absX, absY, textureWidth
+
     local textureHeight = textureWidth * 0.75
 
     -- Keep the popup aligned with the vanilla crafting button even after resolution/UI-size changes.
-    panel.craftingPopup:setX(panel:getAbsoluteX() + panel.craftingBtn:getX())
-    panel.craftingPopup:setY(panel:getAbsoluteY() + panel.craftingBtn:getY())
-    panel.craftingPopup:setWidth(textureWidth * 2)
-    panel.craftingPopup:setHeight(textureHeight)
-    panel.craftingPopup.TEXTURE_WIDTH = textureWidth
-    panel.craftingPopup.TEXTURE_HEIGHT = textureHeight
+    popup:setX(absX)
+    popup:setY(absY)
+    popup:setWidth(textureWidth * 2)
+    popup:setHeight(textureHeight)
+    popup.TEXTURE_WIDTH = textureWidth
+    popup.TEXTURE_HEIGHT = textureHeight
     local tex = cookTex(textureWidth)
-    panel.craftingPopup.cookingIcon = tex.off
-    panel.craftingPopup.cookingIconOn = tex.on
+    popup.cookingIcon = tex.off
+    popup.cookingIconOn = tex.on
 end
 
-function PJCK_SidebarPatch.ensurePopup(panel)
+function PJCK_SidebarPatch.ensurePopup(panel, checked)
     if not panel or not panel.chr or not panel.craftingBtn then
         return
     end
 
-    if not isCurrentEquippedItemPanel(panel) then
+    if not checked and not isCurrentEquippedItemPanel(panel) then
         return
     end
 
@@ -169,58 +181,62 @@ function PJCK_SidebarPatch.ensurePopup(panel)
     PJCK_SidebarPatch.updatePopupGeometry(panel)
 end
 
-function PJCK_SidebarPatch.updatePopupVisibility(panel)
+function PJCK_SidebarPatch.updatePopupVisibility(panel, checked)
     if not panel or not panel.craftingBtn or not panel.craftingPopup then
         return
     end
 
-    if not isCurrentEquippedItemPanel(panel) then
+    if not checked and not isCurrentEquippedItemPanel(panel) then
         return
     end
 
     local popup = panel.craftingPopup
-    local isCookingPanelOpen = PJCK_CookingUI.IsWindowOpen(panel.chr:getPlayerNum())
-    local now = getTimestampMs and getTimestampMs() or 0
     local showPopup = false
+    local wasVisible = popup:getIsVisible()
 
-    local isCraftingHover = panel.craftingBtn:isMouseOver()
-    local isPopupHover = popup:isMouseOver()
-    local isPopupAreaHover = false
-
-    -- Once the flyout is visible, also use its absolute rectangle as a hover bridge.
-    -- This avoids a one-frame mouse-over gap caused by overlapping vanilla tooltips/UI layers.
-    if popup:getIsVisible() then
-        local mouseX = getMouseX()
-        local mouseY = getMouseY()
-        local popupX = popup:getAbsoluteX()
-        local popupY = popup:getAbsoluteY()
-        local padding = PJCK_SIDEBAR_POPUP_HOVER_PADDING
-
-        isPopupAreaHover = mouseX >= popupX - padding and
-                           mouseX <= popupX + popup:getWidth() + padding and
-                           mouseY >= popupY - padding and
-                           mouseY <= popupY + popup:getHeight() + padding
-    end
-
-    local isHoveringFlyout = isCraftingHover or isPopupHover or isPopupAreaHover
-    if isHoveringFlyout then
-        popup.PJCK_lastHoverTime = now
-        showPopup = true
-    elseif isCookingPanelOpen then
-        showPopup = true
+    if PJCK_isTutorialMode() then
+        popup.PJCK_lastHoverTime = 0
     else
-        local lastHoverTime = popup.PJCK_lastHoverTime or 0
-        if lastHoverTime > 0 and now > 0 and (now - lastHoverTime) < PJCK_SIDEBAR_POPUP_HIDE_DELAY_MS then
+        local isCraftingHover = panel.craftingBtn:isMouseOver()
+        local isPopupHover = (not isCraftingHover) and wasVisible and popup:isMouseOver()
+        local isPopupAreaHover = false
+
+        -- Once the flyout is visible, also use its absolute rectangle as a hover bridge.
+        -- This avoids a one-frame mouse-over gap caused by overlapping vanilla tooltips/UI layers.
+        if wasVisible and not isCraftingHover and not isPopupHover then
+            local mouseX = getMouseX()
+            local mouseY = getMouseY()
+            local popupX = popup:getAbsoluteX()
+            local popupY = popup:getAbsoluteY()
+            local padding = PJCK_SIDEBAR_POPUP_HOVER_PADDING
+
+            isPopupAreaHover = mouseX >= popupX - padding and
+                               mouseX <= popupX + popup:getWidth() + padding and
+                               mouseY >= popupY - padding and
+                               mouseY <= popupY + popup:getHeight() + padding
+        end
+
+        if isCraftingHover or isPopupHover or isPopupAreaHover then
+            popup.PJCK_lastHoverTime = getTimestampMs and getTimestampMs() or 0
             showPopup = true
+        elseif PJCK_CookingUI.IsWindowOpen(panel.chr:getPlayerNum()) then
+            showPopup = true
+        else
+            local lastHoverTime = popup.PJCK_lastHoverTime or 0
+            if lastHoverTime > 0 then
+                local now = getTimestampMs and getTimestampMs() or 0
+                if now > 0 and (now - lastHoverTime) < PJCK_SIDEBAR_POPUP_HIDE_DELAY_MS then
+                    showPopup = true
+                else
+                    popup.PJCK_lastHoverTime = 0
+                end
+            end
         end
     end
 
-    if PJCK_isTutorialMode() then
-        showPopup = false
-        popup.PJCK_lastHoverTime = 0
+    if showPopup ~= wasVisible then
+        popup:setVisible(showPopup)
     end
-
-    popup:setVisible(showPopup)
 
     -- Do not force the popup to the top every frame. Vanilla sidebar tooltips call
     -- bringToTop() themselves; elevating this popup afterwards makes the Cooking
@@ -374,8 +390,8 @@ local function PJCK_PatchISEquippedItem()
             return
         end
 
-        PJCK_SidebarPatch.ensurePopup(self)
-        PJCK_SidebarPatch.updatePopupVisibility(self)
+        PJCK_SidebarPatch.ensurePopup(self, true)
+        PJCK_SidebarPatch.updatePopupVisibility(self, true)
     end
 
     function ISEquippedItem:removeFromUIManager()

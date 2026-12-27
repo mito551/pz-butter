@@ -22,10 +22,19 @@ public final class VpLightsFast {
     /** Arrays.sort(order, from, to, by distance). Distances are 0 or more and no NaN: their bits then sort like the numbers. */
     public static void sort(Integer[] order, int from, int to, float[] distance) {
         if (to - from < 2) return;
+        float prev = distance[order[from]];
+        boolean sorted = true;
+        for (int i = from + 1; i < to; i++) {
+            float cur = distance[order[i]];
+            if (cur < prev) { sorted = false; break; }
+            prev = cur;
+        }
+        if (sorted) return;
         if (sorting.length < to) { sorting = new long[order.length]; was = new Integer[order.length]; }
         for (int i = from; i < to; i++) {
-            was[i] = order[i];
-            sorting[i] = (long) Float.floatToRawIntBits(distance[was[i]]) << 32 | i;
+            Integer o = order[i];
+            was[i] = o;
+            sorting[i] = (long) Float.floatToRawIntBits(distance[o]) << 32 | i;
         }
         Arrays.sort(sorting, from, to);
         for (int i = from; i < to; i++) order[i] = was[(int) sorting[i]];

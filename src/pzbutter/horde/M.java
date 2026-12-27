@@ -35,11 +35,24 @@ final class M {
         d[o + 8] = 2 * (x * z - y * w); d[o + 9] = 2 * (y * z + x * w); d[o + 10] = 1 - 2 * (x * x + y * y);
     }
 
-    /** d[o..o+3]=slerp(a[i],b[j],t), the PZMath.slerp formula. */
+    /** d[o..o+3]=slerp(a[i],b[j],t), matching PZMath.slerp to <1e-6 via minimax acos/sin + sqrt(1-ad^2). */
     static void slerp(float[] a, int i, float[] b, int j, float t, float[] d, int o) {
         float ax = a[i], ay = a[i + 1], az = a[i + 2], aw = a[i + 3], bx = b[j], by = b[j + 1], bz = b[j + 2], bw = b[j + 3];
         float dot = ax * bx + ay * by + az * bz + aw * bw, ad = dot < 0 ? -dot : dot, s0 = 1 - t, s1 = t;
-        if (1 - ad > 0.1f) { double g = Math.acos(ad), k = 1 / Math.sin(g); s0 = (float) (Math.sin(g * (1.0 - t)) * k); s1 = (float) (Math.sin(g * t) * k); }
+        if (1 - ad > 0.1f) {
+            double x = ad;
+            double omx = 1.0 - x;
+            // Abramowitz & Stegun 4.4.46: max error 2e-8 on [0, 1]
+            double g = Math.sqrt(omx) * (1.5707963050 + x * (-0.2145988016 + x * (0.0889789874 + x * (-0.0501743046
+                + x * (0.0308918810 + x * (-0.0170881256 + x * (0.0066700901 + x * -0.0012624911)))))));
+            double k = 1.0 / Math.sqrt(omx * (1.0 + x));
+            double g0 = g * (1.0 - t), g1 = g * t;
+            double g0_2 = g0 * g0, g1_2 = g1 * g1;
+            double sin0 = g0 * (1.0 + g0_2 * (-0.16666666666666666 + g0_2 * (0.008333333333333333 + g0_2 * (-1.984126984126984E-4 + g0_2 * (2.7557319223985893E-6 - g0_2 * 2.505210838544172E-8)))));
+            double sin1 = g1 * (1.0 + g1_2 * (-0.16666666666666666 + g1_2 * (0.008333333333333333 + g1_2 * (-1.984126984126984E-4 + g1_2 * (2.7557319223985893E-6 - g1_2 * 2.505210838544172E-8)))));
+            s0 = (float) (sin0 * k);
+            s1 = (float) (sin1 * k);
+        }
         if (dot < 0) s1 = -s1;
         d[o] = s0 * ax + s1 * bx; d[o + 1] = s0 * ay + s1 * by; d[o + 2] = s0 * az + s1 * bz; d[o + 3] = s0 * aw + s1 * bw;
     }

@@ -15,7 +15,7 @@ public class SpotBook<K, V> {
 
     public SpotBook() {}
 
-    private static final class Entry<V> {
+    static final class Entry<V> {
         boolean watched;
         boolean begun;
         long stamp;
@@ -23,6 +23,7 @@ public class SpotBook<K, V> {
     }
 
     private final Map<K, Entry<V>> map = Collections.synchronizedMap(new WeakHashMap<>());
+    private volatile int watchCount;
 
     public void watch(K key, boolean on) {
         if (key == null) return;
@@ -37,24 +38,37 @@ public class SpotBook<K, V> {
             } else {
                 map.remove(key);
             }
+            watchCount = map.size();
+        }
+    }
+
+    /** Starts a new record for a watched key; null when not watched. */
+    Entry<V> beginEntry(K key, long nowMs) {
+        if (key == null || watchCount == 0) return null;
+        synchronized (map) {
+            Entry<V> e = map.get(key);
+            if (e == null || !e.watched) return null;
+            e.values.clear();
+            e.stamp = nowMs;
+            e.begun = true;
+            return e;
         }
     }
 
     /** Starts a new record for a watched key; false (and nothing done) when not watched. */
     public boolean begin(K key, long nowMs) {
-        if (key == null) return false;
+        return beginEntry(key, nowMs) != null;
+    }
+
+    void addEntry(Entry<V> e, V value) {
         synchronized (map) {
-            Entry<V> e = map.get(key);
-            if (e == null || !e.watched) return false;
-            e.values.clear();
-            e.stamp = nowMs;
-            e.begun = true;
-            return true;
+            if (!e.watched || !e.begun || e.values.size() >= CAP) return;
+            e.values.add(value);
         }
     }
 
     public void add(K key, V value) {
-        if (key == null) return;
+        if (key == null || watchCount == 0) return;
         synchronized (map) {
             Entry<V> e = map.get(key);
             if (e == null || !e.watched || !e.begun) return;
@@ -63,8 +77,19 @@ public class SpotBook<K, V> {
         }
     }
 
+    /** Snapshot values + stamp under a single lock acquisition. */
+    List<V> getWithStamp(K key, long[] stampOut) {
+        if (key == null || watchCount == 0) return null;
+        synchronized (map) {
+            Entry<V> e = map.get(key);
+            if (e == null || !e.watched || !e.begun) return null;
+            stampOut[0] = e.stamp;
+            return new ArrayList<>(e.values);
+        }
+    }
+
     public List<V> get(K key) {
-        if (key == null) return null;
+        if (key == null || watchCount == 0) return null;
         synchronized (map) {
             Entry<V> e = map.get(key);
             if (e == null || !e.watched || !e.begun) return null;
@@ -73,7 +98,7 @@ public class SpotBook<K, V> {
     }
 
     public long stamp(K key) {
-        if (key == null) return 0L;
+        if (key == null || watchCount == 0) return 0L;
         synchronized (map) {
             Entry<V> e = map.get(key);
             if (e == null) return 0L;

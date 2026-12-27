@@ -43,6 +43,7 @@ local snapshots = {}    -- dog -> complete snapshot
 local builds = {}       -- dog -> snapshot being walked in slices
 local recent = {}       -- dog -> { zombies = {at, R}, animals = {...}, feed = {...} }
 local lastQuery = {}    -- dog -> ms of its last query
+local watched = {}      -- dog -> true once registered with cdWatch
 
 ---------------------------------------------------------------------------
 -- squares: the chunk map's getGridSquare has a single (int,int,int) overload,
@@ -141,7 +142,7 @@ local function finish(dog, b)
 end
 
 local function forget(dog)
-    safetyLast[dog], snapshots[dog], recent[dog], lastQuery[dog] = nil, nil, nil, nil
+    safetyLast[dog], snapshots[dog], recent[dog], lastQuery[dog], watched[dog] = nil, nil, nil, nil, nil
     clearBuild(dog)
     if type(cdWatch) == "function" then pcall(cdWatch, dog, false) end
 end
@@ -290,11 +291,14 @@ end
 --- default threat test (CD.isThreatZombie) when given.
 function M.zombies(dog, cx, cy, z, R, keep)
     cx, cy, z, R = math.floor(cx), math.floor(cy), math.floor(z), math.ceil(R)
-    lastQuery[dog] = getTimestampMs()
+    local now = getTimestampMs()
+    lastQuery[dog] = now
     if cfgOn("perception") and type(cdWatch) == "function" then
-        pcall(cdWatch, dog, true)
+        if not watched[dog] then
+            if pcall(cdWatch, dog, true) then watched[dog] = true end
+        end
         local last = safetyLast[dog]
-        if last and getTimestampMs() - last < SAFETY_NET_MS and type(cdSpottedZombies) == "function" then
+        if last and now - last < SAFETY_NET_MS and type(cdSpottedZombies) == "function" then
             local ok, rec = pcall(cdSpottedZombies, dog)
             if ok and type(rec) == "table" and type(rec.ageMs) == "number"
                     and rec.ageMs <= PERCEPTION_AGE_MS and #rec < PERCEPTION_CAP then
@@ -305,7 +309,7 @@ function M.zombies(dog, cx, cy, z, R, keep)
     if cfgOn("nearJar") and type(cdNear) == "function" then
         local ok, res = pcall(cdNear, cx, cy, z, R, true, false, false, nil)
         if ok and type(res) == "table" and res.zombies then
-            safetyLast[dog] = getTimestampMs()
+            safetyLast[dog] = now
             return liveZombies(res.zombies, cx, cy, z, R, keep)
         end
     end

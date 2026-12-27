@@ -194,11 +194,17 @@ public final class ZombiePatches {
         public static void exit() { ZombiePatches.modelEnd(true); }
     }
 
+    public static void modelSlotStart(Object slot) {
+        if (ZombieLod.sampleNow) modelStart(modelOwner(slot));
+    }
+
     @Patch(className = "zombie.core.skinnedmodel.model.ModelSlotRenderData", methodName = "init")
     @Uses({"entity"})
     public static class ModelDrawCost {
         @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) Object slot) { ZombiePatches.modelStart(ZombiePatches.modelOwner(slot)); }
+        public static void enter(@Patch.Argument(0) Object slot) {
+            ZombiePatches.modelSlotStart(slot);
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { ZombiePatches.modelEnd(false); }
@@ -426,7 +432,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTab", "hordeTouch", "hordeTune", "spikeSpans", "frameThreadsAuto"})
+    @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeBlood", "hordeCars", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePack", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTab", "hordeTouch", "hordeTune", "spikeSpans", "frameThreadsAuto"})
     @On(Threads.Kind.MAIN)
     public static class SchedStart {
         /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */

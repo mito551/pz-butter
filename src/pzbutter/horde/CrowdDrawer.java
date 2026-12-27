@@ -52,6 +52,7 @@ final class CrowdDrawer extends TextureDraw.GenericDrawer {
 
     int[] off = new int[16], cnt = new int[16]; Page[] run = new Page[16]; int runs; ByteBuffer buf; FloatBuffer fb; float camX, camY;
     private long[] sortKey = new long[512];
+    private float[] stage = new float[F * 512];
 
     void quad(Slot s, float x, float y, float z, float depth, float r, float g, float b, float a, float f) {
         if (n == qp.length) {
@@ -118,12 +119,14 @@ final class CrowdDrawer extends TextureDraw.GenericDrawer {
         }
         buf.clear(); FloatBuffer f = fb; f.clear(); lit = false;
         if (who.length < n) who = new Slot[qp.length];
+        if (stage.length < n * F) stage = new float[Math.max(n * F, stage.length * 2)];
         for (int p = 0; p < n; p++) {
             int idx = (int) (sortKey[p] & 0xFFFF);
             who[p] = qs[idx];
-            f.put(p * F, q, idx * F, F);
+            System.arraycopy(q, idx * F, stage, p * F, F);
         }
-        f.put(n * F, sh, 0, ns * F);
+        if (n > 0) f.put(0, stage, 0, n * F);
+        if (ns > 0) f.put(n * F, sh, 0, ns * F);
         buf.limit(all * F * 4);
         use.clear();
         zombie.core.SpriteRenderer.instance.drawGeneric(this);

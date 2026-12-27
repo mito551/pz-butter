@@ -12,15 +12,34 @@ if type(stock) ~= "function" then
 end
 
 local cache = {}
+local itemType, itemTypeCount = {}, 0
+local lastFt, lastTags
+if Events and Events.OnGameStart and Events.OnGameStart.Add then
+    Events.OnGameStart.Add(function() itemType, itemTypeCount = {}, 0 end)
+end
 
 function VFEHasTag(item, name)
-    local getType = item and item.getFullType
-    local ft = name ~= nil and type(getType) == "function" and getType(item)
-    if not ft then return stock(item, name) end
-    local tags = cache[ft]
-    if not tags then
-        tags = {}
-        cache[ft] = tags
+    if not item or name == nil then return stock(item, name) end
+    local ft = itemType[item]
+    if not ft then
+        local getType = item.getFullType
+        if type(getType) ~= "function" then return stock(item, name) end
+        ft = getType(item)
+        if not ft then return stock(item, name) end
+        if itemTypeCount >= 512 then itemType, itemTypeCount = {}, 0 end
+        itemType[item] = ft
+        itemTypeCount = itemTypeCount + 1
+    end
+    local tags
+    if ft == lastFt then
+        tags = lastTags
+    else
+        tags = cache[ft]
+        if not tags then
+            tags = {}
+            cache[ft] = tags
+        end
+        lastFt, lastTags = ft, tags
     end
     local answer = tags[name]
     if answer == nil then

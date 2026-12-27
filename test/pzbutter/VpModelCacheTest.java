@@ -29,6 +29,20 @@ final class VpModelCacheTest {
     VpT.check(st.take("i", 9_001) == null, "pressure halves the stash");
     VpT.check(st.take("j", 9_001) != null, "fresher half kept");
 
+    // a stashed model comes back as it was put: the buffer has room for all of it
+    VpModelCache.Payload in = new VpModelCache.Payload();
+    in.flags = 5; in.texFormat = 1; in.texCap = 2; in.texW = 64; in.texH = 32; in.cropW = 60; in.cropH = 30;
+    for (int i = 0; i < 3; i++) { in.vertCounts[i] = 3 - i; in.idxCounts[i] = 3; }
+    in.allVerts = new float[6 * 9]; in.allIdx = new int[9];
+    for (int i = 0; i < in.allVerts.length; i++) in.allVerts[i] = i * 0.5f;
+    for (int i = 0; i < in.allIdx.length; i++) in.allIdx[i] = i;
+    in.levels = new byte[][] {{1, 2, 3, 4}, {5, 6}, {7}, {}};
+    ByteBuffer stash = VpModelCache.writePayload(in);
+    VpModelCache.Payload back = VpModelCache.parsePayload(stash);
+    VpT.check(!stash.hasRemaining() && back.flags == 5 && back.cropW == 60 && back.cropH == 30 && back.texW == 64 && back.texH == 32
+        && java.util.Arrays.equals(back.allVerts, in.allVerts) && java.util.Arrays.equals(back.allIdx, in.allIdx)
+        && java.util.Arrays.deepEquals(back.levels, in.levels), "payload round trip");
+
     VpModelCache.Shelf sh = new VpModelCache.Shelf(2064, 2064, 32);
     int[] p0 = sh.place(100, 50);
     VpT.check(p0[0] == 0 && p0[1] == 0, "first placement at the corner");

@@ -24,8 +24,11 @@ import zombie.vehicles.BaseVehicle;
 public final class Fast {
     private Fast() {}
 
+    /** Cached per-frame by Sched.gates(). */
+    public static volatile boolean fastOn;
+
     /** The fast bit and its module gates, read by the frame (Sched.gates). */
-    public static boolean on() { return (Sched.schedOn || Sched.perfOn || Sched.animOn) && (Sched.opt & Sched.FAST) != 0; }
+    public static boolean on() { return fastOn; }
 
     private static Sched.S s(Object o) { return on() && o instanceof IsoZombie z ? Sched.s(ZState.of(z)) : null; }
 
@@ -143,9 +146,11 @@ public final class Fast {
     private static int between(IsoZombie z, float x, float y, float h) {
         cars(); if (bad) return -1;
         float dx = z.x - x, dy = z.y - y, l = dx * dx + dy * dy;
+        float invL = l > 0f ? 1f / l : 0f;
         for (int i = 0; i < cn; i++) {
             BaseVehicle v = cv[i];
-            float px = v.x - x, py = v.y - y, k = l > 0 ? (px * dx + py * dy) / l : 0; k = k < 0 ? 0 : k > 1 ? 1 : k;
+            float px = v.x - x, py = v.y - y, k = (px * dx + py * dy) * invL;
+            if (k < 0f) k = 0f; else if (k > 1f) k = 1f;
             px -= k * dx; py -= k * dy;
             if (px * px + py * py > cr[i]) continue;
             a.set(x, y, h + 0.1f); b.set(z.x, z.y, z.z + 0.1f);

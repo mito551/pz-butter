@@ -46,9 +46,11 @@ public final class VpMeshBudget {
 
     /** Moves everything to {@code held}, hands back as many as {@code avg} allows in {@code budgetNs}; returns how many went back. */
     static int shape(ConcurrentLinkedQueue<Object> q, ArrayDeque<Object> held, double avg, boolean all) {
+        if (held.isEmpty() && q.isEmpty()) return 0;
         Object o;
         while ((o = q.poll()) != null) held.add(o);
         int size = held.size();
+        if (size == 0) return 0;
         int n = all ? size : (int) Math.min(size, Math.max(1, (size >= BIG_AT ? BIG_NS : SMALL_NS) / Math.max(avg, 1)));   // 0 when nothing waits
         for (int i = 0; i < n; i++) q.add(held.poll());
         return n;
@@ -71,7 +73,9 @@ public final class VpMeshBudget {
             ConcurrentLinkedQueue<Object> q = queue();
             if (q == null) return;
             if (!GATE.on) { if (!held.isEmpty()) shape(q, held, avgNs, true); given = 0; return; }   // switched off while meshes wait: give them all back
+            if (held.isEmpty() && q.isEmpty()) { given = 0; return; }
             given = shape(q, held, avgNs, false);
+            if (given == 0) return;
             maxPending = Math.max(maxPending, given + held.size());
             if (!held.isEmpty()) deferredFrames++;
             t0 = System.nanoTime();

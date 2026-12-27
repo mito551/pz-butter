@@ -88,10 +88,13 @@ local function dispatch(square, m)
     if audit then auditSkipped(square, list) end
 end
 
+local maskFn, chunkFn
 local function onSquare(square)
     if not square then return end
-    if pzbSquareMask then
-        local m = pzbSquareMask(square)
+    local fn = maskFn or pzbSquareMask
+    if fn then
+        maskFn = fn
+        local m = fn(square)
         if m == 0 and not S.wantAll then return end
         dispatch(square, m)
     else
@@ -104,10 +107,14 @@ end
 local pairsOut = {}
 local function onChunk(chunk)
     if not chunk then return end
-    local n = pzbChunkSquares(chunk, S.wantAll and -1 or S.wanted, pairsOut)
+    local fn = chunkFn or pzbChunkSquares
+    chunkFn = fn
+    local n = fn(chunk, S.wantAll and -1 or S.wanted, pairsOut)
+    if n == 0 then return end
     for i = 1, n do
-        local sq = pairsOut[2 * i - 1]
-        if sq then dispatch(sq, pairsOut[2 * i]) end
+        local j = 2 * i
+        local sq = pairsOut[j - 1]
+        if sq then dispatch(sq, pairsOut[j]) end
     end
 end
 

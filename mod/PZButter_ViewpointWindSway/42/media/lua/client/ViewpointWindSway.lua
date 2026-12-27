@@ -97,8 +97,7 @@ end
 local options = {}
 
 --- Options are read twice a second, not every tick, and handed to Java then.
-local function pushOptions(b)
-    local now = getTimestampMs()
+local function pushOptions(b, now)
     if now < state.nextOptions then return end
     state.nextOptions = now + OPTIONS_EVERY
     options.sound = opt("sound", true)
@@ -163,32 +162,45 @@ end
 
 --- Trees near the player: the leaves bed's level (0.25..1) and up to
 --- WindSound.TREES trees to rustle, nearest first and spread apart.
+local treeBuf = {}
 local function scanTrees(p)
     local cell = getCell()
     local px, py = math.floor(p:getX()), math.floor(p:getY())
     local near, found = 0, {}
-    -- PZ Butter: trees from WSPerf.jar's per-chunk cache when loaded; the disc cut and the
-    -- apart-selection below stay here. (Upstream counted HasTree squares even where getTree()
-    -- is nil; the cache only holds real trees, which is the more correct answer.)
-    local rect = WS_Trees_rect and WS_Trees_rect(cell, px - TREE_RANGE, py - TREE_RANGE, px + TREE_RANGE, py + TREE_RANGE)
-    if rect then
-        for xs, ys in string.gmatch(rect, "(-?%d+),(-?%d+),(%d+),(%d+)") do
-            local dx, dy = xs - px, ys - py
+    local tr2, btr2 = TREE_RANGE * TREE_RANGE, BED_TREE_RANGE * BED_TREE_RANGE
+    -- PZ Butter: flat numeric table from WSPerf.jar when loaded (zero StringBuilder / gmatch regex).
+    local nTbl = WS_Trees_rectTbl and WS_Trees_rectTbl(cell, px - TREE_RANGE, py - TREE_RANGE, px + TREE_RANGE, py + TREE_RANGE, treeBuf)
+    if nTbl and nTbl >= 0 then
+        for i = 1, nTbl, 4 do
+            local x, y = treeBuf[i], treeBuf[i + 1]
+            local dx, dy = x - px, y - py
             local d2 = dx * dx + dy * dy
-            if d2 <= TREE_RANGE * TREE_RANGE then
-                if d2 <= BED_TREE_RANGE * BED_TREE_RANGE then near = near + 1 end
-                found[#found + 1] = { x = xs + 0, y = ys + 0, d2 = d2 }
+            if d2 <= tr2 then
+                if d2 <= btr2 then near = near + 1 end
+                found[#found + 1] = { x = x, y = y, d2 = d2 }
             end
         end
     else
-        for dx = -TREE_RANGE, TREE_RANGE do
-            for dy = -TREE_RANGE, TREE_RANGE do
+        local rect = WS_Trees_rect and WS_Trees_rect(cell, px - TREE_RANGE, py - TREE_RANGE, px + TREE_RANGE, py + TREE_RANGE)
+        if rect then
+            for xs, ys in string.gmatch(rect, "(-?%d+),(-?%d+),(%d+),(%d+)") do
+                local dx, dy = xs - px, ys - py
                 local d2 = dx * dx + dy * dy
-                if d2 <= TREE_RANGE * TREE_RANGE then
-                    local sq = cell:getGridSquare(px + dx, py + dy, 0)
-                    if sq and sq:HasTree() then
-                        if d2 <= BED_TREE_RANGE * BED_TREE_RANGE then near = near + 1 end
-                        found[#found + 1] = { x = px + dx, y = py + dy, d2 = d2 }
+                if d2 <= tr2 then
+                    if d2 <= btr2 then near = near + 1 end
+                    found[#found + 1] = { x = xs + 0, y = ys + 0, d2 = d2 }
+                end
+            end
+        else
+            for dx = -TREE_RANGE, TREE_RANGE do
+                for dy = -TREE_RANGE, TREE_RANGE do
+                    local d2 = dx * dx + dy * dy
+                    if d2 <= tr2 then
+                        local sq = cell:getGridSquare(px + dx, py + dy, 0)
+                        if sq and sq:HasTree() then
+                            if d2 <= btr2 then near = near + 1 end
+                            found[#found + 1] = { x = px + dx, y = py + dy, d2 = d2 }
+                        end
                     end
                 end
             end
@@ -253,24 +265,36 @@ local function leafScanStep(p, fall, now)
     local last = math.min(s.row + LEAF_ROWS_PER_TICK - 1, LEAF_RANGE)
     -- PZ Butter: trees from WSPerf.jar's per-chunk cache when loaded; the disc cut and the
     -- evergreen filter stay here (the cache answers the full row strip, the disc is narrower).
-    local rect = WS_Trees_rect and WS_Trees_rect(cell, s.cx - LEAF_RANGE, s.cy + s.row, s.cx + LEAF_RANGE, s.cy + last)
-    if rect then
-        for xs, ys, size, ev in string.gmatch(rect, "(-?%d+),(-?%d+),(%d+),(%d+)") do
-            local x, y, ever = xs + 0, ys + 0, ev + 0
-            if ever == 0 then
-                local dx, dy = x - s.cx, y - s.cy
-                if dx * dx + dy * dy <= r2 then fall.addTree(x, y, 0, size + 0) end
+    local nTbl = WS_Trees_rectTbl and WS_Trees_rectTbl(cell, s.cx - LEAF_RANGE, s.cy + s.row, s.cx + LEAF_RANGE, s.cy + last, treeBuf)
+    if nTbl and nTbl >= 0 then
+        local cx, cy = s.cx, s.cy
+        for i = 1, nTbl, 4 do
+            if treeBuf[i + 3] == 0 then
+                local x, y = treeBuf[i], treeBuf[i + 1]
+                local dx, dy = x - cx, y - cy
+                if dx * dx + dy * dy <= r2 then fall.addTree(x, y, 0, treeBuf[i + 2]) end
             end
         end
     else
-        for dy = s.row, last do
-            local span = math.floor(math.sqrt(r2 - dy * dy))
-            for dx = -span, span do
-                local sq = cell:getGridSquare(s.cx + dx, s.cy + dy, 0)
-                if sq and sq:HasTree() then
-                    local tree = sq:getTree()
-                    if tree and not isEvergreen(tree) then
-                        fall.addTree(s.cx + dx, s.cy + dy, 0, tree:getSize())
+        local rect = WS_Trees_rect and WS_Trees_rect(cell, s.cx - LEAF_RANGE, s.cy + s.row, s.cx + LEAF_RANGE, s.cy + last)
+        if rect then
+            for xs, ys, size, ev in string.gmatch(rect, "(-?%d+),(-?%d+),(%d+),(%d+)") do
+                local x, y, ever = xs + 0, ys + 0, ev + 0
+                if ever == 0 then
+                    local dx, dy = x - s.cx, y - s.cy
+                    if dx * dx + dy * dy <= r2 then fall.addTree(x, y, 0, size + 0) end
+                end
+            end
+        else
+            for dy = s.row, last do
+                local span = math.floor(math.sqrt(r2 - dy * dy))
+                for dx = -span, span do
+                    local sq = cell:getGridSquare(s.cx + dx, s.cy + dy, 0)
+                    if sq and sq:HasTree() then
+                        local tree = sq:getTree()
+                        if tree and not isEvergreen(tree) then
+                            fall.addTree(s.cx + dx, s.cy + dy, 0, tree:getSize())
+                        end
                     end
                 end
             end
@@ -391,7 +415,9 @@ local function mixBed(bed, volume, w, dt, now)
     end
 end
 
-local function mix(p, b, w, dt)
+local mixTargets = { breeze = 0, howl = 0, leaves = 0, indoor = 0 }
+
+local function mix(p, b, w, dt, now)
     local s, g = b.getStrength(), b.getGust()
 
     local sq = p:getCurrentSquare()
@@ -401,7 +427,6 @@ local function mix(p, b, w, dt)
     local glide = clamp(dt / FADE_SECONDS, 0, 1)
     state.outdoor = state.outdoor + (target - state.outdoor) * glide
 
-    local now = getTimestampMs()
     if now >= state.nextOpenings then
         state.nextOpenings = now + 1000
         -- PZ Butter F5: the answer only matters for an indoor player with the option on;
@@ -421,16 +446,16 @@ local function mix(p, b, w, dt)
     local o = state.outdoor
     local through = o + (1 - o) * state.leak
     local master = options.volume
-    local targets = {
-        breeze = 0.55 * smoothstep(0.02, 1.0, s) ^ 1.2 * (0.8 + 0.4 * g) * through,
-        howl = 0.9 * smoothstep(0.4, 1.05, s) * (0.35 + 0.65 * g) * through,
-        leaves = 0.25 * smoothstep(0.1, 0.8, s) * state.trees * (0.6 + 0.4 * g) * through,
-        indoor = 0.85 * smoothstep(0.72, 1.1, s) * (0.4 + 0.6 * g) * (1 - o),
-    }
-    for _, bed in ipairs(BEDS) do
-        local v = state.volume[bed.key] or 0
-        v = v + (targets[bed.key] * master - v) * glide
-        state.volume[bed.key] = v
+    mixTargets.breeze = 0.55 * smoothstep(0.02, 1.0, s) ^ 1.2 * (0.8 + 0.4 * g) * through
+    mixTargets.howl = 0.9 * smoothstep(0.4, 1.05, s) * (0.35 + 0.65 * g) * through
+    mixTargets.leaves = 0.25 * smoothstep(0.1, 0.8, s) * state.trees * (0.6 + 0.4 * g) * through
+    mixTargets.indoor = 0.85 * smoothstep(0.72, 1.1, s) * (0.4 + 0.6 * g) * (1 - o)
+    for i = 1, #BEDS do
+        local bed = BEDS[i]
+        local k = bed.key
+        local v = state.volume[k] or 0
+        v = v + (mixTargets[k] * master - v) * glide
+        state.volume[k] = v
         mixBed(bed, v, w, dt, now)
     end
 
@@ -474,6 +499,26 @@ local function seasonNow()
     return ok and season or nil
 end
 
+local refreshTickActive = false
+local function refreshTick()
+    local q = refresh.queue
+    if #q == 0 then
+        if refreshTickActive then
+            refreshTickActive = false
+            Events.OnTick.Remove(refreshTick)
+        end
+        return
+    end
+    local c = table.remove(q)
+    local cell = getCell()
+    local chunk = cell and cell:getChunkForGridSquare(c.x, c.y, 0)
+    if chunk then pcall(function() chunk:invalidateRenderChunkLevels(DIRTY_TREES) end) end
+    if #q == 0 and refreshTickActive then
+        refreshTickActive = false
+        Events.OnTick.Remove(refreshTick)
+    end
+end
+
 local function queueRefresh()
     local p = getSpecificPlayer(0)
     if not p then return end
@@ -486,6 +531,10 @@ local function queueRefresh()
     end
     table.sort(q, function(a, b) return a.d > b.d end)   -- nearest last: popped first
     refresh.queue = q
+    if #q > 0 and not refreshTickActive then
+        refreshTickActive = true
+        Events.OnTick.Add(refreshTick)
+    end
 end
 
 local function onEveryDay()
@@ -497,15 +546,6 @@ local function onEveryDay()
     if changed or turning then queueRefresh() end
 end
 
-local function refreshTick()
-    local q = refresh.queue
-    if #q == 0 then return end
-    local c = table.remove(q)
-    local cell = getCell()
-    local chunk = cell and cell:getChunkForGridSquare(c.x, c.y, 0)
-    if chunk then pcall(function() chunk:invalidateRenderChunkLevels(DIRTY_TREES) end) end
-end
-
 -- ------------------------------------------------------------ events
 
 local function onTick()
@@ -513,7 +553,7 @@ local function onTick()
     if not b or not w then return end
     local now = getTimestampMs()
 
-    pushOptions(b)
+    pushOptions(b, now)
     b.tick()
 
     state.startedMs = state.startedMs or now
@@ -557,7 +597,7 @@ local function onTick()
     if state.lastMs and now - state.lastMs < MIX_EVERY_MS then return end
     local dt = state.lastMs and clamp((now - state.lastMs) / 1000, 0, 0.25) or 0
     state.lastMs = now
-    mix(p, b, w, dt)
+    mix(p, b, w, dt, now)
 end
 
 local LEVEL_KEYS = { [0] = "UI_VWS_Level_None", "UI_VWS_Level_Low", "UI_VWS_Level_Medium", "UI_VWS_Level_High" }
@@ -578,7 +618,6 @@ local function onGameStart()
         return
     end
     Events.OnTick.Add(onTick)
-    Events.OnTick.Add(refreshTick)
     refresh.lastSeason = seasonNow()
     Events.EveryDays.Add(onEveryDay)
     Events.OnPostUIDraw.Add(onPostUIDraw)

@@ -54,13 +54,15 @@ public final class Prep {
     static float[] pal(Bones.St s, Clips.Skin k) {
         int j = -1, f = HordeCore.frame;
         for (int i = 0; i < 4; i++) if (s.pid[i] == k.id) { j = i; break; }
+        boolean fresh = false;
         if (j < 0) {
             j = 0;
             for (int i = 1; i < 4; i++) if (s.pfr[i] < s.pfr[j]) j = i;
             s.pid[j] = k.id; s.ps[j] = k; s.pver[j] = s.ver - 1;
+            fresh = true;
         }
         s.pfr[j] = f;
-        if (s.pver[j] != s.ver || s.pal[j] == null || s.pal[j].length < k.n * 16) { fill(s, k, j); made++; }
+        if (s.pver[j] != s.ver || s.pal[j] == null || s.pal[j].length < k.n * 16) { fill(s, k, j, fresh); made++; }
         else ready++;
         return s.pal[j];
     }
@@ -72,25 +74,31 @@ public final class Prep {
 
     static void warmLocked(Bones.St s) {
         if (!s.flat || s.pend) return;
-        for (int j = 0; j < 4; j++) if (s.pid[j] != 0 && s.pver[j] != s.ver && HordeCore.frame - s.pfr[j] <= 30) fill(s, s.ps[j], j);
+        for (int j = 0; j < 4; j++) if (s.pid[j] != 0 && s.pver[j] != s.ver && HordeCore.frame - s.pfr[j] <= 30) fill(s, s.ps[j], j, false);
     }
 
-    private static void fill(Bones.St s, Clips.Skin k, int j) {
+    private static void fill(Bones.St s, Clips.Skin k, int j, boolean initIdentity) {
         int n = k.n; float[] b = s.pal[j];
-        if (b == null || b.length < n * 16) b = s.pal[j] = new float[n * 16];
-        java.util.Arrays.fill(b, 0, n * 16, 0);
-        for (int i = 0; i < n; i++) { int a = i * 16; b[a] = b[a + 5] = b[a + 10] = b[a + 15] = 1; }
+        if (b == null || b.length < n * 16) {
+            b = s.pal[j] = new float[n * 16];
+            for (int i = 0; i < n; i++) { int a = i * 16; b[a] = b[a + 5] = b[a + 10] = b[a + 15] = 1; }
+        } else if (initIdentity) {
+            java.util.Arrays.fill(b, 0, n * 16, 0);
+            for (int i = 0; i < n; i++) { int a = i * 16; b[a] = b[a + 5] = b[a + 10] = b[a + 15] = 1; }
+        }
         float[] m = s.m, t = k.off; int[] map = k.map;
         for (int i = 0; i < map.length; i++) {
             int to1 = map[i]; if (to1 < 0) continue;
             int a = i * 12, c = to1 * 12, o = to1 * 16;
-            for (int r = 0; r < 12; r += 4, o += 4) {
-                float x = m[a + r], y = m[a + r + 1], z = m[a + r + 2];
-                b[o] = x * t[c] + y * t[c + 4] + z * t[c + 8];
-                b[o + 1] = x * t[c + 1] + y * t[c + 5] + z * t[c + 9];
-                b[o + 2] = x * t[c + 2] + y * t[c + 6] + z * t[c + 10];
-                b[o + 3] = x * t[c + 3] + y * t[c + 7] + z * t[c + 11] + m[a + r + 3];
-            }
+            float t0 = t[c], t1 = t[c + 1], t2 = t[c + 2], t3 = t[c + 3];
+            float t4 = t[c + 4], t5 = t[c + 5], t6 = t[c + 6], t7 = t[c + 7];
+            float t8 = t[c + 8], t9 = t[c + 9], ta = t[c + 10], tb = t[c + 11];
+            float x = m[a], y = m[a + 1], z = m[a + 2];
+            b[o] = x * t0 + y * t4 + z * t8; b[o + 1] = x * t1 + y * t5 + z * t9; b[o + 2] = x * t2 + y * t6 + z * ta; b[o + 3] = x * t3 + y * t7 + z * tb + m[a + 3];
+            x = m[a + 4]; y = m[a + 5]; z = m[a + 6];
+            b[o + 4] = x * t0 + y * t4 + z * t8; b[o + 5] = x * t1 + y * t5 + z * t9; b[o + 6] = x * t2 + y * t6 + z * ta; b[o + 7] = x * t3 + y * t7 + z * tb + m[a + 7];
+            x = m[a + 8]; y = m[a + 9]; z = m[a + 10];
+            b[o + 8] = x * t0 + y * t4 + z * t8; b[o + 9] = x * t1 + y * t5 + z * t9; b[o + 10] = x * t2 + y * t6 + z * ta; b[o + 11] = x * t3 + y * t7 + z * tb + m[a + 11];
         }
         s.pver[j] = s.ver;
     }

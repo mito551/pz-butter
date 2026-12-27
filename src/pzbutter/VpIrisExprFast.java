@@ -40,8 +40,10 @@ public final class VpIrisExprFast {
 
     private static final Step NONE = new Step() { @Override double[] get(Frame f) { throw new AssertionError(); } };
     private static final Map<Object, Step> steps = new WeakHashMap<>();
+    private static Object lastExpr;
+    private static Step lastStep;
     private static final Frame frame = new Frame();
-    static { WorldExit.join("modViewpoint", steps::clear).holds(steps::size); }
+    static { WorldExit.join("modViewpoint", () -> { steps.clear(); lastExpr = null; lastStep = null; }).holds(steps::size); }
 
     /** Viewpoint's members; constants for the JIT. */
     private static final class Bound {
@@ -76,8 +78,15 @@ public final class VpIrisExprFast {
     public static double[] evaluate(Object expression, Object names, Object state) {
         if (!gate.on) return null;
         try {
-            Step s = steps.get(expression);
-            if (s == null) steps.put(expression, s = read((String) Bound.TEXT.get(expression), VpIrisExprFast::constant));
+            Step s;
+            if (expression == lastExpr) {
+                s = lastStep;
+            } else {
+                s = steps.get(expression);
+                if (s == null) steps.put(expression, s = read((String) Bound.TEXT.get(expression), VpIrisExprFast::constant));
+                lastExpr = expression;
+                lastStep = s;
+            }
             if (s == NONE) return null;
             frame.names = names; frame.state = state; frame.seconds = (double) Bound.SECONDS.get(state);
             try { return s.get(frame); } finally { frame.names = frame.state = null; }
@@ -96,13 +105,22 @@ public final class VpIrisExprFast {
     private static Step fixed(double v) { double[] a = {v}; return new Step() { @Override double[] get(Frame f) { return a; } }; }
 
     private static Step each(Step x, DoubleUnaryOperator op) {
-        return new Step() { @Override double[] get(Frame f) { double[] a = x.get(f), o = room(a.length); for (int i = 0; i < a.length; i++) o[i] = op.applyAsDouble(a[i]); return o; } };
+        return new Step() {
+            @Override double[] get(Frame f) {
+                double[] a = x.get(f);
+                if (a.length == 1) return one(op.applyAsDouble(a[0]));
+                double[] o = room(a.length);
+                for (int i = 0; i < a.length; i++) o[i] = op.applyAsDouble(a[i]);
+                return o;
+            }
+        };
     }
 
     private static Step each(Step x, Step y, DoubleBinaryOperator op) {
         return new Step() {
             @Override double[] get(Frame f) {
                 double[] a = x.get(f), b = y.get(f);
+                if (a.length == 1 && b.length == 1) return one(op.applyAsDouble(a[0], b[0]));
                 int n = Math.max(a.length, b.length);
                 double[] o = room(n);
                 for (int i = 0; i < n; i++) o[i] = op.applyAsDouble(at(a, i), at(b, i));
@@ -117,6 +135,7 @@ public final class VpIrisExprFast {
         return new Step() {
             @Override double[] get(Frame f) {
                 double[] a = x.get(f), b = y.get(f), c = z.get(f);
+                if (a.length == 1 && b.length == 1 && c.length == 1) return one(op.of(a[0], b[0], c[0]));
                 int n = Math.max(a.length, Math.max(b.length, c.length));
                 double[] o = room(n);
                 for (int i = 0; i < n; i++) o[i] = op.of(at(a, i), at(b, i), at(c, i));
@@ -183,10 +202,10 @@ public final class VpIrisExprFast {
                 case ">=" -> all(each(x, y, (a, b) -> truth(a >= b)));
                 case "<" -> all(each(x, y, (a, b) -> truth(a < b)));
                 case ">" -> all(each(x, y, (a, b) -> truth(a > b)));
-                case "+" -> each(x, y, (a, b) -> a + b);
-                case "-" -> each(x, y, (a, b) -> a - b);
-                case "*" -> each(x, y, (a, b) -> a * b);
-                case "/" -> each(x, y, (a, b) -> b == 0 ? 0 : a / b);
+                case "+" -> new Step() { @Override double[] get(Frame f) { double[] a = x.get(f), b = y.get(f); if (a.length == 1 && b.length == 1) return one(a[0] + b[0]); int n = Math.max(a.length, b.length); double[] o = room(n); for (int i = 0; i < n; i++) o[i] = at(a, i) + at(b, i); return o; } };
+                case "-" -> new Step() { @Override double[] get(Frame f) { double[] a = x.get(f), b = y.get(f); if (a.length == 1 && b.length == 1) return one(a[0] - b[0]); int n = Math.max(a.length, b.length); double[] o = room(n); for (int i = 0; i < n; i++) o[i] = at(a, i) - at(b, i); return o; } };
+                case "*" -> new Step() { @Override double[] get(Frame f) { double[] a = x.get(f), b = y.get(f); if (a.length == 1 && b.length == 1) return one(a[0] * b[0]); int n = Math.max(a.length, b.length); double[] o = room(n); for (int i = 0; i < n; i++) o[i] = at(a, i) * at(b, i); return o; } };
+                case "/" -> new Step() { @Override double[] get(Frame f) { double[] a = x.get(f), b = y.get(f); if (a.length == 1 && b.length == 1) return one(b[0] == 0 ? 0 : a[0] / b[0]); int n = Math.max(a.length, b.length); double[] o = room(n); for (int i = 0; i < n; i++) { double bv = at(b, i); o[i] = bv == 0 ? 0 : at(a, i) / bv; } return o; } };
                 default -> each(x, y, (a, b) -> b == 0 ? 0 : a % b);
             };
         }

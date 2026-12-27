@@ -14,21 +14,24 @@ Q.pzbDayZDone = true
 
 local KEEP_MS = 50
 local ask = Q.isDayZUiOpen
-local at, answer, calls = nil, nil, 0
+local nowFn = getTimestampMs
+local at, answer, checkIn = nil, nil, 32
+local hasTickEvent = Events and Events.OnTickEvenPaused and Events.OnTickEvenPaused.Add ~= nil
 local tickNow = nil
-if Events and Events.OnTickEvenPaused and Events.OnTickEvenPaused.Add then
+if hasTickEvent then
     Events.OnTickEvenPaused.Add(function() tickNow = nil end)
 end
 
 function Q.isDayZUiOpen()
-    calls = calls + 1
+    checkIn = checkIn - 1
     local now = tickNow
     if now == nil then
-        now = getTimestampMs()
-        if Events and Events.OnTickEvenPaused then tickNow = now end
+        now = nowFn()
+        if hasTickEvent then tickNow = now end
     end
-    local cached = at and now >= at and now - at < KEEP_MS
-    if calls % 32 == 0 then
+    local cached = at ~= nil and now >= at and now - at < KEEP_MS
+    if checkIn <= 0 then
+        checkIn = 32
         local fresh = ask()
         if cached and fresh ~= answer then
             Q.isDayZUiOpen = ask

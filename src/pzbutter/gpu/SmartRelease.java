@@ -77,11 +77,36 @@ final class SmartRelease {
     static final long HOLD_NS = 400_000_000L;
     static java.util.function.BooleanSupplier instancedOn = () -> HordeBatch.on;
     static LongSupplier now = System::nanoTime;
-    private record Held(Texture t, long atNs) {}
-    private static final ArrayDeque<Held> held = new ArrayDeque<>();
+    private static final Object heldLock = new Object();
+    private static Texture[] heldTex = new Texture[64];
+    private static long[] heldAt = new long[64];
+    private static int hHead, hTail, hSize;
     private static volatile int heldCount;
     /** Old results given back late, and dropped from the wait because destroy had already given them back. */
     static long heldReleased, heldDropped;
+
+    private static void enqueueHeld(Texture old, long t) {
+        synchronized (heldLock) {
+            if (hSize == heldTex.length) {
+                int n = heldTex.length * 2;
+                Texture[] nt = new Texture[n];
+                long[] na = new long[n];
+                int first = heldTex.length - hHead;
+                System.arraycopy(heldTex, hHead, nt, 0, first);
+                System.arraycopy(heldTex, 0, nt, first, hHead);
+                System.arraycopy(heldAt, hHead, na, 0, first);
+                System.arraycopy(heldAt, 0, na, first, hHead);
+                heldTex = nt;
+                heldAt = na;
+                hHead = 0;
+                hTail = hSize;
+            }
+            heldTex[hTail] = old;
+            heldAt[hTail] = t;
+            hTail = (hTail + 1) & (heldTex.length - 1);
+            heldCount = ++hSize;
+        }
+    }
 
     /** The calculate entry: the old result leaves the object and goes to the pool (at once, or after the hold), unless it is already there. */
     static void beforeCalculate(SmartTexture st) {
@@ -96,7 +121,7 @@ final class SmartRelease {
             if (old == null) return;
             if (pooled.test(old)) { skipped++; return; }
             st.result = null;          // before the release: a throw below never leaves a released texture in result
-            if (inst) { synchronized (held) { held.add(new Held(old, t)); heldCount = held.size(); } return; }
+            if (inst) { enqueueHeld(old, t); return; }
             release.accept(old);
             released++;
         }
@@ -105,16 +130,24 @@ final class SmartRelease {
     /** Releases the held results that are at least HOLD_NS old. Where calculate runs (the combiner needs the GL context there). */
     static void drainHeld(long t) {
         if (heldCount == 0) return;
-        for (;;) {
-            Held h;
-            synchronized (held) {
-                h = held.peekFirst();
-                if (h == null || t - h.atNs() < HOLD_NS) { heldCount = held.size(); return; }
-                held.pollFirst();
-                heldCount = held.size();
+        Texture[] batch = null;
+        int n = 0;
+        synchronized (heldLock) {
+            int mask = heldTex.length - 1;
+            while (hSize > 0 && t - heldAt[hHead] >= HOLD_NS) {
+                if (batch == null) batch = new Texture[Math.min(hSize, 16)];
+                else if (n == batch.length) batch = java.util.Arrays.copyOf(batch, n * 2);
+                batch[n++] = heldTex[hHead];
+                heldTex[hHead] = null;
+                hHead = (hHead + 1) & mask;
+                hSize--;
             }
-            if (pooled.test(h.t())) { heldDropped++; continue; }
-            release.accept(h.t());
+            heldCount = hSize;
+        }
+        for (int i = 0; i < n; i++) {
+            Texture tex = batch[i];
+            if (pooled.test(tex)) { heldDropped++; continue; }
+            release.accept(tex);
             heldReleased++;
         }
     }
@@ -150,7 +183,7 @@ final class SmartRelease {
         trimTick = 0;
         now = System::nanoTime;
         instancedOn = () -> HordeBatch.on;
-        synchronized (held) { held.clear(); heldCount = 0; }
+        synchronized (heldLock) { java.util.Arrays.fill(heldTex, null); hHead = hTail = hSize = heldCount = 0; }
         guard.on = false;
     }
 }

@@ -26,6 +26,17 @@ public final class VpChunkWalk {
     public static boolean within(double c, double coneRad, double s) {
         if (coneRad != cone) { cone = coneRad; cos = Math.cos(coneRad); sin = Math.sin(coneRad); cones++; }
         if (coneRad >= 0 && coneRad <= Math.PI) {
+            if (s >= 0 && s <= 1) {
+                double cs = cos, sn = sin;
+                if (cs >= 0) {
+                    double kLo = 1.0 - s * s;
+                    double sinLo = sn * kLo + cs * s;
+                    if (c > cs - sn * s + CLOSE && (sinLo > CLOSE || c > cs + CLOSE)) return true;
+                    if (sinLo > CLOSE && c < cs * kLo - sn * s - CLOSE) return false;
+                } else if (c > cs + CLOSE) {
+                    return true;
+                }
+            }
             double k = Math.sqrt(1 - s * s), sinSum = sin * k + cos * s;
             if (sinSum < -CLOSE) return true;   // the sum is past half a turn
             double cosSum = cos * k - sin * s;

@@ -91,12 +91,24 @@ public final class VehTrack {
     // ---- correction: drawn = raw + offset, rotation = corrQ * raw ----
     private float offX, offY, offZ, velX, velY, velZ;
     private final float[] corrQ = {0, 0, 0, 1};
+    private boolean hasCorr;
 
     // ---- last frame's raw pose, for folding ----
     private boolean prevValid;
     private final float[] prevPos = new float[3], prevVel = new float[3], prevQ = new float[4];
     private Mode prevMode = Mode.STARTING;
     private Sample prevLeft, prevRight;
+
+    // ---- per-bracket Hermite & slerp cache ----
+    private Sample hermL, hermR;
+    private boolean hermCurve;
+    private float hermSpanMs, hermSpan, hermInvSpan, hermDot, hermSign, hermTh, hermInvSin;
+    private final float[] hq0 = new float[4], hq1 = new float[4];
+
+    // ---- incremental predict() cache ----
+    private Sample predSample, predRateSample;
+    private float predSpeed0, predH0, predSinH0, predCosH0, predYawRate, predAccel;
+    private float predFullT, predFullX, predFullZ;
 
     // ---- scratch: no allocation per frame ----
     private final float[] raw = new float[LEN];
@@ -141,6 +153,8 @@ public final class VehTrack {
         s.arrival = arrivalMs;
         System.arraycopy(sample, 0, s.d, 0, Math.min(sample.length, LEN));
         insert(s);
+        hermL = hermR = null;
+        predSample = null;
         measure(senderMs, arrivalMs);
         idle = false;
         prune();
@@ -160,6 +174,8 @@ public final class VehTrack {
         s.synthetic = true;
         System.arraycopy(pose, 0, s.d, 0, Math.min(pose.length, LEN));
         insert(s);
+        hermL = hermR = null;
+        predSample = null;
         return true;
     }
 
@@ -341,43 +357,73 @@ public final class VehTrack {
     }
 
     private void interpolate(Sample l, Sample r, long render) {
-        float spanMs = r.time - l.time;
-        float span = spanMs / 1000f;
-        float t = spanMs > 0 ? Math.max(0, Math.min(1, (render - l.time) / spanMs)) : 0;
         float[] a = l.d, b = r.d;
-        boolean curve = spanMs > 0 && spanMs < HERMITE_MAX_SPAN_MS
-            && horizSpeed(a) < HERMITE_SPEED_LIMIT && horizSpeed(b) < HERMITE_SPEED_LIMIT;
-        if (curve) {
-            float cx = b[0] - a[0], cz = b[2] - a[2];
-            // squared: the larger of HERMITE_DEV_M and HERMITE_DEV_FRAC of the chord
-            float limit2 = Math.max(HERMITE_DEV_M * HERMITE_DEV_M, HERMITE_DEV_FRAC * HERMITE_DEV_FRAC * (cx * cx + cz * cz));
-            for (int k = 1; k <= 7 && curve; k++) {
-                float u = k / 8f;
-                float dx = hermite(a[0], a[7] * span, b[0], b[7] * span, u) - (a[0] + (b[0] - a[0]) * u);
-                float dz = hermite(a[2], a[9] * span, b[2], b[9] * span, u) - (a[2] + (b[2] - a[2]) * u);
-                if (dx * dx + dz * dz > limit2) curve = false;
+        if (l != hermL || r != hermR) {
+            hermL = l; hermR = r;
+            float spanMs = r.time - l.time;
+            float span = spanMs / 1000f;
+            hermSpanMs = spanMs;
+            hermSpan = span;
+            hermInvSpan = span > 0f ? 1f / span : 0f;
+            boolean curve = spanMs > 0 && spanMs < HERMITE_MAX_SPAN_MS
+                && horizSpeed(a) < HERMITE_SPEED_LIMIT && horizSpeed(b) < HERMITE_SPEED_LIMIT;
+            if (curve) {
+                float cx = b[0] - a[0], cz = b[2] - a[2];
+                float limit2 = Math.max(HERMITE_DEV_M * HERMITE_DEV_M, HERMITE_DEV_FRAC * HERMITE_DEV_FRAC * (cx * cx + cz * cz));
+                float a0 = a[0], a7s = a[7] * span, b0 = b[0], b7s = b[7] * span;
+                float a2 = a[2], a9s = a[9] * span, b2 = b[2], b9s = b[9] * span;
+                for (int k = 1; k <= 7; k++) {
+                    float u = k * 0.125f;
+                    float dx = hermite(a0, a7s, b0, b7s, u) - (a0 + cx * u);
+                    float dz = hermite(a2, a9s, b2, b9s, u) - (a2 + cz * u);
+                    if (dx * dx + dz * dz > limit2) { curve = false; break; }
+                }
+            }
+            hermCurve = curve;
+            hq0[0] = a[3]; hq0[1] = a[4]; hq0[2] = a[5]; hq0[3] = a[6];
+            hq1[0] = b[3]; hq1[1] = b[4]; hq1[2] = b[5]; hq1[3] = b[6];
+            normalize(hq0);
+            normalize(hq1);
+            float dot = hq0[0] * hq1[0] + hq0[1] * hq1[1] + hq0[2] * hq1[2] + hq0[3] * hq1[3];
+            if (dot < 0f) { dot = -dot; hermSign = -1f; } else { hermSign = 1f; }
+            hermDot = dot;
+            if (dot <= 0.9995f) {
+                float th = (float) Math.acos(dot);
+                hermTh = th;
+                hermInvSin = 1f / (float) Math.sin(th);
             }
         }
-        if (curve) {
-            raw[0] = hermite(a[0], a[7] * span, b[0], b[7] * span, t);
-            raw[2] = hermite(a[2], a[9] * span, b[2], b[9] * span, t);
-            raw[7] = hermiteD(a[0], a[7] * span, b[0], b[7] * span, t) / span;
-            raw[9] = hermiteD(a[2], a[9] * span, b[2], b[9] * span, t) / span;
+        float spanMs = hermSpanMs, span = hermSpan, invSpan = hermInvSpan;
+        float t = spanMs > 0 ? Math.max(0, Math.min(1, (render - l.time) / spanMs)) : 0;
+        if (hermCurve) {
+            float a7s = a[7] * span, b7s = b[7] * span, a9s = a[9] * span, b9s = b[9] * span;
+            raw[0] = hermite(a[0], a7s, b[0], b7s, t);
+            raw[2] = hermite(a[2], a9s, b[2], b9s, t);
+            raw[7] = hermiteD(a[0], a7s, b[0], b7s, t) * invSpan;
+            raw[9] = hermiteD(a[2], a9s, b[2], b9s, t) * invSpan;
         } else {
             raw[0] = a[0] + (b[0] - a[0]) * t;
             raw[2] = a[2] + (b[2] - a[2]) * t;
-            raw[7] = span > 0 ? (b[0] - a[0]) / span : a[7];
-            raw[9] = span > 0 ? (b[2] - a[2]) / span : a[9];
+            raw[7] = span > 0 ? (b[0] - a[0]) * invSpan : a[7];
+            raw[9] = span > 0 ? (b[2] - a[2]) * invSpan : a[9];
         }
         raw[1] = a[1] + (b[1] - a[1]) * t;
         raw[8] = a[8] + (b[8] - a[8]) * t;
-        q0[0] = a[3]; q0[1] = a[4]; q0[2] = a[5]; q0[3] = a[6];
-        q1[0] = b[3]; q1[1] = b[4]; q1[2] = b[5]; q1[3] = b[6];
-        slerp(q0, q1, t, qt);
-        raw[3] = qt[0]; raw[4] = qt[1]; raw[5] = qt[2]; raw[6] = qt[3];
+        float s0, s1;
+        if (hermDot > 0.9995f) { s0 = 1 - t; s1 = t * hermSign; }
+        else {
+            float th = hermTh, is = hermInvSin;
+            s0 = (float) Math.sin((1 - t) * th) * is;
+            s1 = (float) Math.sin(t * th) * is * hermSign;
+        }
+        float rx = s0 * hq0[0] + s1 * hq1[0], ry = s0 * hq0[1] + s1 * hq1[1];
+        float rz = s0 * hq0[2] + s1 * hq1[2], rw = s0 * hq0[3] + s1 * hq1[3];
+        float rn = (float) Math.sqrt(rx * rx + ry * ry + rz * rz + rw * rw);
+        if (rn > 0f) { float inv = 1f / rn; raw[3] = rx * inv; raw[4] = ry * inv; raw[5] = rz * inv; raw[6] = rw * inv; }
+        else { raw[3] = 0; raw[4] = 0; raw[5] = 0; raw[6] = 1; }
         int wheels = Math.min(WHEELS_MAX, Math.min((int) a[10], (int) b[10]));
         raw[10] = Math.max(0, wheels);
-        for (int i = POSE; i < POSE + 4 * Math.max(0, wheels); i++) raw[i] = a[i] + (b[i] - a[i]) * t;
+        for (int i = POSE, endW = POSE + 4 * Math.max(0, wheels); i < endW; i++) raw[i] = a[i] + (b[i] - a[i]) * t;
         raw[ENGINE] = a[ENGINE] + (b[ENGINE] - a[ENGINE]) * t;
         raw[ENGINE + 1] = a[ENGINE + 1] + (b[ENGINE + 1] - a[ENGINE + 1]) * t;
     }
@@ -386,31 +432,81 @@ public final class VehTrack {
     private void predict(Sample n, float ageS, float[] dst) {
         System.arraycopy(n.d, 0, dst, 0, LEN);
         float[] d = n.d;
-        float speed0 = horizSpeed(d);
-        float bodyH = bodyHeading(d);
-        float velH = (float) Math.atan2(d[7], d[9]);
-        float h0 = speed0 > MOVING_SPEED ? velH : bodyH;
-        float yawRate = 0, accel = 0;
         Sample p = rateSample(n);
-        if (p != null) {
-            float span = (n.time - p.time) / 1000f;
-            float spP = horizSpeed(p.d);
-            yawRate = wrap(bodyH - bodyHeading(p.d)) / span;
-            if (speed0 > VEL_HEADING_SPEED && spP > VEL_HEADING_SPEED) yawRate = wrap(velH - (float) Math.atan2(p.d[7], p.d[9])) / span;
-            if (speed0 > ACCEL_SPEED) accel = (speed0 - spP) / span;
+        if (n != predSample || p != predRateSample) {
+            predSample = n;
+            predRateSample = p;
+            float speed0 = horizSpeed(d);
+            float bodyH = bodyHeading(d);
+            float velH = (float) Math.atan2(d[7], d[9]);
+            predSpeed0 = speed0;
+            predH0 = speed0 > MOVING_SPEED ? velH : bodyH;
+            float yawRate = 0, accel = 0;
+            if (p != null) {
+                float span = (n.time - p.time) / 1000f;
+                float spP = horizSpeed(p.d);
+                yawRate = wrap(bodyH - bodyHeading(p.d)) / span;
+                if (speed0 > VEL_HEADING_SPEED && spP > VEL_HEADING_SPEED) yawRate = wrap(velH - (float) Math.atan2(p.d[7], p.d[9])) / span;
+                if (speed0 > ACCEL_SPEED) accel = (speed0 - spP) / span;
+            }
+            predYawRate = Math.max(-MAX_YAW_RATE, Math.min(MAX_YAW_RATE, yawRate));
+            predAccel = Math.max(-MAX_ACCEL, Math.min(MAX_ACCEL, accel));
+            predSinH0 = (float) Math.sin(predH0);
+            predCosH0 = (float) Math.cos(predH0);
+            predFullT = 0f;
+            predFullX = d[0];
+            predFullZ = d[2];
         }
-        yawRate = Math.max(-MAX_YAW_RATE, Math.min(MAX_YAW_RATE, yawRate));
-        accel = Math.max(-MAX_ACCEL, Math.min(MAX_ACCEL, accel));
-
-        float x = d[0], z = d[2];
-        for (float t = 0; t < ageS; ) {
-            float h = Math.min(PREDICT_STEP_S, ageS - t);
-            float mid = t + h / 2;
+        float speed0 = predSpeed0, h0 = predH0, yawRate = predYawRate, accel = predAccel;
+        float t, x, z;
+        if (ageS >= predFullT) {
+            t = predFullT; x = predFullX; z = predFullZ;
+        } else {
+            t = 0f; x = d[0]; z = d[2];
+        }
+        if (yawRate == 0f) {
+            float sinH = predSinH0, cosH = predCosH0;
+            while (t + PREDICT_STEP_S <= ageS) {
+                float sp = speedAt(speed0, accel, t + PREDICT_STEP_S * 0.5f) * PREDICT_STEP_S;
+                x += sp * sinH;
+                z += sp * cosH;
+                t += PREDICT_STEP_S;
+            }
+            if (t > predFullT) { predFullT = t; predFullX = x; predFullZ = z; }
+            if (t < ageS) {
+                float h = ageS - t;
+                float sp = speedAt(speed0, accel, t + h * 0.5f) * h;
+                x += sp * sinH;
+                z += sp * cosH;
+            }
+            float spT = speedAt(speed0, accel, ageS);
+            float dy = d[8] * ageS;
+            boolean capped = Math.abs(dy) > VERTICAL_CLAMP;
+            dy = Math.max(-VERTICAL_CLAMP, Math.min(VERTICAL_CLAMP, dy));
+            dst[0] = x;
+            dst[1] = d[1] + dy;
+            dst[2] = z;
+            dst[7] = spT * sinH;
+            dst[8] = capped || ageS > MAX_PREDICT_S ? 0 : d[8];
+            dst[9] = spT * cosH;
+            return;
+        }
+        while (t + PREDICT_STEP_S <= ageS) {
+            float mid = t + PREDICT_STEP_S * 0.5f;
+            float heading = h0 + turn(yawRate, mid);
+            float sp = speedAt(speed0, accel, mid);
+            x += sp * PREDICT_STEP_S * (float) Math.sin(heading);
+            z += sp * PREDICT_STEP_S * (float) Math.cos(heading);
+            t += PREDICT_STEP_S;
+        }
+        if (t > predFullT) { predFullT = t; predFullX = x; predFullZ = z; }
+        if (t < ageS) {
+            float h = ageS - t;
+            float mid = t + h * 0.5f;
             float heading = h0 + turn(yawRate, mid);
             float sp = speedAt(speed0, accel, mid);
             x += sp * h * (float) Math.sin(heading);
             z += sp * h * (float) Math.cos(heading);
-            t += h;
         }
         float turnT = turn(yawRate, ageS);
         float headingT = h0 + turnT;
@@ -452,13 +548,16 @@ public final class VehTrack {
     }
 
     static float turn(float rate, float t) {
+        if (rate == 0f) return 0f;
         float a = t <= TURN_HOLD_S ? rate * t
             : rate * (TURN_HOLD_S + TURN_FADE_S * (1 - (float) Math.exp(-(t - TURN_HOLD_S) / TURN_FADE_S)));
         return Math.max(-MAX_TURN, Math.min(MAX_TURN, a));
     }
 
     static float speedAt(float v0, float accel, float t) {
-        float v = Math.max(0, v0 + accel * ACCEL_FADE_S * (1 - (float) Math.exp(-t / ACCEL_FADE_S)));
+        if (accel == 0f && t <= MAX_PREDICT_S) return v0 > 0f ? v0 : 0f;
+        float v = accel == 0f ? (v0 > 0f ? v0 : 0f)
+            : Math.max(0, v0 + accel * ACCEL_FADE_S * (1 - (float) Math.exp(-t / ACCEL_FADE_S)));
         if (t > MAX_PREDICT_S) v *= (float) Math.exp(-(t - MAX_PREDICT_S) / TAIL_EXP_S);
         return v;
     }
@@ -498,10 +597,12 @@ public final class VehTrack {
             normalize(corrQ);
         }
         if (jump > COUNT_STEP_M || rotJump > COUNT_STEP_DEG) corrections++;
+        hasCorr = true;
     }
 
     /** Exact critically damped step; frequency 2000/120 ms, speed-capped, floor 1.2/s; the rotation eases toward identity. */
     private void relax(float dt) {
+        if (!hasCorr) return;
         float mag = len(offX, offY, offZ);
         float omega = 2000f / CORRECTION_MS;
         if (mag > 1e-6f) {
@@ -530,22 +631,39 @@ public final class VehTrack {
             corrQ[0] *= sc; corrQ[1] *= sc; corrQ[2] *= sc;
             corrQ[3] = (float) Math.cos(next / 2);
         }
+        if (Math.abs(offX) + Math.abs(offY) + Math.abs(offZ) + Math.abs(velX) + Math.abs(velY) + Math.abs(velZ) < 1e-7f
+                && angle <= 1e-6f) {
+            resetCorrection();
+        }
     }
 
     private void resetCorrection() {
         offX = offY = offZ = velX = velY = velZ = 0;
         corrQ[0] = 0; corrQ[1] = 0; corrQ[2] = 0; corrQ[3] = 1;
+        hasCorr = false;
     }
 
     private void write(float[] out, float[] engine) {
-        out[0] = raw[0] + offX;
-        out[1] = raw[1] + offY;
-        out[2] = raw[2] + offZ;
-        q1[0] = raw[3]; q1[1] = raw[4]; q1[2] = raw[5]; q1[3] = raw[6];
-        mul(corrQ, q1, qt);
-        normalize(qt);
-        if (out.length > 6) { out[3] = qt[0]; out[4] = qt[1]; out[5] = qt[2]; out[6] = qt[3]; }
-        if (out.length > 9) { out[7] = raw[7] + velX; out[8] = raw[8] + velY; out[9] = raw[9] + velZ; }
+        if (!hasCorr) {
+            out[0] = raw[0]; out[1] = raw[1]; out[2] = raw[2];
+            if (out.length > 6) {
+                float qx = raw[3], qy = raw[4], qz = raw[5], qw = raw[6];
+                float n2 = qx * qx + qy * qy + qz * qz + qw * qw;
+                if (n2 > 0.9999f && n2 < 1.0001f) { out[3] = qx; out[4] = qy; out[5] = qz; out[6] = qw; }
+                else if (n2 > 0f) { float inv = 1f / (float) Math.sqrt(n2); out[3] = qx * inv; out[4] = qy * inv; out[5] = qz * inv; out[6] = qw * inv; }
+                else { out[3] = 0; out[4] = 0; out[5] = 0; out[6] = 1; }
+            }
+            if (out.length > 9) { out[7] = raw[7]; out[8] = raw[8]; out[9] = raw[9]; }
+        } else {
+            out[0] = raw[0] + offX;
+            out[1] = raw[1] + offY;
+            out[2] = raw[2] + offZ;
+            q1[0] = raw[3]; q1[1] = raw[4]; q1[2] = raw[5]; q1[3] = raw[6];
+            mul(corrQ, q1, qt);
+            normalize(qt);
+            if (out.length > 6) { out[3] = qt[0]; out[4] = qt[1]; out[5] = qt[2]; out[6] = qt[3]; }
+            if (out.length > 9) { out[7] = raw[7] + velX; out[8] = raw[8] + velY; out[9] = raw[9] + velZ; }
+        }
         int wheels = Math.max(0, Math.min((int) raw[10], Math.min(WHEELS_MAX, (out.length - POSE) / 4)));
         out[10] = wheels;
         System.arraycopy(raw, POSE, out, POSE, 4 * wheels);
@@ -559,6 +677,8 @@ public final class VehTrack {
         resetCorrection();
         prevValid = false;
         prevLeft = prevRight = null;
+        hermL = hermR = null;
+        predSample = predRateSample = null;
         heldFor = null;
         idle = true;
     }

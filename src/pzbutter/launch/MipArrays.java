@@ -69,25 +69,13 @@ public final class MipArrays {
                 rdI.get(sy0 + sw, row1, 0, srcRowLen);
                 for (int x = 0, sx = 0; x < dw; x++, sx += 2) {
                     int first = row0[sx], rt = row0[sx + 1], bl = row1[sx], dg = row1[sx + 1];
-                    // Fast all-opaque check (most common case: all 4 alphas non-zero, n == 4 -> shift >>> 2!)
                     if (((first | 0) >>> 24) != 0 && (rt >>> 24) != 0 && (bl >>> 24) != 0 && (dg >>> 24) != 0) {
                         int rb = ((first & 0x00FF00FF) + (rt & 0x00FF00FF) + (bl & 0x00FF00FF) + (dg & 0x00FF00FF)) >>> 2;
                         int g = (((first >>> 8) & 0xFF) + ((rt >>> 8) & 0xFF) + ((bl >>> 8) & 0xFF) + ((dg >>> 8) & 0xFF)) >>> 2;
                         int a = ((first >>> 24) + (rt >>> 24) + (bl >>> 24) + (dg >>> 24)) >>> 2;
                         outRow[x] = (rb & 0x00FF00FF) | (g << 8) | (a << 24);
                     } else {
-                        long sum = 0;
-                        int n = 0;
-                        if (preserve || (first >>> 24) != 0) { sum += lanes(first); n++; }
-                        if ((rt >>> 24) != 0) { sum += lanes(rt); n++; }
-                        if ((bl >>> 24) != 0) { sum += lanes(bl); n++; }
-                        if ((dg >>> 24) != 0) { sum += lanes(dg); n++; }
-                        int m = RECIP[n];
-                        int r = ((((int) sum) & 0xFFFF) * m) >>> 16;
-                        int g = ((((int) (sum >>> 16)) & 0xFFFF) * m) >>> 16;
-                        int b = ((((int) (sum >>> 32)) & 0xFFFF) * m) >>> 16;
-                        int a = ((((int) (sum >>> 48)) & 0xFFFF) * m) >>> 16;
-                        outRow[x] = r | g << 8 | b << 16 | a << 24;
+                        outRow[x] = blendSlow(first, rt, bl, dg, preserve);
                     }
                 }
                 ow.put(y * dw, outRow, 0, dw);
@@ -149,29 +137,50 @@ public final class MipArrays {
     /** x / 255 rounded down, exact for 0..65025 (every colour * alpha). */
     static int div255(int x) { return (x + 1 + (x >> 8)) >> 8; }
 
-    /** The hook of performPreMultipliedAlpha(level): colour * alpha / 255, rounded down as stock's float division does, a row at a time. */
+    private static int blendSlow(int first, int rt, int bl, int dg, boolean preserve) {
+        long sum = 0;
+        int n = 0;
+        if (preserve || (first >>> 24) != 0) { sum += lanes(first); n++; }
+        if ((rt >>> 24) != 0) { sum += lanes(rt); n++; }
+        if ((bl >>> 24) != 0) { sum += lanes(bl); n++; }
+        if ((dg >>> 24) != 0) { sum += lanes(dg); n++; }
+        int m = RECIP[n];
+        int r = ((((int) sum) & 0xFFFF) * m) >>> 16;
+        int g = ((((int) (sum >>> 16)) & 0xFFFF) * m) >>> 16;
+        int b = ((((int) (sum >>> 32)) & 0xFFFF) * m) >>> 16;
+        int a = ((((int) (sum >>> 48)) & 0xFFFF) * m) >>> 16;
+        return r | g << 8 | b << 16 | a << 24;
+    }
+
+    private static int premulPx(int px) {
+        if (px == 0) return 0;
+        int al = px >>> 24;
+        if (al == 255) return px;
+        if (al == 0) return 0;
+        int rb = (px & 0x00FF00FF) * al;
+        rb = ((rb + 0x00010001 + ((rb >>> 8) & 0x00FF00FF)) >>> 8) & 0x00FF00FF;
+        int g = div255(((px >>> 8) & 255) * al);
+        return rb | (g << 8) | (al << 24);
+    }
+
+    /** The hook of performPreMultipliedAlpha(level): colour * alpha / 255, rounded down as stock's float division does, 2 pixels at a time in place. */
     public static boolean mipPremultiply(zombie.core.textures.MipMapLevel level) {
         if (mipDebug.getAsBoolean()) return false;
         long t0 = System.nanoTime();
-        int w = level.width, h = level.height;
-        java.nio.IntBuffer ib = level.getBuffer().duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
-        int[] row = intScratch(INT_ROWS.get(), 0, w);
-        for (int y = 0; y < h; y++) {
-            int off = y * w;
-            ib.get(off, row, 0, w);
-            boolean dirty = false;
-            for (int x = 0; x < w; x++) {
-                int px = row[x];
-                int al = px >>> 24;
-                if (al == 255) continue;
-                dirty = true;
-                if (al == 0) { row[x] = 0; continue; }
-                int r = div255((px & 255) * al);
-                int g = div255(((px >>> 8) & 255) * al);
-                int b = div255(((px >>> 16) & 255) * al);
-                row[x] = r | (g << 8) | (b << 16) | (al << 24);
-            }
-            if (dirty) ib.put(off, row, 0, w);
+        int totalBytes = level.width * level.height * 4;
+        java.nio.ByteBuffer bb = level.getBuffer().duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int lim = totalBytes & ~7;
+        for (int off = 0; off < lim; off += 8) {
+            long p = bb.getLong(off);
+            if (p == 0L || (p & 0xFF000000_FF000000L) == 0xFF000000_FF000000L) continue;
+            int lo = (int) p, hi = (int) (p >>> 32);
+            int nlo = premulPx(lo), nhi = premulPx(hi);
+            if (nlo != lo || nhi != hi) bb.putLong(off, (nlo & 0xFFFFFFFFL) | ((long) nhi << 32));
+        }
+        if (lim < totalBytes) {
+            int px = bb.getInt(lim);
+            int npx = premulPx(px);
+            if (npx != px) bb.putInt(lim, npx);
         }
         NS.add(System.nanoTime() - t0);
         return true;

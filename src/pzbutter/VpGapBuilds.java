@@ -29,6 +29,7 @@ public final class VpGapBuilds {
     private static long at;                     // how far into the last update the queue came up
     private static int held, player;            // levels in the held queue
     private static long heldAt, budget, slowest;
+    private static long inPlaceStart, lastInPlaceNs;   // time spent building in-place on the prior update so hysteresis cannot latch
     static long served, missed, tooShort, empty, builtNs;   // updates: built in the gap, held without a gap, gap too short to hold, nothing queued
     private static long saidAt;
 
@@ -62,20 +63,34 @@ public final class VpGapBuilds {
     /** @Patch.OnEnter from ChunkBuilds.buildQueued(deadline, player, cell, now). True: skip, the gap after this update builds them. */
     public static boolean hold(long deadline, int who) {
         if (!gate.on || serving) return false;
-        long now = System.nanoTime(), atNow = now - (long) H.STEP_START.get(), expect = expected(gap, at, atNow);
+        long now = System.nanoTime(), atNow = now - (long) H.STEP_START.get();
+        long prevInPlace = lastInPlaceNs;
+        lastInPlaceNs = 0;
+        inPlaceStart = 0;
+        long expect = expected(gap, at, atNow);
+        if (gap > 0) expect += prevInPlace;
         held = 0;                               // the queue was refilled since; what the last gap did not build is in it again
         gap = 0;
         at = atNow;
         if (now - saidAt > SAY_NS) say(now);
+        if (slowest > 0) slowest -= slowest >>> 5;
         int n = (int) H.QUEUED.get();
         if (n == 0) { empty++; return false; }
-        if (expect < need(slowest)) { tooShort++; return false; }
+        if (expect < need(slowest)) { tooShort++; inPlaceStart = now; return false; }
         player = who;
         heldAt = now;
         budget = Math.max(0, deadline - now);
         held = n;
         H.QUEUED.set(0);
         return true;
+    }
+
+    /** @Patch.OnExit from ChunkBuilds.buildQueued: records in-place build cost when hold() declined. */
+    public static void afterBuild() {
+        if (inPlaceStart != 0) {
+            lastInPlaceNs = Math.max(0L, System.nanoTime() - inPlaceStart);
+            inPlaceStart = 0;
+        }
     }
 
     /** @Patch.OnEnter from FixedTick.park(ns until the next update). True: the time went into building, do not park on top of it. */
@@ -101,7 +116,8 @@ public final class VpGapBuilds {
             gate.fail(t);
         } finally { serving = false; }
         long took = System.nanoTime() - now;
-        slowest = Math.max(took / Math.max(1, (int) H.BUILDS.get() - before), slowest - slowest / 32);
+        int built = (int) H.BUILDS.get() - before;
+        if (built > 0) slowest = Math.max(took / built, slowest);
         builtNs += took;
         served++;
         return true;

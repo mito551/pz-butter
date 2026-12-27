@@ -10,7 +10,7 @@ holds the object weakly, and nothing it keeps with it leads back to the world: B
 Lua functions and the Lua environment, which the game itself keeps until it starts Lua again: DamnGate KahluaRuntime LuaBake LuaBoundary LuaFastCall LuaJit LuaLoadGate LuaOpCensus LuaPrecompile LuaTiming horde/Events SoundCue
 textures, images, shaders and buffers, not the world: CompositeReuse FileQueueFast ModelPatches PackCache SkinPalette SmartRelease TexCompress TexDiskCache TextWidths TilePacks horde/Clips
 the game keeps one for the whole session, or a pool of them: AsyncChunkSave AtmGates ChunkPacer CursorLatch FramePacer FrameStamps GcPauses HotSaveGame LogDedupe ProfilerFast ServerPatches ShadowPrep StallCapture TileVertexDepth VboMerge
-constants, enums, scripts and settings: EmptyPairs EnumPatches EnumValuesCache Keys LootOdds LuaConvert ScriptPatches Scratch Settings Side VpCharacters VpKnobs
+constants, enums, scripts and settings: EmptyPairs EnumPatches EnumValuesCache Keys LootOdds LuaConvert ScriptPatches Scratch Settings Side VpBloodFast VpCharacters VpKnobs
 the server's world ends with the server: CellSpread LosColumns WarmCells
 Viewpoint's own objects, which it keeps for the session: VpArrival VpDynRes VpLadders VpPacing VpPackChoice VpPoolCaps VpTiers
 the world map's window, replaced when it opens again: MapPatches

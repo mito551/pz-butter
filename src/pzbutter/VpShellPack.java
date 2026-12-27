@@ -47,28 +47,53 @@ public final class VpShellPack {
             int aFlags = aFlagsPacked;
         """;
 
+    private static final float INV_256 = 1.0f / 256.0f, INV_65535 = 1.0f / 65535.0f, INV_127 = 1.0f / 127.0f;
+
     public static void pack(float[] src, int off, ByteBuffer out) {
-        out.order(ByteOrder.LITTLE_ENDIAN);
-        for (int i = 0; i < 3; i++) out.putShort((short) Math.round(clamp(src[off + i], -127.99f, 127.99f) * 256));
-        out.putShort(halfBits(src[off + 12]));
-        out.putShort(halfBits(src[off + 3]));
-        out.putShort(halfBits(src[off + 4]));
-        for (int i = 5; i <= 8; i++) out.putShort((short) Math.round(clamp(src[off + i], 0, 1) * 65535));
-        for (int i = 9; i <= 11; i++) out.put((byte) Math.round(clamp(src[off + i], -1, 1) * 127));
-        out.put((byte) 0);
-        out.putInt(Float.floatToRawIntBits(src[off + 13]));
+        if (out.order() != ByteOrder.LITTLE_ENDIAN) out.order(ByteOrder.LITTLE_ENDIAN);
+        int pos = out.position();
+        long s0 = ((int) (clamp(src[off], -127.99f, 127.99f) * 256f + 32768.5f) - 32768) & 0xFFFFL;
+        long s1 = ((int) (clamp(src[off + 1], -127.99f, 127.99f) * 256f + 32768.5f) - 32768) & 0xFFFFL;
+        long s2 = ((int) (clamp(src[off + 2], -127.99f, 127.99f) * 256f + 32768.5f) - 32768) & 0xFFFFL;
+        long h12 = Float.floatToFloat16(src[off + 12]) & 0xFFFFL;
+        out.putLong(pos, s0 | (s1 << 16) | (s2 << 32) | (h12 << 48));
+        long h3 = Float.floatToFloat16(src[off + 3]) & 0xFFFFL;
+        long h4 = Float.floatToFloat16(src[off + 4]) & 0xFFFFL;
+        long u5 = (int) (clamp(src[off + 5], 0f, 1f) * 65535f + 0.5f) & 0xFFFFL;
+        long u6 = (int) (clamp(src[off + 6], 0f, 1f) * 65535f + 0.5f) & 0xFFFFL;
+        out.putLong(pos + 8, h3 | (h4 << 16) | (u5 << 32) | (u6 << 48));
+        long u7 = (int) (clamp(src[off + 7], 0f, 1f) * 65535f + 0.5f) & 0xFFFFL;
+        long u8 = (int) (clamp(src[off + 8], 0f, 1f) * 65535f + 0.5f) & 0xFFFFL;
+        long n9 = ((int) (clamp(src[off + 9], -1f, 1f) * 127f + 128.5f) - 128) & 0xFFL;
+        long n10 = ((int) (clamp(src[off + 10], -1f, 1f) * 127f + 128.5f) - 128) & 0xFFL;
+        long n11 = ((int) (clamp(src[off + 11], -1f, 1f) * 127f + 128.5f) - 128) & 0xFFL;
+        out.putLong(pos + 16, u7 | (u8 << 16) | (n9 << 32) | (n10 << 40) | (n11 << 48));
+        out.putInt(pos + 24, Float.floatToRawIntBits(src[off + 13]));
+        out.position(pos + 28);
     }
 
     public static void unpack(ByteBuffer in, float[] dst, int off) {
-        in.order(ByteOrder.LITTLE_ENDIAN);
-        for (int i = 0; i < 3; i++) dst[off + i] = in.getShort() / 256.0f;
-        dst[off + 12] = halfFloat(in.getShort());
-        dst[off + 3] = halfFloat(in.getShort());
-        dst[off + 4] = halfFloat(in.getShort());
-        for (int i = 5; i <= 8; i++) dst[off + i] = (in.getShort() & 0xFFFF) / 65535.0f;
-        for (int i = 9; i <= 11; i++) dst[off + i] = in.get() / 127.0f;
-        in.get();
-        dst[off + 13] = Float.intBitsToFloat(in.getInt());
+        if (in.order() != ByteOrder.LITTLE_ENDIAN) in.order(ByteOrder.LITTLE_ENDIAN);
+        int pos = in.position();
+        long w0 = in.getLong(pos);
+        long w1 = in.getLong(pos + 8);
+        long w2 = in.getLong(pos + 16);
+        int w3 = in.getInt(pos + 24);
+        in.position(pos + 28);
+        dst[off] = ((short) w0) * INV_256;
+        dst[off + 1] = ((short) (w0 >>> 16)) * INV_256;
+        dst[off + 2] = ((short) (w0 >>> 32)) * INV_256;
+        dst[off + 12] = Float.float16ToFloat((short) (w0 >>> 48));
+        dst[off + 3] = Float.float16ToFloat((short) w1);
+        dst[off + 4] = Float.float16ToFloat((short) (w1 >>> 16));
+        dst[off + 5] = ((int) ((w1 >>> 32) & 0xFFFFL)) * INV_65535;
+        dst[off + 6] = ((int) (w1 >>> 48)) * INV_65535;
+        dst[off + 7] = ((int) (w2 & 0xFFFFL)) * INV_65535;
+        dst[off + 8] = ((int) ((w2 >>> 16) & 0xFFFFL)) * INV_65535;
+        dst[off + 9] = ((byte) (w2 >>> 32)) * INV_127;
+        dst[off + 10] = ((byte) (w2 >>> 40)) * INV_127;
+        dst[off + 11] = ((byte) (w2 >>> 48)) * INV_127;
+        dst[off + 13] = Float.intBitsToFloat(w3);
     }
 
     /** Replaces the stock attribute block with the packed one and inserts the unpack prologue after `anchor`; null when either anchor is missing. Already-patched text returns unchanged. */

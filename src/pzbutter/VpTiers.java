@@ -149,13 +149,19 @@ public final class VpTiers {
         public record Window(long atMs, double budgetMs, double p50Ms, double p90Ms, double p99Ms, double maxMs,
                              double mainMs, double gpuMs, double renderMs, int bound) {}
 
+        private static volatile Window lastWindow;
+
         private Feed() {}
 
         public static Window window() {
             long at = FrameFeed.windowAtMs;
             if (at == 0) return null;
-            return new Window(at, FrameFeed.budgetMs, FrameFeed.p50Ms, FrameFeed.p90Ms, FrameFeed.p99Ms, FrameFeed.maxMs,
+            Window w = lastWindow;
+            if (w != null && w.atMs() == at) return w;
+            w = new Window(at, FrameFeed.budgetMs, FrameFeed.p50Ms, FrameFeed.p90Ms, FrameFeed.p99Ms, FrameFeed.maxMs,
                 FrameFeed.mainMs, FrameFeed.gpuMs, FrameFeed.renderMs, FrameFeed.bound);
+            lastWindow = w;
+            return w;
         }
 
         public static long lastHitchMs() { return FrameFeed.lastHitchMs; }

@@ -32,8 +32,10 @@ public final class CorpseScan {
         Object repair = cd instanceof KahluaTable t ? t.rawget("repairRagdollCorpses") : null;
         if (repair != null) {
             for (int z = chunk.getMinLevel(); z <= chunk.getMaxLevel(); z++) {
-                for (int i = 0; i < 64; i++) {
-                    IsoGridSquare sq = chunk.getGridSquare(i & 7, i >> 3, z);
+                IsoGridSquare[] level = chunk.getSquaresForLevel(z);
+                if (level == null) continue;
+                for (int i = 0, len = level.length; i < len; i++) {
+                    IsoGridSquare sq = level[i];
                     if (sq != null && !sq.getStaticMovingObjects().isEmpty()) {
                         repair(sq, repair);
                     }

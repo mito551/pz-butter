@@ -131,6 +131,7 @@ public final class VppState {
     /** vpp.Shape.nums: the n numbers after a line's first word; missing ones are 0, more are left out, as {@code line.split("\\s+")} has it. */
     public static final class Nums {
         public static final AddonGate gate = new AddonGate(Addons.VPP, "shapeNums");
+        private static final float[] POW10 = {1f, 1e1f, 1e2f, 1e3f, 1e4f, 1e5f, 1e6f, 1e7f, 1e8f, 1e9f, 1e10f};
 
         /** null: the original answers (switched off, or a number it would throw for). */
         public static float[] of(String line, int n) {
@@ -138,14 +139,48 @@ public final class VppState {
             try {
                 float[] out = new float[n];
                 int at = 0, len = line.length();
-                for (int word = 0; word <= n; word++) {
+                // skip word 0
+                while (at < len && !space(line.charAt(at))) at++;
+                while (at < len && space(line.charAt(at))) at++;
+                for (int word = 0; word < n && at < len; word++) {
                     int from = at;
                     while (at < len && !space(line.charAt(at))) at++;
-                    if (word > 0 && at > from) out[word - 1] = Float.parseFloat(line.substring(from, at));
+                    out[word] = parseFloatFast(line, from, at);
                     while (at < len && space(line.charAt(at))) at++;
                 }
                 return out;
             } catch (RuntimeException e) { return null; }
+        }
+
+        /** Zero-alloc exact IEEE-754 decimal float parser for <=7 significant digits and <=10 frac digits; falls back to Float.parseFloat otherwise. */
+        private static float parseFloatFast(String s, int from, int to) {
+            int i = from;
+            boolean neg = false;
+            char c = s.charAt(i);
+            if (c == '-') { neg = true; i++; }
+            else if (c == '+') i++;
+            if (i >= to) return Float.parseFloat(s.substring(from, to));
+            int mant = 0, sig = 0, frac = 0;
+            boolean dot = false, any = false;
+            for (; i < to; i++) {
+                c = s.charAt(i);
+                if (c >= '0' && c <= '9') {
+                    any = true;
+                    int d = c - '0';
+                    if (mant != 0 || d != 0) {
+                        if (++sig > 7) return Float.parseFloat(s.substring(from, to));
+                        mant = mant * 10 + d;
+                    }
+                    if (dot) frac++;
+                } else if (c == '.' && !dot) {
+                    dot = true;
+                } else {
+                    return Float.parseFloat(s.substring(from, to));
+                }
+            }
+            if (!any || frac > 10) return Float.parseFloat(s.substring(from, to));
+            float v = frac == 0 ? (float) mant : (float) mant / POW10[frac];
+            return neg ? -v : v;
         }
 
         private static boolean space(char c) { return c == ' ' || c >= '\t' && c <= '\r'; }
@@ -179,23 +214,31 @@ public final class VppState {
     /** P2: the call vpp.Render.follow makes by reflection for every drawn body, through one MethodHandle. */
     public static final class Follow {
         public static final AddonGate gate = new AddonGate(Addons.VPP, "follow");
-        private static MethodHandle handle;
+
+        private static final class H {
+            static final MethodHandle HANDLE;
+            static final Throwable ERR;
+            static {
+                MethodHandle h = null; Throwable err = null;
+                try {
+                    Class<?> motion = AddonGate.cls("viewpoint.models.ModelMotion"), draws = AddonGate.cls("viewpoint.render.ModelDraws");
+                    h = MethodHandles.privateLookupIn(motion, MethodHandles.lookup())
+                        .findStatic(motion, "follow", MethodType.methodType(void.class, draws, int.class, Object.class, int.class))
+                        .asType(MethodType.methodType(void.class, Object.class, int.class, Object.class, int.class));
+                } catch (Throwable t) { err = t; }
+                HANDLE = h;
+                ERR = err;
+            }
+        }
 
         public static boolean call(Object md, int n, Object key) {
             if (!gate.on) return false;
-            if (handle == null) {
-                try {
-                    Class<?> motion = AddonGate.cls("viewpoint.models.ModelMotion"), draws = AddonGate.cls("viewpoint.render.ModelDraws");
-                    handle = MethodHandles.privateLookupIn(motion, MethodHandles.lookup())
-                        .findStatic(motion, "follow", MethodType.methodType(void.class, draws, int.class, Object.class, int.class))
-                        .asType(MethodType.methodType(void.class, Object.class, int.class, Object.class, int.class));
-                } catch (Throwable t) {
-                    gate.off(String.valueOf(t));
-                    return false;
-                }
+            if (H.HANDLE == null) {
+                gate.off(String.valueOf(H.ERR));
+                return false;
             }
             try {
-                handle.invokeExact(md, n, key, 0);
+                H.HANDLE.invokeExact(md, n, key, 0);
                 return true;
             } catch (Throwable t) {
                 gate.fail(t);

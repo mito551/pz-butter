@@ -83,7 +83,8 @@ public final class Sched {
     /** Every part stands down and the borrowed values go back; nothing to do when all are down already. */
     static void off() {
         if (!(on || scan || schedOn || renderOn || animOn || perfOn)) return;
-        on = scan = schedOn = renderOn = animOn = perfOn = false;
+        on = scan = schedOn = renderOn = animOn = perfOn = bloodOn = packOn = carsOn = false;
+        Fast.fastOn = false;
         clear(); restore();
     }
 
@@ -112,7 +113,7 @@ public final class Sched {
         finally { pzbutter.ViewpointCoord.culling(false); }
     }
 
-    public static volatile boolean schedOn, renderOn, animOn, perfOn; static int opt;
+    public static volatile boolean schedOn, renderOn, animOn, perfOn, bloodOn, packOn, carsOn; static int opt;
 
     static void gates() {
         schedOn = guard.on && pzbutter.Settings.hordeArmed("hordeSched");
@@ -120,6 +121,9 @@ public final class Sched {
         animOn = Bones.guard.on && pzbutter.Settings.hordeArmed("hordeAnim");
         if (animOn) Bones.live = true;
         perfOn = Events.guard.on && pzbutter.Settings.hordeArmed("hordePerf");
+        bloodOn = pzbutter.Settings.flag("hordeBlood");
+        packOn = bloodOn && pzbutter.Settings.flag("hordePack");
+        carsOn = perfOn && pzbutter.Settings.flag("hordeCars");
         Tab.refresh();
         int o = 0;
         if (pzbutter.Settings.flag("hordePose")) o |= POSE;
@@ -134,6 +138,7 @@ public final class Sched {
         if (pzbutter.Settings.flag("hordeFar")) o |= SF;
         if (o != opt) HordeCore.epoch++;
         opt = o;
+        Fast.fastOn = (schedOn || perfOn || animOn) && (o & FAST) != 0;
     }
 
     /** Pose rates per second: the first 100, up to the 350th, the rest. */
@@ -149,6 +154,7 @@ public final class Sched {
     }
 
     private static short[] scanBins = new short[512];
+    private static final float[] scanOffW = new float[4], scanOffH = new float[4];
 
     static int bin(float d2) { int b = (int) (Math.sqrt(d2) * 4); return b < BINS ? b : BINS; }
 
@@ -167,6 +173,8 @@ public final class Sched {
             float ow = core.getOffscreenWidth(p), oh = core.getOffscreenHeight(p);
             if (zoomHold == 0) { maxOffW[p] = ow; maxOffH[p] = oh; }
             else { if (ow > maxOffW[p]) maxOffW[p] = ow; if (oh > maxOffH[p]) maxOffH[p] = oh; }
+            scanOffW[p] = (zoomHold > 0 ? maxOffW[p] : ow) + 160f;
+            scanOffH[p] = (zoomHold > 0 ? maxOffH[p] : oh) + 160f;
         }
         for (int i = 0; i < n; i++) {
             IsoZombie z = l.get(i); ZState d = ZState.of(z); S s = s(d);
@@ -182,9 +190,9 @@ public final class Sched {
                 if (zoomHold > 0 && q < 1600f) inScr = true;
                 else {
                     float sx = z.getScreenProperX(p), sy = z.getScreenProperY(p);
-                    float wMax = p < 4 && zoomHold > 0 ? maxOffW[p] : core.getOffscreenWidth(p);
-                    float hMax = p < 4 && zoomHold > 0 ? maxOffH[p] : core.getOffscreenHeight(p);
-                    inScr = sx >= -160 && sy >= -160 && sx <= wMax + 160 && sy <= hMax + 160;
+                    float wMax = p < 4 ? scanOffW[p] : core.getOffscreenWidth(p) + 160f;
+                    float hMax = p < 4 ? scanOffH[p] : core.getOffscreenHeight(p) + 160f;
+                    inScr = sx >= -160f && sy >= -160f && sx <= wMax && sy <= hMax;
                 }
                 if (!inScr) continue;
                 scr = true;
@@ -320,10 +328,20 @@ public final class Sched {
     static float mult(S s) { float k = (float) ((clock - s.t) / dt); return k < 1 ? 1 : k > 32 ? 32 : k; }
 
     static final UpdateSchedulerSimulationLevel[] LV = UpdateSchedulerSimulationLevel.allValues();
+    private static final UpdateSchedulerSimulationLevel[] LV_LUT = new UpdateSchedulerSimulationLevel[32];
+    static {
+        Arrays.fill(LV_LUT, UpdateSchedulerSimulationLevel.FULL);
+        for (UpdateSchedulerSimulationLevel l : LV) {
+            int fm = l.getFrameMod();
+            if (fm > 0 && (fm & (fm - 1)) == 0) {
+                int tz = Integer.numberOfTrailingZeros(fm);
+                if (tz < LV_LUT.length) LV_LUT[tz] = l;
+            }
+        }
+    }
 
     static UpdateSchedulerSimulationLevel lv(int p) {
-        for (UpdateSchedulerSimulationLevel l : LV) if (l.getFrameMod() == Integer.highestOneBit(p)) return l;
-        return UpdateSchedulerSimulationLevel.FULL;
+        return p > 0 ? LV_LUT[31 - Integer.numberOfLeadingZeros(p)] : UpdateSchedulerSimulationLevel.FULL;
     }
 
     /** Our due list, once per frame, at the 1/2 bucket; the bucket's own objects (no zombies) run after it. */
@@ -539,7 +557,7 @@ public final class Sched {
         }
         IsoGridSquare ps = p.getCurrentSquare(); float lx = p.x, ly = p.y, lz = p.z;
         int vclose = 0, spotted = 0, every = Math.max(1, Math.min(8, (int) (60 / Math.max(1f, frameMs))));
-        float range = p.getDetectionRange();
+        float range = p.getDetectionRange(), rangeSq = range * range;
         int light = LightingJNI.getUpdateCounter(0);
         boolean hide = zombie.network.ServerOptions.getInstance().hidePlayersBehindYou.getValue(), client = GameClient.client;
         for (IsoMovingObject o : p.getCell().getObjectList()) {
@@ -549,11 +567,11 @@ public final class Sched {
             float dx = z.x - lx, dy = z.y - ly, d2 = dx * dx + dy * dy;
             boolean fresh = d.due || d2 < 9 || now - s.losF >= (d2 < 144 ? every : Math.max(5, every)) || s.losF > now || !s.losV && now - s.losF > 1 && sees(s, q, light, every).vCan;
             if (fresh) {
-                s.losF = now; float dist = (float) Math.sqrt(d2);
+                s.losF = now;
                 sees(s, q, light, every);
                 boolean could = s.vCould || z.couldSeeHeadSquare(p), can = s.vCan || z.canSeeHeadSquare(p), was = s.losV; s.losV = false;
                 if (d.period > 1 || !d.due) z.updateSeenVisibility(0);   // the game refreshes the sign only in the zombie's run; for rarely run ones it lagged
-                if (!can && !(dist < range && could)) { z.setTargetAlpha(0, 0); if (could) p.TestZombieSpotPlayer(z); }
+                if (!can && !(d2 < rangeSq && could)) { z.setTargetAlpha(0, 0); if (could) p.TestZombieSpotPlayer(z); }
                 else {
                     p.TestZombieSpotPlayer(z);
                     if (z.isVisibleToPlayer[0]) {
@@ -562,7 +580,7 @@ public final class Sched {
                         if (!z.isSceneCulled()) {
                             m = 1;
                             if (z.target == p) {
-                                State c = z.getCurrentState(); boolean far = p.DistToProper(z) >= 10;
+                                State c = z.getCurrentState(); boolean far = d2 >= 100f;
                                 m = c == WalkTowardState.instance() || c == LungeState.instance() || c == PathFindState.instance() ? far ? 4 : 5 : far ? 2 : 3;
                             }
                         }

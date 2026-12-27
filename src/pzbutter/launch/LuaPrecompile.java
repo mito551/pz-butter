@@ -17,10 +17,21 @@ public final class LuaPrecompile {
 
     static final java.util.concurrent.atomic.AtomicInteger preHits = new java.util.concurrent.atomic.AtomicInteger(), preMisses = new java.util.concurrent.atomic.AtomicInteger();
 
-    /** Chunk name, length and two 64-bit hashes over the characters: a changed file or another name is another key. */
+    private static final long H1_INIT = 0xcbf29ce484222325L ^ (0x9E3779B97F4A7C15L * 0x9E3779B97F4A7C15L);
+    private static final long H2_INIT = 0xcbf29ce484222325L ^ (0xC2B2AE3D27D4EB4FL * 0x9E3779B97F4A7C15L);
+    private static final ThreadLocal<char[]> READ_SCRATCH = ThreadLocal.withInitial(() -> new char[16384]);
+
+    /** Chunk name, length and two 64-bit hashes over the characters (single-pass FNV-1a, exact match with CacheDir.hash64). */
     static String preKey(String name, char[] text, int len) {
-        CharSequence cs = java.nio.CharBuffer.wrap(text, 0, len);
-        return name + '\u0001' + len + '\u0001' + CacheDir.hash64(cs, 0x9E3779B97F4A7C15L) + '\u0001' + CacheDir.hash64(cs, 0xC2B2AE3D27D4EB4FL);
+        long h1 = H1_INIT, h2 = H2_INIT;
+        for (int i = 0; i < len; i++) {
+            char c = text[i];
+            h1 = (h1 ^ c) * 0x100000001b3L;
+            h2 = (h2 ^ c) * 0x100000001b3L;
+        }
+        h1 ^= h1 >>> 32; h1 *= 0x9E3779B97F4A7C15L; h1 ^= h1 >>> 29;
+        h2 ^= h2 >>> 32; h2 *= 0x9E3779B97F4A7C15L; h2 ^= h2 >>> 29;
+        return name + '\u0001' + len + '\u0001' + h1 + '\u0001' + h2;
     }
 
     /** Compiles the characters as the game does: the first character read, the rest streamed into LexState.compile. */
@@ -29,11 +40,14 @@ public final class LuaPrecompile {
     }
 
     static char[] readAll(java.io.Reader r, int[] len) throws java.io.IOException {
-        char[] buf = new char[8192];
+        char[] buf = READ_SCRATCH.get();
         int n = 0;
         for (int c; (c = r.read(buf, n, buf.length - n)) >= 0; ) {
             n += c;
-            if (n == buf.length) buf = java.util.Arrays.copyOf(buf, buf.length * 2);
+            if (n == buf.length) {
+                buf = java.util.Arrays.copyOf(buf, buf.length * 2);
+                if (buf.length <= (1 << 20)) READ_SCRATCH.set(buf);
+            }
         }
         len[0] = n;
         return buf;

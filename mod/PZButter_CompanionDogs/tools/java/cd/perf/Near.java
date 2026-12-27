@@ -66,15 +66,24 @@ public final class Near {
             if (R < 0) R = 0;
             if (R > 48) R = 48;
 
-            // one walk over the box, in the originals' order (dx outer, dy inner)
+            // one walk over the box, in the originals' order (dx outer, dy inner), caching chunk+level across consecutive squares
             KahluaTable zs = wantZombies ? LuaManager.platform.newTable() : null;
             KahluaTable as = wantAnimals ? LuaManager.platform.newTable() : null;
             // troughs and dishes in one list, troughs first within a square, as findTroughNear visits them
             KahluaTable fs = wantTroughs ? LuaManager.platform.newTable() : null;
             int nz = 0, na = 0, nf = 0;
+            int lastWx = Integer.MIN_VALUE, lastWy = Integer.MIN_VALUE;
+            IsoGridSquare[] lastLevel = null;
             for (int dx = -R; dx <= R; dx++) {
+                int gx = cx + dx, wx = gx >> 3, lx = gx & 7;
                 for (int dy = -R; dy <= R; dy++) {
-                    IsoGridSquare sq = cell.getGridSquare(cx + dx, cy + dy, cz);
+                    int gy = cy + dy, wy = gy >> 3;
+                    if (wx != lastWx || wy != lastWy) {
+                        lastWx = wx; lastWy = wy;
+                        zombie.iso.IsoChunk ch = cell.getChunkForGridSquare(gx, gy, cz);   // getChunk knows no chunk on a server
+                        lastLevel = (ch != null && cz >= ch.getMinLevel() && cz <= ch.getMaxLevel()) ? ch.getSquaresForLevel(cz) : null;
+                    }
+                    IsoGridSquare sq = lastLevel == null ? null : lastLevel[lx + ((gy & 7) << 3)];
                     if (sq == null) continue;
                     if (zs != null) {
                         List<IsoMovingObject> mo = sq.getMovingObjects();

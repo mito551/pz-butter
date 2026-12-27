@@ -1,13 +1,13 @@
 package pzbutter;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -17,12 +17,17 @@ import java.util.zip.CRC32;
 public final class VpModelCacheFiles {
   private VpModelCacheFiles() {}
 
+  private static final VarHandle INT_LE = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
+  private static final VarHandle LONG_LE = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+  private static final char[] HEX = "0123456789abcdef".toCharArray();
+
   public static final int WRITES_PER_PRUNE = 256;
+
+  private static final int[] QUOTAS = {384, 512, 768, 1280, 2048};
 
   /** Cache quota MiB by RAM tier. */
   public static int quotaMib(int ramTier) {
-    int[] q = {384, 512, 768, 1280, 2048};
-    return q[Math.max(0, Math.min(4, ramTier))];
+    return QUOTAS[Math.max(0, Math.min(4, ramTier))];
   }
 
   public record Source(String path, long size, long mtime) {}
@@ -99,41 +104,50 @@ public final class VpModelCacheFiles {
   }
 
   private static long getLong(byte[] b, int i) {
-    return (b[i] & 0xFFL) | (b[i + 1] & 0xFFL) << 8 | (b[i + 2] & 0xFFL) << 16 | (b[i + 3] & 0xFFL) << 24
-        | (b[i + 4] & 0xFFL) << 32 | (b[i + 5] & 0xFFL) << 40 | (b[i + 6] & 0xFFL) << 48 | (b[i + 7] & 0xFFL) << 56;
+    return (long) LONG_LE.get(b, i);
   }
 
   private static int getInt(byte[] b, int i) {
-    return (b[i] & 0xFF) | (b[i + 1] & 0xFF) << 8 | (b[i + 2] & 0xFF) << 16 | (b[i + 3] & 0xFF) << 24;
+    return (int) INT_LE.get(b, i);
   }
 
   // ---------------------------------------------------------------- paths
 
+  private static String hex2(long hash) {
+    int b = (int) (hash >>> 56) & 0xFF;
+    return new String(new char[]{HEX[b >>> 4], HEX[b & 0xF]});
+  }
+
+  private static String hex16(long v) {
+    char[] c = new char[16];
+    for (int i = 15; i >= 0; i--) {
+      c[i] = HEX[(int) v & 0xF];
+      v >>>= 4;
+    }
+    return new String(c);
+  }
+
   private static Path shard(Path root, String dir, long hash, String name) {
-    return root.resolve(dir).resolve(String.format("%02x", hash >>> 56 & 0xFF)).resolve(name);
+    return root.resolve(dir).resolve(hex2(hash)).resolve(name);
   }
 
   /** meshes/&lt;2 hex&gt;/&lt;16 hex&gt;.umesh keyed by xxh64 of the canonical path. */
   public static Path meshPath(Path root, String canonicalPath) {
     long h = xxh64(canonicalPath.getBytes(StandardCharsets.UTF_8));
-    return shard(root, "meshes", h, String.format("%016x", h) + ".umesh");
+    return shard(root, "meshes", h, hex16(h) + ".umesh");
   }
 
   /** tex/&lt;2 hex&gt;/&lt;16 hex&gt;_f&lt;format&gt;_c&lt;cap&gt;.utex. */
   public static Path texPath(Path root, long contentHash, int format, int cap) {
-    return shard(root, "tex", contentHash, String.format("%016x_f%d_c%d.utex", contentHash, format, cap));
+    return shard(root, "tex", contentHash, hex16(contentHash) + "_f" + format + "_c" + cap + ".utex");
   }
 
   // ---------------------------------------------------------------- write (tmp + atomic move)
 
-  private static void write(Path file, ByteArrayOutputStream body) throws IOException {
+  private static void writeRaw(Path file, byte[] raw) throws IOException {
     CRC32 crc = new CRC32();
-    byte[] raw = body.toByteArray();
-    crc.update(raw, 0, raw.length - 4); // everything before the trailer
-    raw[(raw.length - 4)] = (byte) crc.getValue();
-    raw[(raw.length - 3)] = (byte) (crc.getValue() >>> 8);
-    raw[(raw.length - 2)] = (byte) (crc.getValue() >>> 16);
-    raw[(raw.length - 1)] = (byte) (crc.getValue() >>> 24);
+    crc.update(raw, 0, raw.length - 4);
+    INT_LE.set(raw, raw.length - 4, (int) crc.getValue());
     Files.createDirectories(file.getParent());
     Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
     try {
@@ -146,52 +160,59 @@ public final class VpModelCacheFiles {
   }
 
   public static void writeMesh(Path file, MeshEntry e) throws IOException {
-    ByteArrayOutputStream out = new ByteArrayOutputStream(256 + e.vertices9().length * 4);
-    writeBytes(out, MESH_MAGIC);
-    putInt(out, VERSION);
-    putInt(out, e.sources().size());
-    for (Source s : e.sources()) {
-      putString(out, s.path());
-      putLong(out, s.size());
-      putLong(out, s.mtime());
+    List<Source> sources = e.sources();
+    int nSrc = sources.size();
+    byte[][] srcUtf = new byte[nSrc][];
+    int size = 12; // magic(4) + version(4) + nSrc(4)
+    for (int i = 0; i < nSrc; i++) {
+      byte[] u = sources.get(i).path().getBytes(StandardCharsets.UTF_8);
+      srcUtf[i] = u;
+      size += 4 + u.length + 16;
     }
-    putInt(out, e.lodSetting());
-    putInt(out, e.vertices9().length / 9);
-    for (float f : e.vertices9()) putFloat(out, f);
-    putInt(out, e.lodIndices().length);
-    for (int[] lod : e.lodIndices()) {
-      putInt(out, lod.length);
-      for (int v : lod) putInt(out, v);
+    float[] verts = e.vertices9();
+    int[][] lods = e.lodIndices();
+    float[] bounds = e.bounds18();
+    int[] lodVertCounts = e.lodVertCounts();
+    float[] lod1 = e.lod1Verts(), lod2 = e.lod2Verts();
+    int n1 = lod1 == null ? 0 : lod1.length, n2 = lod2 == null ? 0 : lod2.length;
+    size += 8 + verts.length * 4 + 4;
+    for (int[] lod : lods) size += 4 + lod.length * 4;
+    size += 4 + bounds.length * 4 + lodVertCounts.length * 4 + 24 + 4 + n1 * 4 + 4 + n2 * 4 + 4;
+
+    byte[] raw = new byte[size];
+    ByteBuffer bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+    bb.put(MESH_MAGIC).putInt(VERSION).putInt(nSrc);
+    for (int i = 0; i < nSrc; i++) {
+      Source s = sources.get(i);
+      bb.putInt(srcUtf[i].length).put(srcUtf[i]).putLong(s.size()).putLong(s.mtime());
     }
-    putInt(out, e.flags());
-    for (float f : e.bounds18()) putFloat(out, f);
-    for (int v : e.lodVertCounts()) putInt(out, v);
-    putInt(out, e.texFormat());
-    putInt(out, e.texCap());
-    putLong(out, e.texHash());
-    putInt(out, e.cropW());
-    putInt(out, e.cropH());
-    putFloats(out, e.lod1Verts());
-    putFloats(out, e.lod2Verts());
-    putInt(out, 0); // crc trailer placeholder
-    write(file, out);
+    bb.putInt(e.lodSetting()).putInt(verts.length / 9);
+    putFloatArray(bb, verts);
+    bb.putInt(lods.length);
+    for (int[] lod : lods) {
+      bb.putInt(lod.length);
+      putIntArray(bb, lod);
+    }
+    bb.putInt(e.flags());
+    putFloatArray(bb, bounds);
+    putIntArray(bb, lodVertCounts);
+    bb.putInt(e.texFormat()).putInt(e.texCap()).putLong(e.texHash()).putInt(e.cropW()).putInt(e.cropH());
+    bb.putInt(n1);
+    if (n1 > 0) putFloatArray(bb, lod1);
+    bb.putInt(n2);
+    if (n2 > 0) putFloatArray(bb, lod2);
+    writeRaw(file, raw);
   }
 
   public static void writeTex(Path file, TexEntry e) throws IOException {
-    ByteArrayOutputStream out = new ByteArrayOutputStream(64);
-    writeBytes(out, TEX_MAGIC);
-    putInt(out, VERSION);
-    putInt(out, e.format());
-    putInt(out, e.sizeCap());
-    putInt(out, e.width());
-    putInt(out, e.height());
-    putInt(out, e.levels().length);
-    for (byte[] level : e.levels()) {
-      putInt(out, level.length);
-      out.writeBytes(level);
-    }
-    putInt(out, 0);
-    write(file, out);
+    byte[][] levels = e.levels();
+    int size = 28 + 4; // magic + ver + fmt + cap + w + h + nLevels + crc
+    for (byte[] level : levels) size += 4 + level.length;
+    byte[] raw = new byte[size];
+    ByteBuffer bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+    bb.put(TEX_MAGIC).putInt(VERSION).putInt(e.format()).putInt(e.sizeCap()).putInt(e.width()).putInt(e.height()).putInt(levels.length);
+    for (byte[] level : levels) bb.putInt(level.length).put(level);
+    writeRaw(file, raw);
   }
 
   // ---------------------------------------------------------------- read (bad file deleted)
@@ -208,23 +229,18 @@ public final class VpModelCacheFiles {
       List<Source> sources = new ArrayList<>(n);
       for (int i = 0; i < n; i++) sources.add(new Source(getString(bb), bb.getLong(), bb.getLong()));
       int lod = bb.getInt();
-      if (lod != lodSetting) return null; // stale, not broken: keep the file for prune
+      if (lod != lodSetting || !sources.equals(now)) return null; // stale, not broken: keep the file for prune
       int nVerts = bb.getInt();
-      float[] verts = new float[nVerts * 9];
-      for (int i = 0; i < verts.length; i++) verts[i] = bb.getFloat();
+      float[] verts = getFloatArray(bb, nVerts * 9);
       int nLods = bb.getInt();
       int[][] lods = new int[nLods][];
       for (int i = 0; i < nLods; i++) {
         int len = bb.getInt();
-        int[] idx = new int[len];
-        for (int j = 0; j < len; j++) idx[j] = bb.getInt();
-        lods[i] = idx;
+        lods[i] = getIntArray(bb, len);
       }
       int flags = bb.getInt();
-      float[] bounds = new float[18];
-      for (int i = 0; i < 18; i++) bounds[i] = bb.getFloat();
-      int[] lodVertCounts = new int[3];
-      for (int i = 0; i < 3; i++) lodVertCounts[i] = bb.getInt();
+      float[] bounds = getFloatArray(bb, 18);
+      int[] lodVertCounts = getIntArray(bb, 3);
       int texFormat = bb.getInt();
       int texCap = bb.getInt();
       long texHash = bb.getLong();
@@ -232,9 +248,7 @@ public final class VpModelCacheFiles {
       int cropH = bb.getInt();
       float[] lod1Verts = getFloats(bb);
       float[] lod2Verts = getFloats(bb);
-      return sources.equals(now)
-          ? new MeshEntry(sources, lod, verts, lods, flags, bounds, lodVertCounts, texFormat, texCap, texHash, cropW, cropH, lod1Verts, lod2Verts)
-          : null;
+      return new MeshEntry(sources, lod, verts, lods, flags, bounds, lodVertCounts, texFormat, texCap, texHash, cropW, cropH, lod1Verts, lod2Verts);
     } catch (RuntimeException broken) {
       Files.deleteIfExists(file);
       return null;
@@ -273,62 +287,59 @@ public final class VpModelCacheFiles {
   private static ByteBuffer header(byte[] raw, byte[] magic) {
     if (raw.length < 16) return null;
     for (int i = 0; i < 4; i++) if (raw[i] != magic[i]) return null;
-    ByteBuffer bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
-    if (bb.getInt(4) != VERSION) return null;
+    if (getInt(raw, 4) != VERSION) return null;
     CRC32 crc = new CRC32();
     crc.update(raw, 0, raw.length - 4);
     if ((int) crc.getValue() != getInt(raw, raw.length - 4)) return null;
-    bb.position(8);
+    ByteBuffer bb = ByteBuffer.wrap(raw, 8, raw.length - 12).order(ByteOrder.LITTLE_ENDIAN);
     return bb;
   }
 
-  // ---------------------------------------------------------------- little-endian byte builder
+  // ---------------------------------------------------------------- bulk little-endian helpers
 
-  private static void writeBytes(ByteArrayOutputStream out, byte[] b) {
-    out.write(b, 0, b.length);
+  private static void putFloatArray(ByteBuffer bb, float[] a) {
+    if (a.length == 0) return;
+    bb.asFloatBuffer().put(a);
+    bb.position(bb.position() + a.length * 4);
   }
 
-  private static void putInt(ByteArrayOutputStream out, int v) {
-    out.write(v);
-    out.write(v >>> 8);
-    out.write(v >>> 16);
-    out.write(v >>> 24);
+  private static void putIntArray(ByteBuffer bb, int[] a) {
+    if (a.length == 0) return;
+    bb.asIntBuffer().put(a);
+    bb.position(bb.position() + a.length * 4);
   }
 
-  private static void putLong(ByteArrayOutputStream out, long v) {
-    putInt(out, (int) v);
-    putInt(out, (int) (v >>> 32));
-  }
-
-  private static void putFloat(ByteArrayOutputStream out, float f) {
-    putInt(out, Float.floatToRawIntBits(f));
-  }
-
-  private static void putFloats(ByteArrayOutputStream out, float[] v) throws IOException {
-    putInt(out, v == null ? 0 : v.length);
-    if (v != null) for (float f : v) putFloat(out, f);
-  }
-
-  private static float[] getFloats(ByteBuffer bb) {
-    int n = bb.getInt();
-    if (n < 0 || n * 4 > bb.remaining()) throw new IllegalArgumentException("bad float array length " + n);
+  private static float[] getFloatArray(ByteBuffer bb, int n) {
+    if (n < 0 || (long) n * 4L > bb.remaining()) throw new IllegalArgumentException("bad float array length " + n);
     float[] v = new float[n];
-    for (int i = 0; i < n; i++) v[i] = bb.getFloat();
+    if (n > 0) {
+      bb.asFloatBuffer().get(v);
+      bb.position(bb.position() + n * 4);
+    }
     return v;
   }
 
-  private static void putString(ByteArrayOutputStream out, String s) throws IOException {
-    byte[] u = s.getBytes(StandardCharsets.UTF_8);
-    putInt(out, u.length);
-    out.write(u);
+  private static int[] getIntArray(ByteBuffer bb, int n) {
+    if (n < 0 || (long) n * 4L > bb.remaining()) throw new IllegalArgumentException("bad int array length " + n);
+    int[] v = new int[n];
+    if (n > 0) {
+      bb.asIntBuffer().get(v);
+      bb.position(bb.position() + n * 4);
+    }
+    return v;
+  }
+
+  private static float[] getFloats(ByteBuffer bb) {
+    return getFloatArray(bb, bb.getInt());
   }
 
   private static String getString(ByteBuffer bb) {
     int len = bb.getInt();
     if (len < 0 || len > bb.remaining()) throw new IllegalArgumentException("bad string length " + len);
-    byte[] u = new byte[len];
-    bb.get(u);
-    return new String(u, StandardCharsets.UTF_8);
+    int pos = bb.position();
+    String s = new String(bb.array(), bb.arrayOffset() + pos, len, StandardCharsets.UTF_8);
+    bb.position(pos + len);
+    return s;
   }
 
   // ---------------------------------------------------------------- prune

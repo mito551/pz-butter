@@ -60,6 +60,18 @@ public final class Trees {
         }
     }
 
+    private static Entry entry(IsoChunk chunk, long now) {
+        Entry e = cache.get(chunk);
+        if (e == null) {
+            e = new Entry();
+            walkInto(e, chunk, now);
+            cache.put(chunk, e);
+        } else if (e.wx != chunk.wx || e.wy != chunk.wy || now - e.at > TTL_MS) {
+            walkInto(e, chunk, now);
+        }
+        return e;
+    }
+
     /**
      * Trees whose squares lie in [x0,y0]..[x1,y1] (world square coords, z 0), packed
      * "x,y,size,e" separated by ';' — evergreen flag so the Lua side can keep its own
@@ -75,19 +87,16 @@ public final class Trees {
             int cy0 = Math.floorDiv(y0, CHUNK), cy1 = Math.floorDiv(y1, CHUNK);
             for (int cy = cy0; cy <= cy1; cy++) {
                 for (int cx = cx0; cx <= cx1; cx++) {
-                    IsoChunk chunk = cell.getChunkForGridSquare(cx * CHUNK, cy * CHUNK, 0);
+                    IsoChunk chunk = cell.getChunk(cx, cy);
                     if (chunk == null) continue;
-                    Entry e = cache.get(chunk);
-                    if (e == null || e.wx != chunk.wx || e.wy != chunk.wy || now - e.at > TTL_MS) {
-                        e = walk(chunk, now);
-                        cache.put(chunk, e);
-                    }
-                    for (int i = 0; i < e.data.length; i += 4) {
-                        int x = e.wx * CHUNK + e.data[i];
-                        int y = e.wy * CHUNK + e.data[i + 1];
+                    Entry e = entry(chunk, now);
+                    int[] data = e.data;
+                    int bx = e.wx * CHUNK, by = e.wy * CHUNK;
+                    for (int i = 0; i < data.length; i += 4) {
+                        int x = bx + data[i], y = by + data[i + 1];
                         if (x < x0 || x > x1 || y < y0 || y > y1) continue;
                         if (sb.length() > 0) sb.append(';');
-                        sb.append(x).append(',').append(y).append(',').append(e.data[i + 2]).append(',').append(e.data[i + 3]);
+                        sb.append(x).append(',').append(y).append(',').append(data[i + 2]).append(',').append(data[i + 3]);
                     }
                 }
             }
@@ -98,34 +107,69 @@ public final class Trees {
         }
     }
 
-    private static Entry walk(IsoChunk chunk, long now) {
-        Entry e = new Entry();
+    /**
+     * Flat numeric Lua table alternative to WS_Trees_rect: fills {@code out} with 4 numbers per tree
+     * (x, y, size, evergreen) and returns the number of entries written (4 * trees), or -1 on error.
+     * Avoids StringBuilder + Lua string.gmatch regex allocation on every tree scan.
+     */
+    @LuaMethod(name = "WS_Trees_rectTbl", global = true)
+    public static int rectTbl(IsoCell cell, int x0, int y0, int x1, int y1, se.krka.kahlua.vm.KahluaTable out) {
+        try {
+            if (cell == null || out == null) return 0;
+            long now = clockMs.getAsLong();
+            int cx0 = Math.floorDiv(x0, CHUNK), cx1 = Math.floorDiv(x1, CHUNK);
+            int cy0 = Math.floorDiv(y0, CHUNK), cy1 = Math.floorDiv(y1, CHUNK);
+            int n = 0;
+            for (int cy = cy0; cy <= cy1; cy++) {
+                for (int cx = cx0; cx <= cx1; cx++) {
+                    IsoChunk chunk = cell.getChunk(cx, cy);
+                    if (chunk == null) continue;
+                    Entry e = entry(chunk, now);
+                    int[] data = e.data;
+                    int bx = e.wx * CHUNK, by = e.wy * CHUNK;
+                    for (int i = 0; i < data.length; i += 4) {
+                        int x = bx + data[i], y = by + data[i + 1];
+                        if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+                        out.rawset(++n, Double.valueOf(x));
+                        out.rawset(++n, Double.valueOf(y));
+                        out.rawset(++n, Double.valueOf(data[i + 2]));
+                        out.rawset(++n, Double.valueOf(data[i + 3]));
+                    }
+                }
+            }
+            return n;
+        } catch (Throwable t) {
+            gate.fail(t);
+            return -1;
+        }
+    }
+
+    private static final int[] WALK_SCRATCH = new int[4 * 64];
+
+    private static void walkInto(Entry e, IsoChunk chunk, long now) {
         e.wx = chunk.wx;
         e.wy = chunk.wy;
         e.at = now;
-        int[] buf = new int[4 * 64];
+        int[] buf = WALK_SCRATCH;
         int n = 0;
-        for (int lx = 0; lx < CHUNK; lx++) {
-            for (int ly = 0; ly < CHUNK; ly++) {
-                IsoGridSquare sq = chunk.getGridSquare(lx, ly, 0);
+        IsoGridSquare[] level = chunk.getSquaresForLevel(0);
+        if (level != null) {
+            for (int i = 0, len = level.length; i < len; i++) {
+                IsoGridSquare sq = level[i];
                 if (sq == null || !sq.HasTree()) continue;
                 IsoTree tree = sq.getTree();
                 if (tree == null) continue;
-                if (n + 4 > buf.length) {
-                    int[] nb = new int[buf.length * 2];
-                    System.arraycopy(buf, 0, nb, 0, buf.length);
-                    buf = nb;
-                }
-                buf[n] = lx;
-                buf[n + 1] = ly;
+                buf[n] = i & 7;
+                buf[n + 1] = i >>> 3;
                 buf[n + 2] = tree.getSize();
                 buf[n + 3] = evergreen(tree) ? 1 : 0;
                 n += 4;
             }
         }
-        e.data = Arrays.copyOf(buf, n);
-        return e;
+        e.data = n == 0 ? EMPTY : Arrays.copyOf(buf, n);
     }
+
+    private static final int[] EMPTY = new int[0];
 
     private static boolean evergreen(IsoTree tree) {
         try {

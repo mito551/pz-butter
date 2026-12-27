@@ -97,10 +97,12 @@ public final class LuaZombie {
     }
     static boolean share;
     private static final WeakHashMap<Object, H> handlers = new WeakHashMap<>();
+    private static Object lastFn;
+    private static H lastH;
     private static int nextId;
-    // Per-zombie cache across all OnZombieUpdate handlers firing for the same zombie (eliminates N× redundant Nearness sqrt/square/tier lookups)
+    // Per-zombie cache across all OnZombieUpdate handlers firing for the same zombie (eliminates N× redundant Nearness/square/tier/div lookups)
     private static Object cachedZ;
-    private static long cachedFrame = -1;
+    private static long cachedFrame = -1, cachedFrameDivEvery;
     private static int cachedTier, cachedEvery, cachedZHash;
     private static int sampleCounter;
     // the call in flight: a handler we let run
@@ -116,7 +118,7 @@ public final class LuaZombie {
     static void reset() {
         frame = 0; frameNs = prevNs = winStartNs = 0; deferredNs = 0; winFrames = 0;
         fps = 60; stretch = 1; periodsNow = periods(1, 60);
-        evTop = 0; depth = 0; handlers.clear(); cachedZ = null; cachedFrame = -1; sampleCounter = 0;
+        evTop = 0; depth = 0; handlers.clear(); lastFn = null; lastH = null; cachedZ = null; cachedFrame = -1; sampleCounter = 0;
         rsH = null; rsZ = null; readSkips = readQualified = readDisabled = 0; pendH = null; nextId = 0; main = null; pendPom = Float.NaN;
     }
 
@@ -187,37 +189,55 @@ public final class LuaZombie {
         return Nearness.dist(z, true);
     }
 
+    private static H handlerOf(Object fn) {
+        if (fn == lastFn) return lastH;
+        H h = handlers.get(fn);
+        if (h == null) { h = new H(); h.id = nextId++; h.exempt = isExempt(fn); handlers.put(fn, h); }
+        lastFn = fn; lastH = h;
+        return h;
+    }
+
     // TODO: Variant rounds (V-004)
     /** The rate throttle (luaZombieLod): true skips this handler call. */
     static boolean throttle(Object fn, Object[] args) {
         if (!on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main) return false;
+        return throttleHot(fn, z, null);
+    }
+
+    private static boolean throttleHot(Object fn, zombie.characters.IsoZombie z, H knownH) {
         if (scaling()) return false;   // triggered by a stretched handler: runs as often as that one, on its step
         int t, every, zHash;
+        long frameDiv;
         if (z == cachedZ && frame == cachedFrame) {
-            t = cachedTier; every = cachedEvery; zHash = cachedZHash;
+            t = cachedTier; every = cachedEvery; zHash = cachedZHash; frameDiv = cachedFrameDivEvery;
         } else {
             // Active/attacking zombies stay full rate (per-zombie hotness instead of disabling entire handler globally)
             if (z.getTarget() != null) {
-                t = 0; every = 1; zHash = 0;
+                t = 0; every = 1; zHash = 0; frameDiv = frame;
             } else {
-                float d = nearestPlayer(z);
-                zombie.iso.IsoGridSquare sq = d <= near ? null : z.getCurrentSquare();
-                t = tier(d, sq != null && sq.IsOnScreen(), near);
-                zombie.GameTime gt = zombie.GameTime.instance;
-                every = gt == null ? 1 : updateEvery(gt.perObjectMultiplier);
-                zHash = System.identityHashCode(z) * 31;
+                float d2 = Nearness.distSq(z, true, zombie.characters.IsoPlayer.numPlayers);
+                float nearSq = (float) near * near;
+                if (d2 <= nearSq) {
+                    t = 0; every = 1; zHash = 0; frameDiv = frame;
+                } else {
+                    zombie.iso.IsoGridSquare sq = z.getCurrentSquare();
+                    t = (sq != null && sq.IsOnScreen()) ? 1 : 2;
+                    zombie.GameTime gt = zombie.GameTime.instance;
+                    every = gt == null ? 1 : updateEvery(gt.perObjectMultiplier);
+                    frameDiv = every == 1 ? frame : frame / every;
+                    zHash = System.identityHashCode(z) * 31;
+                }
             }
-            cachedZ = z; cachedFrame = frame; cachedTier = t; cachedEvery = every; cachedZHash = zHash;
+            cachedZ = z; cachedFrame = frame; cachedTier = t; cachedEvery = every; cachedZHash = zHash; cachedFrameDivEvery = frameDiv;
         }
         if (t == 0) return false;
-        H h = handlers.get(fn);
-        if (h == null) { h = new H(); h.id = nextId++; h.exempt = isExempt(fn); handlers.put(fn, h); }
+        H h = knownH != null ? knownH : handlerOf(fn);
         if (h.exempt) return false;
         int[] periods = share && h.periods != null ? h.periods : periodsNow;
         int q = updatePeriod(periods[t], every);
         if (q <= 1) return false;
         int phase = (zHash + h.id * 7) & 0x7fffffff;
-        if (!due(t, phase % q, frame, periods, every)) return true;
+        if ((frameDiv + phase) % q != 0) return true;
         // Sample nanoTime 1 call in 16 to avoid per-call clock overhead while tracking handler cost accurately
         if ((++sampleCounter & 15) == 0) { pendH = h; pendDepth = depth; pendStart = System.nanoTime(); }
         zombie.GameTime gt = zombie.GameTime.instance;
@@ -321,14 +341,14 @@ public final class LuaZombie {
     // TODO: Variant rounds (V-029)
     /** LuaCaller.protectedCallVoid entry: true skips this handler call. */
     public static boolean skip(Object fn, Object[] args) {
-        if (!rsOn || !on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main)
-            return throttle(fn, args);
-        H h = handlers.get(fn);
-        if (h == null) { h = new H(); h.id = nextId++; h.exempt = isExempt(fn); handlers.put(fn, h); }
-        if (h.exempt) return throttle(fn, args);
+        if (!on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main)
+            return false;
+        if (!rsOn) return throttleHot(fn, z, null);
+        H h = handlerOf(fn);
+        if (h.exempt || h.disabled) return throttleHot(fn, z, h);
         long fp = fingerprint(z);
         if (readSkip(h, z, fp)) return true;
-        boolean t = throttle(fn, args);
+        boolean t = throttleHot(fn, z, h);
         if (!t) runBegin(h, z, fp, snap(z));
         return t;
     }

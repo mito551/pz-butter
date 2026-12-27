@@ -101,8 +101,11 @@ public final class VpOutlines {
         for (int i = 0; i < count; i++) {
             int base = i * STRIDE;
             float alpha = values[base + OUTLINE + 3];
+            if (alpha <= 0f) continue;   // >90% of draws have no outline: skip SPHERE loads and distance math
+            int fl = flags[i];
+            if ((fl & 80) != 0) continue;
             float dx = values[base + SPHERE] - ex, dy = values[base + SPHERE + 1] - ey, dz = values[base + SPHERE + 2] - ez;
-            if (!prune(alpha, flags[i], dx * dx + dy * dy + dz * dz, values[base + SPHERE + 3], q)) continue;
+            if (!prune(alpha, fl, dx * dx + dy * dy + dz * dz, values[base + SPHERE + 3], q)) continue;
             if (prunedN * 2 + 2 > pruned.length) {
                 int[] grown = new int[pruned.length * 2];
                 System.arraycopy(pruned, 0, grown, 0, pruned.length);

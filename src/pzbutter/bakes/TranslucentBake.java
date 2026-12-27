@@ -176,12 +176,29 @@ final class TranslucentBake {
      * doorTrans doors, solid sprites, fire and mannequins, stock's WINDOWISH, FIRE and MANNEQUIN_EACH_FRAME branches cannot
      * fire here and are not computed.)
      */
+    /** Fast short-circuiting equivalent of bakeable(reasons(obj, sprite), glassPerFrame, lightsPerFrame) — avoids spriteBits/SeeThroughBehind/byCurtain on trees/solid/windows/etc. */
+    private static boolean canBake(IsoObject obj, IsoSprite sprite) {
+        if (sprite.solid || sprite.solidTrans) return false;
+        if (obj instanceof IsoTree || obj instanceof IsoWindow || obj instanceof IsoCurtain || obj instanceof IsoFire || obj instanceof IsoMannequin) return false;
+        if (lightsPerFrame && obj instanceof IsoLightSwitch) return false;
+        if (obj instanceof IsoDoor d && d.getProperties() != null && d.getProperties().has("doorTrans")) return false;
+        if (obj.isAnimating() || obj.getObjectRenderEffects() != null || obj.getObjectRenderEffectsToApply() != null) return false;
+        if (Core.getInstance().getOptionDoWindSpriteEffects() && obj.getWindRenderEffects() != null) return false;
+        int sb = spriteBits(sprite);
+        if ((sb & (DECAL | GRID)) != 0) return false;
+        if (glassPerFrame && (sb & GLASS) != 0) return false;
+        if (lightsPerFrame && (sb & LIGHT) != 0) return false;
+        if (SeeThroughBehind.holds(obj)) return false;
+        if (!glassPerFrame && (sb & GLASS) != 0 && byCurtain(obj.square)) return false;
+        return true;
+    }
+
     static ObjectRenderLayer layer(IsoObject obj, ObjectRenderLayer stock) {
         boolean se = stock == ObjectRenderLayer.TranslucentSE;
         if (!se && stock != ObjectRenderLayer.Translucent) return stock;
         IsoSprite sprite = obj.getSprite();
         if (sprite == null || (sprite.depthFlags & 2) == 0) return stock;
-        if (!bakeable(reasons(obj, sprite), glassPerFrame, lightsPerFrame)) return stock;
+        if (!canBake(obj, sprite)) return stock;
         if (se) return ObjectRenderLayer.MinusFloorSE;
         IsoGridSquare sq = obj.square;
         if (sq == null) return stock;

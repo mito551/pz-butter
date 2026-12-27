@@ -182,13 +182,19 @@ final class BakeMiscTest {
 
     /** A level that bakes for any reason takes its waiting trees back, so they cost no bake of their own. */
     static void otherBakesAbsorbTheLinger() {
-        var waiting = new java.util.IdentityHashMap<String, long[]>();
-        for (String t : new String[] {"a1", "a2", "b1"}) waiting.put(t, new long[] {1});
+        var w = new TreeLazy.Waiting<String, String>();
+        String c1 = "c1", c2 = "c2", a1 = "a1", a2 = "a2", b1 = "b1", far = "a3", lost = "lost";
+        w.put(a1, c1, 1); w.put(a2, c1, 1); w.put(b1, c1, 1); w.put(far, c2, 1); w.put(lost, null, 1);
         var back = new java.util.ArrayList<String>();
-        assert TreeLazy.absorb(waiting, t -> t.startsWith("a"), back::add) == 2;
+        assert w.absorb(c1, t -> t.startsWith("a"), back::add) == 2;
         java.util.Collections.sort(back);
-        assert back.equals(java.util.List.of("a1", "a2")) && waiting.keySet().equals(java.util.Set.of("b1")) : back + " " + waiting.keySet();
-        assert TreeLazy.absorb(waiting, t -> false, back::add) == 0 && back.size() == 2;
+        assert back.equals(java.util.List.of(a1, a2)) && w.all.size() == 3 && w.all.containsKey(b1) && w.all.containsKey(far) : back + " " + w.all.keySet();
+        assert w.absorb(c1, t -> false, back::add) == 0 && w.absorb("never seen", t -> true, back::add) == 0 && back.size() == 2;
+        // a tree that waits again from another chunk is in one list only, and no chunk stays listed without trees
+        w.put(b1, c2, 2);
+        assert w.absorb(c1, t -> true, back::add) == 0 && w.chunks() == 1 && w.all.get(b1).until() == 2;
+        w.remove(b1); w.remove(far); w.remove(lost); w.remove("never seen");
+        assert w.all.isEmpty() && w.chunks() == 0 : "a chunk that is gone must not be kept";
     }
 
     static void lazyFlipTable() {

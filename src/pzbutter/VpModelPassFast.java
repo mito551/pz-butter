@@ -21,15 +21,20 @@ public final class VpModelPassFast {
     static final String PASS = "viewpoint/render/ModelPass", BATCHES = "viewpoint/render/ModelBatches";
 
     public static boolean casts(int flags, float x, float z, float min, float max) {
-        if ((flags & 2) == 0) return false;
-        float d = (float) Math.sqrt(x * x + z * z);
-        return d >= min && d <= max;
+        if ((flags & 2) == 0 || max < 0f) return false;
+        float d2 = x * x + z * z;
+        return d2 <= max * max && (min <= 0f || d2 >= min * min);
     }
 
     /** OpenGL, for the tests to swap. */
     interface Driver { boolean many(); void none(int first, int count); void none(int unit); void layout(int vao); void instances(int binding, int buffer, long offset, int stride); }
     static Driver driver = new Driver() {
-        @Override public boolean many() { return GL.getCapabilities().glBindSamplers != 0; }
+        private int manyCached; // 0 unknown, 1 no, 2 yes
+        @Override public boolean many() {
+            int c = manyCached;
+            if (c == 0) manyCached = c = GL.getCapabilities().glBindSamplers != 0 ? 2 : 1;
+            return c == 2;
+        }
         @Override public void none(int first, int count) { GL44.nglBindSamplers(first, count, 0); }
         @Override public void none(int unit) { GL33.glBindSampler(unit, 0); }
         @Override public void layout(int vao) { GL30.glBindVertexArray(vao); }

@@ -324,7 +324,33 @@ end
 -- vehicle-unstick easing and staged falls, so a fall in progress always finishes
 -- and no zombie is ever left alwaysKnockedDown. Player positions are cached here
 -- once per tick; any error leaves the previous cache (hooks never throw).
+-- PZ Butter: TZ-2 far gate (D-046)
 local tzFarX, tzFarY, tzFarN = {}, {}, 0
+local sbEnabled, sbFarTrips, sbFarR2, sbStairs, sbPileUp, sbCorpse, sbRandom, sbCollision, sbAbsorbed = false, true, 900, 0, 0, 0, nil, nil, false
+local function refreshFarPlayers()
+    local n = 0
+    local online = getOnlinePlayers and getOnlinePlayers() or nil
+    if online then
+        for i = 0, online:size() - 1 do
+            local p = online:get(i)
+            if p and not p:isDead() then
+                n = n + 1
+                tzFarX[n], tzFarY[n] = p:getX(), p:getY()
+            end
+        end
+    end
+    if n == 0 and getNumLocalPlayers and getNumLocalPlayers() > 0 then
+        for i = 0, getNumLocalPlayers() - 1 do
+            local p = getLocalPlayer(i)
+            if p and not p:isDead() then
+                n = n + 1
+                tzFarX[n], tzFarY[n] = p:getX(), p:getY()
+            end
+        end
+    end
+    tzFarN = n
+end
+
 Events.OnTick.Add(function()
     tick = tick + 1
     if tick % 60 == 1 then
@@ -332,29 +358,7 @@ Events.OnTick.Add(function()
         tzStep = set and set("luaBudget") and set("zombieStride") and 6 or 1
     end
     updateRefuseTicks()
-    pcall(function()
-        local n = 0
-        local online = getOnlinePlayers and getOnlinePlayers() or nil
-        if online then
-            for i = 0, online:size() - 1 do
-                local p = online:get(i)
-                if p and not p:isDead() then
-                    n = n + 1
-                    tzFarX[n], tzFarY[n] = p:getX(), p:getY()
-                end
-            end
-        end
-        if n == 0 and getNumLocalPlayers and getNumLocalPlayers() > 0 then
-            for i = 0, getNumLocalPlayers() - 1 do
-                local p = getLocalPlayer(i)
-                if p and not p:isDead() then
-                    n = n + 1
-                    tzFarX[n], tzFarY[n] = p:getX(), p:getY()
-                end
-            end
-        end
-        tzFarN = n
-    end)
+    pcall(refreshFarPlayers)
 end)
 
 -- PZ Butter: TZ-2 - with the core key zombieStride on, PZ Butter calls this file's OnZombieUpdate handler once in
@@ -370,9 +374,8 @@ local function markHot(z)
 end
 
 local function tzFar(zombie)
-    if not (SB and SB.farTrips) or tzFarN == 0 then return false end
-    local r = SB.farRadius
-    local r2 = r * r
+    if not sbFarTrips or tzFarN == 0 then return false end
+    local r2 = sbFarR2
     local x, y = zombie:getX(), zombie:getY()
     for i = 1, tzFarN do
         local dx, dy = x - tzFarX[i], y - tzFarY[i]
@@ -834,6 +837,16 @@ local function loadSandbox()
     if cmax < cmin then cmax = cmin end
     TICK_MIN, TICK_MAX = cmin, cmax
 
+    sbEnabled = SB.enabled and not SB.compatibilityOnly
+    sbFarTrips = SB.farTrips
+    sbFarR2 = SB.farRadius * SB.farRadius
+    sbStairs = SB.stairs
+    sbPileUp = SB.pileUp
+    sbCorpse = SB.corpse
+    sbRandom = SB.random
+    sbCollision = SB.collision
+    sbAbsorbed = SB.absorbedActive
+
     return SB
 end
 
@@ -1220,10 +1233,26 @@ local STAGE_HIT, STAGE_STAGGER = 1, 2
 -- pruned, so strong keys are fine; see PENDING_MAX_MS for why entries are also
 -- vetted on use.
 local pendingFalls = {}
+local pendingCount = 0
 
 -- zombie -> when we set its alwaysKnockedDown for a Real Limbs hit knockdown (see
 -- realLimbsHitFall). Cleared on the zombie's next update, pruned like pendingFalls.
 local rlKnockOnHit = {}
+local rlKnockCount = 0
+
+local function setPending(z, v)
+    local had = pendingFalls[z] ~= nil
+    pendingFalls[z] = v
+    if v ~= nil and not had then pendingCount = pendingCount + 1
+    elseif v == nil and had then pendingCount = pendingCount - 1 end
+end
+
+local function setRlKnock(z, v)
+    local had = rlKnockOnHit[z] ~= nil
+    rlKnockOnHit[z] = v
+    if v ~= nil and not had then rlKnockCount = rlKnockCount + 1
+    elseif v == nil and had then rlKnockCount = rlKnockCount - 1 end
+end
 
 -- Which side of the zombie is (ax, ay) on? Same thresholds as testDotSideEnum:
 -- inside ~45 degrees of its facing is FRONT, beyond ~120 degrees is BEHIND, the rest
@@ -1279,11 +1308,15 @@ local function nearVehicle(zombie, radius)
         local cell = sq.getCell and sq:getCell()
         if cell then
             local zx, zy, zz = zombie:getX(), zombie:getY(), math.floor(zombie:getZ())
+            local bx, by = math.floor(zx), math.floor(zy)
             local radInt = math.max(1, math.ceil(radius))
             local rSq = radius * radius
+            local r25Sq = (radius + 2.5) * (radius + 2.5)
             for ox = -radInt, radInt do
+                local ox2 = ox * ox
+                local gx = bx + ox
                 for oy = -radInt, radInt do
-                    local s2 = cell:getGridSquare(math.floor(zx) + ox, math.floor(zy) + oy, zz)
+                    local s2 = cell:getGridSquare(gx, by + oy, zz)
                     if s2 then
                         local v = (s2.getVehicleContainer and s2:getVehicleContainer())
                                   or (s2.getVehicle and s2:getVehicle())
@@ -1291,7 +1324,7 @@ local function nearVehicle(zombie, radius)
                         if v then
                             local vx, vy = v:getX(), v:getY()
                             local distSq = (vx - zx) * (vx - zx) + (vy - zy) * (vy - zy)
-                            if (ox * ox + oy * oy) <= rSq or distSq <= (radius + 2.5) * (radius + 2.5) then
+                            if (ox2 + oy * oy) <= rSq or distSq <= r25Sq then
                                 return true
                             end
                         end
@@ -2019,12 +2052,12 @@ local function fall(zombie, side, ragdoll, wpnClass, isShot, isHit)
             and not inStagger(zombie) and not inHitReaction(zombie) then
         beginStagger(zombie, side, wpnClass, isShot)
         markHot(zombie)   -- PZ Butter: TZ-2
-        pendingFalls[zombie] = {
+        setPending(zombie, {
             stage = STAGE_STAGGER, side = side,
             lead = STAGGER_LEAD_TICKS, wait = STAGGER_TIMEOUT_TICKS,
             kind = wpnClass, isShot = isShot, isHit = isHit,
             t = getTimestampMs(), x = zombie:getX(), y = zombie:getY(),
-        }
+        })
         return
     end
     knockDownToward(zombie, side, ragdoll, wpnClass, isShot)
@@ -2036,7 +2069,7 @@ local function stepPending(zombie, p)
     local dx, dy = zombie:getX() - p.x, zombie:getY() - p.y
     if getTimestampMs() - p.t > PENDING_MAX_MS
             or dx * dx + dy * dy > PENDING_MAX_DRIFT_SQ then
-        pendingFalls[zombie] = nil          -- stale, or a pooled instance reused
+        setPending(zombie, nil)          -- stale, or a pooled instance reused
         return false
     end
 
@@ -2044,7 +2077,7 @@ local function stepPending(zombie, p)
         -- let the hit's own reaction play before the fall
         p.wait = p.wait - 1
         if p.wait > 0 then return true end
-        pendingFalls[zombie] = nil
+        setPending(zombie, nil)
         if not canFall(zombie) then return false end
         local ragdoll = SB.ragdollChance > 0 and ragdollFits(zombie, p.side)
                         and (SB.ragdollChance >= 100 or ZombRand(100) < SB.ragdollChance)
@@ -2062,7 +2095,7 @@ local function stepPending(zombie, p)
         p.wait = p.wait - 1
         if p.wait > 0 then return true end
     end
-    pendingFalls[zombie] = nil
+    setPending(zombie, nil)
     if not canFall(zombie) then return false end   -- something else floored it meanwhile
 
     if inStagger(zombie) then
@@ -2087,14 +2120,19 @@ local function stepPending(zombie, p)
 end
 
 local function prunePending()
+    if pendingCount == 0 and rlKnockCount == 0 then return end
     local now = getTimestampMs()
-    for z, p in pairs(pendingFalls) do
-        if now - p.t > PENDING_MAX_MS then pendingFalls[z] = nil end
+    if pendingCount > 0 then
+        for z, p in pairs(pendingFalls) do
+            if now - p.t > PENDING_MAX_MS then setPending(z, nil) end
+        end
     end
-    for z, t in pairs(rlKnockOnHit) do
-        if now - t > PENDING_MAX_MS then
-            rlKnockOnHit[z] = nil
-            if z.setAlwaysKnockedDown then pcall(z.setAlwaysKnockedDown, z, false) end
+    if rlKnockCount > 0 then
+        for z, t in pairs(rlKnockOnHit) do
+            if now - t > PENDING_MAX_MS then
+                setRlKnock(z, nil)
+                if z.setAlwaysKnockedDown then pcall(z.setAlwaysKnockedDown, z, false) end
+            end
         end
     end
 end
@@ -2532,19 +2570,19 @@ local function onZombieUpdate(zombie)
     if not SB then loadSandbox() end
 
     -- the alwaysKnockedDown a Real Limbs hit knockdown set has done its job by now
-    if rlKnockOnHit[zombie] then
-        rlKnockOnHit[zombie] = nil
+    if rlKnockCount > 0 and rlKnockOnHit[zombie] then
+        setRlKnock(zombie, nil)
         if zombie.setAlwaysKnockedDown then zombie:setAlwaysKnockedDown(false) end
     end
 
-    if not SB.enabled or SB.compatibilityOnly then return end
+    if not sbEnabled then return end
     local st = tzState[zombie]
     if not st then st = { own = 0 }; tzState[zombie] = st end
     local own = st.own + (st.hot and 1 or tzStep)   -- PZ Butter: TZ-1 - this zombie's updates so far
     st.own = own
 
     -- PZ Butter: TZ-2 - nothing pending any more: back to the stride
-    if st.hot and not (pendingFalls[zombie] or rlKnockOnHit[zombie] or st.unstickActive) then
+    if st.hot and not ((pendingCount > 0 and pendingFalls[zombie]) or (rlKnockCount > 0 and rlKnockOnHit[zombie]) or st.unstickActive) then
         st.hot = nil
         pzbZombieHot(zombie, false)
     end
@@ -2555,8 +2593,10 @@ local function onZombieUpdate(zombie)
     end
 
     -- a staged fall or a hit knockdown in progress owns this zombie until it lands
-    local pend = pendingFalls[zombie]
-    if pend and stepPending(zombie, pend) then return end
+    if pendingCount > 0 then
+        local pend = pendingFalls[zombie]
+        if pend and stepPending(zombie, pend) then return end
+    end
 
     -- TZ-2 far gate & PZ Butter TZ-4: single record read, bail immediately when neither scan nor roll is due
     local scanDue, rollDue = st.scan, st.roll
@@ -2565,7 +2605,7 @@ local function onZombieUpdate(zombie)
     if tzFar(zombie) then return end
 
     local cdDue = st.cd
-    local cd = (cdDue ~= nil) and math.max(0, cdDue - own) or 0
+    local onCd = cdDue ~= nil and own < cdDue
 
     if scanNow then
         st.scan = own + SCAN_TICKS
@@ -2583,15 +2623,20 @@ local function onZombieUpdate(zombie)
 
         unstickFromVehicle(zombie, st)
 
-        if SB.stairs > 0 and not SB.absorbedActive then
-            if squareHasStairs(zombie:getCurrentSquare()) then
+        local sq = nil
+        local sqRead = false
+
+        if sbStairs > 0 and not sbAbsorbed then
+            sq = zombie:getCurrentSquare()
+            sqRead = true
+            if squareHasStairs(sq) then
                 local sc = st.stairs
                 if sc == nil then
                     st.stairs = ZombRand(STAIR_SCANS_MIN, STAIR_SCANS_MAX + 1)
                 elseif sc > 0 then
                     st.stairs = sc - 1
-                    if sc == 1 and cd <= 0 and canTrip(zombie)
-                            and ZombRand(100) < SB.stairs then
+                    if sc == 1 and not onCd and canTrip(zombie)
+                            and ZombRand(100) < sbStairs then
                         -- overObstacle: always a real fall, never the soft bump anim
                         trip(zombie, speedBucket(zombie), true)
                         return
@@ -2602,15 +2647,35 @@ local function onZombieUpdate(zombie)
             end
         end
 
-        if cd <= 0 and (SB.pileUp > 0 or SB.corpse > 0) then
-            local overBody   = SB.pileUp > 0 and downedZombieUnderfoot(zombie)
-            local overCorpse = (not overBody) and SB.corpse > 0 and corpsesUnderfoot(zombie)
+        if not onCd and (sbPileUp > 0 or sbCorpse > 0) then
+            if not sqRead then sq = zombie:getCurrentSquare() end
+            local overBody, overCorpse = false, false
+            if sq then
+                local ahead, aheadDone = nil, false
+                if sbPileUp > 0 then
+                    if squareHasDownedZombie(sq, zombie) then
+                        overBody = true
+                    else
+                        ahead = aheadSquare(zombie, sq)
+                        aheadDone = true
+                        if ahead ~= nil and squareHasDownedZombie(ahead, zombie) then overBody = true end
+                    end
+                end
+                if not overBody and sbCorpse > 0 then
+                    if squareHasCorpse(sq) then
+                        overCorpse = true
+                    else
+                        if not aheadDone then ahead = aheadSquare(zombie, sq) end
+                        if ahead ~= nil and squareHasCorpse(ahead) then overCorpse = true end
+                    end
+                end
+            end
 
             if overBody or overCorpse then
                 -- edge-triggered: one roll per encounter, not one per check
                 if not st.overObstacle and canTrip(zombie) then
                     st.overObstacle = true
-                    local chance = overBody and SB.pileUp or SB.corpse
+                    local chance = overBody and sbPileUp or sbCorpse
                     if ZombRand(100) < chance then
                         trip(zombie, speedBucket(zombie), true)
                         return
@@ -2628,14 +2693,14 @@ local function onZombieUpdate(zombie)
     -- window elapsed: set the next one now (so an ineligible zombie backs off and
     -- doesn't re-run the checks every tick), then test eligibility once
     st.roll = own + ZombRand(TICK_MIN, TICK_MAX + 1)
-    if cd > 0 then return end            -- still recovering from its last trip
+    if onCd then return end            -- still recovering from its last trip
     if not canTrip(zombie) then return end
 
     -- Only the plain random stumble is left here; pile-ups and corpse trips are
     -- handled by the spatial scan above, on a cadence fast enough to actually catch
     -- the moment a zombie is over a body.
     local speedType = speedBucket(zombie)
-    local randomChance = SB.random[speedType]
+    local randomChance = sbRandom[speedType]
     if randomChance > 0 and ZombRand(100) < randomChance then
         trip(zombie, speedType)
     end
@@ -2818,11 +2883,11 @@ local function queueHit(zombie, ax, ay, kind, attacker, weapon)
 
 
     markHot(zombie)   -- PZ Butter: TZ-2
-    pendingFalls[zombie] = {
+    setPending(zombie, {
         stage = STAGE_HIT, wait = SB.hitDelay, side = side,
         kind = kind, isShot = isShot, isHit = true,
         t = getTimestampMs(), x = zombie:getX(), y = zombie:getY(),
-    }
+    })
 end
 
 -- The hit knockdown with Real Limbs on. Same roll as queueHit, but made NOW, inside the
@@ -2848,7 +2913,7 @@ local function realLimbsHitFall(zombie, kind, attacker, weapon)
     if zombie.isAlwaysKnockedDown and zombie:isAlwaysKnockedDown() then return end
     zombie:setAlwaysKnockedDown(true)
     markHot(zombie)   -- PZ Butter: TZ-2
-    rlKnockOnHit[zombie] = getTimestampMs()
+    setRlKnock(zombie, getTimestampMs())
 end
 
 -- Single-player only. In MP the hit is resolved on the attacker's client and this

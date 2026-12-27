@@ -107,7 +107,7 @@ public final class ModelPatches {
 
     private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> DIR_EXISTS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** True when the walk target does not exist (null or a broken path stays stock). Consults BootDirs & memoizes to avoid repeated stat syscalls. */
+    /** True when the walk target does not exist (null or a broken path stays stock). Consults BootDirs & memoizes (with parent negative caching) to avoid repeated stat syscalls. */
     public static boolean skipFolder(java.nio.file.Path dir) {
         if (dir == null) return false;
         String p = dir.toString();
@@ -117,8 +117,17 @@ public final class ModelPatches {
         }
         Boolean ex = DIR_EXISTS.get(p);
         if (ex != null) return !ex;
+        // Parent negative-cache: if the immediate parent does not exist, no child can exist (avoids 20-50 stats/mod without bloating DIR_EXISTS)
+        java.nio.file.Path parent = dir.getParent();
+        String pp = parent == null ? null : parent.toString();
+        if (pp != null && Boolean.FALSE.equals(DIR_EXISTS.get(pp))) return true;
         boolean exists = java.nio.file.Files.exists(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS);
-        if (DIR_EXISTS.size() < 8192) DIR_EXISTS.put(p, exists);
+        if (DIR_EXISTS.size() < 8192) {
+            DIR_EXISTS.put(p, exists);
+            if (!exists && pp != null && !DIR_EXISTS.containsKey(pp)) {
+                DIR_EXISTS.put(pp, java.nio.file.Files.exists(parent, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+            }
+        }
         return !exists;
     }
 

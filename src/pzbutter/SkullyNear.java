@@ -54,22 +54,49 @@ public final class SkullyNear {
         catch (Throwable t) { guard.fail(t); return null; }
     }
 
+    private static IsoZombie[] cand = new IsoZombie[256];
+    private static double[] distSq = new double[256];
+
     static ArrayList<IsoZombie> near(ArrayList<IsoZombie> all, double px, double py, double maxDistSq, int keep) {
         near.clear();
+        int m = 0;
+        IsoZombie[] c = cand;
+        double[] d = distSq;
         for (int i = 0, n = all.size(); i < n; i++) {
             IsoZombie z = all.get(i);
             if (z == null || !(z.getTarget() instanceof IsoPlayer)) continue;
             double dx = z.getX() - px, dy = z.getY() - py;
-            if (dx * dx + dy * dy <= maxDistSq) near.add(z);
+            double d2 = dx * dx + dy * dy;
+            if (d2 <= maxDistSq) {
+                if (m == c.length) {
+                    int nl = m << 1;
+                    cand = c = java.util.Arrays.copyOf(c, nl);
+                    distSq = d = java.util.Arrays.copyOf(d, nl);
+                }
+                c[m] = z;
+                d[m++] = d2;
+            }
         }
-        if (near.size() <= keep) return near;
-        near.sort(Comparator.comparingDouble(z -> {
-            double dx = z.getX() - px, dy = z.getY() - py;
-            return dx * dx + dy * dy;
-        }));
-        int sure = 0, end = 0;
-        while (end < near.size() && sure < keep) if (sureToCount(near.get(end++))) sure++;
-        near.subList(end, near.size()).clear();
+        if (m <= keep) {
+            for (int i = 0; i < m; i++) { near.add(c[i]); c[i] = null; }
+            return near;
+        }
+        // Stable partial selection (strict '<' preserves first-seen order on ties, matching TimSort) with zero allocation.
+        int sure = 0;
+        for (int picked = 0; picked < m && sure < keep; picked++) {
+            int best = -1;
+            double bestD = Double.POSITIVE_INFINITY;
+            for (int j = 0; j < m; j++) {
+                double dj = d[j];
+                if (dj < bestD) { bestD = dj; best = j; }
+            }
+            if (best < 0) break;
+            IsoZombie z = c[best];
+            d[best] = Double.POSITIVE_INFINITY;
+            near.add(z);
+            if (sureToCount(z)) sure++;
+        }
+        java.util.Arrays.fill(c, 0, m, null);
         return near;
     }
 
@@ -78,15 +105,27 @@ public final class SkullyNear {
     /** State name -> does it hold one of the words for which the mod leaves a zombie out. A few dozen names. */
     private static final HashMap<String, Boolean> leftOut = new HashMap<>();
     private static final String[] WORDS = { "onground", "floor", "ragdoll", "thump", "destroy", "smash" };
+    private static String lastState;
+    private static boolean lastLeftOut;
 
     /** None of the reasons for which the mod leaves a zombie out holds; false also for some it keeps (a dead one on the floor). */
     private static boolean sureToCount(IsoZombie z) {
         if (z.isOnFloor() || z.isRagdoll() || z.getThumpTarget() != null) return false;
         String name = stateName.apply(z);
-        return name == null || !leftOut.computeIfAbsent(name, s -> {
-            String low = s.toLowerCase(Locale.ROOT);
-            for (String w : WORDS) if (low.contains(w)) return true;
-            return false;
-        });
+        if (name == null) return true;
+        if (name == lastState) return !lastLeftOut;
+        Boolean hit = leftOut.get(name);
+        boolean out;
+        if (hit != null) {
+            out = hit;
+        } else {
+            String low = name.toLowerCase(Locale.ROOT);
+            out = false;
+            for (String w : WORDS) if (low.contains(w)) { out = true; break; }
+            leftOut.put(name, out);
+        }
+        lastState = name;
+        lastLeftOut = out;
+        return !out;
     }
 }

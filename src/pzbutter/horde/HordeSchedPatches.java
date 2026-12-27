@@ -159,15 +159,15 @@ public final class HordeSchedPatches {
     public static class Vehicle {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) float x, @Patch.Argument(1) float y,
-                                    @Patch.Argument(2) float h, @Patch.Local("v") Integer v) {
-            if (!Fast.on()) return false;
+                                    @Patch.Argument(2) float h, @Patch.Local("v") int v) {
+            if (!Fast.on()) { v = -1; return false; }
             try { v = Fast.vehicle((IsoZombie) self, x, y, h); return v >= 0; }
-            catch (Throwable t) { Sched.guard.fail(t); return false; }
+            catch (Throwable t) { Sched.guard.fail(t); v = -1; return false; }
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Integer v) {
-            if (v != null && v.intValue() >= 0) ret = v.intValue() == 1;
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") int v) {
+            if (v >= 0) ret = v == 1;
         }
     }
 

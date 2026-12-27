@@ -26,7 +26,9 @@ public final class Spotted {
     private static final double RANGE = 40.0;
 
     private static final SpotBook<Object, Object> BOOK = new SpotBook<>();
-    private static final ThreadLocal<IsoAnimal> CURRENT = new ThreadLocal<>();
+    private static final class Active { IsoAnimal animal; SpotBook.Entry<Object> entry; }
+    private static final ThreadLocal<Active> CURRENT = ThreadLocal.withInitial(Active::new);
+    private static final java.util.concurrent.atomic.AtomicInteger activeDepth = new java.util.concurrent.atomic.AtomicInteger();   // updateLOS may run on several threads
 
     @LuaMethod(name = "cdWatch", global = true)
     public static void cdWatch(Object animal, boolean on) {
@@ -37,11 +39,12 @@ public final class Spotted {
     @LuaMethod(name = "cdSpottedZombies", global = true)
     public static KahluaTable cdSpottedZombies(Object animal) {
         try {
-            List<Object> list = BOOK.get(animal);
+            long[] stamp = new long[1];
+            List<Object> list = BOOK.getWithStamp(animal, stamp);
             if (list == null) return null;
             KahluaTable out = LuaManager.platform.newTable();
-            for (int i = 0; i < list.size(); i++) out.rawset(i + 1, list.get(i));
-            out.rawset("ageMs", (double) (System.currentTimeMillis() - BOOK.stamp(animal)));
+            for (int i = 0, n = list.size(); i < n; i++) out.rawset(i + 1, list.get(i));
+            out.rawset("ageMs", (double) (System.currentTimeMillis() - stamp[0]));
             return out;
         } catch (Throwable ignored) {
             return null;
@@ -51,27 +54,43 @@ public final class Spotted {
     /** updateLOS entry: starts a new record, only for watched animals. */
     public static void begin(Object self) {
         try {
-            if (self instanceof IsoAnimal animal && BOOK.begin(animal, System.currentTimeMillis())) {
-                CURRENT.set(animal);
-            } else {
-                CURRENT.remove();
+            if (self instanceof IsoAnimal animal) {
+                SpotBook.Entry<Object> e = BOOK.beginEntry(animal, System.currentTimeMillis());
+                if (e != null) {
+                    Active a = CURRENT.get();
+                    if (a.entry == null) activeDepth.incrementAndGet();
+                    a.animal = animal;
+                    a.entry = e;
+                    return;
+                }
             }
+            if (activeDepth.get() > 0) end();
         } catch (Throwable ignored) { }
     }
 
     /** updateLOS exit, normal or not. */
     public static void end() {
-        try { CURRENT.remove(); } catch (Throwable ignored) { }
+        if (activeDepth.get() == 0) return;
+        try {
+            Active a = CURRENT.get();
+            if (a.entry != null) {
+                a.animal = null;
+                a.entry = null;
+                activeDepth.decrementAndGet();
+            }
+        } catch (Throwable ignored) { }
     }
 
     /** BaseAnimalBehavior.spotted: a zombie within RANGE tiles of the current watched animal. */
     public static void saw(Object o) {
+        if (activeDepth.get() == 0 || !(o instanceof IsoZombie zombie)) return;
         try {
-            IsoAnimal current = CURRENT.get();
-            if (current != null && o instanceof IsoZombie zombie
+            Active a = CURRENT.get();
+            IsoAnimal current = a.animal;
+            if (current != null
                     && Math.abs(current.getX() - zombie.getX()) <= RANGE
                     && Math.abs(current.getY() - zombie.getY()) <= RANGE) {
-                BOOK.add(current, zombie);
+                BOOK.addEntry(a.entry, zombie);
             }
         } catch (Throwable ignored) { }
     }

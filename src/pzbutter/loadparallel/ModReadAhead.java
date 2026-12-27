@@ -1,8 +1,6 @@
 package pzbutter;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,17 +41,17 @@ public final class ModReadAhead {
     /** Order small latency-bound script/lua files ahead of large binary animation trees so the 1.5 GB budget is spent on the bottleneck. */
     static final String[] SUBTREES = {"media/script", "media/lua", "media/AnimSets", "media/animation"};
 
-    /** Dedicated single MIN_PRIORITY reader thread so readahead never saturates Threads.bootPool() or contends with the main boot thread (F-008). */
+    /** Two reader threads of their own at MIN_PRIORITY, so readahead never saturates Threads.bootPool() or contends with the main boot thread (F-008). */
     private static volatile java.util.concurrent.ExecutorService ioPool;
-    private static final ThreadLocal<byte[]> BUF = ThreadLocal.withInitial(() -> new byte[65536]);
     private static volatile boolean warmCache;
-    private static long probeStartNs, probeBytes;
+    private static final java.util.concurrent.atomic.AtomicLong probeStartNs = new java.util.concurrent.atomic.AtomicLong(), probeBytes = new java.util.concurrent.atomic.AtomicLong();
+    private static final ThreadLocal<java.nio.ByteBuffer> DIRECT_BUF = ThreadLocal.withInitial(() -> java.nio.ByteBuffer.allocateDirect(64 * 1024));
 
     private static java.util.concurrent.ExecutorService pool() {
         var ex = ioPool;
         if (ex == null) synchronized (ModReadAhead.class) {
             ex = ioPool;
-            if (ex == null) ioPool = ex = Threads.daemonPool(1, "pzbutter-modReadAhead", Thread.MIN_PRIORITY);
+            if (ex == null) ioPool = ex = Threads.daemonPool(2, "pzbutter-modReadAhead", Thread.MIN_PRIORITY);
         }
         return ex;
     }
@@ -116,13 +114,35 @@ public final class ModReadAhead {
                 if (versions != null) for (File v : versions) if (newest == null || v.getName().compareTo(newest.getName()) > 0) newest = v;
                 File info = newest != null && new File(newest, "mod.info").isFile() ? new File(newest, "mod.info") : new File(common, "mod.info");
                 if (!info.isFile()) continue;
-                var m = ID.matcher(Files.readString(info.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1));
-                if (!m.find() || !ids.contains(m.group(1))) continue;
+                String id = readModId(info.toPath());
+                if (id == null || !ids.contains(id)) continue;
                 if (common.isDirectory()) out.add(common);
                 if (newest != null) out.add(newest);
             }
         }
         return out;
+    }
+
+    /** Fast line-by-line id= extraction from mod.info (stops at first match; no regex, no whole-file read). */
+    private static String readModId(java.nio.file.Path info) throws java.io.IOException {
+        try (var br = Files.newBufferedReader(info, java.nio.charset.StandardCharsets.ISO_8859_1)) {
+            for (String line; (line = br.readLine()) != null; ) {
+                int len = line.length(), i = 0;
+                while (i < len && line.charAt(i) <= ' ') i++;
+                if (i + 3 <= len && line.charAt(i) == 'i' && line.charAt(i + 1) == 'd') {
+                    int j = i + 2;
+                    while (j < len && line.charAt(j) <= ' ') j++;
+                    if (j < len && line.charAt(j) == '=') {
+                        j++;
+                        while (j < len && line.charAt(j) <= ' ') j++;
+                        int end = len;
+                        while (end > j && line.charAt(end - 1) <= ' ') end--;
+                        return line.substring(j, end);
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     public static void warm(File dir) {
@@ -152,24 +172,35 @@ public final class ModReadAhead {
 
     static void readTree(File dir) {
         if (budget.get() >= BUDGET || warmCache) return;
-        File[] children = dir.listFiles();
-        if (children == null) return;
-        for (File f : children) {
-            if (budget.get() >= BUDGET || warmCache) return;
-            if (f.isDirectory()) readTree(f);
-            else if (f.isFile()) readFile(f);
-        }
+        try {
+            Files.walkFileTree(dir.toPath(), java.util.EnumSet.of(java.nio.file.FileVisitOption.FOLLOW_LINKS), Integer.MAX_VALUE, new java.nio.file.SimpleFileVisitor<>() {
+                @Override public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path d, java.nio.file.attribute.BasicFileAttributes attrs) {
+                    return (budget.get() >= BUDGET || warmCache) ? java.nio.file.FileVisitResult.TERMINATE : java.nio.file.FileVisitResult.CONTINUE;
+                }
+                @Override public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file, java.nio.file.attribute.BasicFileAttributes attrs) {
+                    if (budget.get() >= BUDGET || warmCache) return java.nio.file.FileVisitResult.TERMINATE;
+                    if (attrs.isRegularFile()) readPath(file);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+                @Override public java.nio.file.FileVisitResult visitFileFailed(java.nio.file.Path file, java.io.IOException exc) {
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (java.io.IOException ignored) { }
     }
 
-    static void readFile(File f) {
+    static void readFile(File f) { readPath(f.toPath()); }
+
+    private static void readPath(java.nio.file.Path p) {
         if (warmCache) return;
-        byte[] buf = BUF.get();
+        java.nio.ByteBuffer buf = DIRECT_BUF.get();
         long fileBytes = 0;
-        long t0 = LAUNCH == null && probeBytes < 4_000_000L ? System.nanoTime() : 0L;
-        try (InputStream in = new FileInputStream(f)) {
+        long t0 = LAUNCH == null && probeBytes.get() < 4_000_000L ? System.nanoTime() : 0L;
+        try (var ch = java.nio.channels.FileChannel.open(p, java.nio.file.StandardOpenOption.READ)) {
             for (;;) {
-                int n = in.read(buf);
-                if (n < 0) break;
+                buf.clear();
+                int n = ch.read(buf);
+                if (n <= 0) break;
                 fileBytes += n;
                 if (budget.get() + fileBytes >= BUDGET) break;
             }
@@ -181,9 +212,9 @@ public final class ModReadAhead {
             // Warm OS page-cache detector: if first 4 MB read at > 2 GB/s, files are already in RAM — stop copying kernel->user bytes
             if (t0 != 0L) {
                 long dt = System.nanoTime() - t0;
-                probeStartNs += dt;
-                probeBytes += fileBytes;
-                if (probeBytes >= 4_000_000L && probeStartNs > 0 && (probeBytes * 1000L) / probeStartNs > 2000L) {
+                long ns = probeStartNs.addAndGet(dt);
+                long bs = probeBytes.addAndGet(fileBytes);
+                if (bs >= 4_000_000L && ns > 0 && (bs * 1000L) / ns > 2000L) {
                     warmCache = true;
                 }
             }

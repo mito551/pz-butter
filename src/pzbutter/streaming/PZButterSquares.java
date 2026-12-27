@@ -48,7 +48,8 @@ public final class PZButterSquares {
     private static final Map<String, Set<String>> setNames = new HashMap<>();
     /** sprite name -> the bits of every set that holds it */
     private static volatile Map<String, Integer> bySprite = Map.of();
-    private static volatile Set<Long> coords = Set.of();
+    private static volatile long[] coordKeys = new long[0];
+    private static volatile long[] coordChunks = new long[0];
 
     // Direct-mapped identity cache: IsoSprite -> spriteBits(sprite.getName()). Cleared when bySprite changes or on world exit.
     private static final int SC_SIZE = 1024;
@@ -68,10 +69,23 @@ public final class PZButterSquares {
         return n;
     }
 
-    // Pre-boxed Double cache for masks 0..255 (eliminates per-square Double heap allocation in chunkSquares).
+    // Pre-boxed Double cache for masks 0..255 + 64-slot direct-mapped cache for higher masks (sprite set bits >= 1024).
     private static final Double[] MASK_DOUBLES = new Double[256];
+    private static final int[] HI_MASK_KEY = new int[64];
+    private static final Double[] HI_MASK_VAL = new Double[64];
     static { for (int i = 0; i < MASK_DOUBLES.length; i++) MASK_DOUBLES[i] = Double.valueOf(i); }
-    private static Double boxedMask(int m) { return (m >= 0 && m < MASK_DOUBLES.length) ? MASK_DOUBLES[m] : Double.valueOf(m); }
+    private static Double boxedMask(int m) {
+        if (m >= 0 && m < MASK_DOUBLES.length) return MASK_DOUBLES[m];
+        int slot = (m * 0x9E3779B9) >>> 26;
+        if (HI_MASK_KEY[slot] == m) {
+            Double v = HI_MASK_VAL[slot];
+            if (v != null) return v;
+        }
+        Double v = Double.valueOf(m);
+        HI_MASK_KEY[slot] = m;
+        HI_MASK_VAL[slot] = v;
+        return v;
+    }
 
     /** Every bit a handler may wait for: the answer when nothing can be ruled out. */
     static int all() {
@@ -132,14 +146,45 @@ public final class PZButterSquares {
         return ((long) (z + 64) << 48) | ((long) (y & 0xffffff) << 24) | (x & 0xffffff);
     }
 
+    private static long chunkCoordKey(int wx, int wy) {
+        return ((long) wx << 32) | (wy & 0xffffffffL);
+    }
+
+    private static long[] toSortedUnique(long[] a, int n) {
+        if (n == 0) return new long[0];
+        java.util.Arrays.sort(a, 0, n);
+        int w = 1;
+        for (int i = 1; i < n; i++) if (a[i] != a[w - 1]) a[w++] = a[i];
+        return w == a.length ? a : java.util.Arrays.copyOf(a, w);
+    }
+
     static int setCoords(Set<Long> next) {
-        coords = next;
+        int n = next.size();
+        long[] ks = new long[n], cs = new long[n];
+        int i = 0;
+        for (long k : next) {
+            ks[i] = k;
+            int x = (int) (k & 0xffffffL);
+            if ((x & 0x800000) != 0) x |= 0xff000000;
+            int y = (int) ((k >>> 24) & 0xffffffL);
+            if ((y & 0x800000) != 0) y |= 0xff000000;
+            cs[i++] = chunkCoordKey(Math.floorDiv(x, 8), Math.floorDiv(y, 8));
+        }
+        coordKeys = toSortedUnique(ks, n);
+        coordChunks = toSortedUnique(cs, n);
         coordBit = MASK_COORD;
         return coordBit;
     }
 
     static int coordBits(int x, int y, int z) {
-        return coordBit != 0 && coords.contains(coordKey(x, y, z)) ? coordBit : 0;
+        if (coordBit == 0) return 0;
+        long[] ks = coordKeys;
+        return ks.length > 0 && java.util.Arrays.binarySearch(ks, coordKey(x, y, z)) >= 0 ? coordBit : 0;
+    }
+
+    private static boolean chunkHasCoords(int wx, int wy) {
+        long[] cs = coordChunks;
+        return cs.length > 0 && java.util.Arrays.binarySearch(cs, chunkCoordKey(wx, wy)) >= 0;
     }
 
     /** The bit set for squares holding an object whose sprite name is a key of {@code names}; 0: could not register. */
@@ -174,14 +219,13 @@ public final class PZButterSquares {
         } catch (Throwable t) { return 0; }
     }
 
-    private static int objectBits(IsoGridSquare square, int want, boolean checkContainer) {
+    private static int objectBits(List<IsoObject> objects, int want, boolean checkContainer) {
         Map<String, Integer> sets = bySprite;
         int wantTypes = typeBits & want;
         boolean wantSprites = (allSpriteBits & want) != 0 && !sets.isEmpty();
         if (!checkContainer && wantTypes == 0 && !wantSprites) return 0;
         int m = 0;
         int full = (checkContainer ? MASK_CONTAINER : 0) | wantTypes | (wantSprites ? (allSpriteBits & want) : 0);
-        List<IsoObject> objects = GridObjects.list(square);
         for (int i = 0, n = objects.size(); i < n; i++) {
             IsoObject o = objects.get(i);
             if (checkContainer && (m & MASK_CONTAINER) == 0 && o.getContainerCount() > 0) m |= MASK_CONTAINER;
@@ -213,7 +257,8 @@ public final class PZButterSquares {
         if (square == null) return all();
         try {
             // Fast broken-square check (bare allocated squares in tests have null object/static lists).
-            if (GridObjects.list(square) == null || square.getStaticMovingObjects() == null) return all();
+            List<IsoObject> objects = GridObjects.list(square);
+            if (objects == null || square.getStaticMovingObjects() == null) return all();
             if (want == 0) return 0;
             int m = 0;
             if ((want & (MASK_DOOR | MASK_SPECIAL)) != 0) {
@@ -244,7 +289,7 @@ public final class PZButterSquares {
             } else if ((want & MASK_STATIC_MOVERS) != 0 && !square.getStaticMovingObjects().isEmpty()) {
                 m |= MASK_STATIC_MOVERS;
             }
-            m |= objectBits(square, want, h && (want & MASK_CONTAINER) != 0);
+            m |= objectBits(objects, want, h && (want & MASK_CONTAINER) != 0);
             if (coordBit != 0 && (want & MASK_COORD) != 0) m |= coordBits(square.getX(), square.getY(), square.getZ());
             return m;
         } catch (Throwable t) {
@@ -317,11 +362,12 @@ public final class PZButterSquares {
     }
 
     private static int fill(IsoChunk chunk, int wanted, KahluaTable out, boolean unfiltered) {
-        out.wipe();
+        if (!out.isEmpty()) out.wipe();
         if (!unfiltered && wanted == 0) return 0;
         int effWanted = wanted;
-        if (!unfiltered && (effWanted & MASK_VEHICLE) != 0 && !chunkHasNearbyVehicles(chunk)) {
-            effWanted &= ~MASK_VEHICLE;
+        if (!unfiltered) {
+            if ((effWanted & MASK_VEHICLE) != 0 && !chunkHasNearbyVehicles(chunk)) effWanted &= ~MASK_VEHICLE;
+            if (coordBit != 0 && (effWanted & MASK_COORD) != 0 && !chunkHasCoords(chunk.wx, chunk.wy)) effWanted &= ~MASK_COORD;
             if (effWanted == 0) return 0;
         }
         int n = 0, every = unfiltered ? all() : 0;
@@ -344,7 +390,7 @@ public final class PZButterSquares {
     }
 
     static void resetForTest() {
-        setBit.clear(); setNames.clear(); bySprite = Map.of(); coords = Set.of();
+        setBit.clear(); setNames.clear(); bySprite = Map.of(); coordKeys = new long[0]; coordChunks = new long[0];
         typeBits = 0; coordBit = 0; allSpriteBits = 0; wantedMask = -1;
         scKey = new zombie.iso.sprite.IsoSprite[SC_SIZE];
         scVal = new int[SC_SIZE];

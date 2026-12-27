@@ -66,9 +66,10 @@ public final class NoSync {
         void clear() { n = 0; }
     }
 
-    /** Framebuffer shapes the driver has called complete. */
+    /** Framebuffer shapes the driver has called complete (primitive long[] list: typically <16 unique shapes, zero boxing). */
     static final class ShapeMemo {
-        private final HashSet<Long> complete = new HashSet<>();
+        private long[] keys = new long[16];
+        private int count;
         long current = -1;
         int depth;
 
@@ -79,46 +80,76 @@ public final class NoSync {
             return (long) w | (long) h << 16 | (long) dw << 32 | (long) dh << 47 | (depthRb ? 1L << 62 : 0L);
         }
 
-        boolean complete(long key) { return key >= 0 && complete.contains(key); }
-        void remember(long key, int status) { if (key >= 0 && status == FRAMEBUFFER_COMPLETE) complete.add(key); }
-        void forget(long key) { complete.remove(key); }
+        boolean complete(long key) {
+            if (key < 0) return false;
+            for (int i = 0; i < count; i++) if (keys[i] == key) return true;
+            return false;
+        }
+
+        void remember(long key, int status) {
+            if (key < 0 || status != FRAMEBUFFER_COMPLETE) return;
+            for (int i = 0; i < count; i++) if (keys[i] == key) return;
+            if (count == keys.length) keys = java.util.Arrays.copyOf(keys, count * 2);
+            keys[count++] = key;
+        }
+
+        void forget(long key) {
+            for (int i = 0; i < count; i++) {
+                if (keys[i] == key) { keys[i] = keys[--count]; return; }
+            }
+        }
+
         void enter(long key) { if (depth++ == 0) current = key; }
         void exit() { if (depth > 0 && --depth == 0) current = -1; }
-        void clear() { complete.clear(); current = -1; depth = 0; }
+        void clear() { count = 0; current = -1; depth = 0; }
     }
 
-    /** Uniform locations per (program, name); -1 (not found) is an answer too. */
+    /** Uniform locations per (program, name); -1 (not found) is an answer too. 1-slot program cache skips Integer boxing. */
     static final class UniformCache {
         static final int MISS = Integer.MIN_VALUE;
         private final HashMap<Integer, HashMap<String, Integer>> byProgram = new HashMap<>();
+        private int lastProg = Integer.MIN_VALUE;
+        private HashMap<String, Integer> lastMap;
 
         int get(int program, CharSequence name) {
             if (name == null) return MISS;
-            HashMap<String, Integer> m = byProgram.get(program);
+            HashMap<String, Integer> m = program == lastProg ? lastMap : byProgram.get(program);
             if (m == null) return MISS;
-            Integer v = m.get(name.toString());
+            lastProg = program; lastMap = m;
+            String key = name instanceof String s ? s : name.toString();
+            Integer v = m.get(key);
             return v == null ? MISS : v;
         }
 
         void put(int program, CharSequence name, int loc) {
             if (name == null || loc == MISS) return;
-            byProgram.computeIfAbsent(program, p -> new HashMap<>()).put(name.toString(), loc);
+            HashMap<String, Integer> m = program == lastProg ? lastMap : byProgram.get(program);
+            if (m == null) {
+                m = new HashMap<>();
+                byProgram.put(program, m);
+            }
+            lastProg = program; lastMap = m;
+            m.put(name instanceof String s ? s : name.toString(), loc);
         }
 
-        void drop(int program) { byProgram.remove(program); }
-        void clear() { byProgram.clear(); }
+        void drop(int program) {
+            if (program == lastProg) { lastProg = Integer.MIN_VALUE; lastMap = null; }
+            byProgram.remove(program);
+        }
+
+        void clear() { byProgram.clear(); lastProg = Integer.MIN_VALUE; lastMap = null; }
     }
 
     /** The program glUseProgram last set; unknown until the first one after install. */
     static final class ProgramRecord {
         static final int UNKNOWN = -1;
         int current = UNKNOWN;
-        final HashSet<Integer> confirmed = new HashSet<>();
+        final java.util.BitSet confirmed = new java.util.BitSet(128);
 
         void used(int program) { current = program >= 0 ? program : UNKNOWN; }
         int answer(int pname) { return pname == CURRENT_PROGRAM && current >= 0 ? current : UniformCache.MISS; }
         void forget() { current = UNKNOWN; }
-        void gone(int program) { confirmed.remove(program); if (current == program) current = UNKNOWN; }
+        void gone(int program) { if (program >= 0) confirmed.clear(program); if (current == program) current = UNKNOWN; }
     }
 
     /** The draw and read framebuffer bindings and the viewport as the game last set them. */
@@ -325,10 +356,12 @@ public final class NoSync {
         if (!guard.on || !GpuPatches.glThread()) return;
         try {
             programs.used(program);
-            if (program > 0 && programs.confirmed.add(program)
-                    && driver.integer(CURRENT_PROGRAM) != program) {
-                programs.confirmed.remove(program);
-                programs.forget();
+            if (program > 0 && !programs.confirmed.get(program)) {
+                programs.confirmed.set(program);
+                if (driver.integer(CURRENT_PROGRAM) != program) {
+                    programs.confirmed.clear(program);
+                    programs.forget();
+                }
             }
         } catch (Throwable t) { guard.fail(t); }
     }

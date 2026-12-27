@@ -136,11 +136,18 @@ local function build(veh, vtype, seat)
 end
 
 local stockNow = getTimestampMs
+local lastPlayer, lastPlan
 
 function Ki5.dispatch(player)
     if not player then return end
     local veh = player:getVehicle()
-    local plan = plans[player]
+    local plan
+    if player == lastPlayer then
+        plan = lastPlan
+    else
+        plan = plans[player]
+        lastPlayer, lastPlan = player, plan
+    end
     -- on foot with no on-foot handlers: veh is nil so vtype/seat cannot change until the player enters a vehicle
     if plan and plan.nxt == nil and plan.veh == veh then
         if not veh then return end
@@ -159,25 +166,32 @@ function Ki5.dispatch(player)
     end
     local vtype, seat
     if veh then
-        vtype = veh:getScriptName()
+        vtype = veh:getScriptName()   -- asked every time: a vehicle can be given another script while the player sits in it
         seat = veh:getSeat(player)
     end
     if not plan or plan.veh ~= veh or plan.vtype ~= vtype or plan.seat ~= seat then
         plan = build(veh, vtype, seat)
         plans[player] = plan
+        lastPlayer, lastPlan = player, plan
     end
     plan.idle = 0
     local node = plan.nxt
     if not node then return end
-    local P = PZButter
     local doEvery = plan.hasEvery
+    if not doEvery and now and plan.nextDue and now < plan.nextDue then return end
+    local P = PZButter
     if doEvery and P.ki5EveryStart then P.ki5EveryStart() end
+    local nextDue = (not doEvery and now) and 1e300 or nil
     while node do
         local e = node.e
-        if not now or now >= e.till then
+        local due = e.till
+        if not now or now >= due then
             local last = node.last
             if not (now and node.sync and last and now - last < node.ms) then
-                if node.sync then node.last = now end
+                if node.sync then
+                    node.last = now
+                    due = now + node.ms
+                end
                 local h = node.h
                 local ok, err = pcall(h.fn, player)
                 if ok then
@@ -185,19 +199,21 @@ function Ki5.dispatch(player)
                 else
                     local n = e.n + 1
                     e.n = n
-                    e.till = (now or -1e300) + (n == 1 and 1000 or n == 2 and 5000 or 30000)
+                    due = (now or -1e300) + (n == 1 and 1000 or n == 2 and 5000 or 30000)
+                    e.till = due
                     if n == 1 then
                         print("[PZButter_KI5] " .. tostring(h.row.name) .. " error: " .. tostring(err))
                     end
                 end
+            else
+                due = last + node.ms
             end
         end
+        if nextDue and due and due < nextDue then nextDue = due end
         node = node.nxt
     end
-    if doEvery then
-        if P.ki5EveryStop then P.ki5EveryStop() end
-        if P.ki5Flush then P.ki5Flush() end
-    end
+    if nextDue and nextDue < 1e300 then plan.nextDue = nextDue else plan.nextDue = nil end
+    if doEvery and P.ki5EveryStop then P.ki5EveryStop() end
 end
 
 -- the function a name row points at, when its owner global holds it; else nil
@@ -251,6 +267,7 @@ function Ki5.takeover()
         end
     end
     for k in pairs(plans) do plans[k] = nil end   -- chains were built without the new handlers
+    lastPlayer, lastPlan = nil, nil
     if #handlers > 0 then Ki5.start() end
     print("[PZButter_KI5] KI5PerfPatch's dispatcher replaced, " .. n .. " handler(s) taken over")
 end

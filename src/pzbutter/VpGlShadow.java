@@ -28,7 +28,7 @@ public final class VpGlShadow {
     /** Cull face, depth, stencil, blend, scissor; and the group each belongs to besides B_ENABLE. */
     private static final int[] CAPS = {0x0B44, 0x0B71, 0x0B90, 0x0BE2, 0x0C11}, GROUP = {0x8, B_DEPTH, 0x400, 0x4000, B_SCISSOR};
 
-    private static int unit, vao, array, unpack, depthFunc, depthMask, storageAlign = UNKNOWN, textureAlign = UNKNOWN;
+    private static int unit, maxUnit, vao, array, unpack, depthFunc, depthMask, storageAlign = UNKNOWN, textureAlign = UNKNOWN;
     private static final int[] layers = new int[UNITS], sampler = new int[UNITS], storageAt = new int[8];
     /** Single numbers by {@link #at}: the indirect and the storage buffer, then blending: source and destination of colour and of alpha, both equations. */
     private static final int BLEND = 2, NUMBERS = 8;
@@ -40,6 +40,7 @@ public final class VpGlShadow {
     private static final int[][] pushed = new int[DEEPEST][SAVED];
     /** The texture, the array texture and the sampler of every unit when the textures were pushed. */
     private static final int[][] units = new int[DEEPEST][3 * UNITS];
+    private static final int[] pushedMaxUnit = new int[DEEPEST];
     private static int depth;
 
     static { forget(); }
@@ -54,7 +55,12 @@ public final class VpGlShadow {
 
     static void forget() {
         unit = vao = array = unpack = depthFunc = depthMask = UNKNOWN;
-        for (int[] a : new int[][] {texture, layers, sampler, storageAt, number}) Arrays.fill(a, UNKNOWN);
+        maxUnit = 0;
+        Arrays.fill(texture, UNKNOWN);
+        Arrays.fill(layers, UNKNOWN);
+        Arrays.fill(sampler, UNKNOWN);
+        Arrays.fill(storageAt, UNKNOWN);
+        Arrays.fill(number, UNKNOWN);
         Arrays.fill(cap, UNKNOWN);
         Arrays.fill(scissor, UNKNOWN);
         Arrays.fill(clear, UNKNOWN);
@@ -62,30 +68,52 @@ public final class VpGlShadow {
 
     // ---- what was set ----
 
-    public static void active(int name) { if (listens()) unit = name >= TEXTURE0 && name < TEXTURE0 + UNITS ? name - TEXTURE0 : UNKNOWN; }
+    public static void active(int name) {
+        if (!listens()) return;
+        if (name >= TEXTURE0 && name < TEXTURE0 + UNITS) {
+            int u = name - TEXTURE0;
+            unit = u;
+            if (u > maxUnit) maxUnit = u;
+        } else unit = UNKNOWN;
+    }
 
     public static void bound(int target, int id) {
         try {
             if (target != TEXTURE_2D && target != TEXTURE_LAYERS || !listens()) return;
             int[] of = target == TEXTURE_2D ? texture : layers;
             if (unit != UNKNOWN) of[unit] = id;
-            else Arrays.fill(of, UNKNOWN);   // one of them changed
+            else Arrays.fill(of, 0, maxUnit + 1, UNKNOWN);   // one of them changed
         } catch (Throwable t) { gate.fail(t); }
     }
 
     /** glBindTextureUnit, glBindTextures: the call does not say what kind of texture it is. */
-    public static void unitsBound(int first, int count) { try { if (listens()) for (int u = Math.max(first, 0); u < Math.min(first + count, UNITS); u++) texture[u] = layers[u] = UNKNOWN; } catch (Throwable t) { gate.fail(t); } }
+    public static void unitsBound(int first, int count) {
+        try {
+            if (!listens()) return;
+            int end = Math.min(first + count, UNITS);
+            for (int u = Math.max(first, 0); u < end; u++) texture[u] = layers[u] = UNKNOWN;
+            if (end - 1 > maxUnit) maxUnit = end - 1;
+        } catch (Throwable t) { gate.fail(t); }
+    }
 
     /** A deleted texture leaves 0 behind where it was bound. */
     public static void deleted(int id) {
         if (id == 0 || !listens()) return;
-        for (int u = 0; u < UNITS; u++) {
+        int lim = maxUnit + 1;
+        for (int u = 0; u < lim; u++) {
             if (texture[u] == id) texture[u] = 0;
             if (layers[u] == id) layers[u] = 0;
         }
-        for (int i = 0; i < Math.min(depth, DEEPEST); i++) {
+        int dlim = Math.min(depth, DEEPEST);
+        for (int i = 0; i < dlim; i++) {
             if (pushed[i][S_TEXTURE] == id) pushed[i][S_TEXTURE] = UNKNOWN;
-            for (int u = 0; u < 2 * UNITS; u++) if (units[i][u] == id) units[i][u] = UNKNOWN;
+            if ((pushed[i][S_MASK] & B_TEXTURE) == 0) continue;
+            int[] ui = units[i];
+            int plim = pushedMaxUnit[i] + 1;
+            for (int u = 0; u < plim; u++) {
+                if (ui[u] == id) ui[u] = UNKNOWN;
+                if (ui[UNITS + u] == id) ui[UNITS + u] = UNKNOWN;
+            }
         }
     }
 
@@ -115,14 +143,22 @@ public final class VpGlShadow {
 
     public static void buffersDeleted() { if (listens()) { array = unpack = number[0] = UNKNOWN; storageUnknown(); } }
 
-    public static void sampler(int place, int id) { if (place >= 0 && place < UNITS && listens()) sampler[place] = id; }
+    public static void sampler(int place, int id) {
+        if (place >= 0 && place < UNITS && listens()) {
+            sampler[place] = id;
+            if (place > maxUnit) maxUnit = place;
+        }
+    }
 
     /** Several at once, or deleted ones. */
     public static void samplersUnknown() {
         try {
             if (!listens()) return;
-            Arrays.fill(sampler, UNKNOWN);
-            for (int i = 0; i < Math.min(depth, DEEPEST); i++) Arrays.fill(units[i], 2 * UNITS, 3 * UNITS, UNKNOWN);
+            Arrays.fill(sampler, 0, maxUnit + 1, UNKNOWN);
+            int dlim = Math.min(depth, DEEPEST);
+            for (int i = 0; i < dlim; i++) {
+                if ((pushed[i][S_MASK] & B_TEXTURE) != 0) Arrays.fill(units[i], 2 * UNITS, 2 * UNITS + pushedMaxUnit[i] + 1, UNKNOWN);
+            }
         } catch (Throwable t) { gate.fail(t); }
     }
 
@@ -147,8 +183,20 @@ public final class VpGlShadow {
 
     public static void vertexArray(int id) { if (listens()) vao = id; }
 
+    private static int capIndex(int name) {
+        return switch (name) {
+            case 0x0B44 -> 0;
+            case 0x0B71 -> 1;
+            case 0x0B90 -> 2;
+            case 0x0BE2 -> 3;
+            case 0x0C11 -> 4;
+            default -> -1;
+        };
+    }
+
     public static void enabled(int name, int on) {
-        for (int i = 0; i < CAPS.length; i++) if (CAPS[i] == name) { if (listens()) cap[i] = on; return; }
+        int i = capIndex(name);
+        if (i >= 0 && listens()) cap[i] = on;
     }
 
     public static void depthFunc(int f) { if (listens()) depthFunc = f; }
@@ -179,9 +227,11 @@ public final class VpGlShadow {
             System.arraycopy(number, BLEND, s, S_BLEND, NUMBERS - BLEND);
             System.arraycopy(clear, 0, s, S_CLEAR, 4);
             if ((mask & B_TEXTURE) != 0) {
-                System.arraycopy(texture, 0, units[depth], 0, UNITS);
-                System.arraycopy(layers, 0, units[depth], UNITS, UNITS);
-                System.arraycopy(sampler, 0, units[depth], 2 * UNITS, UNITS);
+                int lim = maxUnit + 1;
+                pushedMaxUnit[depth] = maxUnit;
+                System.arraycopy(texture, 0, units[depth], 0, lim);
+                System.arraycopy(layers, 0, units[depth], UNITS, lim);
+                System.arraycopy(sampler, 0, units[depth], 2 * UNITS, lim);
             }
         }
         depth++;
@@ -198,7 +248,15 @@ public final class VpGlShadow {
         if ((mask & B_DEPTH) != 0) { depthFunc = s[S_FUNC]; depthMask = s[S_WRITE]; }
         if ((mask & B_SCISSOR) != 0) System.arraycopy(s, S_SCISSOR, scissor, 0, 4);
         if ((mask & B_COLOUR) != 0) { System.arraycopy(s, S_BLEND, number, BLEND, NUMBERS - BLEND); System.arraycopy(s, S_CLEAR, clear, 0, 4); }
-        if ((mask & B_TEXTURE) != 0) { same(texture, 0); same(layers, UNITS); same(sampler, 2 * UNITS); texture[0] = s[S_TEXTURE]; unit = s[S_UNIT]; }
+        if ((mask & B_TEXTURE) != 0) {
+            int plim = pushedMaxUnit[depth] + 1;
+            int lim = maxUnit + 1;
+            same(texture, 0, plim, lim);
+            same(layers, UNITS, plim, lim);
+            same(sampler, 2 * UNITS, plim, lim);
+            texture[0] = s[S_TEXTURE]; unit = s[S_UNIT];
+            if (unit != UNKNOWN && unit > maxUnit) maxUnit = unit;
+        }
         if ((mask & B_VIEWPORT) != 0) {
             if (s[S_VIEW + 4] == 1) NoSync.state.viewport(s[S_VIEW], s[S_VIEW + 1], s[S_VIEW + 2], s[S_VIEW + 3]);
             else NoSync.state.viewportKnown = false;
@@ -207,7 +265,12 @@ public final class VpGlShadow {
     }
 
     /** Which units a pop brings back is the driver's affair: one that is as it was at the push is known either way, any other is not. */
-    private static void same(int[] now, int from) { int[] then = units[depth]; for (int u = 0; u < UNITS; u++) if (now[u] != then[from + u]) now[u] = UNKNOWN; }
+    private static void same(int[] now, int from, int plim, int lim) {
+        int[] then = units[depth];
+        int n = Math.min(plim, lim);
+        for (int u = 0; u < n; u++) if (now[u] != then[from + u]) now[u] = UNKNOWN;
+        if (lim > plim) Arrays.fill(now, plim, lim, UNKNOWN);
+    }
 
     // ---- what is asked ----
 
@@ -244,7 +307,13 @@ public final class VpGlShadow {
     static void learn(int name, int v) {
         if (!live()) return;
         switch (name) {
-            case P_UNIT -> unit = v >= TEXTURE0 && v < TEXTURE0 + UNITS ? v - TEXTURE0 : UNKNOWN;
+            case P_UNIT -> {
+                if (v >= TEXTURE0 && v < TEXTURE0 + UNITS) {
+                    int u = v - TEXTURE0;
+                    unit = u;
+                    if (u > maxUnit) maxUnit = u;
+                } else unit = UNKNOWN;
+            }
             case P_TEXTURE -> { if (unit != UNKNOWN) texture[unit] = v; }
             case P_VAO -> vao = v;
             case P_ARRAY -> array = v;
@@ -264,8 +333,12 @@ public final class VpGlShadow {
     public static int on(int name) {
         try {
             if (!live()) return UNKNOWN;
-            int known = name == P_DEPTH_MASK ? depthMask : UNKNOWN;
-            for (int i = 0; i < CAPS.length; i++) if (CAPS[i] == name) known = cap[i];
+            int known;
+            if (name == P_DEPTH_MASK) known = depthMask;
+            else {
+                int i = capIndex(name);
+                known = i >= 0 ? cap[i] : UNKNOWN;
+            }
             if (known == UNKNOWN) return UNKNOWN;
             NoSync.stateAnswered++;
             if (NoSync.check && NoSync.checker.due()) {
@@ -295,12 +368,12 @@ public final class VpGlShadow {
     public static void learnFour(int name, Object out) {
         try {
             if (name != NoSync.StateRecord.VIEWPORT && name != P_SCISSOR || !live()) return;
-            int[] v = new int[4];
-            if (out instanceof int[] a && a.length >= 4) System.arraycopy(a, 0, v, 0, 4);
-            else if (out instanceof IntBuffer b && b.remaining() >= 4) for (int i = 0; i < 4; i++) v[i] = b.get(b.position() + i);
+            int v0, v1, v2, v3;
+            if (out instanceof int[] a && a.length >= 4) { v0 = a[0]; v1 = a[1]; v2 = a[2]; v3 = a[3]; }
+            else if (out instanceof IntBuffer b && b.remaining() >= 4) { int pos = b.position(); v0 = b.get(pos); v1 = b.get(pos + 1); v2 = b.get(pos + 2); v3 = b.get(pos + 3); }
             else return;
-            if (name == P_SCISSOR) System.arraycopy(v, 0, scissor, 0, 4);
-            else NoSync.state.viewport(v[0], v[1], v[2], v[3]);
+            if (name == P_SCISSOR) { scissor[0] = v0; scissor[1] = v1; scissor[2] = v2; scissor[3] = v3; }
+            else NoSync.state.viewport(v0, v1, v2, v3);
         } catch (Throwable t) { gate.fail(t); }
     }
 

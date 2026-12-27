@@ -18,6 +18,7 @@ public final class VpBloodFast {
 
     static final String CLS = "viewpoint/world/Blood", LEVEL = CLS + "$Level";
     private static final float[] NO_VALUES = {};
+    private static final Texture[] NO_TEXTURES = {};
     /** Blood's own code can fill empty arrays. */
     private static boolean lazy;
 
@@ -28,7 +29,7 @@ public final class VpBloodFast {
 
     public static float[] values() { return lazy ? NO_VALUES : new float[100]; }
 
-    public static Texture[] textures() { return new Texture[lazy ? 0 : 4]; }
+    public static Texture[] textures() { return lazy ? NO_TEXTURES : new Texture[4]; }
 
     public static float[] grown(float[] a, int n) { return Arrays.copyOf(a, Math.max(n, 100)); }
 

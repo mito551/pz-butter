@@ -34,7 +34,7 @@ public final class Blood {
 
     /** The invalidateRenderChunkLevel call inside IsoChunk.addBloodSplat. */
     public static void dirty(IsoChunk c, int z, long f) {
-        if (!pzbutter.Settings.flag("hordeBlood")) { c.invalidateRenderChunkLevel(z, f); return; }
+        if (!Sched.bloodOn) { c.invalidateRenderChunkLevel(z, f); return; }
         try {
             long t = System.nanoTime(); C p = null;
             for (int i = 0; i < l.size(); i++) { C q = l.get(i); if (q.c == c && q.z == z) { p = q; break; } }
@@ -71,7 +71,7 @@ public final class Blood {
 
     /** The renderBloodSplat call inside FBORenderCell.renderOneLevel_Blood. */
     public static void splat(IsoSprite s, float x, float y, float z, ColorInfo i) {
-        if (!pzbutter.Settings.flag("hordeBlood")) { s.renderBloodSplat(x, y, z, i); return; }
+        if (!Sched.bloodOn) { s.renderBloodSplat(x, y, z, i); return; }
         GenericSpriteRenderState g = zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState(); drawn++;
         FBORenderChunkManager m = FBORenderChunkManager.instance; Texture t;
         if (g == st && g.numSprites == num && frame == HordeCore.frame && m.isCaching() && (t = s.getTextureForCurrentFrame(IsoDirections.N)) != null) {

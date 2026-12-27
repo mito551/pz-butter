@@ -73,14 +73,19 @@ public final class BootDirs {
 
     // ---- keys ----
 
-    /** The path as a table key: no trailing slash, '/' separators, ASCII-lowercased on a backslash system. */
+    /** The path as a table key: no trailing slash, '/' separators, lowercased on a backslash system. */
     static String key(String abs) {
-        String p = sep == '\\' ? abs.replace('\\', '/') : abs;
-        while (p.length() > 1 && p.endsWith("/")) p = p.substring(0, p.length() - 1);
-        if (sep != '\\') return p;
-        char[] c = p.toCharArray();
-        for (int i = 0; i < c.length; i++) if (c[i] >= 'A' && c[i] <= 'Z') c[i] += 32;
-        return new String(c);
+        String s = abs;
+        if (sep == '\\') s = s.replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
+        int end = s.length();
+        while (end > 1 && s.charAt(end - 1) == '/') end--;
+        return end == s.length() ? s : s.substring(0, end);
+    }
+
+    private static boolean isAbsPath(String p) {
+        if (p == null || p.isEmpty()) return false;
+        if (File.separatorChar == '/') return p.charAt(0) == '/';
+        return new File(p).isAbsolute();
     }
 
     private static String abs(File f) { return f.isAbsolute() ? f.getPath() : null; }
@@ -266,7 +271,7 @@ public final class BootDirs {
     /** The name as the listed folder spells it on disk; "" when the folder is listed and holds no such name; null: take stock. */
     @Guarded(value = "guard", orElse = "null")
     public static String diskName(String folderAbs, String name) {
-        if (!guard.on || folderAbs == null || name == null || !new File(folderAbs).isAbsolute()) return null;
+        if (!guard.on || name == null || !isAbsPath(folderAbs)) return null;
         String k = key(folderAbs);
         Table t = tableFor(k);
         if (t == null) return null;
@@ -282,7 +287,7 @@ public final class BootDirs {
     /** 1 / 0, or -1: take stock. */
     @Guarded(value = "guard", orElse = "-1")
     public static int isDir(String absPath) {
-        if (!guard.on || absPath == null || !new File(absPath).isAbsolute()) return -1;
+        if (!guard.on || !isAbsPath(absPath)) return -1;
         String k = key(absPath);
         Table t = tableFor(k);
         if (t == null) return -1;

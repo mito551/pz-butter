@@ -68,7 +68,7 @@ public final class Pack extends TextureDraw.GenericDrawer {
 
     /** FBORenderCell.renderOneLevel_Blood(chunk, floor, bounds): true - we drew it. */
     public static boolean chunk(FBORenderCell cell, IsoChunk c, int z, int x0, int y0, int x1, int y1) {
-        if (broken || !pzbutter.Settings.flag("hordeBlood") || !pzbutter.Settings.flag("hordePack")
+        if (broken || !Sched.packOn
             || !DebugOptions.instance.terrain.renderTiles.bloodDecals.getValue()) return false;
         FBORenderChunkManager m = FBORenderChunkManager.instance;
         if (!m.isCaching() || WeatherFxMask.isRenderingMask()) return false;
@@ -158,7 +158,7 @@ public final class Pack extends TextureDraw.GenericDrawer {
                 st = g; num = g.numSprites; frame = HordeCore.frame; packs++;
                 continue;
             }
-            if (!tp) { tp = true; tpl.reset(); TextureDraw.Create(tpl, t, 0f, 0f, tw, th, 1f, 1f, 1f, 1f, TileDepthModifier.instance); }
+            if (!tp) { tp = true; tpl.reset(); TextureDraw.Create(tpl, t, 0f, 0f, tw, th, 1f, 1f, 1f, 1f, TileDepthModifier.instance); cacheTplUv(); }
             if (p.runs == 0 || p.tx[p.runs - 1] != t) {
                 if (p.runs == 0) p.depth = tpl.tex1;
                 else if (p.depth != tpl.tex1) { cur = null; i--; Blood.drawn--; if (b.fade > 0) b.fade++; continue; }
@@ -173,18 +173,33 @@ public final class Pack extends TextureDraw.GenericDrawer {
         }
     }
 
+    private static final int[] tplUv = new int[16];
+
+    private static void cacheTplUv() {
+        TextureDraw t = tpl;
+        boolean d = t.tex1 != null;
+        tplUv[0] = Float.floatToRawIntBits(t.u0); tplUv[1] = Float.floatToRawIntBits(t.v0);
+        tplUv[2] = d ? Float.floatToRawIntBits(t.tex1U0) : 0; tplUv[3] = d ? Float.floatToRawIntBits(t.tex1V0) : 0;
+        tplUv[4] = Float.floatToRawIntBits(t.u1); tplUv[5] = Float.floatToRawIntBits(t.v1);
+        tplUv[6] = d ? Float.floatToRawIntBits(t.tex1U1) : 0; tplUv[7] = d ? Float.floatToRawIntBits(t.tex1V1) : 0;
+        tplUv[8] = Float.floatToRawIntBits(t.u2); tplUv[9] = Float.floatToRawIntBits(t.v2);
+        tplUv[10] = d ? Float.floatToRawIntBits(t.tex1U2) : 0; tplUv[11] = d ? Float.floatToRawIntBits(t.tex1V2) : 0;
+        tplUv[12] = Float.floatToRawIntBits(t.u3); tplUv[13] = Float.floatToRawIntBits(t.v3);
+        tplUv[14] = d ? Float.floatToRawIntBits(t.tex1U3) : 0; tplUv[15] = d ? Float.floatToRawIntBits(t.tex1V3) : 0;
+    }
+
     private void add(float x0, float y0, float x1, float y1, int col) {
         int i = n++ * W; if (i + W > v.length) v = Arrays.copyOf(v, v.length * 2);
-        int[] vv = this.v; TextureDraw t = tpl; boolean d = t.tex1 != null;
+        int[] vv = this.v, u = tplUv;
         int X0 = Float.floatToRawIntBits(x0), Y0 = Float.floatToRawIntBits(y0), X1 = Float.floatToRawIntBits(x1), Y1 = Float.floatToRawIntBits(y1);
-        vv[i] = X0; vv[i + 1] = Y0; vv[i + 2] = Float.floatToRawIntBits(t.u0); vv[i + 3] = Float.floatToRawIntBits(t.v0); vv[i + 4] = col;
-        vv[i + 5] = d ? Float.floatToRawIntBits(t.tex1U0) : 0; vv[i + 6] = d ? Float.floatToRawIntBits(t.tex1V0) : 0; vv[i + 7] = vv[i + 8] = 0;
-        vv[i + 9] = X1; vv[i + 10] = Y0; vv[i + 11] = Float.floatToRawIntBits(t.u1); vv[i + 12] = Float.floatToRawIntBits(t.v1); vv[i + 13] = col;
-        vv[i + 14] = d ? Float.floatToRawIntBits(t.tex1U1) : 0; vv[i + 15] = d ? Float.floatToRawIntBits(t.tex1V1) : 0; vv[i + 16] = vv[i + 17] = 0;
-        vv[i + 18] = X1; vv[i + 19] = Y1; vv[i + 20] = Float.floatToRawIntBits(t.u2); vv[i + 21] = Float.floatToRawIntBits(t.v2); vv[i + 22] = col;
-        vv[i + 23] = d ? Float.floatToRawIntBits(t.tex1U2) : 0; vv[i + 24] = d ? Float.floatToRawIntBits(t.tex1V2) : 0; vv[i + 25] = vv[i + 26] = 0;
-        vv[i + 27] = X0; vv[i + 28] = Y1; vv[i + 29] = Float.floatToRawIntBits(t.u3); vv[i + 30] = Float.floatToRawIntBits(t.v3); vv[i + 31] = col;
-        vv[i + 32] = d ? Float.floatToRawIntBits(t.tex1U3) : 0; vv[i + 33] = d ? Float.floatToRawIntBits(t.tex1V3) : 0; vv[i + 34] = vv[i + 35] = 0;
+        vv[i] = X0; vv[i + 1] = Y0; vv[i + 2] = u[0]; vv[i + 3] = u[1]; vv[i + 4] = col;
+        vv[i + 5] = u[2]; vv[i + 6] = u[3]; vv[i + 7] = vv[i + 8] = 0;
+        vv[i + 9] = X1; vv[i + 10] = Y0; vv[i + 11] = u[4]; vv[i + 12] = u[5]; vv[i + 13] = col;
+        vv[i + 14] = u[6]; vv[i + 15] = u[7]; vv[i + 16] = vv[i + 17] = 0;
+        vv[i + 18] = X1; vv[i + 19] = Y1; vv[i + 20] = u[8]; vv[i + 21] = u[9]; vv[i + 22] = col;
+        vv[i + 23] = u[10]; vv[i + 24] = u[11]; vv[i + 25] = vv[i + 26] = 0;
+        vv[i + 27] = X0; vv[i + 28] = Y1; vv[i + 29] = u[12]; vv[i + 30] = u[13]; vv[i + 31] = col;
+        vv[i + 32] = u[14]; vv[i + 33] = u[15]; vv[i + 34] = vv[i + 35] = 0;
     }
 
     // ---------- render thread: the shader, the matrices and the blending stayed from the first splat ----------

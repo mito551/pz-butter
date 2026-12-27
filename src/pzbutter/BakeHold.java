@@ -126,11 +126,14 @@ final class BakeHold {
         return Math.max(500, Math.min(least, (int) (capMs * 500)));
     }
 
-    // scratch of plan: O(N) distance buckets (0..DIST_BUCKETS-1) + overflow list per class
+    // scratch of plan: O(N) distance buckets (0..DIST_BUCKETS-1) + overflow list per class, generation-stamped (zero fill)
     private static final int DIST_BUCKETS = 64;
     private static int[] vNext = new int[256];
     private static final int[][] vHead = new int[LIGHT + 1][DIST_BUCKETS + 1];
     private static final int[][] vTail = new int[LIGHT + 1][DIST_BUCKETS + 1];
+    private static final int[][] vGen = new int[LIGHT + 1][DIST_BUCKETS + 1];
+    private static final int[] vMinBk = new int[LIGHT + 1], vMaxBk = new int[LIGHT + 1];
+    private static int planGen;
 
     /**
      * Decides every dirty on-screen pair of one player for this frame. Fills {@code grant[0..n)}, sets the {@code left*}
@@ -141,60 +144,78 @@ final class BakeHold {
      */
     static int plan(int n, int[] cls, int[] dist, int[] held, long[] dirtySinceMs, long[] lastBakeMs, long nowMs, Budget b, boolean[] grant) {
         reset(b);
+        if (n == 0) return 0;
         if (vNext.length < n) vNext = new int[n + (n >> 1)];
-        for (int c = CUTAWAY; c <= LIGHT; c++) java.util.Arrays.fill(vHead[c], -1);
-        int counted = 0;
-        // pass A: class <= OBJECT and overdue are granted and counted; the rest start ungranted
+        int gen = ++planGen;
+        if (gen == 0) {
+            for (int c = CUTAWAY; c <= LIGHT; c++) java.util.Arrays.fill(vGen[c], 0);
+            gen = planGen = 1;
+        }
+        int counted = 0, seenMask = 0;
+        boolean hasArrival = false;
+        // Fused pass A+B: NEW/OBJECT/overdue granted immediately; eligible held candidates bucketed in O(N)
         for (int i = 0; i < n; i++) {
             int c = cls[i];
-            if (c == ARRIVAL) { grant[i] = false; continue; }
+            if (c == ARRIVAL) { grant[i] = false; hasArrival = true; continue; }
             if (c <= OBJECT || c > LIGHT) { grant[i] = true; continue; }
             if (overdue(c, held[i], b)) { grant[i] = true; count(c, b); spend(b, i); counted++; continue; }
             grant[i] = false;
-        }
-        // pass B: append eligible candidates into (class, distBucket) FIFO lists (preserves ascending index order in O(N))
-        for (int i = 0; i < n; i++) {
-            if (grant[i] || cls[i] == ARRIVAL) continue;
-            int c = cls[i];
-            if (!eligible(c, dirtySinceMs[i], lastBakeMs[i], nowMs, b)) continue;
-            int d = dist[i];
-            int bk = d < 0 ? 0 : d < DIST_BUCKETS ? d : DIST_BUCKETS;
-            vNext[i] = -1;
-            if (vHead[c][bk] == -1) vHead[c][bk] = vTail[c][bk] = i;
-            else { vNext[vTail[c][bk]] = i; vTail[c][bk] = i; }
+            if (eligible(c, dirtySinceMs[i], lastBakeMs[i], nowMs, b)) {
+                int d = dist[i];
+                int bk = d < 0 ? 0 : d < DIST_BUCKETS ? d : DIST_BUCKETS;
+                vNext[i] = -1;
+                int bit = 1 << c;
+                if ((seenMask & bit) == 0) {
+                    seenMask |= bit;
+                    vMinBk[c] = bk;
+                    vMaxBk[c] = bk;
+                } else {
+                    if (bk < vMinBk[c]) vMinBk[c] = bk;
+                    if (bk > vMaxBk[c]) vMaxBk[c] = bk;
+                }
+                int[] cg = vGen[c], ch = vHead[c], ct = vTail[c];
+                if (cg[bk] != gen) { cg[bk] = gen; ch[bk] = ct[bk] = i; }
+                else { vNext[ct[bk]] = i; ct[bk] = i; }
+            }
         }
         // pass C: per class, ascending distance bucket (O(N)); overflow bucket uses min-dist scan
-        for (int c = CUTAWAY; c <= LIGHT; c++) {
-            if (b.leftTotal <= 0) break;
-            int[] heads = vHead[c];
-            for (int bk = 0; bk < DIST_BUCKETS; bk++) {
-                for (int j = heads[bk]; j != -1; j = vNext[j]) {
-                    if (!roomIn(c, b)) break;
-                    grant[j] = true;
-                    count(c, b);
-                    spend(b, j);
-                    counted++;
-                }
-                if (b.leftTotal <= 0 || !roomIn(c, b)) break;
-            }
-            if (b.leftTotal > 0 && roomIn(c, b) && heads[DIST_BUCKETS] != -1) {
-                for (;;) {
-                    int best = -1, bestPrev = -1, bestD = 0, prev = -1;
-                    for (int j = heads[DIST_BUCKETS]; j != -1; prev = j, j = vNext[j]) {
-                        int d = Math.min(dist[j], 0x7fff);
-                        if (best < 0 || d < bestD) { best = j; bestPrev = prev; bestD = d; }
+        if (seenMask != 0 && b.leftTotal > 0) {
+            for (int c = CUTAWAY; c <= LIGHT; c++) {
+                if ((seenMask & (1 << c)) == 0) continue;
+                if (b.leftTotal <= 0) break;
+                if (!roomIn(c, b)) continue;
+                int[] heads = vHead[c], gens = vGen[c];
+                int loBk = vMinBk[c], hiBk = Math.min(vMaxBk[c], DIST_BUCKETS - 1);
+                for (int bk = loBk; bk <= hiBk; bk++) {
+                    if (gens[bk] != gen) continue;
+                    for (int j = heads[bk]; j != -1; j = vNext[j]) {
+                        if (!roomIn(c, b)) break;
+                        grant[j] = true;
+                        count(c, b);
+                        spend(b, j);
+                        counted++;
                     }
-                    if (best < 0 || !roomIn(c, b)) break;
-                    grant[best] = true;
-                    count(c, b);
-                    spend(b, best);
-                    counted++;
-                    if (bestPrev < 0) heads[DIST_BUCKETS] = vNext[best];
-                    else vNext[bestPrev] = vNext[best];
+                    if (b.leftTotal <= 0 || !roomIn(c, b)) break;
+                }
+                if (b.leftTotal > 0 && roomIn(c, b) && vMaxBk[c] == DIST_BUCKETS && gens[DIST_BUCKETS] == gen) {
+                    for (;;) {
+                        int best = -1, bestPrev = -1, bestD = 0, prev = -1;
+                        for (int j = heads[DIST_BUCKETS]; j != -1; prev = j, j = vNext[j]) {
+                            int d = Math.min(dist[j], 0x7fff);
+                            if (best < 0 || d < bestD) { best = j; bestPrev = prev; bestD = d; }
+                        }
+                        if (best < 0 || !roomIn(c, b)) break;
+                        grant[best] = true;
+                        count(c, b);
+                        spend(b, best);
+                        counted++;
+                        if (bestPrev < 0) heads[DIST_BUCKETS] = vNext[best];
+                        else vNext[bestPrev] = vNext[best];
+                    }
                 }
             }
         }
-        grantArrivals(n, cls, dist, held, b, grant);
+        if (hasArrival) grantArrivals(n, cls, dist, held, b, grant);
         return counted;
     }
 
@@ -280,12 +301,15 @@ final class BakeHold {
 
     /** The largest channel move between two light snapshots (bytes read as 0-255). */
     static int maxDelta(byte[] a, byte[] b, int n) {
-        int m = 0;
-        for (int i = 0; i < n; i++) {
-            int d = (a[i] & 255) - (b[i] & 255);
-            if (d < 0) d = -d;
-            if (d > m) m = d;
+        int m = 0, i = 0;
+        for (int lim = n & ~3; i < lim; i += 4) {
+            int d0 = Math.abs((a[i] & 255) - (b[i] & 255));
+            int d1 = Math.abs((a[i + 1] & 255) - (b[i + 1] & 255));
+            int d2 = Math.abs((a[i + 2] & 255) - (b[i + 2] & 255));
+            int d3 = Math.abs((a[i + 3] & 255) - (b[i + 3] & 255));
+            m = Math.max(m, Math.max(Math.max(d0, d1), Math.max(d2, d3)));
         }
+        for (; i < n; i++) m = Math.max(m, Math.abs((a[i] & 255) - (b[i] & 255)));
         return m;
     }
 
@@ -363,7 +387,7 @@ final class BakeHold {
         java.util.Arrays.fill(adaptiveTotal, frameBudget);
         java.util.Arrays.fill(adaptiveCalm, 0);
         java.util.Arrays.fill(globalFrame, -1);
-        states.clear();   // position-keyed entries must not leak across runs (the pooled instance never gave that for free)
+        clearStates();   // position-keyed entries must not leak across runs (the pooled instance never gave that for free)
         boolean want = Settings.flag("bakeScheduler");
         if (want) handles();
         ChunkPatches.holdGuard.on = want && LightChecks.hasChunkHandles() && xoffH != null && yoffH != null;
@@ -380,8 +404,84 @@ final class BakeHold {
      * and its FBORenderLevels are pooled, so an identity-keyed entry would be reused by the next chunk life at another
      * position. Not weakly held: the cap sweep in {@link #state} drops entries whose pairs were not planned for 600 frames.
      */
-    private static final HashMap<Long, PairState[]> states = new HashMap<>();
+    /** Zero-boxing open-addressed long -> PairState[] map with 1-slot last-chunk cache (eliminates ~1000-2000 boxed Long allocs/frame). */
     private static final int STATES_CAP = 8192;
+    private static final long STATE_EMPTY = Long.MIN_VALUE;
+    private static long[] stKeys = initStateKeys(1024);
+    private static PairState[][] stVals = new PairState[1024][];
+    private static int stMask = 1023, stSize;
+    private static long lastStKey = STATE_EMPTY;
+    private static PairState[] lastStVal;
+
+    private static long[] initStateKeys(int cap) {
+        long[] k = new long[cap];
+        java.util.Arrays.fill(k, STATE_EMPTY);
+        return k;
+    }
+
+    private static void clearStates() {
+        java.util.Arrays.fill(stKeys, STATE_EMPTY);
+        java.util.Arrays.fill(stVals, null);
+        stSize = 0;
+        lastStKey = STATE_EMPTY;
+        lastStVal = null;
+    }
+
+    private static int stHash(long k) {
+        long h = (k ^ (k >>> 32)) * 0x9E3779B97F4A7C15L;
+        return (int) (h ^ (h >>> 32));
+    }
+
+    private static PairState[] getStateArr(long key) {
+        if (key == lastStKey) return lastStVal;
+        long[] ks = stKeys;
+        int m = stMask, i = stHash(key) & m;
+        for (;;) {
+            long k = ks[i];
+            if (k == key) { PairState[] v = stVals[i]; lastStKey = key; lastStVal = v; return v; }
+            if (k == STATE_EMPTY) return null;
+            i = (i + 1) & m;
+        }
+    }
+
+    private static PairState[] getOrCreateStateArr(long key) {
+        if (key == lastStKey) return lastStVal;
+        if (stSize > STATES_CAP) sweepStates(FrameClock.frameNo);
+        if ((stSize + 1) * 2 >= stKeys.length) growStates();
+        long[] ks = stKeys;
+        int m = stMask, i = stHash(key) & m;
+        for (;;) {
+            long k = ks[i];
+            if (k == key) { PairState[] v = stVals[i]; lastStKey = key; lastStVal = v; return v; }
+            if (k == STATE_EMPTY) {
+                PairState[] v = new PairState[32];
+                ks[i] = key;
+                stVals[i] = v;
+                stSize++;
+                lastStKey = key;
+                lastStVal = v;
+                return v;
+            }
+            i = (i + 1) & m;
+        }
+    }
+
+    private static void growStates() {
+        long[] ok = stKeys;
+        PairState[][] ov = stVals;
+        int cap = ok.length << 1, m = cap - 1;
+        long[] nk = initStateKeys(cap);
+        PairState[][] nv = new PairState[cap][];
+        for (int i = 0; i < ok.length; i++) {
+            long k = ok[i];
+            if (k == STATE_EMPTY) continue;
+            int j = stHash(k) & m;
+            while (nk[j] != STATE_EMPTY) j = (j + 1) & m;
+            nk[j] = k;
+            nv[j] = ov[i];
+        }
+        stKeys = nk; stVals = nv; stMask = m;
+    }
 
     private static long stateKey(IsoChunk chunk, int p) { return (ChunkPatches.chunkKey(chunk.wx, chunk.wy) << 2) | p; }
 
@@ -389,10 +489,7 @@ final class BakeHold {
     static int slot(int level) { return (Math.floorDiv(level, 2) * 2 + 32) / 2; }
 
     static PairState state(IsoChunk chunk, int p, int level) {
-        if (states.size() > STATES_CAP) sweepStates(FrameClock.frameNo);
-        long key = stateKey(chunk, p);
-        PairState[] a = states.get(key);
-        if (a == null) states.put(key, a = new PairState[32]);
+        PairState[] a = getOrCreateStateArr(stateKey(chunk, p));
         int i = slot(level);
         PairState st = a[i];
         if (st == null) a[i] = st = new PairState();
@@ -401,21 +498,37 @@ final class BakeHold {
 
     /** The pair's state when it has one (never creates). */
     static PairState peek(IsoChunk chunk, int p, int level) {
-        PairState[] a = states.get(stateKey(chunk, p));
+        PairState[] a = getStateArr(stateKey(chunk, p));
         return a == null ? null : a[slot(level)];
     }
 
     /** A key's state is dead when none of its pairs was planned recently: the position is off screen or unloaded. */
     private static void sweepStates(long frame) {
-        for (var it = states.entrySet().iterator(); it.hasNext();) {
-            PairState[] a = it.next().getValue();
+        long[] ok = stKeys;
+        PairState[][] ov = stVals;
+        int cap = ok.length, m = cap - 1;
+        long[] nk = initStateKeys(cap);
+        PairState[][] nv = new PairState[cap][];
+        int kept = 0;
+        for (int idx = 0; idx < cap; idx++) {
+            long k = ok[idx];
+            if (k == STATE_EMPTY) continue;
+            PairState[] a = ov[idx];
             boolean live = false;
             for (int i = 0; i < a.length && !live; i++) {
                 PairState s = a[i];
                 live = s != null && frame - s.planFrame <= 600;
             }
-            if (!live) it.remove();
+            if (live) {
+                int j = stHash(k) & m;
+                while (nk[j] != STATE_EMPTY) j = (j + 1) & m;
+                nk[j] = k;
+                nv[j] = a;
+                kept++;
+            }
         }
+        stKeys = nk; stVals = nv; stSize = kept;
+        lastStKey = STATE_EMPTY; lastStVal = null;
     }
 
     // ---- seams (pure, tested) ----
@@ -499,11 +612,14 @@ final class BakeHold {
 
     /** Mean absolute channel move between two snapshots (0-255). */
     static double meanDelta(byte[] a, byte[] b, int n) {
-        long sum = 0;
-        for (int i = 0; i < n; i++) {
-            int d = (a[i] & 255) - (b[i] & 255);
-            sum += d < 0 ? -d : d;
+        int sum = 0, i = 0;
+        for (int lim = n & ~3; i < lim; i += 4) {
+            sum += Math.abs((a[i] & 255) - (b[i] & 255))
+                + Math.abs((a[i + 1] & 255) - (b[i + 1] & 255))
+                + Math.abs((a[i + 2] & 255) - (b[i + 2] & 255))
+                + Math.abs((a[i + 3] & 255) - (b[i + 3] & 255));
         }
+        for (; i < n; i++) sum += Math.abs((a[i] & 255) - (b[i] & 255));
         return n == 0 ? 0 : sum / (double) n;
     }
 

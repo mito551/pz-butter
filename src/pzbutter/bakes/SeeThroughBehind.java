@@ -28,9 +28,26 @@ final class SeeThroughBehind {
     static final class LongSet {
         private static final long EMPTY = Long.MIN_VALUE;
         long[] tab = new long[512];
+        long[] dense = new long[256];
         int mask = 511, size;
         LongSet() { java.util.Arrays.fill(tab, EMPTY); }
-        void clear() { if (size > 0) { java.util.Arrays.fill(tab, EMPTY); size = 0; } }
+        void clear() {
+            if (size == 0) return;
+            // O(size) selective clear when sparse instead of zeroing 8192 slots every frame
+            if (size * 4 < tab.length) {
+                long[] t = tab, d = dense;
+                int m = mask;
+                for (int s = 0; s < size; s++) {
+                    long k = d[s];
+                    int i = (int) ((k ^ (k >>> 32)) * 0x9E3779B97F4A7C15L >>> 32) & m;
+                    while (t[i] != k) i = (i + 1) & m;
+                    t[i] = EMPTY;
+                }
+            } else {
+                java.util.Arrays.fill(tab, EMPTY);
+            }
+            size = 0;
+        }
         boolean isEmpty() { return size == 0; }
         boolean add(long k) {
             if ((size + 1) * 2 >= tab.length) grow();
@@ -39,7 +56,12 @@ final class SeeThroughBehind {
             for (;;) {
                 long e = t[i];
                 if (e == k) return false;
-                if (e == EMPTY) { t[i] = k; size++; return true; }
+                if (e == EMPTY) {
+                    t[i] = k;
+                    if (size == dense.length) dense = java.util.Arrays.copyOf(dense, dense.length << 1);
+                    dense[size++] = k;
+                    return true;
+                }
                 i = (i + 1) & m;
             }
         }
@@ -55,13 +77,13 @@ final class SeeThroughBehind {
             }
         }
         private void grow() {
-            long[] old = tab;
-            int cap = old.length << 1;
+            int cap = tab.length << 1;
             long[] nt = new long[cap];
             java.util.Arrays.fill(nt, EMPTY);
             int m = cap - 1;
-            for (long e : old) {
-                if (e == EMPTY) continue;
+            long[] d = dense;
+            for (int s = 0; s < size; s++) {
+                long e = d[s];
                 int i = (int) ((e ^ (e >>> 32)) * 0x9E3779B97F4A7C15L >>> 32) & m;
                 while (nt[i] != EMPTY) i = (i + 1) & m;
                 nt[i] = e;
@@ -114,8 +136,10 @@ final class SeeThroughBehind {
             IsoZombie z = zs.get(i);
             if (z != null) next.add(key((int) z.getX(), (int) z.getY(), (int) z.getZ()));
         }
-        for (long k : next.tab) if (k != LongSet.EMPTY && !now.contains(k)) redraw(cell, k);
-        for (long k : now.tab) if (k != LongSet.EMPTY && !next.contains(k)) redraw(cell, k);
+        long[] nd = next.dense;
+        for (int i = 0, n = next.size; i < n; i++) { long k = nd[i]; if (!now.contains(k)) redraw(cell, k); }
+        long[] od = now.dense;
+        for (int i = 0, n = now.size; i < n; i++) { long k = od[i]; if (!next.contains(k)) redraw(cell, k); }
         LongSet t = now;
         now = next;
         next = t;

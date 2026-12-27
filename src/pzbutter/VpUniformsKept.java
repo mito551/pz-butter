@@ -37,14 +37,45 @@ public final class VpUniformsKept {
 
     private static Viewpoint viewpoint;
     private static int asked;
+    // Direct-mapped 64-slot cache + 1-slot last-program cache (shareUnits queries 3 uniforms per program back-to-back)
+    private static int lastProg = -1;
+    private static Object lastProgObj, lastVals;
+    private static final int CACHE_MASK = 63;
+    private static final int[] cacheId = new int[64];
+    private static final Object[] cacheProg = new Object[64], cacheVals = new Object[64];
+    static { WorldExit.join("modViewpoint", VpUniformsKept::clearCache); }
 
     /** What Viewpoint keeps for this shader program, or null. */
     private static Object values(int program) throws Throwable {
-        if (viewpoint == null) viewpoint = Viewpoint.of(Class.forName("viewpoint.platform.GlProgram", false, VpUniformsKept.class.getClassLoader()));
-        List<?> all = (List<?>) viewpoint.all.invokeExact();
-        for (int i = 0; i < all.size(); i++) { Object p = all.get(i); if ((int) viewpoint.id.invokeExact(p) == program) return (Object) viewpoint.values.invokeExact(p); }
-        Map<?, ?> passes = (Map<?, ?>) viewpoint.passes.invokeExact();
-        for (Object p : (Collection<?>) passes.values()) if ((int) viewpoint.id.invokeExact(p) == program) return (Object) viewpoint.values.invokeExact(p);
+        Viewpoint vp = viewpoint;
+        if (vp == null) vp = viewpoint = Viewpoint.of(Class.forName("viewpoint.platform.GlProgram", false, VpUniformsKept.class.getClassLoader()));
+        if (program == lastProg && lastProgObj != null && (int) vp.id.invokeExact(lastProgObj) == program) return lastVals;
+        int slot = program & CACHE_MASK;
+        Object cp = cacheProg[slot];
+        if (cacheId[slot] == program && cp != null && (int) vp.id.invokeExact(cp) == program) {
+            Object v = cacheVals[slot];
+            lastProg = program; lastProgObj = cp; lastVals = v;
+            return v;
+        }
+        List<?> all = (List<?>) vp.all.invokeExact();
+        for (int i = 0, n = all.size(); i < n; i++) {
+            Object p = all.get(i);
+            if ((int) vp.id.invokeExact(p) == program) {
+                Object v = (Object) vp.values.invokeExact(p);
+                cacheId[slot] = program; cacheProg[slot] = p; cacheVals[slot] = v;
+                lastProg = program; lastProgObj = p; lastVals = v;
+                return v;
+            }
+        }
+        Map<?, ?> passes = (Map<?, ?>) vp.passes.invokeExact();
+        for (Object p : (Collection<?>) passes.values()) {
+            if ((int) vp.id.invokeExact(p) == program) {
+                Object v = (Object) vp.values.invokeExact(p);
+                cacheId[slot] = program; cacheProg[slot] = p; cacheVals[slot] = v;
+                lastProg = program; lastProgObj = p; lastVals = v;
+                return v;
+            }
+        }
         return null;
     }
 
@@ -96,9 +127,19 @@ public final class VpUniformsKept {
     };
     static Driver driver = LWJGL;
 
-    static void viewpointForTest(Class<?> program) throws ReflectiveOperationException { viewpoint = Viewpoint.of(program); }
+    static void viewpointForTest(Class<?> program) throws ReflectiveOperationException {
+        viewpoint = Viewpoint.of(program);
+        clearCache();
+    }
 
-    static void resetForTest() { driver = LWJGL; viewpoint = null; asked = 0; }
+    static void resetForTest() { driver = LWJGL; viewpoint = null; asked = 0; clearCache(); }
+
+    private static void clearCache() {
+        lastProg = -1; lastProgObj = null; lastVals = null;
+        java.util.Arrays.fill(cacheId, 0);
+        java.util.Arrays.fill(cacheProg, null);
+        java.util.Arrays.fill(cacheVals, null);
+    }
 
     /** shareUnits: its two glGetUniformfv and its glGetUniformi ask here. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {

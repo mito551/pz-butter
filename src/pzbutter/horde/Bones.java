@@ -33,7 +33,7 @@ public final class Bones {
 
     static final class St {
         AnimationPlayer p; volatile boolean pend; boolean flat, first, queued; float dt;
-        int nt; final Clips.Clip[] c = new Clips.Clip[MT]; final float[] time = new float[MT], wt = new float[MT], cx = new float[MT], cy = new float[MT], cz = new float[MT]; final int[] db = new int[MT]; final boolean[] cr = new boolean[MT], mask = new boolean[MT]; float[] bw = new float[60 * 8]; int used = -99;
+        int nt; final Clips.Clip[] c = new Clips.Clip[MT]; final float[] time = new float[MT], wt = new float[MT], cx = new float[MT], cy = new float[MT], cz = new float[MT]; final int[] db = new int[MT]; final boolean[] cr = new boolean[MT], mask = new boolean[MT]; float[] bw = new float[60 * 8]; int[] kh = new int[60 * 4]; int used = -99;
         boolean needFirst, interp; int crb, root; Clips.Skel sk;
         int tn, shoulder; final int[] tw = new int[16]; float ta, twt; boolean twist;
         final float[] m = new float[60 * 12];   // the model's matrices
@@ -136,6 +136,7 @@ public final class Bones {
         s.sk = Clips.skel(p.skinningData);
         if (!s.sk.ok || s.sk.n != p.boneTransforms.length || p.modelTransforms.length < s.sk.n) return false;
         if (s.bw.length < n * 60) s.bw = new float[n * 60 + 120];
+        if (s.kh.length < n * 60) s.kh = new int[n * 60 + 120];
         AnimationBoneBinding cb = p.counterRotationBone; SkinningBone b = cb == null ? null : cb.getBone();
         s.crb = b == null ? -1 : b.index; s.interp = PerformanceSettings.interpolateAnims;
         for (int i = 0; i < n; i++) {
@@ -268,12 +269,29 @@ public final class Bones {
     // ---- the math ----
 
     static void pose(Clips.Clip c, int b, float t, boolean interp, float[] d, int[] hint) {
+        poseHint(c, b, t, interp, d, hint, b);
+    }
+
+    static void poseHint(Clips.Clip c, int b, float t, boolean interp, float[] d, int[] hint, int hintIdx) {
         int s = c.at[b], n = c.at[b + 1] - s; float[] v = c.v;
         if (n == 0) { d[0] = d[1] = d[2] = d[4] = d[5] = d[6] = 0; d[7] = 1; return; }
         float[] T = c.t; int e = s + n - 1, i, j;
         if (n == 1 || t <= T[s] && t < T[e]) { one(v, s, d); return; }
         if (t >= T[e]) { i = e - 1; j = e; }
-        else { int lo = s, hi = e; while (hi - lo > 1) { int m = lo + hi >>> 1; if (T[m] < t) lo = m; else hi = m; } i = lo; j = hi; }
+        else {
+            int h = hint != null ? hint[hintIdx] : -1;
+            if (h >= s && h < e && T[h] <= t && t <= T[h + 1]) {
+                i = h; j = h + 1;
+            } else if (h >= s && h + 1 < e && T[h + 1] <= t && t <= T[h + 2]) {
+                i = h + 1; j = h + 2;
+                hint[hintIdx] = i;
+            } else {
+                int lo = s, hi = e;
+                while (hi - lo > 1) { int m = lo + hi >>> 1; if (T[m] < t) lo = m; else hi = m; }
+                i = lo; j = hi;
+                if (hint != null) hint[hintIdx] = i;
+            }
+        }
         float x = T[i], y = T[j];
         if (x == y || !interp) { one(v, j, d); return; }
         float q = (t - x) / (y - x); if (q > 1f) q = 1f;   // past the last frame: hold it (pz-horde extrapolates; no caller needs that)
@@ -295,7 +313,7 @@ public final class Bones {
             for (int i = s.nt - 1; i >= 0 && rem > 0.001f; i--) {
                 float w = s.mask[i] ? s.bw[i * 60 + b] : 1; if (w <= 0.001f) continue;
                 float raw = s.wt[i] * w; if (raw <= 0.001f) continue; w = raw < rem ? raw : rem; rem -= raw; if (rem < 0) rem = 0;
-                pose(s.c[i], b, s.time[i], s.interp, e, null);
+                poseHint(s.c[i], b, s.time[i], s.interp, e, s.kh, i * 60 + b);
                 if (b == s.crb && s.cr[i]) {
                     Quaternion q = x.q; q.x = e[4]; q.y = e[5]; q.z = e[6]; q.w = e[7];
                     HelperFunctions.ToEulerAngles(q, x.eu); HelperFunctions.ToQuaternion(x.eu.x, x.eu.y, (float) (Math.PI / 2), q);

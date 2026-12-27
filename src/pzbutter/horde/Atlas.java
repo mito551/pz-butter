@@ -128,8 +128,8 @@ final class Atlas {
             if (p.model.isStatic) { room(4); b = at; at += 4; p.xfrm.get(b * 4, Atlas.d); }
             else {
                 FloatBuffer q = p.matrixPalette; int c = q.limit(); q.position(0);
-                if (last != null && last.limit() == c && last.mismatch(q) < 0) b = lastAt;
-                else if (prev != null && prev.limit() == c && prev.mismatch(q) < 0) b = prevAt;
+                if (last != null && (q == last || last.limit() == c && last.get(0) == q.get(0) && last.get(3) == q.get(3) && last.mismatch(q) < 0)) b = lastAt;
+                else if (prev != null && (q == prev || prev.limit() == c && prev.get(0) == q.get(0) && prev.get(3) == q.get(3) && prev.mismatch(q) < 0)) b = prevAt;
                 else { room(c / 4); b = at; at += c / 4; Atlas.d.put(b * 4, q, 0, c); pals++; prev = last; prevAt = lastAt; last = q; lastAt = b; }
             }
             int k = np++, f = k * PT * 4;

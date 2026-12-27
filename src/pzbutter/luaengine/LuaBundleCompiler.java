@@ -57,10 +57,11 @@ final class LuaBundleCompiler {
                        int filesCompiled, int functionsCompiled, int functionsSplit, int functionsSkipped) {}
 
     /** Computes a deterministic 64-hex SHA-256 key over every Prototype in the flattened file tree. */
-    static String bundleKey(Prototype root) {
+    static String bundleKey(Prototype root) { return bundleKey(LuaBake.flatten(root)); }
+
+    private static String bundleKey(List<Prototype> all) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            List<Prototype> all = LuaBake.flatten(root);
             md.update(("cnt:" + all.size() + "|").getBytes(StandardCharsets.UTF_8));
             for (Prototype p : all) {
                 md.update(LuaJitCompiler.key(p).getBytes(StandardCharsets.US_ASCII));
@@ -76,12 +77,16 @@ final class LuaBundleCompiler {
 
     /** Compiles every function of one Lua file into one {@link LuaBundle} class (with automatic method-splitting for huge functions). */
     static CompiledFile compileFile(Prototype root) {
-        String key = bundleKey(root);
-        return compileFile(root, className(key), key);
+        List<Prototype> all = LuaBake.flatten(root);
+        String key = bundleKey(all);
+        return compileFile(all, className(key), key);
     }
 
     static CompiledFile compileFile(Prototype root, String internalName, String bundleKey) {
-        List<Prototype> all = LuaBake.flatten(root);
+        return compileFile(LuaBake.flatten(root), internalName, bundleKey);
+    }
+
+    private static CompiledFile compileFile(List<Prototype> all, String internalName, String bundleKey) {
         int fnCount = all.size();
         LuaJitCompiler.Prep[] preps = new LuaJitCompiler.Prep[fnCount];
         int[][] chunkCuts = new int[fnCount][];

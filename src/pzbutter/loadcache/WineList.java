@@ -89,6 +89,11 @@ public final class WineList {
         return Files.readAllBytes(out);
     }
 
+    private static final class DirBuf {
+        final ArrayList<BootDirs.Entry> es = new ArrayList<>();
+        HashSet<String> ks;
+    }
+
     /**
      * The listing as tables, keyed like BootDirs (the Wine path of each root). find printed paths as {@code <dd>/<drive form>/...};
      * a depth-0 record starts a root. A root its errors name is left out; so is every root when find failed without naming one,
@@ -98,80 +103,195 @@ public final class WineList {
         var byDrive = new HashMap<String, String>();
         for (String w : winRoots) { String d = Wine.driveForm(w); if (d != null) byDrive.put(d, w); }
         var done = new LinkedHashMap<String, BootDirs.Table>();   // unix root -> table
-        String text = new String(listing, StandardCharsets.UTF_8);
-        String unixRoot = null, winRoot = null;
+        String ddSlash = dd + "/";
+        int ddSlashLen = ddSlash.length();
+        boolean lower = BootDirs.sep == '\\';
+        String unixRoot = null, winRoot = null, rootKey = null;
+        byte[] unixRootBytes = null;
+        int unixRootLen = 0;
         BootDirs.Table t = null;
-        Map<String, List<BootDirs.Entry>> dirs = null;
-        Map<String, HashSet<String>> keys = null;
-        int start = 0, rc = -1;
+        Map<String, DirBuf> dirs = null;
+        int lastPStart = -1, lastPLen = -1;
+        String lastPk = null;
+        DirBuf lastBuf = null;
+        int len = listing.length, start = 0, rc = -1;
         String errors = "";
-        for (int end; (end = text.indexOf('\0', start)) >= 0; start = end + 1) {
-            String rec = text.substring(start, end);
-            if (rec.startsWith("rc=")) {
+        while (start < len) {
+            int end = start;
+            while (end < len && listing[end] != 0) end++;
+            if (end >= len) break;
+            if (end - start >= 3 && listing[start] == 'r' && listing[start + 1] == 'c' && listing[start + 2] == '=') {
                 finish(done, unixRoot, winRoot, t, dirs);
                 unixRoot = null;
-                try { rc = Integer.parseInt(rec.substring(3)); } catch (NumberFormatException x) { rc = -1; }
-                errors = text.substring(end + 1);
+                rc = parseNonNegInt(listing, start + 3, end);
+                errors = end + 1 < len ? new String(listing, end + 1, len - (end + 1), StandardCharsets.UTF_8) : "";
                 break;
             }
-            int a = rec.indexOf('\t'), b = a < 0 ? -1 : rec.indexOf('\t', a + 1);
-            if (b < 0) { t = null; unixRoot = null; continue; }   // not a record of ours: this root is not kept
-            String depth = rec.substring(0, a), head = rec.substring(a + 1, b), path = rec.substring(b + 1);
-            if (depth.equals("0")) {   // a new root
+            int a = indexOfByte(listing, start, end, (byte) '\t');
+            if (a < 0) { t = null; unixRoot = null; start = end + 1; continue; }
+            int b = indexOfByte(listing, a + 1, end, (byte) '\t');
+            if (b < 0) { t = null; unixRoot = null; start = end + 1; continue; }
+            int pStart = b + 1;
+            int hLen = b - (a + 1);
+            byte hc = hLen == 1 ? listing[a + 1] : 0;
+            if (a - start == 1 && listing[start] == '0') {   // a new root
                 finish(done, unixRoot, winRoot, t, dirs);
-                unixRoot = path;
-                winRoot = path.startsWith(dd + "/") ? byDrive.get(path.substring(dd.length() + 1)) : null;
+                unixRoot = decodeSlice(listing, pStart, end);
+                unixRootBytes = java.util.Arrays.copyOfRange(listing, pStart, end);
+                unixRootLen = unixRootBytes.length;
+                winRoot = unixRoot.startsWith(ddSlash) ? byDrive.get(unixRoot.substring(ddSlashLen)) : null;
                 t = new BootDirs.Table();
                 dirs = new LinkedHashMap<>();
-                keys = new HashMap<>();
-                if (winRoot == null || !head.equals("d")) t.tainted = true;
-                else dirs.put(BootDirs.key(winRoot), new ArrayList<>());
+                lastPStart = -1; lastPLen = -1; lastPk = null; lastBuf = null;
+                if (winRoot == null || hc != 'd') { t.tainted = true; rootKey = null; }
+                else {
+                    rootKey = BootDirs.key(winRoot);
+                    dirs.put(rootKey, new DirBuf());
+                }
+                start = end + 1;
                 continue;
             }
-            if (t == null || t.tainted) continue;
-            if (!path.startsWith(unixRoot + "/")) { t.tainted = true; continue; }
-            String win = winRoot + path.substring(unixRoot.length()).replace('/', '\\');
-            int slash = win.lastIndexOf('\\');
-            String parent = win.substring(0, slash), name = win.substring(slash + 1);
-            boolean dir = head.equals("d");
-            if (!(dir || head.equals("f")) || !okName(name)) { t.tainted = true; continue; }
-            String pk = BootDirs.key(parent);
-            List<BootDirs.Entry> es = dirs.get(pk);
-            if (es == null || !keys.computeIfAbsent(pk, k -> new HashSet<>()).add(BootDirs.key(name))) { t.tainted = true; continue; }   // folded names, or an entry outside a listed folder
-            es.add(new BootDirs.Entry(name, dir));
-            if (dir) dirs.put(BootDirs.key(win), new ArrayList<>());
+            if (t == null || t.tainted) { start = end + 1; continue; }
+            if (end - pStart <= unixRootLen || listing[pStart + unixRootLen] != '/'
+                    || !java.util.Arrays.equals(listing, pStart, pStart + unixRootLen, unixRootBytes, 0, unixRootLen)) {
+                t.tainted = true;
+                start = end + 1;
+                continue;
+            }
+            boolean dir = hc == 'd';
+            if (!(dir || hc == 'f')) { t.tainted = true; start = end + 1; continue; }
+            int lastSlash = end - 1;
+            while (lastSlash >= pStart && listing[lastSlash] != '/') lastSlash--;
+            if (lastSlash < pStart + unixRootLen) { t.tainted = true; start = end + 1; continue; }
+            String name = decodeSlice(listing, lastSlash + 1, end);
+            if (!okName(name)) { t.tainted = true; start = end + 1; continue; }
+            int pLen = lastSlash - pStart;
+            String pk;
+            DirBuf buf;
+            if (pLen == lastPLen && lastPStart >= 0
+                    && java.util.Arrays.equals(listing, pStart, lastSlash, listing, lastPStart, lastPStart + pLen)) {
+                pk = lastPk; buf = lastBuf;
+            } else {
+                pk = pLen == unixRootLen ? rootKey : childPathKey(rootKey, listing, pStart + unixRootLen, lastSlash, lower);
+                buf = dirs.get(pk);
+                lastPStart = pStart; lastPLen = pLen; lastPk = pk; lastBuf = buf;
+            }
+            if (buf == null) { t.tainted = true; start = end + 1; continue; }
+            String nameKey = lower ? asciiLower(name) : name;
+            HashSet<String> ks = buf.ks;
+            if (ks == null) buf.ks = ks = new HashSet<>();
+            if (!ks.add(nameKey)) { t.tainted = true; start = end + 1; continue; }   // folded names
+            buf.es.add(new BootDirs.Entry(name, dir));
+            if (dir) {
+                String dk = pk.endsWith("/") ? pk + nameKey : pk + "/" + nameKey;
+                dirs.put(dk, new DirBuf());
+            }
+            start = end + 1;
         }
         var out = new HashMap<String, BootDirs.Table>();
         if (rc < 0) return out;   // no rc record: the listing stopped
         boolean named = false;
         for (String r : done.keySet()) if (names(errors, r)) named = true;
-        for (String d : byDrive.keySet()) if (names(errors, dd + "/" + d)) named = true;
+        for (String d : byDrive.keySet()) if (names(errors, ddSlash + d)) named = true;
         if (rc != 0 && !named) return out;   // failed, and it does not say where
         for (var e : done.entrySet()) {
             if (names(errors, e.getKey())) continue;
-            String w = byDrive.get(e.getKey().substring(dd.length() + 1));
+            String w = byDrive.get(e.getKey().substring(ddSlashLen));
             out.put(BootDirs.key(w), e.getValue());
         }
         return out;
     }
 
-    private static void finish(Map<String, BootDirs.Table> done, String unixRoot, String winRoot, BootDirs.Table t, Map<String, List<BootDirs.Entry>> dirs) {
+    private static int indexOfByte(byte[] a, int from, int to, byte target) {
+        for (int i = from; i < to; i++) if (a[i] == target) return i;
+        return -1;
+    }
+
+    private static int parseNonNegInt(byte[] a, int from, int to) {
+        if (from >= to) return -1;
+        int v = 0;
+        for (int i = from; i < to; i++) {
+            int d = a[i] - '0';
+            if (d < 0 || d > 9) return -1;
+            v = v * 10 + d;
+        }
+        return v;
+    }
+
+    private static String decodeSlice(byte[] a, int from, int to) {
+        for (int i = from; i < to; i++) if (a[i] < 0) return new String(a, from, to - from, StandardCharsets.UTF_8);
+        return new String(a, from, to - from, StandardCharsets.ISO_8859_1);
+    }
+
+    private static String childPathKey(String rootKey, byte[] listing, int relStart, int relEnd, boolean lower) {
+        int rLen = rootKey.length(), sLen = relEnd - relStart;
+        boolean trimRootSlash = rLen > 0 && rootKey.charAt(rLen - 1) == '/';
+        int off = trimRootSlash ? rLen - 1 : rLen;
+        byte[] b = new byte[off + sLen];
+        for (int i = 0; i < off; i++) {
+            char rc = rootKey.charAt(i);
+            if (rc >= 128) return childPathKeyUtf(rootKey, off, listing, relStart, relEnd, lower);
+            b[i] = (byte) rc;
+        }
+        for (int i = 0; i < sLen; i++) {
+            byte ch = listing[relStart + i];
+            if (ch < 0) return childPathKeyUtf(rootKey, off, listing, relStart, relEnd, lower);
+            b[off + i] = (lower && ch >= 'A' && ch <= 'Z') ? (byte) (ch + 32) : ch;
+        }
+        return new String(b, StandardCharsets.ISO_8859_1);
+    }
+
+    private static String childPathKeyUtf(String rootKey, int off, byte[] listing, int relStart, int relEnd, boolean lower) {
+        String rel = new String(listing, relStart, relEnd - relStart, StandardCharsets.UTF_8);
+        if (lower) rel = rel.toLowerCase(Locale.ROOT);
+        return rootKey.substring(0, off) + rel;
+    }
+
+    private static String asciiLower(String s) {
+        int len = s.length();
+        for (int i = 0; i < len; i++) {
+            char ch = s.charAt(i);
+            if (ch >= 'A' && ch <= 'Z') {
+                byte[] b = new byte[len];
+                for (int k = 0; k < i; k++) {
+                    char ck = s.charAt(k);
+                    if (ck >= 128) return s.toLowerCase(Locale.ROOT);
+                    b[k] = (byte) ck;
+                }
+                b[i] = (byte) (ch + 32);
+                for (int j = i + 1; j < len; j++) {
+                    char cj = s.charAt(j);
+                    if (cj >= 128) return s.toLowerCase(Locale.ROOT);
+                    b[j] = (byte) ((cj >= 'A' && cj <= 'Z') ? (cj + 32) : cj);
+                }
+                return new String(b, StandardCharsets.ISO_8859_1);
+            }
+            if (ch >= 128) return s.toLowerCase(Locale.ROOT);
+        }
+        return s;
+    }
+
+    /** Allocation-free ASCII-uppercase comparator (matches toUpperCase(Locale.ROOT).compareTo for ASCII okName entries). */
+    private static final java.util.Comparator<BootDirs.Entry> UPPER_ORDER = (ea, eb) -> {
+        String a = ea.name(), b = eb.name();
+        int la = a.length(), lb = b.length(), lim = Math.min(la, lb);
+        for (int i = 0; i < lim; i++) {
+            char ca = a.charAt(i), cb = b.charAt(i);
+            if (ca >= 'a' && ca <= 'z') ca -= 32;
+            if (cb >= 'a' && cb <= 'z') cb -= 32;
+            if (ca != cb) return ca - cb;
+        }
+        return la - lb;
+    };
+
+    private static void finish(Map<String, BootDirs.Table> done, String unixRoot, String winRoot, BootDirs.Table t, Map<String, DirBuf> dirs) {
         if (unixRoot == null || winRoot == null || t == null) return;
         if (!t.tainted) for (var e : dirs.entrySet()) {
-            List<BootDirs.Entry> list = e.getValue();
+            ArrayList<BootDirs.Entry> list = e.getValue().es;
             int n = list.size();
-            if (n > 1) {
-                // Precompute uppercase keys once per entry (avoids O(N log N) String allocations in comparator)
-                Integer[] ord = new Integer[n];
-                String[] up = new String[n];
-                for (int i = 0; i < n; i++) { ord[i] = i; up[i] = list.get(i).name().toUpperCase(Locale.ROOT); }
-                java.util.Arrays.sort(ord, (a, b) -> up[a].compareTo(up[b]));
-                BootDirs.Entry[] sorted = new BootDirs.Entry[n];
-                for (int i = 0; i < n; i++) sorted[i] = list.get(ord[i]);
-                t.dirs.put(e.getKey(), sorted);
-            } else {
-                t.dirs.put(e.getKey(), list.toArray(new BootDirs.Entry[0]));
-            }
+            BootDirs.Entry[] arr = list.toArray(new BootDirs.Entry[n]);
+            if (n > 1) java.util.Arrays.sort(arr, UPPER_ORDER);
+            t.dirs.put(e.getKey(), arr);
         }
         if (t.tainted) t.dirs.clear();
         done.put(unixRoot, t);

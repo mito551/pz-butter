@@ -93,90 +93,104 @@ public final class VpDds {
         return s.charAt(0) | s.charAt(1) << 8 | s.charAt(2) << 16 | s.charAt(3) << 24;
     }
 
+    private static final java.lang.invoke.VarHandle LONG_LE = MethodHandles.byteArrayViewVarHandle(long[].class, java.nio.ByteOrder.LITTLE_ENDIAN);
+    private static final class DecodeScratch {
+        final int[] c = new int[24], pbv = new int[6], w1 = new int[16], w2 = new int[16];
+    }
+    private static final ThreadLocal<DecodeScratch> DEC_SCRATCH = ThreadLocal.withInitial(DecodeScratch::new);
+
+    private static int bits(long lo, long hi, int start, int n) {
+        if (n == 0) return 0;
+        int mask = (1 << n) - 1;
+        if (start + n <= 64) return (int) (lo >>> start) & mask;
+        if (start >= 64) return (int) (hi >>> (start - 64)) & mask;
+        int loBits = 64 - start;
+        return (int) ((lo >>> start) | (hi << loBits)) & mask;
+    }
+
     /**
      * One 4x4 BC7 block to 16 ARGB pixels (a<<24 | r<<16 | g<<8 | b). LSB-first bit stream per DirectXTex:
      * the mode is the position of the first set bit; a reserved block decodes to transparent black.
+     * Zero per-block heap allocations + 64-bit register bit extraction.
      */
     static void decodeBlock(byte[] d, int[] out) {
-        int mode = -1;
-        for (int i = 0; i < 8; i++) {
-            if ((d[i >> 3] >> (i & 7) & 1) != 0) { mode = i; break; }
-        }
-        if (mode < 0) {
+        int b0 = d[0] & 0xFF;
+        if (b0 == 0) {
             for (int i = 0; i < 16; i++) out[i] = 0;
             return;
         }
+        int mode = Integer.numberOfTrailingZeros(b0);
+        long lo = (long) LONG_LE.get(d, 0);
+        long hi = (long) LONG_LE.get(d, 8);
         int[] m = MODES[mode];
         int p = mode + 1;
         int parts = m[0];
-        int shape = get(d, p, m[1]); p += m[1];
-        int rotation = get(d, p, m[3]); p += m[3];
-        int indexMode = get(d, p, m[4]); p += m[4];
+        int shape = bits(lo, hi, p, m[1]); p += m[1];
+        int rotation = bits(lo, hi, p, m[3]); p += m[3];
+        int indexMode = bits(lo, hi, p, m[4]); p += m[4];
         int nEnd = (parts + 1) << 1;
         int pr = m[7], pg = m[8], pb = m[9], pa = m[10];
         int ppr = m[11], ppg = m[12], ppb = m[13], ppa = m[14];
-        int[] c = new int[nEnd << 2];
-        for (int i = 0; i < nEnd; i++) { c[i << 2] = get(d, p, pr); p += pr; }
-        for (int i = 0; i < nEnd; i++) { c[(i << 2) + 1] = get(d, p, pg); p += pg; }
-        for (int i = 0; i < nEnd; i++) { c[(i << 2) + 2] = get(d, p, pb); p += pb; }
-        for (int i = 0; i < nEnd; i++) { c[(i << 2) + 3] = get(d, p, pa); p += pa; }
+        DecodeScratch sc = DEC_SCRATCH.get();
+        int[] c = sc.c;
+        for (int i = 0; i < nEnd; i++) { c[i << 2] = bits(lo, hi, p, pr); p += pr; }
+        for (int i = 0; i < nEnd; i++) { c[(i << 2) + 1] = bits(lo, hi, p, pg); p += pg; }
+        for (int i = 0; i < nEnd; i++) { c[(i << 2) + 2] = bits(lo, hi, p, pb); p += pb; }
+        for (int i = 0; i < nEnd; i++) { c[(i << 2) + 3] = bits(lo, hi, p, pa); p += pa; }
         int pBits = m[2];
-        int[] pbv = new int[pBits];
-        for (int i = 0; i < pBits; i++) pbv[i] = get(d, p, 1);
-        p += pBits;
-        for (int i = 0; i < nEnd; i++) {
-            int pi = i * pBits / nEnd;
-            if (pr != ppr) c[i << 2] = c[i << 2] << 1 | pbv[pi];
-            if (pg != ppg) c[(i << 2) + 1] = c[(i << 2) + 1] << 1 | pbv[pi];
-            if (pb != ppb) c[(i << 2) + 2] = c[(i << 2) + 2] << 1 | pbv[pi];
-            if (pa != ppa) c[(i << 2) + 3] = c[(i << 2) + 3] << 1 | pbv[pi];
+        if (pBits > 0) {
+            int[] pbv = sc.pbv;
+            for (int i = 0; i < pBits; i++) { pbv[i] = bits(lo, hi, p, 1); p++; }
+            for (int i = 0; i < nEnd; i++) {
+                int pi = i * pBits / nEnd;
+                int pv = pbv[pi];
+                if (pr != ppr) c[i << 2] = c[i << 2] << 1 | pv;
+                if (pg != ppg) c[(i << 2) + 1] = c[(i << 2) + 1] << 1 | pv;
+                if (pb != ppb) c[(i << 2) + 2] = c[(i << 2) + 2] << 1 | pv;
+                if (pa != ppa) c[(i << 2) + 3] = c[(i << 2) + 3] << 1 | pv;
+            }
         }
         for (int i = 0; i < nEnd; i++) {
-            c[i << 2] = unq(c[i << 2], ppr);
-            c[(i << 2) + 1] = unq(c[(i << 2) + 1], ppg);
-            c[(i << 2) + 2] = unq(c[(i << 2) + 2], ppb);
-            c[(i << 2) + 3] = unq(c[(i << 2) + 3], ppa);
+            int o = i << 2;
+            c[o] = unq(c[o], ppr);
+            c[o + 1] = unq(c[o + 1], ppg);
+            c[o + 2] = unq(c[o + 2], ppb);
+            c[o + 3] = unq(c[o + 3], ppa);
         }
         int ip = m[5], ip2 = m[6];
-        int[] w1 = new int[16];
+        int[] w1 = sc.w1, w2 = sc.w2;
+        int fixBase = ((parts << 6) + shape) * 3;
+        int f0 = FIXUP[fixBase], f1 = parts >= 1 ? FIXUP[fixBase + 1] : -1, f2 = parts >= 2 ? FIXUP[fixBase + 2] : -1;
         for (int i = 0; i < 16; i++) {
-            int bits = fixup(parts, shape, i) ? ip - 1 : ip;
-            w1[i] = get(d, p, bits); p += bits;
+            int nb = (i == f0 || i == f1 || i == f2) ? ip - 1 : ip;
+            w1[i] = bits(lo, hi, p, nb); p += nb;
         }
-        int[] w2 = null;
         if (ip2 > 0) {
-            w2 = new int[16];
-            for (int i = 0; i < 16; i++) {
-                int bits = i == 0 ? ip2 - 1 : ip2;
-                w2[i] = get(d, p, bits); p += bits;
-            }
+            w2[0] = bits(lo, hi, p, ip2 - 1); p += ip2 - 1;
+            for (int i = 1; i < 16; i++) { w2[i] = bits(lo, hi, p, ip2); p += ip2; }
         }
+        int partBase = (parts << 10) + (shape << 4);
+        int[] wcTab = weights(ip2 == 0 || indexMode == 0 ? ip : ip2);
+        int[] waTab = weights(ip2 == 0 ? ip : indexMode == 0 ? ip2 : ip);
         for (int i = 0; i < 16; i++) {
-            int reg = PARTITION[(parts << 10) + (shape << 4) + i];
-            int eA = reg << 1;
-            int[] o = new int[4];
-            if (ip2 == 0) inter(c, eA, eA + 1, w1[i], w1[i], ip, ip, o);
-            else if (indexMode == 0) inter(c, eA, eA + 1, w1[i], w2[i], ip, ip2, o);
-            else inter(c, eA, eA + 1, w2[i], w1[i], ip2, ip, o);
+            int eA = PARTITION[partBase + i] << 3;
+            int eB = eA + 4;
+            int ic, ia;
+            if (ip2 == 0) { ic = ia = w1[i]; }
+            else if (indexMode == 0) { ic = w1[i]; ia = w2[i]; }
+            else { ic = w2[i]; ia = w1[i]; }
+            int wc = wcTab[ic], wa = waTab[ia], iwc = 64 - wc, iwa = 64 - wa;
+            int r = (c[eA] * iwc + c[eB] * wc + 32) >> 6;
+            int g = (c[eA + 1] * iwc + c[eB + 1] * wc + 32) >> 6;
+            int b = (c[eA + 2] * iwc + c[eB + 2] * wc + 32) >> 6;
+            int a = (c[eA + 3] * iwa + c[eB + 3] * wa + 32) >> 6;
             if (rotation != 0) {
-                int ch = rotation - 1;
-                int t = o[ch]; o[ch] = o[3]; o[3] = t;
+                if (rotation == 1) { int t = r; r = a; a = t; }
+                else if (rotation == 2) { int t = g; g = a; a = t; }
+                else { int t = b; b = a; a = t; }
             }
-            out[i] = o[3] << 24 | o[0] << 16 | o[1] << 8 | o[2];
+            out[i] = a << 24 | r << 16 | g << 8 | b;
         }
-    }
-
-    /** little-endian bit field: value bit k = stream bit start+k, LSB-first per byte (DirectXTex CBits). */
-    static int get(byte[] d, int start, int bits) {
-        int v = 0;
-        for (int k = 0; k < bits; k++) v |= (d[(start + k) >> 3] >> ((start + k) & 7) & 1) << k;
-        return v;
-    }
-
-    static boolean fixup(int parts, int shape, int i) {
-        int base = ((parts << 6) + shape) * 3;
-        for (int p = 0; p <= parts; p++) if (FIXUP[base + p] == i) return true;
-        return false;
     }
 
     static int unq(int v, int prec) {
@@ -188,17 +202,6 @@ public final class VpDds {
 
     static int[] weights(int prec) {
         return prec == 2 ? W2 : prec == 3 ? W3 : W4;
-    }
-
-    /** DirectXTex LDRColorA::Interpolate: RGB from the colour index, alpha from its own index. */
-    static void inter(int[] c, int ea, int eb, int wc, int wa, int precC, int precA, int[] o) {
-        int w = weights(precC)[wc];
-        for (int ch = 0; ch < 3; ch++) {
-            int a = c[(ea << 2) + ch], b = c[(eb << 2) + ch];
-            o[ch] = (a * (64 - w) + b * w + 32) >> 6;
-        }
-        int wa2 = weights(precA)[wa];
-        o[3] = (c[(ea << 2) + 3] * (64 - wa2) + c[(eb << 2) + 3] * wa2 + 32) >> 6;
     }
 
     // ---- binding and hooks -------------------------------------------------
