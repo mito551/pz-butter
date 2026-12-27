@@ -257,7 +257,7 @@ def light_header(_):
 def butter_icon(_):
     """The tub lid: the words stand, the red strip unrolls, the claim smacks onto it, then a hand grabs the strip."""
     loop = 8.0
-    doc = Doc(512, 512, "I can't believe it's not Butter! 38% more FPS.", loop)
+    doc = Doc(512, 512, "I can't believe it's not Butter! FREE FPS!", loop)
     doc.fps = 25
     at = lambda s: round(100 * s / loop, 3)          # seconds -> percent of the loop
     out = 7.7                                        # everything added goes again, so the loop starts clean
@@ -315,7 +315,7 @@ def butter_icon(_):
     burst = doc.anim(move(((0, s(0.3, 0)), (2.19, s(0.3, 0)), (2.22, s(0.8, 1)), (2.55, s(1.35, 0)), (8, s(1.35, 0)))))
     rays = "".join(f'<path d="M{256 + 246 * math.cos(a):.0f} {448 + 66 * math.sin(a):.0f}L{256 + 312 * math.cos(a):.0f} {448 + 104 * math.sin(a):.0f}" stroke="#fff" stroke-width="10" stroke-linecap="round"/>'
                    for a in (math.tau * i / 14 for i in range(14)))
-    claim, _ = text("38% MORE FPS!", 0, 256, 478, "#fff", "Barlow", "middle", fit=430)
+    claim, _ = text("FREE FPS!", 0, 256, 478, "#fff", "Barlow", "middle", fit=330, track=5)
     origin = 'style="transform-origin:256px 448px;opacity:0"'
     doc.add(f'<g {burst} {origin}>{rays}</g>', f'<g {give}><g {smack} style="transform-origin:256px 448px">{claim}</g></g>')
 
@@ -370,14 +370,15 @@ def heading(mod, title):
 NEWLINE = None,
 
 
-def cards(points):
+def cards(points, bullets=True):
     """One card per point, each a list of (words, colour, weight) parts and NEWLINE. Returns (svg parts, height of the picture)."""
-    size, lead, left, right, track = 31, 46, 110, W - 52, 1.8
+    size, lead, left, right, track = 31, 46, 110 if bullets else 70, W - 52, 1.8
     space = text("n n", size, 0, 0, face="Barlow")[1] - text("nn", size, 0, 0, face="Barlow")[1]
     body, y = [], 150
     for point in points:
         x, top = left, y
-        body.append(f'<rect x="62" y="{y - 20}" width="18" height="18" rx="4" fill="{YEL}"/>')
+        if bullets:
+            body.append(f'<rect x="62" y="{y - 20}" width="18" height="18" rx="4" fill="{YEL}"/>')
         for part in point:
             if part is NEWLINE:
                 x, y = left, y + lead + 6
@@ -410,11 +411,14 @@ def covers(_):
 
 
 def section(heading_text, body, h):
-    """The heading (gear and yellow rule) over its cards. A still picture."""
-    doc = Doc(W, h, heading_text)
+    """The heading (turning gear and yellow rule) over its cards."""
+    pad = 40                                                 # keeps the gear away from the top edge
+    doc = Doc(W, h + pad, heading_text, 2.88)
     title, w = text(heading_text.upper(), 52, 136, 70, INK)
-    doc.add(f'<rect width="{W}" height="{h}" fill="{BG}"/>', f'<g transform="translate(66 46) scale(.4)">{gear(24, 6, 0, YEL)}</g>', title,
-            f'<path d="M136 82H{136 + w:.0f}a5 5 0 0 1 0 10H136a5 5 0 0 1 0-10Z" fill="{YEL}"/>', *body)
+    spin = doc.anim({0: "transform:rotate(0deg)", 100: "transform:rotate(60deg)"})
+    doc.add(f'<rect width="{W}" height="{h + pad}" fill="{BG}"/>', f'<g transform="translate(0 {pad})">',
+            f'<g transform="translate(66 46) scale(.4)"><g {spin}>{gear(24, 6, 0, YEL)}</g></g>', title,
+            f'<path d="M136 82H{136 + w:.0f}a5 5 0 0 1 0 10H136a5 5 0 0 1 0-10Z" fill="{YEL}"/>', *body, "</g>")
     return doc
 
 
@@ -432,13 +436,18 @@ def install(_):
 
 
 def about(_):
-    """What the mod is, the three sentences under the chart."""
-    body, h = cards([
-        [("Butter Smooth Frames makes Project Zomboid Build 42 run smoother.", YEL, 2), ("Does bare minimum to give you the bare maximum!", INK, 1)],
-        [("No custom UIs and no visual enhancements. Just optimizations, fixes and two settings files (PZButter.properties and LuaBudget.properties).", INK2, 0)],
-        [("Over 600 individual optimizations and fixes to the game, Project Viewpoint and other mods.", INK2, 0)],
-    ])
-    return section("Butter Smooth Frames", body, h)
+    """What the mod is: one block under the header, a sentence a line. A still picture."""
+    line = lambda words, colour=INK2, weight=0: [(words, colour, weight), NEWLINE]
+    body, h = cards([[
+        *line("Butter Smooth Frames makes Project Zomboid Build 42 run smoother.", YEL, 2),
+        *line("No custom UIs and no visual enhancements."),
+        *line("Just optimizations, fixes and two settings files (PZButter.properties and LuaBudget.properties)."),
+        *line("Over 600 individual optimizations and fixes to the game, Project Viewpoint and other mods.")[:1],
+    ]], bullets=False)
+    top = 90                                                 # cards() leaves this much for a heading
+    doc = Doc(W, h - top + 20, "About Butter Smooth Frames")
+    doc.add(f'<rect width="{W}" height="{h - top + 20}" fill="{BG}"/>', f'<g transform="translate(0 {20 - top})">', *body, "</g>")
+    return doc
 
 
 def why(_):
@@ -479,7 +488,7 @@ def warning(_):
         [("With aotUnsigned or wovenJar on, the game reports its files as unverified.", INK, 1), ("A server might refuse that.", plain, 0)],
         [("To host a co-op game from the menu you also need", plain, 0), ("ZombieBuddy Extensions.", YEL, 1), ("Nobody else needs it.", plain, 0)],
         [("Do not run it with other optimizer mods", YEL, 1), ("except the two Lugli mods: overlaps can conflict (modCompat=auto tries to step aside, not guaranteed).", plain, 0)],
-        [("Results vary from system to system.", plain, 0)],
+        [("Results vary system by system. Better CPU gets more gains.", plain, 0)],
         [("If something looks or behaves wrong, let me know, and I'll investigate.", plain, 0)],
         [("Unsubscribing leaves cache files in", plain, 0), ("Zomboid/pzbutter;", YEL, 1), ("delete that folder by hand after uninstalling.", plain, 0)],
     ]
