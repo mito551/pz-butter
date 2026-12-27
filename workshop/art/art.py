@@ -349,7 +349,16 @@ def light_icon(_):
     return doc
 
 
+# what a heading says under itself, in a card
+UNDER = {("butter", "What mods does it patch?"):
+         "The mods are split into two groups: those that require BSF because they are integrated tightly with it, "
+         "and those that do not. The latter group can be enabled without BSF, and combined with other optimizers, "
+         "just for the mods that you want!"}
+
+
 def heading(mod, title):
+    if (mod, title) in UNDER:                                # a heading with text is built like the other text boxes
+        return section(title, *cards([[(UNDER[mod, title], INK2, 0)]], bullets=False))
     doc = Doc(W, 112, title, 2.88)
     t, w = text(title.upper(), 52, 136, 72, INK)
     doc.add(f'<rect width="{W}" height="112" fill="{BG}"/>', t)
