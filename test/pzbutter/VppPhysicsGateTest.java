@@ -17,6 +17,7 @@ final class VppPhysicsGateTest {
         bakeKeepsHidden();
         bakeSkipsTake();
         shapeNumsAsStock();
+        oldWorldOnlyAfterAChange(jarArg());
         System.out.println("VppPhysicsGateTest ok");
     }
 
@@ -39,6 +40,19 @@ final class VppPhysicsGateTest {
             assert java.util.Arrays.equals(want, VppState.Nums.of(line, n)) : "[" + line + "] " + n;
         }
         assert threw > 1000;
+    }
+
+    /** I-186: skipped only while the mod still holds another cell than the game's; the installed mod has the field this reads. */
+    static void oldWorldOnlyAfterAChange(String jar) throws Exception {
+        Object a = new Object(), b = new Object();
+        assert !VppState.OldWorld.stale(null, a) && !VppState.OldWorld.stale(null, null) && !VppState.OldWorld.stale(a, a);
+        assert VppState.OldWorld.stale(a, b) && VppState.OldWorld.stale(a, null) : "the last world's cell";
+        if (!new java.io.File(jar).isFile()) return;
+        try (var z = new java.util.zip.ZipFile(jar)) {
+            var world = java.lang.classfile.ClassFile.of().parse(z.getInputStream(z.getEntry("vpp/World.class")).readAllBytes());
+            assert world.fields().stream().anyMatch(f -> f.fieldName().equalsString("cell") && f.fieldType().equalsString("Lzombie/iso/IsoCell;")
+                && f.flags().has(java.lang.reflect.AccessFlag.STATIC)) : "vpp.World.cell";
+        }
     }
 
     static void checkCounts() {

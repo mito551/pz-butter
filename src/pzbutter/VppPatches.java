@@ -21,6 +21,15 @@ public final class VppPatches {
         }
     }
 
+    /** I-186 */
+    @Patch(className = "vpp.Render", methodName = "draw")
+    public static class RenderDraw {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return VppState.OldWorld.stale(); } catch (Throwable t) { VppState.OldWorld.gate.fail(t); return false; }
+        }
+    }
+
     /** C-360: the numbers of a model file's line without a text pattern per line (0.4 to 0.6 % of the game thread in a drive, 2026-12-26). */
     @Patch(className = "vpp.Shape", methodName = "nums")
     public static class ShapeNums {

@@ -20,6 +20,7 @@ import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
 import java.security.ProtectionDomain;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,8 +30,10 @@ import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import zombie.characters.IsoPlayer;
+import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
+import zombie.iso.IsoWorld;
 import zombie.iso.sprite.IsoSprite;
 import zombie.network.GameClient;
 
@@ -67,6 +70,7 @@ public final class VppState {
 
         public static final List<Target> ALL = List.of(
             new Target(Follow.gate, "vpp.Render", "follow", "(Lviewpoint/render/ModelDraws;ILjava/lang/Object;)V"),
+            new Target(OldWorld.gate, "vpp.Render", "draw", "(Ljava/lang/Object;I)V"),
             new Target(Nums.gate, "vpp.Shape", "nums", "(Ljava/lang/String;I)[F"),
             new Target(ZombieGuard.gate, "vpp.RealCollision", "ignoreSquare", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;Z)Z"),
             new Target(RemoteFloor.gate, "vpp.RealCollision", "applies", "(Lzombie/characters/IsoGameCharacter;)Z"),
@@ -101,6 +105,27 @@ public final class VppState {
         }
 
         private Targets() {}
+    }
+
+    /**
+     * I-186: Viewpoint draws the next world behind the loading screen already, but vpp.World keeps the last world's cell until the mod's
+     * first tick in the new one, and that cell has no chunk maps any more: one error per prop. The mod draws nothing until it has the new
+     * cell. Its lists stay as they are: they can hold props of the new world by then, and nobody else draws those.
+     */
+    public static final class OldWorld {
+        public static final AddonGate gate = new AddonGate(Addons.VPP, "oldWorld");
+        private static VarHandle cell;
+
+        public static boolean stale() throws ReflectiveOperationException {
+            if (!gate.on) return false;
+            if (cell == null) cell = AddonGate.staticField(AddonGate.cls("vpp.World"), "cell", IsoCell.class);
+            return stale((IsoCell) cell.get(), IsoWorld.instance == null ? null : IsoWorld.instance.currentCell);
+        }
+
+        /** No cell at all is the mod's own case: it then asks for no square. */
+        static boolean stale(Object known, Object current) { return known != null && known != current; }
+
+        private OldWorld() {}
     }
 
     /** vpp.Shape.nums: the n numbers after a line's first word; missing ones are 0, more are left out, as {@code line.split("\\s+")} has it. */
