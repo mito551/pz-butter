@@ -392,6 +392,7 @@ final class Rewrites {
         ALL.add(new R("stateMachineNoIter", StateLevels.OWNER, false, StateLevels::rewrite));
         ALL.add(new R("loaderCpuFixes", LoaderWait.WORLD, false, LoaderWait::world));
         ALL.add(new R("loaderCpuFixes", LoaderWait.STREAMER, false, LoaderWait::streamer));
+        ALL.add(new R("loaderCpuFixes", DepthSprites.OWNER, false, DepthSprites::rewrite));
         ALL.add(new R("worldSoundFast", FishNoise.OWNER, false, FishNoise::rewrite));
         ALL.add(new R("playerLosFast", LosFast.PLAYER, false, LosFast::list));
         ALL.add(new R("playerLosFast", LosFast.ZOMBIE, false, LosFast::sneak));
