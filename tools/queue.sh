@@ -6,7 +6,7 @@
 # env words: wt=DIR (checkout whose build and run.sh are used; default this one), listbare | listfull | save=MODE/NAME, fps=N, nolugli, -
 #   lj=off (PZ LuaJIT off), ljjar=FILE, stats, bcoff (no bytecode cache), keepjson (keep what the row before wrote into the launcher json)
 #   cold starts: evict (mod files), clearprog | coldprog (shader programs: this row | this row, then the user's back), pzbcold, bccold, wovencold, bakecold
-#   nmt (native memory split, 7 and 9.5 min in), bake (list the baked jars)
+#   nmt (native memory split, 7 and 9.5 min in), bake (list the baked jars), play (someone plays, scene S7: 3 hours instead of 15 minutes)
 # Pause: touch QUEUE_DIR/hold; delete it to go on (a build window). No ./build.sh --install then: every row installs its checkout's build by itself.
 # RESTORE FAILED in the output: a run's files did not come back and the queue has paused itself. Repair it as the line above that says, then delete hold.
 # The user's files come back when the queue ends (tools/swap.py), or at the next start of any script when it was killed.
@@ -87,19 +87,19 @@ while IFS='|' read -r id scene env props extra <&3; do
     while [[ -e $Q/hold ]]; do pause 5; done
     if [[ -n $STOP_AT ]] && (( $(date +%s) >= STOP_AT )); then echo "deadline: $id and later not started"; break; fi
     wt=$ROOT; list=save; sv=$SAVE; fps=uncapped; lj=true; ljjar=; nl=0; bad=
-    evict=0; clearprog=0; coldp=0; keepjson=0; bcoff=0; bccold=0; pzbcold=0; wovencold=0; bakecold=0; stats=0; nmt=0; bake=0
+    evict=0; clearprog=0; coldp=0; keepjson=0; bcoff=0; bccold=0; pzbcold=0; wovencold=0; bakecold=0; stats=0; nmt=0; bake=0; play=0
     for w in $env; do
         case $w in
             -) ;;
             wt=*) wt=${w#wt=} ;; save=*) sv=${w#save=} ;; fps=*) fps=${w#fps=} ;; ljjar=*) ljjar=${w#ljjar=} ;;
             listbare) list=bare ;; listfull) list=full ;; nolugli) nl=1 ;; lj=off) lj=false ;; coldprog) coldp=1 ;;
-            evict|clearprog|keepjson|bcoff|bccold|pzbcold|wovencold|bakecold|stats|nmt|bake) printf -v "$w" 1 ;;
+            evict|clearprog|keepjson|bcoff|bccold|pzbcold|wovencold|bakecold|stats|nmt|bake|play) printf -v "$w" 1 ;;
             *) bad=$w ;;
         esac
     done
     [[ -z $bad ]] || { echo "$id skipped: unknown env word $bad"; continue; }
     read -r -a ex <<< "$extra"
-    args=(--ini focusloss=false --fps "$fps" --scene "$scene" --list "$list" --remove-mod HydeCoVSMCompat "${ex[@]}" --save "$sv" --props "$props" --timeout 900 --out "$O/$id")
+    args=(--ini focusloss=false --fps "$fps" --scene "$scene" --list "$list" --remove-mod HydeCoVSMCompat "${ex[@]}" --save "$sv" --props "$props" --timeout $(( play ? 10800 : 900 )) --out "$O/$id")
     if (( DRY )); then
         r=$(cd "$wt" && tools/run.sh "${args[@]}" --dry-run 2>&1); rc=$?
         echo "$id rc=$rc $(grep -E 'aborting|unknown|invalid' <<< "$r" | head -2)"
@@ -125,7 +125,7 @@ while IFS='|' read -r id scene env props extra <&3; do
     for _ in {1..6}; do
         if (( coldp )); then cache_out "${PROGRAMS[@]}"; fi
         echo "$id start $(date +%T) availMB=$avail"
-        (cd "$wt" && exec timeout -k 30 1500 tools/run.sh "${args[@]}") > "$O/$id.log" 2>&1
+        (cd "$wt" && exec timeout -k 30 $(( play ? 11400 : 1500 )) tools/run.sh "${args[@]}") > "$O/$id.log" 2>&1
         rc=$?
         echo "$id rc=$rc $(date +%T)"
         files_back "$id"

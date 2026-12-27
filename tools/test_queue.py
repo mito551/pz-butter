@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # What run.sh does to the files; the row's scene says how it ends.
 RUN = '''#!/usr/bin/env bash
-while [[ $# -gt 0 ]]; do case "$1" in --scene) scene=$2; shift ;; esac; shift; done
+while [[ $# -gt 0 ]]; do case "$1" in --scene) scene=$2; shift ;; --timeout) echo "$scene $2" >> "$HOME/limits.txt"; shift ;; esac; shift; done
 echo "$scene $(cat "$HOME/Zomboid/mods/PZButter/42/media/java/common/PZButter.jar") $(cat "$PZ_DIR/projectzomboid/ProjectZomboid64.json")" >> "$HOME/runs.txt"
 python3 "%s/swap.py" begin --by run.sh --owner $$ "$HOME/Zomboid/mods/default.txt"
 echo run > "$HOME/Zomboid/mods/default.txt"
@@ -60,7 +60,7 @@ class Queue(unittest.TestCase):
             return f.read()
 
     def start(self, *scenes):
-        self.write("q/rows.txt", "# a comment\n" + "".join("%s|%s|wt=%s/wt nolugli|a=1|\n" % (s, s, self.home) for s in scenes))
+        self.write("q/rows.txt", "# a comment\n" + "".join("%s|%s|wt=%s/wt nolugli%s|a=1|\n" % (s, s, self.home, " play" if s == "S7" else "") for s in scenes))
         p = subprocess.Popen(["bash", os.path.join(HERE, "queue.sh"), self.home + "/q"], env=self.env, text=True, start_new_session=True,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.addCleanup(p.stdout.close)
@@ -79,12 +79,13 @@ class Queue(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.home + "/Zomboid/mods")), ["PZButter", "default.txt"])
 
     def test_rows_run_on_the_build_and_the_users_files_come_back(self):
-        p = self.start("one", "killed", "two")
+        p = self.start("one", "killed", "two", "S7")
         out = p.communicate(timeout=120)[0]
         self.assertEqual(p.returncode, 0, out)
-        self.assertEqual(self.read("runs.txt").splitlines(), [s + ' build {"vmArgs": []}' for s in ("one", "killed", "two")],
+        self.assertEqual(self.read("runs.txt").splitlines(), [s + ' build {"vmArgs": []}' for s in ("one", "killed", "two", "S7")],
                          "every row starts on its checkout's build and the user's launcher json")
-        self.assertEqual(sorted(f for f in os.listdir(self.home + "/q/out") if f.endswith(".done")), ["one.done", "two.done"])
+        self.assertEqual(sorted(f for f in os.listdir(self.home + "/q/out") if f.endswith(".done")), ["S7.done", "one.done", "two.done"])
+        self.assertEqual(self.read("limits.txt").splitlines(), ["one 900", "killed 900", "two 900", "S7 10800"], "only a row someone plays gets 3 hours")
         self.check_users_files()
 
     def test_a_failed_restore_pauses_the_queue_until_it_is_repaired(self):
