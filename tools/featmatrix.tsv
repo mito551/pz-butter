@@ -346,7 +346,6 @@ wovenSkipRedone	perf	wovenSkipRedone=true		boot / load / asset pipeline	GAP:need
 modMegapack	perf	modMegapack=true		boot / load / asset pipeline	GAP:needs unattended warm boot A/B run	bare	Sandbox/pzb-test-bare	none		loadcache
 ghostChunk	perf	ghostChunk=true		chunk streaming / driving	GAP:needs unattended high-speed driving A/B run	bare	Sandbox/pzb-test-bare	none		streaming
 kinematicCoast	perf	kinematicCoast=true		entity update / distant zombies	GAP:needs unattended horde scene A/B run	bare	Sandbox/pzb-test-bare	none		entity
-zeroAllocArena	perf	zeroAllocArena=true		memory / GC reduction	GAP:needs unattended live GC telemetry run	bare	Sandbox/pzb-test-bare	none		memory
 bindlessMdi	perf	bindlessMdi=true		GPU draw batching	GAP:needs unattended live run on ARB_bindless_texture GPU	bare	Sandbox/pzb-test-bare	none		gpu
 horde	perf	horde=true		horde (pz-horde port)	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none	master switch; adapted from pz-horde (MIT, holydrug). sub-keys: hordeOpen hordeZState	
 hordeSched	perf	hordeSched=true	horde	horde scheduler / zombie update tiers	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none	sub-keys: hordeNear hordeFar hordeGibs hordePose hordeGlide hordeFast hordeSee hordeTouch hordePush hordeHzLow	

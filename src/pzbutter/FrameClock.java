@@ -99,7 +99,6 @@ public final class FrameClock {
             ChunkPreRead.tick(frameStartNs);
             DrivingJoinFast.flushPendingWake();
             GhostChunk.drainHydration();
-            ZeroAllocArena.frameEnd();
             if (frameNo == 120) ModMegapack.scheduleBackgroundBuild();
         } catch (Throwable t) { guard.fail(t); }
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
