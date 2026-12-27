@@ -17,14 +17,16 @@ cp "$HOME/Zomboid/PZButter.properties" "$HOME/seen.properties"
 (
     mkdir -p "$HOME/Zomboid/pzbutter"; echo "mark scene.start 1" > "$HOME/Zomboid/pzbutter/marks.out"
     echo game > "$HOME/Zomboid/Lua/ModOptions.ini"; echo volume=1 >> "$HOME/Zomboid/options.ini"
-    if [[ -e $HOME/stay ]]; then exec sleep 60; else exec sleep 1; fi
+    if [[ -e $HOME/stay ]]; then exec sleep 60; fi
+    until [[ -e $HOME/found ]]; do sleep 0.1; done   # run.sh looks once a second: a game that quit before the first look is waited for 3 minutes
+    exec sleep 1
 ) > /dev/null 2>&1 &
 echo $! > "$HOME/game.pid"
 '''
 PGREP = '''#!/usr/bin/env bash
 case "$*" in
     "-x steam") exit 0 ;;
-    "-x ProjectZomboid6") p=$(cat "$HOME/game.pid" 2>/dev/null) && kill -0 "$p" 2>/dev/null && echo "$p" ;;
+    "-x ProjectZomboid6") p=$(cat "$HOME/game.pid" 2>/dev/null) && kill -0 "$p" 2>/dev/null && touch "$HOME/found" && echo "$p" ;;
     *) exit 1 ;;
 esac
 '''
