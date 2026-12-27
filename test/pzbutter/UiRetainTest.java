@@ -45,6 +45,7 @@ final class UiRetainTest {
         sliceCopyDoesNotAliasVars();
         sliceReplayableTypes();
         sliceRejectsUnreadyTexture();
+        sliceShiftToleratesRoundedText();
         sliceRejectsDrawerFutureProbe();
         sliceRecordReplayRoundTrip();
         sliceRecordReusesEntries();
@@ -477,6 +478,27 @@ final class UiRetainTest {
         assert UiSlice.record(s, 0, 1, null) == null;
         s.sprite[0].tex = null;
         assert UiSlice.record(s, 0, 1, null) != null;
+    }
+
+    // a dragged window: rounded text may land up to a pixel off, more is another picture
+    static void sliceShiftToleratesRoundedText() {
+        GenericSpriteRenderState s = state();
+        put(s, 0, TextureDraw.Type.glDraw, 1f);
+        put(s, 1, TextureDraw.Type.glEnable, 2f);
+        UiSlice kept = UiSlice.record(s, 0, 2, null);
+        TextureDraw d = s.sprite[0];
+        float x0 = d.x0, x1 = d.x1, x2 = d.x2, x3 = d.x3;
+        for (float off : new float[] {0f, 0.6f, 1.1f}) {
+            d.x0 = x0 + 5 + off; d.x1 = x1 + 5 + off; d.x2 = x2 + 5 + off; d.x3 = x3 + 5 + off;
+            long took = Work.counter("uiMoveSame").sum(), refused = Work.counter("uiMoveOffPlace").sum();
+            boolean ok = off < 1;
+            assert UiSlice.sameShifted(kept, s, 0, 2, 5, 0) == ok : off + " pixels off";
+            assert Work.counter("uiMoveSame").sum() == took + (ok ? 1 : 0) && Work.counter("uiMoveOffPlace").sum() == refused + (ok ? 0 : 1) : "counted: " + off;
+        }
+        d.x0 = x0 + 5; d.x1 = x1 + 5; d.x2 = x2 + 5; d.x3 = x3 + 5;
+        s.sprite[1].a++;   // something else differs as well: not refused for its place alone
+        long refused = Work.counter("uiMoveOffPlace").sum();
+        assert !UiSlice.sameShifted(kept, s, 0, 2, 9, 0) && Work.counter("uiMoveOffPlace").sum() == refused;
     }
 
     // record refuses any range holding a non-null drawer, future, probe, or a non-replayable entry
@@ -1569,15 +1591,15 @@ final class UiRetainTest {
             rig.frame(e);   // stationary: the ordinary replay of the shifted record
             assert rig.count(e) == 2 && rig.s.sprite[0].x0 == 50f && UiRetain.statMoved == m + 1;
         });
-        // positions within 1/64 px count as the same, further do not; everything else is exact
-        for (double off : new double[] {0.01, 0.02}) moving((rig, now) -> {
+        // positions within a pixel count as the same (text is drawn at rounded places), further do not; everything else is exact
+        for (double off : new double[] {0.6, 1.1}) moving((rig, now) -> {
             double[] o = {0};
             zombie.ui.UIElement e = placed(rig, o, new int[] {1});
             e.setX(10.0);
             rig.frame(e);
             o[0] = off;
             drag(rig, now, e, 30.0);
-            assert UiRetain.moveInvariantForTest(e) == (off < 1.0 / 64) : "off " + off;
+            assert UiRetain.moveInvariantForTest(e) == (off < 1) : "off " + off;
         });
         moving((rig, now) -> {
             int[] col = {1};

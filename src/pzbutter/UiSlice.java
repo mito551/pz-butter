@@ -75,19 +75,24 @@ final class UiSlice {
         return true;
     }
 
-    /** Positions to compare with a kept range's moved by (dx, dy): within this, in screen px. */
-    static final float MOVE_TOL = 1f / 64;
+    /** Positions to compare with a kept range's moved by (dx, dy): within this, in screen px. A whole pixel, because text is drawn at rounded places. */
+    static final float MOVE_TOL = 1f;
+    /** Dragged windows whose picture moved along as it was, and those refused for a position alone (run row R-420). */
+    private static final java.util.concurrent.atomic.LongAdder SAME = Work.counter("uiMoveSame"), OFF_PLACE = Work.counter("uiMoveOffPlace");
 
     /** The live range equals the kept one translated by (dx, dy): draw quads' positions within MOVE_TOL, every other field exact. */
     static boolean sameShifted(UiSlice a, GenericSpriteRenderState s, int from, int to, double dx, double dy) {
         if (a.n != to - from) return false;
+        boolean inPlace = true;
         for (int i = 0; i < a.n; i++) {
             if (a.styles[i] != s.style[from + i]) return false;
             TextureDraw x = a.entries[i], y = s.sprite[from + i];
             if (x.type != TextureDraw.Type.glDraw) { if (!sameEntry(x, y, true)) return false; }
-            else if (!sameEntry(x, y, false) || !near(x, y, dx, dy)) return false;
+            else if (!sameEntry(x, y, false)) return false;
+            else if (!near(x, y, dx, dy)) inPlace = false;
         }
-        return true;
+        (inPlace ? SAME : OFF_PLACE).increment();
+        return inPlace;
     }
 
     private static boolean near(TextureDraw x, TextureDraw y, double dx, double dy) {
