@@ -226,7 +226,7 @@ public final class LuaFastCall {
     /** The number of results of the call, or -1 when stock must run it. Never throws. */
     @Guarded(value = "guard", orElse = "-1")
     public static int fast(LuaJavaInvoker inv, LuaCallFrame f, int n) {
-        if (!guard.on) return -1;
+        if (!guard.on || UiPatches.callsWatched()) return -1;
         Mru m = mru;
         Plan p;
         if (m != null && m.inv == inv) {

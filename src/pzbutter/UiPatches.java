@@ -179,6 +179,11 @@ public final class UiPatches {
         if (LuaZombie.watching()) { try { LuaZombie.javaCall(self, UiCensus.methodName(caller)); } catch (Throwable t) { LuaZombie.rsOn = false; } }
     }
 
+    /** Someone notes what Lua reads from Java right now (the hooks above): every call has to reach MethodCaller.call. */
+    static boolean callsWatched() {
+        return UiRetain.noting || UiRetain.any || LuaBoundary.guard.on || LuaZombie.watching() || UiCensus.active();
+    }
+
     /** MethodCaller.call exit, also when it threw. */
     public static void onJavaCallExit() {
         if (UiRetain.noting) UiRetain.callExit();
