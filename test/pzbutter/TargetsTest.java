@@ -11,6 +11,7 @@ public final class TargetsTest {
         noSwitch();
         absentOrOverriddenStaysOff();
         serverSide();
+        activeReadsList();
         forcedOff();
         unreadableList();
         luaTablePublished();
@@ -51,9 +52,7 @@ public final class TargetsTest {
     }
 
     private static void reset() {
-        ThirdPartyPatches.resetForTest();
         Targets.resetForTest();
-        Settings.unforce(Targets.KI5_COMPAT);
         Side.resetForTest();
     }
 
@@ -113,11 +112,21 @@ public final class TargetsTest {
         assert !Targets.ki5 && !Targets.tsarsLib && Targets.damnLib : "client-only modules stay off on a server";
     }
 
+    /** Plan 17 Task 0: a mod is active when listed in the game's activated-mods list, read once per recompute. */
+    static void activeReadsList() {
+        reset();
+        int[] reads = {0};
+        Targets.modIds = () -> { reads[0]++; return List.of("PZButter", "\\PZButter_KI5"); };
+        assert Targets.active("PZButter_KI5") : "listed mod is active (a leading backslash is ignored)";
+        assert !Targets.active("PZButter_DamnLib") : "unlisted mod is not active";
+        assert reads[0] == 1 : "the list is read once, then cached";
+        Targets.resetActive();
+        Targets.modIds = () -> List.of();
+        assert !Targets.active("PZButter_KI5") : "a new Lua load reads the list again";
+    }
+
     static void forcedOff() {
         fresh("");
-        Settings.force(List.of(Targets.KI5_COMPAT));
-        list("damnlib");
-        assert !Targets.ki5 && Targets.damnLib : "modCompat=auto switched KI5 off";
         Settings.force(List.of("mod:PZButter_Mods.list"));
         list("damnlib");
         assert Targets.damnLib : "an overlap on the loadMods hook switches nothing off";

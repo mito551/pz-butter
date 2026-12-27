@@ -16,7 +16,7 @@ ARM_ONLY_OK = {
 }
 # they count failures only: the code asks the settings (or the active mod) itself and never reads their switch
 COUNT_ONLY = {"HostLaunch.guard", "MpClient.guard", "MpClient.refillGuard", "NetStats.guard", "ServerFixes.sendGuard",
-              "Targets.guard", "ThirdPartyPatches.guard"}
+              "Targets.guard"}
 DECL = re.compile(r'\bGuard\s+(\w+)\s*=\s*(new (?:pzbutter\.)?Guard|(?:pzbutter\.)?Guard\.auto)\(\s*("([^"]+)")?')
 SET = re.compile(r'(?:\b(\w+)\.)?\b(\w+)\.(?:arm\(\)|on\s*=(?!=)(?!\s*false\b))')
 FLAG = re.compile(r'\b((?:\w+\.)?)(\w+)\.on *= *Settings\.flag\("(\w+)"\)')

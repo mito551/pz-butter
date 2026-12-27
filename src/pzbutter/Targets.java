@@ -60,9 +60,6 @@ public final class Targets {
         }
     }
 
-    /** modCompat=auto forces this off when another Java mod patches BaseVehicle.transmitPartModData (ThirdPartyPatches). */
-    static final String KI5_COMPAT = "mod:PZButter_Mods.ki5";
-
     public static volatile boolean damnLib, ki5, tsarsLib;
     /** Every target by ordinal; replaced whole on each recompute. The three fields above are the hot readers' copies. */
     private static final boolean[] NONE = new boolean[Target.values().length];
@@ -118,7 +115,6 @@ public final class Targets {
             state = NONE;
         }
         // ponytail: cleared on every call (about 5 per Lua reset) rather than diffed; the maps are tiny and the call is cold.
-        ThirdPartyPatches.clearForReload();
         TsarThrottle.reset();
         DamnGate.clear();
         try { LuaBudget.refreshShipped(); } catch (Throwable t) { LuaBudget.guard.fail(t); }   // the mod list exists now; at LuaBudget.init (inside the mod loader) it did not
@@ -128,8 +124,7 @@ public final class Targets {
         if (!Settings.enabled || !active(t.modId)) return false;
         if (t.clientOnly && Side.server()) return false;
         // TSARSLIB is held for 1.0 (user 2026-11-19): the 2026-11-08 A/B showed no gain; its key defaults off until a refinery round shows one.
-        if (!Settings.flag(t.key)) return false;
-        return t != Target.KI5 || !Settings.forced(KI5_COMPAT);
+        return Settings.flag(t.key);
     }
 
     /** ZomboidFileSystem.loadMods exit: the mod list is final. */

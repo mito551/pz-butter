@@ -179,8 +179,6 @@ function Ki5.dispatch(player)
     if not node then return end
     local doEvery = plan.hasEvery
     if not doEvery and now and plan.nextDue and now < plan.nextDue then return end
-    local P = PZButter
-    if doEvery and P.ki5EveryStart then P.ki5EveryStart() end
     local nextDue = (not doEvery and now) and 1e300 or nil
     while node do
         local e = node.e
@@ -213,7 +211,6 @@ function Ki5.dispatch(player)
         node = node.nxt
     end
     if nextDue and nextDue < 1e300 then plan.nextDue = nextDue else plan.nextDue = nil end
-    if doEvery and P.ki5EveryStop then P.ki5EveryStop() end
 end
 
 -- the function a name row points at, when its owner global holds it; else nil

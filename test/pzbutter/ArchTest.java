@@ -229,7 +229,7 @@ public final class ArchTest {
         boolean threw = false;
         try { Settings.flag("noSuchKey"); } catch (AssertionError e) { threw = true; }
         check(threw, "undeclared key must assert under -ea");
-        Settings.forced(Targets.KI5_COMPAT);
+        Settings.forced("mod:PZButter_Mods.list");
     }
 
     static void featuresAfter() {
