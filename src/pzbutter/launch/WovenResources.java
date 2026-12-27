@@ -22,7 +22,7 @@ import java.util.jar.JarFile;
  * wovenJar must look like the game plus its mods, only booting faster. The jar sits first on the class path, so a mod that reads a class
  * file as a resource (a compatibility check that hashes another mod's class, Size Matters on Viewpoint) would get the woven bytes. This
  * makes the class loader's findResource answer such a lookup with the entry of the jar the class came from, as without the jar. Class
- * loading itself does not go through findResource, so the woven class is still the one that runs.
+ * loading itself does not go through findResource, so the woven class is still the one that runs; the one exception is askedByTheJvm.
  *
  * The patch is a few instructions in BuiltinClassLoader.findResource(String): the result goes through a BiFunction kept in a system
  * property (java.base cannot see our classes). findResources(String) (getResources) goes through the same function, entry by entry.
@@ -129,6 +129,7 @@ final class WovenResources {
             if (bang < 0) return url;
             String file = spec.substring(0, bang);
             if (!WovenManifest.isWovenName(file.substring(file.lastIndexOf('/') + 1))) return url;
+            if (askedByTheJvm()) return url;
             List<Path> goesBack = WovenJar.jarsOf(name);
             for (Path jar : goesBack != null ? goesBack : originals) {
                 JarFile jf = files.computeIfAbsent(jar, p -> {
@@ -140,6 +141,16 @@ final class WovenResources {
             }
         } catch (Throwable t) { /* the woven entry is still a working answer */ }
         return url;
+    }
+
+    /**
+     * C-522: a class from the startup cache has no class file at hand. While load hooks are installed the JVM reads it for them through
+     * ClassLoader.getResourceAsByteArray (jars with Multi-Release, as the game's and so ours). With the original bytes there, one hook
+     * that changes the class made the game run it without everything the saved copy holds.
+     */
+    private static boolean askedByTheJvm() {
+        return StackWalker.getInstance().walk(frames -> frames.limit(12)
+            .anyMatch(f -> f.getMethodName().equals("getResourceAsByteArray") && f.getClassName().equals("java.lang.ClassLoader")));
     }
 
     /** The enumeration findResources answers with, each URL as {@link #redirect} would give it. */

@@ -545,6 +545,12 @@ final class WovenJarTest {
             WovenManifest.write(t.jar, t.list, Map.of("wv/W", said("woven")), List.of(), List.of(input, t.game), null, t.game, null);
             var manifest = new java.util.jar.Manifest();
             manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+            manifest.getMainAttributes().putValue("Multi-Release", "true");   // as the game's jar, whose manifest the saved one takes over
+            try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(t.jar), manifest)) {
+                out.putNextEntry(new java.util.jar.JarEntry("wv/W.class"));
+                out.write(said("woven"));
+            }
+            manifest.getMainAttributes().remove(new java.util.jar.Attributes.Name("Multi-Release"));
             manifest.getMainAttributes().putValue("Premain-Class", Agent.class.getName());
             manifest.getMainAttributes().putValue("Can-Retransform-Classes", "true");
             manifest.getMainAttributes().putValue("Can-Redefine-Classes", "true");
@@ -559,6 +565,10 @@ final class WovenJarTest {
             check(cached.contains("who=woven"), "served from the cache: " + cached);
             check(cached.contains("res=game") && cached.contains("all=game"), "a class file read as a resource, by getResource and getResources, is the game's: " + cached);
             check(Files.readString(log).contains("wv.W source: shared objects file"), "the cache holds the served class");
+
+            // C-522: of a cached class from a multi-release jar the JVM gives the hooks what the class loader's getResourceAsByteArray answers
+            String hooked = child(t, agent, "-XX:AOTCache=" + cache, "-Dtouch=true");
+            check(hooked.contains("given=woven") && hooked.contains("who=woven") && hooked.contains("res=game"), "a hook on a cached class gets the saved bytes: " + hooked);
 
             Files.writeString(input, "v2");   // the jar itself is unchanged, so the JVM still accepts the cache
             String stale = child(t, agent, "-XX:AOTCache=" + cache, "-Dagain=true");
@@ -607,6 +617,14 @@ final class WovenJarTest {
             if (Boolean.getBoolean("missed")) try { Class.forName("wv.W", false, ClassLoader.getSystemClassLoader()); } catch (ClassNotFoundException x) { throw new AssertionError(x); }
             WovenJar.start(Path.of(dir), System.getProperty("java.class.path"), java.io.File.pathSeparator, true, Set.of(), t -> i.addTransformer(t, false));
             WovenResources.install(i, System.getProperty("java.class.path"), java.io.File.pathSeparator);
+            if (Boolean.getBoolean("touch")) i.addTransformer(new java.lang.instrument.ClassFileTransformer() {
+                @Override public byte[] transform(ClassLoader l, String name, Class<?> redefining, java.security.ProtectionDomain pd, byte[] bytes) {
+                    if (!"wv/W".equals(name)) return null;
+                    System.out.println("given=" + (new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1).contains("game") ? "game" : "woven"));
+                    var cf = java.lang.classfile.ClassFile.of();
+                    return cf.transformClass(cf.parse(bytes), java.lang.classfile.ClassTransform.endHandler(c -> c.withField("touched", java.lang.constant.ConstantDescs.CD_int, java.lang.classfile.ClassFile.ACC_STATIC)));
+                }
+            }, true);
         }
     }
 
