@@ -286,9 +286,9 @@ final class JvmFlags {
     /** luajit.jar of this cache folder when both it and luajit.list exist, else null. */
     static Path luaJitJarFor(Path folder) { return LuaJitCache.usable(folder) ? LuaJitCache.jarOf(folder) : null; }
 
-    /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them. */
-    static Path wovenFor(boolean wanted, boolean unsigned, Path aotDir) {
-        return wanted && unsigned ? WovenManifest.usableWithMods(aotDir.resolveSibling("woven")) : null;
+    /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them, asked for or not. */
+    static Path wovenFor(boolean wanted, Path aotDir) {
+        return wanted ? WovenManifest.usableWithMods(aotDir.resolveSibling("woven")) : null;
     }
 
     /**
@@ -394,9 +394,9 @@ final class JvmFlags {
             String cp = aotClasspath(json);
             if (cp == null) { Log.say("aotCache: off, the launcher classpath holds a directory besides '.' (the JVM cannot create an AOT cache with one)"); return undo("aot"); }
             if (looseClasses(aot.installed()[0].getParent())) { Log.say("aotCache: off, the game folder holds loose class files (they load through '.', which the cache form drops)"); return undo("aot"); }
-            Path woven = wovenFor(Settings.flag("wovenJar"), Settings.flag("aotUnsigned"), aot.dir());
+            Path woven = wovenFor(Settings.flag("wovenJar"), aot.dir());
             boolean unified = woven != null && WovenManifest.isUnified(woven);
-            if (Settings.flag("aotUnsigned") && !unified) {
+            if ((woven != null || Settings.flag("aotUnsigned")) && !unified) {
                 Path game = aot.installed()[0], copy = aot.dir().resolve("game-unsigned.jar");
                 if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
                 cp = UnsignedJar.swap(cp, game.getFileName().toString(), copy);
@@ -411,7 +411,7 @@ final class JvmFlags {
                 cp = withZombieBuddy(wovenClasspath(cp, woven, added), Path.of(me.zed_0xff.zombie_buddy.Patch.class.getProtectionDomain().getCodeSource().getLocation().toURI()), added);
                 inputs = Arrays.copyOf(inputs, inputs.length + added.size());
                 for (int i = 0; i < added.size(); i++) inputs[inputs.length - added.size() + i] = added.get(i);   // a new jar, cache or mod list records again
-            } else if (Settings.flag("wovenJar") && !Settings.flag("aotUnsigned")) Log.say("wovenJar: the launcher leaves it out without aotUnsigned");
+            }
             String fp = fingerprint(inputs);
             Files.createDirectories(cache.getParent());
             int tries = 0;   // state file: the fingerprint, then the number of record launches since the cache was last good

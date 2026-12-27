@@ -503,15 +503,38 @@ final class WovenJarTest {
 
     private static void theLauncherEditTakesTheJar() throws Exception {
         try (var t = new Tmp()) {   // Tmp's folder stands for Zomboid/pzbutter/woven, aot is its sibling
-            check(JvmFlags.wovenFor(true, true, t.dir.resolve("aot")) == null, "no jar");
+            check(JvmFlags.wovenFor(true, t.dir.resolve("aot")) == null, "no jar");
             t.save();
             Path nested = Files.createDirectories(t.dir.resolve("woven"));
             Files.copy(t.jar, nested.resolve("woven.jar"));
             Files.copy(t.list, nested.resolve("woven.txt"));
-            check(nested.resolve("woven.jar").equals(JvmFlags.wovenFor(true, true, t.dir.resolve("aot"))), "a good jar");
-            check(JvmFlags.wovenFor(false, true, t.dir.resolve("aot")) == null, "key off");
-            check(JvmFlags.wovenFor(true, false, t.dir.resolve("aot")) == null, "woven classes cannot share a package with the signed game jar");
-        }
+            check(nested.resolve("woven.jar").equals(JvmFlags.wovenFor(true, t.dir.resolve("aot"))), "a good jar");
+            check(JvmFlags.wovenFor(false, t.dir.resolve("aot")) == null, "key off");
+
+            // C-520: wovenJar with aotCache but without aotUnsigned: the jar was left out and saved again at every start
+            Path game = Files.createDirectories(t.dir.resolve("g")).resolve("projectzomboid.jar");
+            try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(game), new java.util.jar.Manifest())) {
+                out.putNextEntry(new java.util.jar.JarEntry("META-INF/GAME.SF"));
+                out.putNextEntry(new java.util.jar.JarEntry("zombie/A.class"));
+                out.write(5);
+            }
+            Path unsigned = t.dir.resolve("aot").resolve("game-unsigned.jar");
+            for (String keys : List.of("aotCache=true\nwovenJar=true", "aotCache=true\nwovenJar=true\naotUnsigned=true", "aotCache=false\nwovenJar=true")) {
+                String cp = launcherClassPath(keys, t.dir.resolve("aot"), game);
+                List<String> entries = List.of(cp.split(java.io.File.pathSeparator));
+                check(entries.get(0).equals(nested.resolve("woven.jar").toString()), "the saved jar comes first with " + keys.replace('\n', ' ') + ": " + cp);
+                check(entries.contains(unsigned.toString()) && entries.indexOf("projectzomboid.jar") != 1, "its classes sit beside the unsigned copy: " + cp);
+            }
+            check(!launcherClassPath("aotCache=true", t.dir.resolve("aot"), game).contains("unsigned"), "aotCache alone stays on the game's own jar");
+        } finally { Settings.load(SelfTest.writeRaw("enabled=true\n")); }
+    }
+
+    private static String launcherClassPath(String keys, Path aot, Path game) throws Exception {
+        Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\n" + keys + "\n"));
+        String key = "-Djava.class.path=";
+        for (var e : JvmFlags.all("{\"classpath\": [\".\", \"projectzomboid.jar\"], \"vmArgs\": []}", true, new JvmFlags.AotPaths(aot, game)))
+            for (String a : e.add()) if (a.startsWith(key)) return a.substring(key.length());
+        return "";
     }
 
     /** In child JVMs: woven.jar first on the class path, then the same with a changed input and the cache that holds the woven class. */
