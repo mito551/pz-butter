@@ -19,12 +19,17 @@ final class ClassReadAheadTest {
     private static void namesFiltered() throws Exception {
         Path jar = Files.createTempFile("readahead", ".jar");
         try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(jar))) {
-            for (String n : List.of("META-INF/x.class", "a/package-info.class", "module-info.class", "me/zed_0xff/zombie_buddy/Z.class", "a/B.class", "c/D$1.class", "a/readme.txt")) {
+            for (String n : List.of("META-INF/x.class", "a/package-info.class", "module-info.class", "me/zed_0xff/zombie_buddy/Z.class", "a/B.class", "org/lwjgl/vulkan/VK10.class", "org/lwjgl/opengl/GL11.class", "c/D$1.class", "a/readme.txt")) {
                 z.putNextEntry(new ZipEntry(n));
                 z.closeEntry();
             }
         }
-        check(ClassReadAhead.names(List.of(jar)).equals(List.of("a.B", "c.D$1")), "filtered: " + ClassReadAhead.names(List.of(jar)));
+        check(ClassReadAhead.names(List.of(jar)).equals(List.of("a.B", "org.lwjgl.opengl.GL11", "c.D$1")), "filtered: " + ClassReadAhead.names(List.of(jar)));
+        try (var z = new java.util.zip.ZipFile(jar.toFile())) {   // the slow way, for a jar whose directory cannot be read directly
+            var slow = new java.util.ArrayList<String>();
+            ClassReadAhead.namesFromZip(z, slow);
+            check(slow.equals(ClassReadAhead.names(List.of(jar))), "both ways skip the same: " + slow);
+        }
         check(ClassReadAhead.names(List.of(Path.of("/no/such.jar"))).isEmpty(), "an unreadable jar adds nothing");
         Files.delete(jar);
     }

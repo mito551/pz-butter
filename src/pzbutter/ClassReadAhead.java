@@ -30,6 +30,7 @@ public final class ClassReadAhead {
     private static final int SIG_END = 0x06054b50;
     private static final byte[] META_INF = "META-INF/".getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] ZB_PFX = "me/zed_0xff/zombie_buddy/".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] VULKAN = "org/lwjgl/vulkan/".getBytes(StandardCharsets.ISO_8859_1);   // Viewpoint's jar brings 3,840 of them; the game draws with OpenGL
     private static final byte[] PKG_INFO = "package-info.class".getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] MOD_INFO = "module-info.class".getBytes(StandardCharsets.ISO_8859_1);
 
@@ -102,7 +103,8 @@ public final class ClassReadAhead {
                         && cd[nOff + nLen - 5] == 'c' && cd[nOff + nLen - 6] == '.') {
                     byte c0 = cd[nOff];
                     if (!(c0 == 'M' && startsWith(cd, nOff, nLen, META_INF))
-                            && !(c0 == 'm' && startsWith(cd, nOff, nLen, ZB_PFX))) {
+                            && !(c0 == 'm' && startsWith(cd, nOff, nLen, ZB_PFX))
+                            && !(c0 == 'o' && startsWith(cd, nOff, nLen, VULKAN))) {
                         boolean skipInfo = false;
                         if (nLen >= 17 && cd[nOff + nLen - 7] == 'o') {
                             if (nLen >= 18 && endsWith(cd, nOff, nLen, PKG_INFO) && (nLen == 18 || cd[nOff + nLen - 19] == '/')) skipInfo = true;
@@ -140,18 +142,23 @@ public final class ClassReadAhead {
             try {
                 if (readNamesFromCd(jar, out)) continue;
                 try (ZipFile z = new ZipFile(jar.toFile())) {
-                    for (var e = z.entries(); e.hasMoreElements(); ) {
-                        ZipEntry ze = e.nextElement();
-                        String n = ze.getName();
-                        if (ze.isDirectory() || !n.endsWith(".class") || n.startsWith("META-INF/") || n.startsWith("me/zed_0xff/zombie_buddy/")) continue;
-                        String base = n.substring(n.lastIndexOf('/') + 1);
-                        if (base.equals("package-info.class") || base.equals("module-info.class")) continue;
-                        out.add(n.substring(0, n.length() - 6).replace('/', '.'));
-                    }
+                    namesFromZip(z, out);
                 }
             } catch (IOException | RuntimeException ex) { /* an unreadable jar adds nothing */ }
         }
         return out;
+    }
+
+    /** The slow way, for a jar whose directory {@link #readNamesFromCd} does not take. */
+    static void namesFromZip(ZipFile z, List<String> out) {
+        for (var e = z.entries(); e.hasMoreElements(); ) {
+            ZipEntry ze = e.nextElement();
+            String n = ze.getName();
+            if (ze.isDirectory() || !n.endsWith(".class") || n.startsWith("META-INF/") || n.startsWith("me/zed_0xff/zombie_buddy/") || n.startsWith("org/lwjgl/vulkan/")) continue;
+            String base = n.substring(n.lastIndexOf('/') + 1);
+            if (base.equals("package-info.class") || base.equals("module-info.class")) continue;
+            out.add(n.substring(0, n.length() - 6).replace('/', '.'));
+        }
     }
 
     /** Reads the classes in order until a budget ends it; the result line names how many and why it stopped. */
