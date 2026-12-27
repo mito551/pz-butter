@@ -24,7 +24,7 @@ public final class VehTrack {
     static final int BUFFER_CAPACITY = 128, LAT_RING = 64, GAP_RING = 32, PRUNE_KEEP_MIN = 3;
     static final long PRUNE_AGE_MS = 1000;
     static final float TELEPORT_DISTANCE = 30f, TELEPORT_SPEED = 70f;
-    static final float ROT_TELEPORT_DEG = 60f, ROT_PER_SEC_DEG = 8f;
+    static final float ROT_TELEPORT_DEG = 60f, ROT_PER_SEC_DEG = (float) Math.toDegrees(8);   // 8 radians a second
     static final long ROT_GAP_MS = 500;
     static final float MOVING_SPEED = 0.5f;
     static final float PREDICT_STEP_S = 0.02f, MAX_PREDICT_S = 2.5f, STOP_TAIL_S = 0.4f;
@@ -107,7 +107,7 @@ public final class VehTrack {
 
     // ---- incremental predict() cache ----
     private Sample predSample, predRateSample;
-    private float predSpeed0, predH0, predSinH0, predCosH0, predYawRate, predAccel;
+    private float predSpeed0, predH0, predSinH0, predCosH0, predYawRate, predBodyRate, predAccel;
     private float predFullT, predFullX, predFullZ;
 
     // ---- scratch: no allocation per frame ----
@@ -441,15 +441,16 @@ public final class VehTrack {
             float velH = (float) Math.atan2(d[7], d[9]);
             predSpeed0 = speed0;
             predH0 = speed0 > MOVING_SPEED ? velH : bodyH;
-            float yawRate = 0, accel = 0;
+            float yawRate = 0, bodyRate = 0, accel = 0;
             if (p != null) {
                 float span = (n.time - p.time) / 1000f;
                 float spP = horizSpeed(p.d);
-                yawRate = wrap(bodyH - bodyHeading(p.d)) / span;
+                yawRate = bodyRate = wrap(bodyH - bodyHeading(p.d)) / span;
                 if (speed0 > VEL_HEADING_SPEED && spP > VEL_HEADING_SPEED) yawRate = wrap(velH - (float) Math.atan2(p.d[7], p.d[9])) / span;
                 if (speed0 > ACCEL_SPEED) accel = (speed0 - spP) / span;
             }
-            predYawRate = Math.max(-MAX_YAW_RATE, Math.min(MAX_YAW_RATE, yawRate));
+            predYawRate = Math.max(-MAX_YAW_RATE, Math.min(MAX_YAW_RATE, yawRate));     // the path's
+            predBodyRate = Math.max(-MAX_YAW_RATE, Math.min(MAX_YAW_RATE, bodyRate));   // the body's: a sliding car turns apart from its path
             predAccel = Math.max(-MAX_ACCEL, Math.min(MAX_ACCEL, accel));
             predSinH0 = (float) Math.sin(predH0);
             predCosH0 = (float) Math.cos(predH0);
@@ -489,6 +490,7 @@ public final class VehTrack {
             dst[7] = spT * sinH;
             dst[8] = capped || ageS > MAX_PREDICT_S ? 0 : d[8];
             dst[9] = spT * cosH;
+            turnBody(dst, d, turn(predBodyRate, ageS));
             return;
         }
         while (t + PREDICT_STEP_S <= ageS) {
@@ -508,8 +510,7 @@ public final class VehTrack {
             x += sp * h * (float) Math.sin(heading);
             z += sp * h * (float) Math.cos(heading);
         }
-        float turnT = turn(yawRate, ageS);
-        float headingT = h0 + turnT;
+        float headingT = h0 + turn(yawRate, ageS);
         float spT = speedAt(speed0, accel, ageS);
         float dy = d[8] * ageS;
         boolean capped = Math.abs(dy) > VERTICAL_CLAMP;
@@ -520,6 +521,12 @@ public final class VehTrack {
         dst[7] = spT * (float) Math.sin(headingT);
         dst[8] = capped || ageS > MAX_PREDICT_S ? 0 : d[8];
         dst[9] = spT * (float) Math.cos(headingT);
+        turnBody(dst, d, turn(predBodyRate, ageS));
+    }
+
+    /** The sample's rotation, turned by {@code turnT} radians about world up. */
+    private static void turnBody(float[] dst, float[] d, float turnT) {
+        if (turnT == 0f) return;   // dst holds the sample's rotation already
         // DECISION (2026-11-05, Plan 15 Task 8): +turn about world up. SmoothRide.md §3.6 inverts the sign for its own heading
         // convention; here heading (bodyHeading, atan2 of the forward axis) and this rotation use the same convention, so
         // + is self-consistent. Not yet seen in game: if a predicted car's body turns against its path during a packet

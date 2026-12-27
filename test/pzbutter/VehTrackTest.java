@@ -28,6 +28,9 @@ final class VehTrackTest {
         trailerUsesTowInstant();
         turnAndSpeedShaping();
         predictionArcs();
+        slidingBodyKeepsItsOwnTurn();
+        curvingPathKeepsBodyRate();
+        fastTurnIsNoTeleport();
         selfTestFailLeavesVanilla();
         try { heightStaysOnTheRoad(0, -16.67f); heightStaysOnTheRoad(16.67f, 0); }
         catch (Exception e) { throw new AssertionError(e); }
@@ -270,6 +273,40 @@ final class VehTrackTest {
         assert out[0] > straightX + 0.5f : "the path bends with the measured turn: x " + out[0] + " vs straight " + straightX;
         float dist = (float) Math.hypot(out[0] - 0.05f, out[2] - 1);
         assert dist > 9 && dist < 10.01f : "about 10 m along the arc: " + dist;
+    }
+
+    /** A sample whose body points {@code yaw} radians away from +z. */
+    private static float[] turned(float[] s, double yaw) { s[4] = (float) Math.sin(yaw / 2); s[6] = (float) Math.cos(yaw / 2); return s; }
+    private static float yaw(float[] pose) { return 2 * (float) Math.atan2(pose[4], pose[6]); }
+
+    static void fastTurnIsNoTeleport() {
+        for (int deg : new int[] {65, 75}) {   // the limit after 150 ms is 8 rad/s * 0.15 s = 68.75 degrees
+            VehTrack t = new VehTrack();
+            t.add(0, 0, s(0, 0, 0, 5), false);
+            t.add(150, 150, turned(s(0, 0.75f, 0, 5), Math.toRadians(deg)), false);
+            assert t.teleports == (deg == 65 ? 0 : 1) : deg + " degrees in 150 ms: " + t.teleports + " teleports";
+        }
+    }
+
+    static void slidingBodyKeepsItsOwnTurn() {
+        VehTrack t = new VehTrack();
+        t.add(0, 0, s(0, 0, 0, 10), false);
+        t.add(100, 100, turned(s(0, 1, 0, 10), 0.05), false);   // the body turns at 0.5 rad/s, the car slides straight on
+        float[] out = new float[VehTrack.POSE];
+        assert t.pose(300 + 120, 0, out, null) : "predicting 200 ms past the newest sample";
+        assert Math.abs(out[0]) < 0.01f && near(out[2], 3, 0.01f) : "the path stays straight: " + out[0] + ", " + out[2];
+        assert near(yaw(out), 0.15f, 0.005f) : "the body has turned on by 0.1 rad: " + yaw(out);
+    }
+
+    static void curvingPathKeepsBodyRate() {
+        VehTrack t = new VehTrack();
+        t.add(0, 0, s(0, 0, 0, 10), false);
+        float vx = 10 * (float) Math.sin(0.05), vz = 10 * (float) Math.cos(0.05);
+        t.add(100, 100, s(0.025f, 1, vx, vz), false);   // the path turns at 0.5 rad/s, the body does not
+        float[] out = new float[VehTrack.POSE];
+        assert t.pose(1100 + 120, 0, out, null) : "predicting 1 s past the newest sample";
+        assert out[0] > 0.025f + vx + 0.5f : "the path curves: " + out[0];
+        assert near(yaw(out), 0, 1e-5f) : "the body keeps its heading: " + yaw(out);
     }
 
     static void selfTestFailLeavesVanilla() {
