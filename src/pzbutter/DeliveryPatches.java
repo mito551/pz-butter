@@ -126,6 +126,35 @@ public final class DeliveryPatches {
         lastKeyboardReadPollNs = FramePacer.pollTimeOf(c.getState());
     }
 
+    /** True while Input.updateGameThread reads a controller state swapped in at its start. Game thread only. */
+    private static boolean controllerSwapped;
+
+    private static final class ControllerHandle {
+        static final VarHandle CACHE = Game.field(zombie.core.input.Input.class, "controllerStateCache", zombie.input.ControllerStateCache.class);
+    }
+
+    /** Input.updateGameThread entry (game thread). */
+    public static void onControllerUpdate(zombie.core.input.Input in) {
+        if (ControllerHandle.CACHE != null) onControllerUpdate((zombie.input.ControllerStateCache) ControllerHandle.CACHE.get(in));
+    }
+
+    /**
+     * keyboardFresh for the controller: the game reads the state first and swaps afterwards, so a step acts on the poll of the step before.
+     * The swap moves to the front instead of being done twice: with two, a state polled in between would be dropped unread, and a short press with it.
+     */
+    @Guarded(value = "FramePacer.inputGuard", check = true)
+    static void onControllerUpdate(zombie.input.ControllerStateCache c) {
+        if (!FramePacer.fresh || !c.getState().isCreated()) return;   // not created: the game only swaps, at once
+        c.swap();
+        controllerSwapped = true;
+    }
+
+    /** ControllerStateCache.swap entry: the swap at the end of an update that swapped at its start is left out. */
+    public static boolean controllerSwapped() { return controllerSwapped; }
+
+    /** Input.updateGameThread exit, also when it threw. */
+    public static void onControllerUpdated() { controllerSwapped = false; }
+
     /** KeyboardStateCache.swap / MouseStateCache.swap entry (game thread): inputLatch's fresh poll, once a frame. */
     public static void onInputSwap() {
         if (!FramePacer.inputGuard.on || !FramePacer.latch) return;
@@ -434,6 +463,23 @@ public final class DeliveryPatches {
     public static class KeyboardUpdate {
         @Patch.OnEnter
         public static void enter() { onKeyboardUpdate(); }
+    }
+
+    @Patch(className = "zombie.core.input.Input", methodName = "updateGameThread")
+    @Uses({"present"})
+    public static class ControllerUpdate {
+        @Patch.OnEnter
+        public static void enter(@Patch.This zombie.core.input.Input self) { onControllerUpdate(self); }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { onControllerUpdated(); }
+    }
+
+    @Patch(className = "zombie.input.ControllerStateCache", methodName = "swap")
+    @Uses({"present"})
+    public static class ControllerSwap {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return controllerSwapped(); }
     }
 
     @Patch(className = "zombie.input.KeyboardStateCache", methodName = "swap")

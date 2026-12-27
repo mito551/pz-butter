@@ -470,7 +470,7 @@ final class Keys {
         r.key("gcPauseStream", FLAG, "false", CLIENT, false, "DIAG DIAG", "gcPauseStream: prints a line for every garbage collector pause of 25 ms or more (JFR stream, needs jdk.jfr in the runtime); a diagnostic.");
         r.key("telemetryLevel", TEXT, "off", CLIENT, false, "DIAG DIAG", "telemetryLevel: once a minute one console line (and telemetry.csv) says whether the game is CPU- or GPU-bound, what each thread allocated, what the GC did and the host memory. off, light, full or deep; light and above switch glCounters on. A diagnostic.");
         r.key("inputLatch", FLAG, "true", CLIENT, false, "FRAME TRADEOFF unit=present role=option reset=10", "inputLatch: a fresh input poll when the frame starts.");
-        r.key("keyboardFresh", FLAG, "true", CLIENT, false, "FRAME SPEEDUP unit=present role=part", "keyboardFresh: the keyboard is read from the poll this frame swapped in.");
+        r.key("keyboardFresh", FLAG, "true", CLIENT, false, "FRAME SPEEDUP unit=present role=part", "keyboardFresh: the keyboard and the controller are read from the poll this frame swapped in.");
         r.key("frameStartGate", FLAG, "false", CLIENT, false, "FRAME SPEEDUP unit=present role=option reset=6", "frameStartGate: wait for the render thread before reading input.");
         r.key("cursorLatch", FLAG, "false", CLIENT, false, "FRAME SPEEDUP unit=present role=part", "cursorLatch: the cursor is moved to the newest pointer position just before the frame is drawn.");
         r.key("aimHoldMs", NUM, "150", CLIENT, false, "FRAME SPEEDUP 0 5000 unit=present role=param", "aimHoldMs: right-button hold before aiming starts.");

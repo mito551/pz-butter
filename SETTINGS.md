@@ -255,7 +255,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `windowPump` | speedup | `false` | overrides | Windows only. While the game thread holds a frame for 300 ms during the join, a background thread pumps the window's message queue so the window does not turn 'Not Responding'; it ignores close requests during the hold and stops after 6 minutes. Windows untested. Linux and macOS do nothing. |
 | `frameThreads` | speedup | `2` | overrides | width of PZ Butter's frame worker pool for parallel frame passes (0 or 1 = no pool; auto-off below 6 logical cores). Needs luaWorkerGate and one restart after it changes. Max 32. |
 | `inputLatch` | tradeoff | `true` | line | a fresh input poll when the frame starts. |
-| `keyboardFresh` | speedup | `true` | its unit | the keyboard is read from the poll this frame swapped in. |
+| `keyboardFresh` | speedup | `true` | its unit | the keyboard and the controller are read from the poll this frame swapped in. |
 | `frameStartGate` | speedup | `false` | overrides | wait for the render thread before reading input. |
 | `cursorLatch` | speedup | `false` | its unit | the cursor is moved to the newest pointer position just before the frame is drawn. |
 | `aimHoldMs` | speedup | `150` | fixed | right-button hold before aiming starts. |
