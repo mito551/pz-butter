@@ -50,6 +50,10 @@ final class LuaTiming {
     private static final java.util.function.LongSupplier DEFAULT_CLOCK = System::nanoTime;
     private static java.util.function.LongSupplier allocReader = AllocGc::allocated;
     static java.util.function.LongSupplier clock = DEFAULT_CLOCK, wallClock = System::currentTimeMillis;
+    private static final int CACHE_MASK = 255;
+    private static final Prototype[] cacheProtos = new Prototype[CACHE_MASK + 1];
+    private static final Stat[] cacheStats = new Stat[CACHE_MASK + 1];
+    private static int skipPollTick;
     private static Prototype lastProto;
     private static Stat lastStat;
     static java.util.function.Consumer<String> out = System.out::println;
@@ -93,20 +97,25 @@ final class LuaTiming {
         noteFrame();
         int d = depth;
         if (d < MAX_DEPTH) {
-            fns[d] = skipped ? null : fn;
-            starts[d] = clock == DEFAULT_CLOCK ? System.nanoTime() : clock.getAsLong();
-            // One call in 16 is sampled for allocation; a nested call is never sampled, so its bytes are not counted twice.
-            if (!skipped && Telemetry.level >= 3 && d == 0) {
-                boolean sample = (samples++ & 15) == 0;
-                allocSampled[d] = sample;
-                if (sample) {
-                    allocStarts[d] = allocReader.getAsLong();
-                    if (allocStarts[d] < 0) allocUnavailable = true;
-                    reads++;
-                    sampledCalls++;
-                }
-            } else {
+            if (skipped) {
+                fns[d] = null;
                 allocSampled[d] = false;
+            } else {
+                fns[d] = fn;
+                starts[d] = clock == DEFAULT_CLOCK ? System.nanoTime() : clock.getAsLong();
+                // One call in 16 is sampled for allocation; a nested call is never sampled, so its bytes are not counted twice.
+                if (Telemetry.level >= 3 && d == 0) {
+                    boolean sample = (samples++ & 15) == 0;
+                    allocSampled[d] = sample;
+                    if (sample) {
+                        allocStarts[d] = allocReader.getAsLong();
+                        if (allocStarts[d] < 0) allocUnavailable = true;
+                        reads++;
+                        sampledCalls++;
+                    }
+                } else {
+                    allocSampled[d] = false;
+                }
             }
         }
         depth = d + 1;
@@ -114,26 +123,34 @@ final class LuaTiming {
 
     static void callExit() {
         if (!Threads.main() || depth == 0) return;
-        depth--;
-        if (depth >= MAX_DEPTH) return;
-        Object fn = fns[depth];
-        fns[depth] = null;
-        boolean sampled = allocSampled[depth];
-        allocSampled[depth] = false;
+        int d = --depth;
+        if (d >= MAX_DEPTH) return;
+        Object fn = fns[d];
+        if (fn == null) {
+            if (d == 0 && (clock != DEFAULT_CLOCK || (skipPollTick++ & 255) == 0)) {
+                long now = clock == DEFAULT_CLOCK ? System.nanoTime() : clock.getAsLong();
+                long elapsed = window.ready(now);
+                if (elapsed >= 0) report(now, elapsed);
+            }
+            return;
+        }
+        fns[d] = null;
+        boolean sampled = allocSampled[d];
+        allocSampled[d] = false;
         long allocBytes = 0;
         if (sampled) {
             long after = allocReader.getAsLong();
             if (after < 0) allocUnavailable = true;
             reads++;
-            long before = allocStarts[depth];
+            long before = allocStarts[d];
             if (before >= 0 && after >= before) allocBytes = (after - before) * 16;
         }
         long now = clock == DEFAULT_CLOCK ? System.nanoTime() : clock.getAsLong();
-        long ns = now - starts[depth];
+        long ns = now - starts[d];
         if (fn instanceof LuaClosure c && c.prototype != null) {
             record(c.prototype, ns, allocBytes);
             if (Spans.guard.on) {
-                Spans.add(Spans.LUA, starts[depth], now);
+                Spans.add(Spans.LUA, starts[d], now);
                 if (FrameClock.frameNo != spanFrameNo) {
                     spanFrameNo = FrameClock.frameNo;
                     bestSpanNs = 0;
@@ -146,7 +163,7 @@ final class LuaTiming {
                 }
             }
         }
-        if (depth == 0) {
+        if (d == 0) {
             long elapsed = window.ready(now);
             if (elapsed >= 0) report(now, elapsed);
         }
@@ -157,12 +174,19 @@ final class LuaTiming {
         if (p == lastProto) {
             s = lastStat;
         } else {
-            s = stats.get(p);
-            if (s == null) {
-                Object ev = eventDepth > 0 && eventDepth <= MAX_DEPTH ? events[eventDepth - 1] : null;
-                String name = ev instanceof Event e ? e.name : "-";
-                String file = GameCompat.label(p);
-                stats.put(p, s = new Stat(file, p.lines != null && p.lines.length > 0 ? p.lines[0] : 0, name));
+            int slot = (System.identityHashCode(p) >>> 4) & CACHE_MASK;
+            if (cacheProtos[slot] == p) {
+                s = cacheStats[slot];
+            } else {
+                s = stats.get(p);
+                if (s == null) {
+                    Object ev = eventDepth > 0 && eventDepth <= MAX_DEPTH ? events[eventDepth - 1] : null;
+                    String name = ev instanceof Event e ? e.name : "-";
+                    String file = GameCompat.label(p);
+                    stats.put(p, s = new Stat(file, p.lines != null && p.lines.length > 0 ? p.lines[0] : 0, name));
+                }
+                cacheProtos[slot] = p;
+                cacheStats[slot] = s;
             }
             lastProto = p;
             lastStat = s;
@@ -267,6 +291,8 @@ final class LuaTiming {
         depth = 0;
         eventDepth = 0;
         stats.clear();
+        java.util.Arrays.fill(cacheProtos, null);
+        java.util.Arrays.fill(cacheStats, null);
         lastProto = null;
         lastStat = null;
         window.reset();
@@ -297,6 +323,8 @@ final class LuaTiming {
             } catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
+        java.util.Arrays.fill(cacheProtos, null);
+        java.util.Arrays.fill(cacheStats, null);
         lastProto = null;
         lastStat = null;
         window.restart(now);

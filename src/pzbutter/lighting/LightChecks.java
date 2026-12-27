@@ -152,45 +152,49 @@ final class LightChecks {
     private static final WeakHashMap<Object, long[]> switches = new WeakHashMap<>();
 
     // With FastTransform's field on the switch, the answer and its frame share one long; 0 means never stored.
-    private static volatile boolean elecBound;
-    private static java.lang.invoke.VarHandle elec;
+    private static final class ElecHandle {
+        static final VarHandle VH = Game.field(zombie.iso.objects.IsoLightSwitch.class, "pzb$elec", long.class);
+    }
 
     static long encode(long frame, boolean answer) { return frame * 2 + (answer ? 1 : 0) + 2; }
     static long decodeFrame(long v) { return (v - 2) >> 1; }
     static boolean decodeAnswer(long v) { return ((v - 2) & 1) != 0; }
 
-    private static java.lang.invoke.VarHandle elec() {
-        if (!elecBound) { elec = Game.field(zombie.iso.objects.IsoLightSwitch.class, "pzb$elec", long.class); elecBound = true; }
-        return elec;
+    /** Primitive version for hot advice: -1 = miss, 0 = false, 1 = true. */
+    static int switchMemoInt(Object sw, long frame, int ttl) {
+        VarHandle h = ElecHandle.VH;
+        if (h == null || !(sw instanceof zombie.iso.objects.IsoLightSwitch s)) return mapMemoInt(sw, frame, ttl);
+        long v = (long) h.get(s);
+        if (v == 0) return -1;
+        long age = frame - decodeFrame(v);
+        if (age < 0 || age >= ttl) return -1;
+        return (int) ((v - 2) & 1);
     }
 
     /** The stored answer when it is younger than ttl (same unit as now: milliseconds in the game), else null (ask again). */
     static Boolean switchMemo(Object sw, long frame, int ttl) {
-        var h = elec();
-        if (h == null || !(sw instanceof zombie.iso.objects.IsoLightSwitch s)) return mapMemo(sw, frame, ttl);
-        long v = (long) h.get(s);
-        if (v == 0) return null;
-        long age = frame - decodeFrame(v);
-        if (age < 0 || age >= ttl) return null;
-        return decodeAnswer(v) ? Boolean.TRUE : Boolean.FALSE;
+        int r = switchMemoInt(sw, frame, ttl);
+        return r < 0 ? null : (r != 0 ? Boolean.TRUE : Boolean.FALSE);
     }
 
     static void switchStore(Object sw, long frame, boolean answer) {
-        var h = elec();
+        VarHandle h = ElecHandle.VH;
         if (h == null || !(sw instanceof zombie.iso.objects.IsoLightSwitch s)) { mapStore(sw, frame, answer); return; }
         h.set(s, encode(frame, answer));
     }
 
-    private static synchronized Boolean mapMemo(Object sw, long frame, int ttl) {
+    private static synchronized int mapMemoInt(Object sw, long frame, int ttl) {
         long[] e = switches.get(sw);
-        if (e == null) return null;
+        if (e == null) return -1;
         long age = frame - e[0];
-        if (age < 0 || age >= ttl) return null;
-        return e[1] != 0 ? Boolean.TRUE : Boolean.FALSE;
+        if (age < 0 || age >= ttl) return -1;
+        return e[1] != 0 ? 1 : 0;
     }
 
     private static synchronized void mapStore(Object sw, long frame, boolean answer) {
-        switches.put(sw, new long[] {frame, answer ? 1 : 0});
+        long[] e = switches.get(sw);
+        if (e == null) switches.put(sw, new long[] {frame, answer ? 1 : 0});
+        else { e[0] = frame; e[1] = answer ? 1 : 0; }
     }
 
     static synchronized void resetForTest() { switches.clear(); }

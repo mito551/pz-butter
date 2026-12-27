@@ -91,7 +91,7 @@ public final class VpMeshBudget {
                 given = 0;
                 maxNs = Math.max(maxNs, ns);
             }
-            if (GATE.on && report.due(System.currentTimeMillis()) >= 0) {
+            if (GATE.on && installed > 0 && report.due(System.currentTimeMillis()) >= 0) {
                 String line = line(installed, deferredFrames, maxNs, maxPending);
                 if (line != null) Log.say(line);
                 installed = deferredFrames = maxNs = 0;

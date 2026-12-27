@@ -74,6 +74,8 @@ final class ModCallSites {
      */
     private static final Set<Path> mods = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Path GAME = gameJar();
+    private static volatile int cachedCpSize = -1;
+    private static volatile Set<Path> cachedCpMods = Set.of();
 
     private static Path gameJar() {
         try { return Path.of(Class.forName("zombie.GameWindow", false, ClassLoader.getSystemClassLoader()).getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize(); }
@@ -85,8 +87,18 @@ final class ModCallSites {
         if (mods.contains(p)) return true;
         if (p.equals(SELF) || p.equals(GAME)) return false;
         List<Path> cp = ZbScan.realClasspath();   // ZombieBuddy's own jar first, then the jars it put on the class path
-        for (int i = 1; i < cp.size(); i++)
-            if (cp.get(i) != null && cp.get(i).toAbsolutePath().normalize().equals(p)) { mods.add(p); return true; }
+        int sz = cp.size();
+        Set<Path> snap;
+        if (sz != cachedCpSize) {
+            Set<Path> s = java.util.HashSet.newHashSet(Math.max(0, sz - 1));
+            for (int i = 1; i < sz; i++) {
+                Path q = cp.get(i);
+                if (q != null) s.add(q.toAbsolutePath().normalize());
+            }
+            cachedCpMods = snap = s;
+            cachedCpSize = sz;
+        } else snap = cachedCpMods;   // read after the size: the set is written first, so it is never the older one
+        if (snap.contains(p)) { mods.add(p); return true; }
         return false;
     }
 }

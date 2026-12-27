@@ -71,8 +71,8 @@ public final class TexCompress {
     /** texCompressBc7, decided with s3tc on the render thread, before any worker may encode. */
     static volatile boolean bc7On;
 
-    private static java.lang.invoke.VarHandle flagsH, dataH, assetFlagsH, idH;   // package-private / protected game fields
-    private static volatile boolean flagsBound, uploadBound;
+    private static java.lang.invoke.VarHandle dataH, assetFlagsH, idH;   // package-private / protected game fields
+    private static volatile boolean uploadBound;
     /** texMipsGpu: the ImageData whose chain the card builds during this generateHwId, and the texture's GL name; render thread only. */
     static Object mipsCurrent;
     static int mipsTexture;
@@ -184,6 +184,12 @@ public final class TexCompress {
         return image instanceof zombie.core.textures.ImageData d && PzvoYield.yields(d.getWidthHW(), d.getHeightHW(), flags, name);
     }
 
+    private static final class PackFields {
+        static final java.lang.invoke.VarHandle FLAGS = Game.field(zombie.asset.FileTask_LoadPackImage.class, "flags", int.class);
+        static final java.lang.invoke.VarHandle PACK = Game.field(zombie.asset.FileTask_LoadPackImage.class, "packName", String.class);
+        static final java.lang.invoke.VarHandle IMAGE = Game.field(zombie.asset.FileTask_LoadPackImage.class, "imageName", String.class);
+    }
+
     /** "pack/page" of a pack-image task: what the optimizer's name exclusions are matched against. */
     static String packName(Object task) { return text(task, "packName") + "/" + text(task, "imageName"); }
 
@@ -194,6 +200,10 @@ public final class TexCompress {
 
     static String text(Object task, String field) {
         if (task == null) return null;
+        if (task instanceof zombie.asset.FileTask_LoadPackImage) {
+            java.lang.invoke.VarHandle h = "packName".equals(field) ? PackFields.PACK : "imageName".equals(field) ? PackFields.IMAGE : null;
+            if (h != null) return (String) h.get(task);
+        }
         try {
             java.lang.reflect.Field f = NAMES.get(task.getClass().getName() + "." + field);
             if (f == null) {
@@ -220,10 +230,9 @@ public final class TexCompress {
     }
 
     static int reflectFlags(Object task) {
-        if (task == null) return 0;
-        if (!flagsBound) { flagsH = Game.field(zombie.asset.FileTask_LoadPackImage.class, "flags", int.class); flagsBound = true; }
-        if (flagsH == null || !(task instanceof zombie.asset.FileTask_LoadPackImage)) return 0;
-        return (int) flagsH.get(task);
+        if (!(task instanceof zombie.asset.FileTask_LoadPackImage)) return 0;
+        java.lang.invoke.VarHandle h = PackFields.FLAGS;
+        return h == null ? 0 : (int) h.get(task);
     }
 
     /**
@@ -556,8 +565,6 @@ public final class TexCompress {
         encoded.clear();
         for (AtomicInteger c : new AtomicInteger[] { encodedCount, droppedCount, compressedCount, fallbackPathCount,
                 fallbackFormatCount, fallbackMismatchCount, fallbackNoEntryCount }) c.set(0);
-        flagsBound = false;
-        flagsH = null;
         gl = REAL_GL;
         gpuOn = false;
         gpuUploads = 0;

@@ -229,8 +229,13 @@ final class ZombieRewrites {
               .aload(1).areturn();
         });
         if (body == null) return pzbutter.Miss.because("ZombieRewrites.stateMachineField: body == null");
-        return FastTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(body), ClassTransform.endHandler(cb ->
-            cb.withField("pzb$sm", sm, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
+        int mods = java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC;
+        return FastTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(body), ClassTransform.endHandler(cb -> {
+            cb.withField("pzb$sm", sm, mods);
+            cb.withField("pzb$fk", ClassDesc.of("zombie.characters.component.FrameKeeperComponent"), mods);
+            cb.withField("pzb$net", ClassDesc.of("zombie.characters.component.NetworkComponent"), mods);
+            cb.withField("pzb$ai", ClassDesc.of("zombie.characters.component.AIComponent"), mods);
+        }));
     }
 
     static final String ANIMPLAYER = "zombie/core/skinnedmodel/animation/AnimationPlayer";

@@ -110,10 +110,18 @@ public final class VpTiers {
         private final Object owner;
         private float saved;
         private boolean active;
+        private boolean registered;
 
         public Swap(VarHandle field, Object owner) {
             this.field = field;
             this.owner = owner;
+        }
+
+        private void registerOnce() {
+            if (!registered) {
+                registered = true;
+                synchronized (ALL) { ALL.add(this); }
+            }
         }
 
         public void write(float v) {
@@ -121,23 +129,40 @@ public final class VpTiers {
                 try { saved = (float) field.get(owner); }
                 catch (Throwable t) { return; }
                 active = true;
-                synchronized (ALL) { ALL.add(this); }
+                registerOnce();
             }
             field.set(owner, v);
         }
 
+        /** Raises the field to {@code v} only if its current value is smaller, reading the field once. Returns true if active. */
+        public boolean writeIfLess(float v) {
+            if (!active) {
+                float cur;
+                try { cur = (float) field.get(owner); }
+                catch (Throwable t) { return false; }
+                if (cur >= v) return false;
+                saved = cur;
+                active = true;
+                registerOnce();
+            }
+            field.set(owner, v);
+            return true;
+        }
+
         public void restore() {
             if (!active) return;
-            try { field.set(owner, saved); } catch (Throwable ignored) { }
             active = false;
-            synchronized (ALL) { ALL.remove(this); }
+            try { field.set(owner, saved); } catch (Throwable ignored) { }
         }
 
         public boolean active() { return active; }
 
         public static void restoreAll() {
             synchronized (ALL) {
-                for (int i = ALL.size() - 1; i >= 0; i--) ALL.get(i).restore();
+                for (int i = ALL.size() - 1; i >= 0; i--) {
+                    Swap s = ALL.get(i);
+                    if (s.active) s.restore();
+                }
             }
         }
     }

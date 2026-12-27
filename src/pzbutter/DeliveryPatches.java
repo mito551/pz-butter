@@ -28,29 +28,28 @@ import zombie.input.MouseStateCache;
 public final class DeliveryPatches {
     private DeliveryPatches() {}
 
-    private static VarHandle currentTime, accumulator;
-    private static boolean bound;
+    /** Lazy static-final holders so C2 folds every VarHandle/MethodHandle without VarHandleGuards. */
+    private static final class MainHandles {
+        static final VarHandle CURRENT_TIME = Game.staticLong(GameWindow.class, "currentTime");
+        static final VarHandle ACCUMULATOR = Game.staticLong(GameWindow.class, "accumulator");
+        static final boolean OK = CURRENT_TIME != null && ACCUMULATOR != null;
+    }
 
     /** GameWindow.mainThreadStep entry (game thread, between frames too). */
     public static void onMainThreadStep() {
         if (!FramePacer.limiterGuard.on && !FramePacer.reflexSleepGuard.on && !SlackWork.guard.on) return;
         try {
-            if (!bound) {   // GameWindow is loaded by now; binding at mod load would load it early
-                currentTime = Game.staticLong(GameWindow.class, "currentTime");
-                accumulator = Game.staticLong(GameWindow.class, "accumulator");
-                bound = true;
-            }
-            if (currentTime == null || accumulator == null) { FramePacer.limiterGuard.on = false; return; }
+            if (!MainHandles.OK) { FramePacer.limiterGuard.on = false; return; }
             int fps = PerformanceSettings.getLockFPS();
             if (!FramePacer.limiterActive(PerformanceSettings.instance.isFramerateUncapped(), fps)) { SlackWork.uncapped(); return; }
             long period = 1_000_000_000L / fps;
             long now = System.nanoTime();
             if (SlackWork.guard.on) {   // the step deadline is when the accumulator reaches the period
-                try { SlackWork.run(now + period - (long) accumulator.get() - (now - (long) currentTime.get()), period); }
+                try { SlackWork.run(now + period - (long) MainHandles.ACCUMULATOR.get() - (now - (long) MainHandles.CURRENT_TIME.get()), period); }
                 catch (Throwable t) { SlackWork.guard.fail(t); }
                 now = System.nanoTime();
             }
-            long s = FramePacer.limiterSleepNanos(now, (long) currentTime.get(), (long) accumulator.get(),
+            long s = FramePacer.limiterSleepNanos(now, (long) MainHandles.CURRENT_TIME.get(), (long) MainHandles.ACCUMULATOR.get(),
                 period, FramePacer.LIMITER_SPIN_NS);
             long extra = FramePacer.reflexSleepGuard.on ? FramePacer.takeReflex(s, period) : 0;   // asked while the limiter waits too: that is the free idle
             if (FramePacer.limiterGuard.on && s > 0) { FramePacer.parkLimiter(s); return; }
@@ -60,46 +59,40 @@ public final class DeliveryPatches {
 
     // ---- input (InputLatch) ----
 
-    private static VarHandle kbCache, mouseCache, kbLock, mouseLock, keyDown, mouseButtons, wheel;
-    private static MethodHandle kbPolling, mousePolling;
-    private static volatile boolean inputBound;
+    private static final class InputHandles {
+        static final VarHandle KB_CACHE = Game.staticField(GameKeyboard.class, "s_keyboardStateCache", KeyboardStateCache.class);
+        static final VarHandle MOUSE_CACHE = Game.staticField(zombie.input.Mouse.class, "s_mouseStateCache", MouseStateCache.class);
+        static final VarHandle KB_LOCK = Game.field(KeyboardStateCache.class, "lock", Object.class);
+        static final VarHandle MOUSE_LOCK = Game.field(MouseStateCache.class, "lock", Object.class);
+        static final VarHandle KEY_DOWN = Game.field(KeyboardState.class, "keyDownStates", boolean[].class);
+        static final VarHandle MOUSE_BUTTONS = Game.field(MouseState.class, "buttonDownStates", boolean[].class);
+        static final VarHandle WHEEL = Game.field(MouseState.class, "wheelDelta", int.class);
+        static final MethodHandle KB_POLLING = Game.method(KeyboardStateCache.class, "getStatePolling", MethodType.methodType(KeyboardState.class));
+        static final MethodHandle MOUSE_POLLING = Game.method(MouseStateCache.class, "getStatePolling", MethodType.methodType(MouseState.class));
+        static final boolean OK = KB_CACHE != null && MOUSE_CACHE != null && KB_LOCK != null && MOUSE_LOCK != null && KEY_DOWN != null
+            && MOUSE_BUTTONS != null && WHEEL != null && KB_POLLING != null && MOUSE_POLLING != null;
+    }
+
     private static long lastKeyboardReadPollNs = -1;   // poll time of the state GameKeyboard.update read
     private static final boolean[] keysBefore = new boolean[256], buttonsBefore = new boolean[16];
 
     private static boolean bindInput() {
-        if (!inputBound) {
-            kbCache = Game.staticField(GameKeyboard.class, "s_keyboardStateCache", KeyboardStateCache.class);
-            mouseCache = Game.staticField(zombie.input.Mouse.class, "s_mouseStateCache", MouseStateCache.class);
-            kbLock = Game.field(KeyboardStateCache.class, "lock", Object.class);
-            mouseLock = Game.field(MouseStateCache.class, "lock", Object.class);
-            keyDown = Game.field(KeyboardState.class, "keyDownStates", boolean[].class);
-            mouseButtons = Game.field(MouseState.class, "buttonDownStates", boolean[].class);
-            wheel = Game.field(MouseState.class, "wheelDelta", int.class);
-            kbPolling = Game.method(KeyboardStateCache.class, "getStatePolling", MethodType.methodType(KeyboardState.class));
-            mousePolling = Game.method(MouseStateCache.class, "getStatePolling", MethodType.methodType(MouseState.class));
-            inputBound = true;
-        }
-        boolean ok = kbCache != null && mouseCache != null && kbLock != null && mouseLock != null && keyDown != null
-            && mouseButtons != null && wheel != null && kbPolling != null && mousePolling != null;
-        if (!ok) FramePacer.inputGuard.on = false;
-        return ok;
+        if (!InputHandles.OK) { FramePacer.inputGuard.on = false; return false; }
+        return true;
     }
 
-    private static VarHandle rendererStates;
-    private static boolean gateBound;
+    private static final class GateHandles {
+        static final VarHandle RENDERER_STATES = Game.field(SpriteRenderer.class, "states", zombie.core.sprite.SpriteRendererStates.class);
+        static {
+            if (RENDERER_STATES == null) { FramePacer.gate = false; Log.say("frameStartGate off: states field not found"); }
+        }
+    }
 
     /** Binds SpriteRenderer.states; a failure switches only the gate off. */
-    private static boolean bindGate() {
-        if (!gateBound) {
-            gateBound = true;
-            rendererStates = Game.field(SpriteRenderer.class, "states", zombie.core.sprite.SpriteRendererStates.class);
-            if (rendererStates == null) { FramePacer.gate = false; Log.say("frameStartGate off: states field not found"); }
-        }
-        return rendererStates != null;
-    }
+    private static boolean bindGate() { return GateHandles.RENDERER_STATES != null; }
 
     private static boolean readySlotTaken() {
-        return ((zombie.core.sprite.SpriteRendererStates) rendererStates.get(SpriteRenderer.instance)).getReady() != null;
+        return ((zombie.core.sprite.SpriteRendererStates) GateHandles.RENDERER_STATES.get(SpriteRenderer.instance)).getReady() != null;
     }
 
     /** frameStep entry, before FrameClock.enter (game thread): frameStartGate. */
@@ -128,7 +121,7 @@ public final class DeliveryPatches {
     @Guarded(value = "FramePacer.inputGuard", check = true)
     public static void onKeyboardUpdate() {
         if (!bindInput()) return;
-        KeyboardStateCache c = (KeyboardStateCache) kbCache.get();
+        KeyboardStateCache c = (KeyboardStateCache) InputHandles.KB_CACHE.get();
         if (FramePacer.fresh) c.swap();
         lastKeyboardReadPollNs = FramePacer.pollTimeOf(c.getState());
     }
@@ -161,26 +154,26 @@ public final class DeliveryPatches {
         try {
             if (!bindInput()) return;
             Display.processMessages();
-            KeyboardStateCache kc = (KeyboardStateCache) kbCache.get();
-            synchronized (kbLock.get(kc)) {
-                KeyboardState s = (KeyboardState) kbPolling.invoke(kc);
-                boolean[] a = (boolean[]) keyDown.get(s);
+            KeyboardStateCache kc = (KeyboardStateCache) InputHandles.KB_CACHE.get();
+            synchronized (InputHandles.KB_LOCK.get(kc)) {
+                KeyboardState s = (KeyboardState) InputHandles.KB_POLLING.invokeExact(kc);
+                boolean[] a = (boolean[]) InputHandles.KEY_DOWN.get(s);
                 boolean again = FramePacer.shouldRepoll(s.wasPolled(), true) && a != null;
                 if (again) System.arraycopy(a, 0, keysBefore, 0, Math.min(a.length, keysBefore.length));
                 s.poll();
-                if (again) FramePacer.mergeDown((boolean[]) keyDown.get(s), keysBefore);
+                if (again) FramePacer.mergeDown((boolean[]) InputHandles.KEY_DOWN.get(s), keysBefore);
             }
-            MouseStateCache mc = (MouseStateCache) mouseCache.get();
-            synchronized (mouseLock.get(mc)) {
-                MouseState s = (MouseState) mousePolling.invoke(mc);
-                boolean[] b = (boolean[]) mouseButtons.get(s);
+            MouseStateCache mc = (MouseStateCache) InputHandles.MOUSE_CACHE.get();
+            synchronized (InputHandles.MOUSE_LOCK.get(mc)) {
+                MouseState s = (MouseState) InputHandles.MOUSE_POLLING.invokeExact(mc);
+                boolean[] b = (boolean[]) InputHandles.MOUSE_BUTTONS.get(s);
                 boolean again = FramePacer.shouldRepoll(s.wasPolled(), true) && b != null;
-                int wheelBefore = (int) wheel.get(s);
+                int wheelBefore = (int) InputHandles.WHEEL.get(s);
                 if (again) System.arraycopy(b, 0, buttonsBefore, 0, Math.min(b.length, buttonsBefore.length));
                 s.poll();
                 if (again) {
-                    FramePacer.mergeDown((boolean[]) mouseButtons.get(s), buttonsBefore);
-                    wheel.set(s, FramePacer.mergeWheel(wheelBefore, (int) wheel.get(s)));
+                    FramePacer.mergeDown((boolean[]) InputHandles.MOUSE_BUTTONS.get(s), buttonsBefore);
+                    InputHandles.WHEEL.set(s, FramePacer.mergeWheel(wheelBefore, (int) InputHandles.WHEEL.get(s)));
                 }
             }
         } catch (Throwable t) { FramePacer.inputGuard.fail(t); }

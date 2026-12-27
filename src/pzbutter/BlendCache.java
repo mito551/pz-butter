@@ -13,16 +13,16 @@ import java.util.function.Consumer;
  */
 final class BlendCache<T> {
     private static final class Entry<T> {
-        final String key;
+        final Object key;
         final T value;
         int users;
         boolean evicted;
-        Entry(String key, T value) { this.key = key; this.value = value; }
+        Entry(Object key, T value) { this.key = key; this.value = value; }
     }
 
     private final int max;
     private final Consumer<T> free;
-    private final LinkedHashMap<String, Entry<T>> byKey = new LinkedHashMap<>(16, 0.75f, true);   // access order: eldest = least recently used
+    private final LinkedHashMap<Object, Entry<T>> byKey = new LinkedHashMap<>(16, 0.75f, true);   // access order: eldest = least recently used
     private final IdentityHashMap<T, Entry<T>> byValue = new IdentityHashMap<>();
     long hits, misses, evictions;
 
@@ -32,7 +32,9 @@ final class BlendCache<T> {
     }
 
     /** The cached value for key, now with one more user, or null. */
-    T take(String key) {
+    T take(String key) { return take((Object) key); }
+
+    T take(Object key) {
         Entry<T> e = byKey.get(key);
         if (e == null) { misses++; return null; }
         hits++;
@@ -41,17 +43,21 @@ final class BlendCache<T> {
     }
 
     /** The caller built value for key and keeps one use of it. A key already cached keeps its first value; the new one stays the caller's. */
-    boolean add(String key, T value) {
-        if (byKey.containsKey(key) || byValue.containsKey(value)) return false;
+    boolean add(String key, T value) { return add((Object) key, value); }
+
+    boolean add(Object key, T value) {
+        if (byValue.containsKey(value) || byKey.containsKey(key)) return false;
         Entry<T> e = new Entry<>(key, value);
         e.users = 1;
         byKey.put(key, e);
         byValue.put(value, e);
-        for (Iterator<Entry<T>> it = byKey.values().iterator(); byKey.size() > max && it.hasNext(); ) {
-            Entry<T> old = it.next();
-            if (old == e) continue;
-            it.remove();
-            evict(old);
+        if (byKey.size() > max) {
+            for (Iterator<Entry<T>> it = byKey.values().iterator(); byKey.size() > max && it.hasNext(); ) {
+                Entry<T> old = it.next();
+                if (old == e) continue;
+                it.remove();
+                evict(old);
+            }
         }
         return true;
     }
@@ -66,7 +72,9 @@ final class BlendCache<T> {
     }
 
     /** Drops one key (a value found destroyed): its users keep it until they release it. */
-    void drop(String key) {
+    void drop(String key) { drop((Object) key); }
+
+    void drop(Object key) {
         Entry<T> e = byKey.remove(key);
         if (e != null) evict(e);
     }

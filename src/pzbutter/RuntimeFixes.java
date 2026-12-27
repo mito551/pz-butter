@@ -77,12 +77,10 @@ public final class RuntimeFixes {
     public static void parkUntil(long deadlineNs) {
         boolean interrupted = Thread.interrupted();
         try {
-            while (System.nanoTime() < deadlineNs) {
-                if (Thread.interrupted()) { interrupted = true; break; }
-                long rem = deadlineNs - System.nanoTime();
-                if (rem <= 0) break;
+            long rem;
+            while ((rem = deadlineNs - System.nanoTime()) > 0) {
                 java.util.concurrent.locks.LockSupport.parkNanos(rem);
-                if (Thread.interrupted()) interrupted = true;
+                if (Thread.interrupted()) { interrupted = true; break; }
             }
         } finally {
             if (interrupted) Thread.currentThread().interrupt();
@@ -93,13 +91,13 @@ public final class RuntimeFixes {
      *  Holder (RuntimePatches.LightSync) calls only this. fps <= 0 leaves state untouched. */
     public static long lightSync(int fps) {
         if (fps <= 0) return 0L;
-        long now = System.nanoTime();
-        long prev = lightDeadlineNs;
-        boolean started = lightDeadlineStarted;
-        if (!started) {
-            prev = now;
-            lightDeadlineNs = now;
+        long prev;
+        if (!lightDeadlineStarted) {
+            prev = System.nanoTime();
+            lightDeadlineNs = prev;
             lightDeadlineStarted = true;
+        } else {
+            prev = lightDeadlineNs;
         }
         parkUntil(prev);
         long after = System.nanoTime();

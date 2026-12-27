@@ -5,6 +5,8 @@ import java.io.DataOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +15,6 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Map;
@@ -25,7 +26,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.zip.CRC32C;
-import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 import zombie.core.textures.ImageData;
@@ -50,6 +50,12 @@ public final class TexDiskCache {
     static final int KIND_BC3 = 1, KIND_DRIVER = 2;
     private static final int MAGIC = 0x505A4254 /* PZBT */, FORMAT = 1;
     private static final String SUFFIX = ".pzbt", MANIFEST = "manifest.bin";
+    private static final java.util.HexFormat HEX = java.util.HexFormat.of();
+    private static final VarHandle LONG_LE = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final VarHandle INT_BE = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
+    private static final VarHandle LONG_BE = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
+    private static final ThreadLocal<CRC32C> TL_CRC = ThreadLocal.withInitial(CRC32C::new);
+    private static final ThreadLocal<byte[]> TL_HDR = ThreadLocal.withInitial(() -> new byte[12]);
 
     static final AtomicLong bc3Hits = new AtomicLong(), bc3Misses = new AtomicLong(), badFiles = new AtomicLong();
 
@@ -77,6 +83,7 @@ public final class TexDiskCache {
      * over every texture. The file names depend on it.
      */
     static long hash64(ByteBuffer b) {
+        if (b.hasArray()) return hash64Bytes(b.array(), b.arrayOffset() + b.position(), b.remaining());
         ByteBuffer s = b.slice().order(ByteOrder.LITTLE_ENDIAN);
         int n = s.limit(), i = 0;
         long h = 0x5A17C0DEL;
@@ -93,23 +100,111 @@ public final class TexDiskCache {
         return h ^ (h >>> 32);
     }
 
+    private static long hash64Bytes(byte[] arr, int off, int n) {
+        int i = 0;
+        long h = 0x5A17C0DEL;
+        for (; i + 8 <= n; i += 8) {
+            h = (h ^ (long) LONG_LE.get(arr, off + i)) * 0x9E3779B97F4A7C15L;
+            h ^= h >>> 29;
+        }
+        for (; i < n; i++) {
+            h = (h ^ (arr[off + i] & 0xff)) * 0x9E3779B97F4A7C15L;
+            h ^= h >>> 29;
+        }
+        h ^= n;
+        h *= 0xBF58476D1CE4E5B9L;
+        return h ^ (h >>> 32);
+    }
+
+    private static long hash64Utf8(String s) {
+        int n = s.length();
+        for (int i = 0; i < n; i++) {
+            if (s.charAt(i) >= 0x80) {
+                byte[] utf = s.getBytes(StandardCharsets.UTF_8);
+                return hash64Bytes(utf, 0, utf.length);
+            }
+        }
+        int i = 0;
+        long h = 0x5A17C0DEL;
+        for (; i + 8 <= n; i += 8) {
+            long v = (s.charAt(i) & 0xffL)
+                | ((s.charAt(i + 1) & 0xffL) << 8)
+                | ((s.charAt(i + 2) & 0xffL) << 16)
+                | ((s.charAt(i + 3) & 0xffL) << 24)
+                | ((s.charAt(i + 4) & 0xffL) << 32)
+                | ((s.charAt(i + 5) & 0xffL) << 40)
+                | ((s.charAt(i + 6) & 0xffL) << 48)
+                | ((s.charAt(i + 7) & 0xffL) << 56);
+            h = (h ^ v) * 0x9E3779B97F4A7C15L;
+            h ^= h >>> 29;
+        }
+        for (; i < n; i++) {
+            h = (h ^ (s.charAt(i) & 0xffL)) * 0x9E3779B97F4A7C15L;
+            h ^= h >>> 29;
+        }
+        h ^= n;
+        h *= 0xBF58476D1CE4E5B9L;
+        return h ^ (h >>> 32);
+    }
+
     private static int crc(ByteBuffer b) {
-        CRC32C c = new CRC32C();
-        c.update(b.slice());
+        CRC32C c = TL_CRC.get();
+        c.reset();
+        if (b.hasArray()) c.update(b.array(), b.arrayOffset() + b.position(), b.remaining());
+        else c.update(b.slice());
         return (int) c.getValue();
+    }
+
+    private static int crc(byte[] b, int off, int len) {
+        CRC32C c = TL_CRC.get();
+        c.reset();
+        c.update(b, off, len);
+        return (int) c.getValue();
+    }
+
+    /** Modified UTF-8 bytes as DataOutputStream.writeUTF writes them, cached for ASCII driver strings. */
+    private static byte[] modUtf8(String s) {
+        int n = s.length();
+        boolean ascii = true;
+        for (int i = 0; i < n; i++) {
+            char c = s.charAt(i);
+            if (c == 0 || c >= 0x80) { ascii = false; break; }
+        }
+        if (ascii) {
+            byte[] out = new byte[n];
+            for (int i = 0; i < n; i++) out[i] = (byte) s.charAt(i);
+            return out;
+        }
+        try {
+            var baos = new ByteArrayOutputStream(n + 8);
+            new DataOutputStream(baos).writeUTF(s);
+            byte[] full = baos.toByteArray();
+            return java.util.Arrays.copyOfRange(full, 2, full.length);
+        } catch (IOException e) { throw new AssertionError(e); }
+    }
+
+    private static boolean matchesUtf(byte[] file, int pos, byte[] expected) {
+        int len = ((file[pos] & 0xff) << 8) | (file[pos + 1] & 0xff);
+        if (len != expected.length || pos + 2 + len > file.length) return false;
+        return java.util.Arrays.equals(file, pos + 2, pos + 2 + len, expected, 0, len);
     }
 
     /** The pixels of one level: the first w x h x 4 bytes of the buffer. */
     record Key(int crc32c, long hash64, int w, int h, int level) {
         static Key of(ByteBuffer rgba, int w, int h, int level) {
+            int len = w * h * 4;
+            if (rgba.hasArray()) {
+                byte[] arr = rgba.array();
+                int off = rgba.arrayOffset();
+                return new Key(crc(arr, off, len), hash64Bytes(arr, off, len), w, h, level);
+            }
             ByteBuffer px = rgba.duplicate();
-            px.limit(w * h * 4).position(0);
+            px.limit(len).position(0);
             return new Key(crc(px), TexDiskCache.hash64(px), w, h, level);
         }
 
         String fileName() {
-            var hex = java.util.HexFormat.of();   // String.format was a third of this cache's own render-thread time while filling
-            return hex.toHexDigits(crc32c) + hex.toHexDigits(hash64) + "-" + w + "x" + h + "-" + level + SUFFIX;
+            return HEX.toHexDigits(crc32c) + HEX.toHexDigits(hash64) + "-" + w + "x" + h + "-" + level + SUFFIX;
         }
     }
 
@@ -134,10 +229,32 @@ public final class TexDiskCache {
         private final int kind;
         /** GL vendor|renderer|version for the driver store, empty for BC3. */
         volatile String driver = "";
+        private volatile String cachedDriverStr;
+        private volatile byte[] cachedDriverUtf;
         private final ConcurrentHashMap<String, Entry> index = new ConcurrentHashMap<>();
+        final AtomicLong sizeBytes = new AtomicLong();
         private volatile Path dir;
         private volatile boolean ready;
         private boolean started;
+
+        byte[] driverUtf() {
+            String d = driver;
+            if (d == cachedDriverStr && cachedDriverUtf != null) return cachedDriverUtf;
+            byte[] u = modUtf8(d);
+            cachedDriverUtf = u;
+            cachedDriverStr = d;
+            return u;
+        }
+
+        private void putEntry(String name, Entry e) {
+            Entry prev = index.put(name, e);
+            sizeBytes.addAndGet(e.size - (prev != null ? prev.size : 0L));
+        }
+
+        private void removeEntry(String name) {
+            Entry prev = index.remove(name);
+            if (prev != null) sizeBytes.addAndGet(-prev.size);
+        }
 
         Store(Supplier<Path> folder, int kind) {
             this.folder = folder;
@@ -161,9 +278,11 @@ public final class TexDiskCache {
             try {
                 Path d = folder.get();
                 if (d == null) return;
-                var used = new java.util.HashMap<String, Long>();
+                java.util.HashMap<String, Long> used = null;
                 try (var in = new DataInputStream(new ByteArrayInputStream(Files.readAllBytes(d.resolve(MANIFEST))))) {
-                    for (int i = in.readInt(); i > 0; i--) used.put(in.readUTF(), in.readLong());
+                    int count = in.readInt();
+                    used = java.util.HashMap.newHashMap(Math.max(0, count));
+                    for (int i = count; i > 0; i--) used.put(in.readUTF(), in.readLong());
                 } catch (IOException e) {
                     // none yet: the files' own times stand
                 }
@@ -171,8 +290,11 @@ public final class TexDiskCache {
                     for (Path p : files) {
                         BasicFileAttributes a = Files.readAttributes(p, BasicFileAttributes.class);
                         String name = p.getFileName().toString();
-                        Long u = used.get(name);
-                        index.putIfAbsent(name, new Entry(a.size(), u != null ? u : a.lastModifiedTime().toMillis()));
+                        Long u = used == null ? null : used.get(name);
+                        long sz = a.size();
+                        if (index.putIfAbsent(name, new Entry(sz, u != null ? u : a.lastModifiedTime().toMillis())) == null) {
+                            sizeBytes.addAndGet(sz);
+                        }
                     }
                 }
                 dir = d;
@@ -191,27 +313,38 @@ public final class TexDiskCache {
             return ready && index.containsKey(key.fileName());
         }
 
+        boolean containsName(String name) {
+            return ready && index.containsKey(name);
+        }
+
         /** The entry for key, its payload in a direct buffer; null for a miss. */
         Hit read(Key key) {
             if (!ready) {
                 start();
                 return null;
             }
+            return readByName(key, key.fileName());
+        }
+
+        Hit readByName(Key key, String name) {
+            if (!ready) {
+                start();
+                return null;
+            }
             try {
-                String name = key.fileName();
                 Entry e = index.get(name);
                 if (e == null) return null;
                 byte[] file;
                 try {
                     file = Files.readAllBytes(dir.resolve(name));
                 } catch (NoSuchFileException gone) {
-                    index.remove(name);
+                    removeEntry(name);
                     return null;
                 }
                 Hit hit = parse(file, key);
                 if (hit == null) {
                     badFiles.incrementAndGet();
-                    index.remove(name);
+                    removeEntry(name);
                     Files.deleteIfExists(dir.resolve(name));
                     return null;
                 }
@@ -226,22 +359,23 @@ public final class TexDiskCache {
         }
 
         private Hit parse(byte[] file, Key key) {
-            try {
-                var bytes = new ByteArrayInputStream(file);
-                var in = new DataInputStream(bytes);
-                if (in.readInt() != MAGIC || in.readInt() != FORMAT || in.readInt() != kind) return null;
-                if (!new Key(in.readInt(), in.readLong(), in.readInt(), in.readInt(), in.readInt()).equals(key)) return null;
-                if (!in.readUTF().equals(driver)) return null;
-                int format = in.readInt(), length = in.readInt(), check = in.readInt();
-                if (length <= 0 || length != bytes.available()) return null;
-                ByteBuffer payload = ByteBuffer.wrap(file, file.length - length, length);
-                if (crc(payload) != check) return null;
-                ByteBuffer direct = ByteBuffer.allocateDirect(length).order(ByteOrder.nativeOrder());
-                direct.put(payload).flip();
-                return new Hit(format, direct);
-            } catch (IOException e) {
-                return null;
-            }
+            byte[] drv = driverUtf();
+            int hdr = 36 + 2 + drv.length + 12;
+            if (file.length < hdr) return null;
+            if ((int) INT_BE.get(file, 0) != MAGIC || (int) INT_BE.get(file, 4) != FORMAT || (int) INT_BE.get(file, 8) != kind) return null;
+            if ((int) INT_BE.get(file, 12) != key.crc32c || (long) LONG_BE.get(file, 16) != key.hash64
+                || (int) INT_BE.get(file, 24) != key.w || (int) INT_BE.get(file, 28) != key.h || (int) INT_BE.get(file, 32) != key.level) return null;
+            if (!matchesUtf(file, 36, drv)) return null;
+            int p = 38 + drv.length;
+            int format = (int) INT_BE.get(file, p);
+            int length = (int) INT_BE.get(file, p + 4);
+            int check = (int) INT_BE.get(file, p + 8);
+            int payloadOff = p + 12;
+            if (length <= 0 || length != file.length - payloadOff) return null;
+            if (crc(file, payloadOff, length) != check) return null;
+            ByteBuffer direct = ByteBuffer.allocateDirect(length).order(ByteOrder.nativeOrder());
+            direct.put(file, payloadOff, length).flip();
+            return new Hit(format, direct);
         }
 
         /** Queues the payload (position..limit, which stay) for writing. A dropped or failed write is a later miss. */
@@ -251,29 +385,30 @@ public final class TexDiskCache {
                     start();
                     return;
                 }
-                ByteBuffer data = payload.slice();
-                int length = data.remaining();
-                var out = new ByteArrayOutputStream(length + 128);
-                var head = new DataOutputStream(out);
-                head.writeInt(MAGIC);
-                head.writeInt(FORMAT);
-                head.writeInt(kind);
-                head.writeInt(key.crc32c);
-                head.writeLong(key.hash64);
-                head.writeInt(key.w);
-                head.writeInt(key.h);
-                head.writeInt(key.level);
-                head.writeUTF(driver);
-                head.writeInt(glFormat);
-                head.writeInt(length);
-                head.writeInt(crc(data));
-                byte[] bytes = new byte[length];
-                data.get(bytes);
-                out.writeBytes(bytes);
-                byte[] file = out.toByteArray();
+                int pos = payload.position(), length = payload.remaining();
+                byte[] drv = driverUtf();
+                int hdr = 38 + drv.length + 12;
+                byte[] file = new byte[hdr + length];
+                INT_BE.set(file, 0, MAGIC);
+                INT_BE.set(file, 4, FORMAT);
+                INT_BE.set(file, 8, kind);
+                INT_BE.set(file, 12, key.crc32c);
+                LONG_BE.set(file, 16, key.hash64);
+                INT_BE.set(file, 24, key.w);
+                INT_BE.set(file, 28, key.h);
+                INT_BE.set(file, 32, key.level);
+                file[36] = (byte) (drv.length >>> 8);
+                file[37] = (byte) drv.length;
+                System.arraycopy(drv, 0, file, 38, drv.length);
+                int p = 38 + drv.length;
+                INT_BE.set(file, p, glFormat);
+                INT_BE.set(file, p + 4, length);
+                if (payload.hasArray()) System.arraycopy(payload.array(), payload.arrayOffset() + pos, file, hdr, length);
+                else payload.get(pos, file, hdr, length);
+                INT_BE.set(file, p + 8, crc(file, hdr, length));
                 String name = key.fileName();
                 CacheDir.queueWrite(dir.resolve(name), file, memoryCap(), () -> {
-                    index.put(name, new Entry(file.length, stamp()));
+                    putEntry(name, new Entry(file.length, stamp()));
                     prune();
                 });
             } catch (Throwable t) {
@@ -328,14 +463,14 @@ public final class TexDiskCache {
             } catch (IOException e) {
                 continue;
             }
-            old.store.index.remove(old.name);
+            old.store.removeEntry(old.name);
             total -= old.size;
         }
     }
 
     private static long totalBytes() {
         long total = 0;
-        for (Store s : STORES) for (Entry e : s.index.values()) total += e.size;
+        for (Store s : STORES) total += s.sizeBytes.get();
         return total;
     }
 
@@ -354,6 +489,18 @@ public final class TexDiskCache {
 
     /** ImageData (by identity: it does not override equals) to its keys, until it is uploaded or disposed. */
     private static final Map<Object, Preloaded> prepared = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final AtomicLong preloadedSum = new AtomicLong();
+
+    private static void putPrepared(Object image, Preloaded p) {
+        Preloaded old = prepared.put(image, p);
+        long delta = p.bytes - (old != null ? old.bytes : 0L);
+        if (delta != 0) preloadedSum.addAndGet(delta);
+    }
+
+    private static void removePrepared(Object image) {
+        Preloaded old = prepared.remove(image);
+        if (old != null && old.bytes != 0) preloadedSum.addAndGet(-old.bytes);
+    }
 
     /** Made at the first upload, when the driver can be named; until then every preload misses. */
     static volatile Store driverStore;
@@ -383,21 +530,35 @@ public final class TexDiskCache {
             keys[i] = Key.of(buffers[i], level.width, level.height, i);
             keysMade.incrementAndGet();
         }
-        prepared.put(image, preload(mips, keys, buffers));
+        putPrepared(image, preload(mips, keys, buffers));
     }
 
     /** Every level's payload, or none: when one is missing, or the memory cap has no room for all. */
     private static Preloaded preload(boolean mips, Key[] keys, ByteBuffer[] buffers) {
         Preloaded none = new Preloaded(mips, keys, buffers, null, null, 0);
         Store store = driverStore;
-        if (store == null) return none;
-        for (Key key : keys) if (!store.contains(key)) return none;
+        if (store == null || !store.ready()) return none;
+        String[] names = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            String name = keys[i].fileName();
+            if (!store.containsName(name)) return none;
+            names[i] = name;
+        }
         ByteBuffer[] payloads = new ByteBuffer[keys.length];
         int[] formats = new int[keys.length];
-        long bytes = 0, room = memoryCap() - preloadedBytes();
+        long bytes = 0, cap = memoryCap(), room = cap - preloadedSum.get();
+        boolean reconciled = false;
         for (int i = 0; i < keys.length; i++) {
-            Hit hit = store.read(keys[i]);
-            if (hit == null || (bytes += hit.payload().remaining()) > room) return none;
+            Hit hit = store.readByName(keys[i], names[i]);
+            if (hit == null) return none;
+            bytes += hit.payload().remaining();
+            if (bytes > room) {
+                if (!reconciled) {
+                    reconciled = true;
+                    room = cap - preloadedBytes();
+                }
+                if (bytes > room) return none;
+            }
             payloads[i] = hit.payload();
             formats[i] = hit.format();
         }
@@ -408,6 +569,7 @@ public final class TexDiskCache {
         synchronized (prepared) {
             long total = 0;
             for (Preloaded p : prepared.values()) total += p.bytes;
+            preloadedSum.set(total);
             return total;
         }
     }
@@ -466,7 +628,7 @@ public final class TexDiskCache {
     /** OnExit of generateHwId, also on a throw. */
     public static void endUpload() {
         Object image = uploading;
-        if (image != null) prepared.remove(image);
+        if (image != null) removePrepared(image);
         uploading = null;
         current = null;
         stubNow = false;
@@ -475,7 +637,7 @@ public final class TexDiskCache {
     public static void onDispose(Object imageData) {
         if (imageData == null) return;
         if (imageData == uploading) recordSrc(imageData, current);   // generateHwId disposes its image after the last level, before it returns
-        prepared.remove(imageData);
+        removePrepared(imageData);
         srcKeys.remove(imageData);
     }
 
@@ -564,35 +726,159 @@ public final class TexDiskCache {
     /** What the cache knows of one source page: how the upload goes, the key of every level, and the packed click mask (null: none). */
     record SrcMeta(boolean mips, int width, int height, boolean solid, Key[] keys, byte[] mask) {}
 
+    private static final class MaskScratch {
+        private static final int MAX_RETAIN = 2 << 20;
+        final Inflater inflater = new Inflater();
+        final byte[] eof = new byte[1];
+        byte[] raw = new byte[0];
+        byte[] out = new byte[0];
+
+        byte[] raw(int n) {
+            if (n > MAX_RETAIN) return new byte[n];
+            if (raw.length < n) raw = new byte[n];
+            return raw;
+        }
+
+        byte[] out(int n) {
+            if (n > MAX_RETAIN) return new byte[n];
+            if (out.length < n) out = new byte[n];
+            return out;
+        }
+    }
+
+    private static final ThreadLocal<MaskScratch> TL_MASK = ThreadLocal.withInitial(MaskScratch::new);
+
+    private static final class GridField {
+        static final VarHandle VALUE = Game.field(BooleanGrid.class, "value", int[].class);
+    }
+
+    private static final byte MASK_RLE_MAGIC = 0x52;   // 'R' (never collides with zlib CMF whose low nibble is 8)
+
     /** The page's click mask (one bit a pixel, set where the picture is not see-through), packed. File worker: 0.5 MB for a 2048x2048 page. */
     static byte[] packMask(BooleanGrid mask, int w, int h) {
-        ByteBuffer raw = ByteBuffer.allocate(maskBytes(w, h));
-        mask.PutToByteBuffer(raw);
-        Deflater d = new Deflater(Deflater.BEST_SPEED);
-        try {
-            d.setInput(raw.array());
-            d.finish();
-            byte[] out = new byte[raw.capacity() + raw.capacity() / 1000 + 64];   // more than the worst case of incompressible bytes
-            return java.util.Arrays.copyOf(out, d.deflate(out));
-        } finally { d.end(); }
+        int rawInts = Math.multiplyExact((w + 31) / 32, h);
+        VarHandle gv = GridField.VALUE;
+        int[] vals;
+        if (gv != null) {
+            vals = (int[]) gv.get(mask);
+        } else {
+            ByteBuffer bb = ByteBuffer.allocate(rawInts * 4);
+            mask.PutToByteBuffer(bb);
+            bb.flip();
+            vals = new int[rawInts];
+            for (int i = 0; i < rawInts; i++) vals[i] = bb.getInt();
+        }
+        // Int-word RLE: [0x52][token...]. Token: 0x00..0x7F => (t+1) literal ints; 0x80..0xFF => (t-126) repeats of next int.
+        MaskScratch sc = TL_MASK.get();
+        int maxBytes = 1 + rawInts * 4 + (rawInts / 128 + 2) * 2;
+        byte[] out = sc.out(maxBytes);
+        int p = 0;
+        out[p++] = MASK_RLE_MAGIC;
+        int i = 0;
+        while (i < rawInts) {
+            int v = vals[i];
+            int run = 1;
+            while (i + run < rawInts && run < 129 && vals[i + run] == v) run++;
+            if (run >= 2) {
+                out[p++] = (byte) (126 + run);   // 2..129 -> 128..255
+                INT_BE.set(out, p, v);
+                p += 4;
+                i += run;
+            } else {
+                int litStart = i;
+                i++;
+                while (i < rawInts && i - litStart < 128) {
+                    if (i + 1 < rawInts && vals[i] == vals[i + 1]) break;
+                    i++;
+                }
+                int count = i - litStart;
+                out[p++] = (byte) (count - 1);   // 1..128 -> 0..127
+                for (int k = litStart; k < i; k++) {
+                    INT_BE.set(out, p, vals[k]);
+                    p += 4;
+                }
+            }
+        }
+        return java.util.Arrays.copyOf(out, p);
     }
 
-    /** packMask's opposite; null when the bytes are not a mask of that size. */
+    /** packMask's opposite; null when the bytes are not a mask of that size. Supports both RLE ('R') and legacy zlib masks. */
     static BooleanGrid unpackMask(byte[] packed, int w, int h) {
-        Inflater f = new Inflater();
-        try {
-            byte[] raw = new byte[maskBytes(w, h)];
-            f.setInput(packed);
-            if (f.inflate(raw) != raw.length || f.inflate(new byte[1]) != 0 || !f.finished()) return null;
+        if (packed == null || packed.length == 0) return null;
+        int rawInts = Math.multiplyExact((w + 31) / 32, h);
+        if (packed[0] == MASK_RLE_MAGIC) {
             BooleanGrid mask = new BooleanGrid(w, h);
-            mask.LoadFromByteBuffer(ByteBuffer.wrap(raw));
+            VarHandle gv = GridField.VALUE;
+            int[] vals = gv != null ? (int[]) gv.get(mask) : new int[rawInts];
+            int p = 1, end = packed.length, di = 0;
+            while (p < end) {
+                int tok = packed[p++] & 0xff;
+                if (tok < 128) {
+                    int count = tok + 1;
+                    int bytes = count << 2;
+                    if (di + count > rawInts || p + bytes > end) return null;
+                    for (int k = 0; k < count; k++) {
+                        vals[di++] = (int) INT_BE.get(packed, p);
+                        p += 4;
+                    }
+                } else {
+                    int count = tok - 126;
+                    if (di + count > rawInts || p + 4 > end) return null;
+                    int v = (int) INT_BE.get(packed, p);
+                    p += 4;
+                    java.util.Arrays.fill(vals, di, di + count, v);
+                    di += count;
+                }
+            }
+            if (di != rawInts) return null;
+            if (gv == null) {
+                ByteBuffer bb = ByteBuffer.allocate(rawInts * 4);
+                for (int i = 0; i < rawInts; i++) bb.putInt(vals[i]);
+                bb.flip();
+                mask.LoadFromByteBuffer(bb);
+            }
+            return mask;
+        }
+        // Legacy zlib fallback (existing FORMAT_SRC=2 caches on disk)
+        int rawLen = rawInts * 4;
+        MaskScratch sc = TL_MASK.get();
+        byte[] raw = sc.raw(rawLen);
+        Inflater f = sc.inflater;
+        f.reset();
+        try {
+            f.setInput(packed);
+            if (f.inflate(raw, 0, rawLen) != rawLen || f.inflate(sc.eof) != 0 || !f.finished()) return null;
+            BooleanGrid mask = new BooleanGrid(w, h);
+            VarHandle gv = GridField.VALUE;
+            if (gv != null) {
+                int[] vals = (int[]) gv.get(mask);
+                for (int i = 0; i < rawInts; i++) vals[i] = (int) INT_BE.get(raw, i << 2);
+            } else {
+                mask.LoadFromByteBuffer(ByteBuffer.wrap(raw, 0, rawLen));
+            }
             return mask;
         } catch (java.util.zip.DataFormatException e) { return null; }
-        finally { f.end(); }
     }
 
-    /** BooleanGrid's own size: whole ints a row. */
-    private static int maskBytes(int w, int h) { return Math.multiplyExact((w + 31) / 32 * 4, h); }
+    private static boolean readExact(java.io.InputStream in, byte[] buf, int len) throws IOException {
+        int off = 0;
+        while (off < len) {
+            int n = in.read(buf, off, len - off);
+            if (n < 0) return false;
+            off += n;
+        }
+        return true;
+    }
+
+    private static boolean skipExact(java.io.InputStream in, long n) throws IOException {
+        while (n > 0) {
+            long s = in.skip(n);
+            if (s > 0) { n -= s; continue; }
+            if (in.read() < 0) return false;
+            n--;
+        }
+        return true;
+    }
 
     /**
      * The page's name and the length, type and checksum of every PNG chunk: a changed or renamed page is another key. The game's decoder refuses a chunk
@@ -600,18 +886,23 @@ public final class TexDiskCache {
      * Tiles2x). 0: not a whole PNG.
      */
     static long srcKey(java.io.InputStream page, String name) throws IOException {
-        var in = new DataInputStream(page);
-        try {
-            if (in.readLong() != 0x89504E470D0A1A0AL) return 0;
-            long h = hash64(ByteBuffer.wrap(name.getBytes(StandardCharsets.UTF_8)));
-            for (;;) {
-                long head = in.readLong();   // length, type
-                if (head < 0) return 0;
-                in.skipNBytes(head >>> 32);
-                h = mix(mix(h, head), in.readInt());
-                if ((int) head == 0x49454E44 /* IEND */) return h;
+        byte[] buf = TL_HDR.get();
+        if (!readExact(page, buf, 8) || (long) LONG_BE.get(buf, 0) != 0x89504E470D0A1A0AL) return 0;
+        long h = hash64Utf8(name);
+        if (!readExact(page, buf, 8)) return 0;
+        long head = (long) LONG_BE.get(buf, 0);
+        for (;;) {
+            if (head < 0) return 0;
+            long len = head >>> 32;
+            if (len > 0 && !skipExact(page, len)) return 0;
+            if ((int) head == 0x49454E44 /* IEND */) {
+                if (!readExact(page, buf, 4)) return 0;
+                return mix(mix(h, head), (int) INT_BE.get(buf, 0));
             }
-        } catch (java.io.EOFException e) { return 0; }
+            if (!readExact(page, buf, 12)) return 0;   // this chunk's CRC + next chunk's length & type in one syscall
+            h = mix(mix(h, head), (int) INT_BE.get(buf, 0));
+            head = (long) LONG_BE.get(buf, 4);
+        }
     }
 
     private static long mix(long h, long v) {
@@ -619,48 +910,69 @@ public final class TexDiskCache {
         return h ^ (h >>> 29);
     }
 
-    static String srcFileName(long srcKey) { return String.format("%016x" + SRC_SUFFIX, srcKey); }
+    static String srcFileName(long srcKey) { return HEX.toHexDigits(srcKey) + SRC_SUFFIX; }
 
     static byte[] srcBytes(Store store, SrcMeta m) {
-        try {
-            var out = new ByteArrayOutputStream();
-            var d = new DataOutputStream(out);
-            d.writeInt(MAGIC_SRC);
-            d.writeInt(FORMAT_SRC);
-            d.writeUTF(store.driver);
-            d.writeBoolean(m.mips);
-            d.writeInt(m.width);
-            d.writeInt(m.height);
-            d.writeBoolean(m.solid);
-            d.writeInt(m.keys.length);
-            for (Key k : m.keys) { d.writeInt(k.crc32c); d.writeLong(k.hash64); d.writeInt(k.w); d.writeInt(k.h); d.writeInt(k.level); }
-            d.writeInt(m.mask == null ? -1 : m.mask.length);
-            if (m.mask != null) d.write(m.mask);
-            d.writeInt(crc(ByteBuffer.wrap(out.toByteArray())));   // over everything above
-            return out.toByteArray();
-        } catch (IOException e) { return null; }
+        byte[] drv = store.driverUtf();
+        int maskLen = m.mask == null ? 0 : m.mask.length;
+        int total = 8 + 2 + drv.length + 1 + 4 + 4 + 1 + 4 + m.keys.length * 24 + 4 + maskLen + 4;
+        byte[] out = new byte[total];
+        INT_BE.set(out, 0, MAGIC_SRC);
+        INT_BE.set(out, 4, FORMAT_SRC);
+        out[8] = (byte) (drv.length >>> 8);
+        out[9] = (byte) drv.length;
+        System.arraycopy(drv, 0, out, 10, drv.length);
+        int p = 10 + drv.length;
+        out[p++] = (byte) (m.mips ? 1 : 0);
+        INT_BE.set(out, p, m.width); p += 4;
+        INT_BE.set(out, p, m.height); p += 4;
+        out[p++] = (byte) (m.solid ? 1 : 0);
+        INT_BE.set(out, p, m.keys.length); p += 4;
+        for (Key k : m.keys) {
+            INT_BE.set(out, p, k.crc32c); p += 4;
+            LONG_BE.set(out, p, k.hash64); p += 8;
+            INT_BE.set(out, p, k.w); p += 4;
+            INT_BE.set(out, p, k.h); p += 4;
+            INT_BE.set(out, p, k.level); p += 4;
+        }
+        if (m.mask == null) {
+            INT_BE.set(out, p, -1); p += 4;
+        } else {
+            INT_BE.set(out, p, maskLen); p += 4;
+            System.arraycopy(m.mask, 0, out, p, maskLen); p += maskLen;
+        }
+        INT_BE.set(out, p, crc(out, 0, p));
+        return out;
     }
 
     /** The meta of file bytes; null when the file is short, of another format or driver, or does not check out. */
     static SrcMeta parseSrc(byte[] file, String driver) {
-        try {
-            if (file == null || file.length < 8) return null;
-            var in = new DataInputStream(new ByteArrayInputStream(file));
-            if (in.readInt() != MAGIC_SRC || in.readInt() != FORMAT_SRC || !in.readUTF().equals(driver)) return null;
-            boolean mips = in.readBoolean();
-            int w = in.readInt(), h = in.readInt();
-            boolean solid = in.readBoolean();
-            int n = in.readInt();
-            if (n <= 0 || n > 20 || w <= 0 || h <= 0) return null;
-            Key[] keys = new Key[n];
-            for (int i = 0; i < n; i++) keys[i] = new Key(in.readInt(), in.readLong(), in.readInt(), in.readInt(), in.readInt());
-            int packed = in.readInt();
-            if (packed < -1 || packed != -1 && packed != in.available() - 4) return null;
-            byte[] mask = packed == -1 ? null : in.readNBytes(packed);
-            int check = in.readInt();
-            if (in.available() != 0 || crc(ByteBuffer.wrap(file, 0, file.length - 4)) != check) return null;
-            return new SrcMeta(mips, w, h, solid, keys, mask);
-        } catch (IOException e) { return null; }
+        if (file == null || file.length < 10) return null;
+        if ((int) INT_BE.get(file, 0) != MAGIC_SRC || (int) INT_BE.get(file, 4) != FORMAT_SRC) return null;
+        byte[] drv = modUtf8(driver);
+        if (!matchesUtf(file, 8, drv)) return null;
+        int p = 10 + drv.length;
+        if (p + 14 > file.length) return null;
+        boolean mips = file[p++] != 0;
+        int w = (int) INT_BE.get(file, p); p += 4;
+        int h = (int) INT_BE.get(file, p); p += 4;
+        boolean solid = file[p++] != 0;
+        int n = (int) INT_BE.get(file, p); p += 4;
+        if (n <= 0 || n > 20 || w <= 0 || h <= 0) return null;
+        if (p + n * 24 + 8 > file.length) return null;
+        Key[] keys = new Key[n];
+        for (int i = 0; i < n; i++) {
+            keys[i] = new Key((int) INT_BE.get(file, p), (long) LONG_BE.get(file, p + 4),
+                (int) INT_BE.get(file, p + 12), (int) INT_BE.get(file, p + 16), (int) INT_BE.get(file, p + 20));
+            p += 24;
+        }
+        int packed = (int) INT_BE.get(file, p); p += 4;
+        int rem = file.length - p - 4;
+        if (packed < -1 || (packed != -1 && packed != rem) || (packed == -1 && rem != 0)) return null;
+        int check = (int) INT_BE.get(file, file.length - 4);
+        if (crc(file, 0, file.length - 4) != check) return null;
+        byte[] mask = packed == -1 ? null : java.util.Arrays.copyOfRange(file, p, p + packed);
+        return new SrcMeta(mips, w, h, solid, keys, mask);
     }
 
     static SrcMeta readSrc(Store store, long srcKey) {
@@ -721,7 +1033,7 @@ public final class TexDiskCache {
             Preloaded p = preload(m.mips, m.keys, buffers);
             if (p.payloads == null) { img.dispose(); return null; }
             stubs.put(img, Boolean.TRUE);
-            prepared.put(img, p);
+            putPrepared(img, p);
             return img;
         } catch (Throwable t) {
             try { img.dispose(); } catch (Throwable ignored) { }

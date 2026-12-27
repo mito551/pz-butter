@@ -105,7 +105,7 @@ final class FramePacer {
 
     static void mergeDown(boolean[] held, boolean[] now) {
         if (held == null || now == null) return;
-        for (int i = Math.min(held.length, now.length) - 1; i >= 0; i--) held[i] |= now[i];
+        for (int i = 0, n = Math.min(held.length, now.length); i < n; i++) held[i] |= now[i];
     }
 
     static int mergeWheel(int held, int now) { return held + now; }
@@ -166,7 +166,13 @@ final class FramePacer {
     static void awaitServed(long maxNs) {
         long start = System.nanoTime(), deadline = start + maxNs, spinUntil = start + Math.min(spinNs, maxNs);
         long want = requested;
-        while (served < want && renderIdle && System.nanoTime() < spinUntil) Thread.onSpinWait();
+        spin:
+        while (served < want && renderIdle && System.nanoTime() < spinUntil) {
+            for (int i = 0; i < 16; i++) {
+                Thread.onSpinWait();
+                if (served >= want || !renderIdle) break spin;
+            }
+        }
         while (served < want && renderIdle) {
             long left = deadline - System.nanoTime();
             if (left <= 0) break;
@@ -282,7 +288,8 @@ final class FramePacer {
         static final long SLACK_NS = 200_000L;
         SwapConfig config;
         private long hold;
-        private final long[] ring = new long[WINDOW], sorted = new long[WINDOW];
+        private final long[] ring = new long[WINDOW];
+        private final long[] top = new long[8];   // descending top-k buffer (k = n - n*95/100 <= 6)
         private long frames, period;
 
         SwapLearner(SwapConfig c) { config = c; }
@@ -295,10 +302,25 @@ final class FramePacer {
             ring[(int) (frames++ % WINDOW)] = readyNs;
             if (frames < FIRST || frames % EVERY != 0) return;
             int n = (int) Math.min(frames, WINDOW);
-            System.arraycopy(ring, 0, sorted, 0, n);
-            java.util.Arrays.sort(sorted, 0, n);
+            int k = n - (n * 95 / 100);   // 2..6: k-th largest equals sorted[n * 95 / 100]
+            long[] t = top;
+            for (int i = 0; i < k; i++) t[i] = Long.MIN_VALUE;
+            long minTop = Long.MIN_VALUE;
+            long[] r = ring;
+            for (int i = 0; i < n; i++) {
+                long v = r[i];
+                if (v > minTop) {
+                    int j = k - 1;
+                    while (j > 0 && v > t[j - 1]) {
+                        t[j] = t[j - 1];
+                        j--;
+                    }
+                    t[j] = v;
+                    minTop = t[k - 1];
+                }
+            }
             SwapConfig c = config;
-            hold = Math.max(0, Math.min(periodNs * c.maxPct() / 100, sorted[n * 95 / 100] + SLACK_NS + periodNs * c.marginPct() / 100));
+            hold = Math.max(0, Math.min(periodNs * c.maxPct() / 100, minTop + SLACK_NS + periodNs * c.marginPct() / 100));
         }
     }
 

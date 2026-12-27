@@ -61,7 +61,8 @@ public final class VpPoolCaps {
     private static Class<?> poolClass;
     private static VarHandle limitVH, raisedVH, nameVH, allVH, wallsVH;
     private static MethodHandle cap, used, chosen;
-    private static Object walls;
+    private static Object walls, cpuPool;
+    private static Object[] allPools;
     private static long[] savedLimit, savedRaised;
     private static boolean applied;
     private static int tick;
@@ -69,7 +70,6 @@ public final class VpPoolCaps {
     public static synchronized void bind() throws ReflectiveOperationException {
         if (bound) return;
         poolClass = AddonGate.cls("viewpoint.platform.Pool");
-        var lk = MethodHandles.lookup();
         var pub = MethodHandles.publicLookup();
         limitVH = AddonGate.field(poolClass, "limit", long.class);
         raisedVH = AddonGate.field(poolClass, "raised", long.class);
@@ -80,6 +80,10 @@ public final class VpPoolCaps {
         used = pub.unreflect(poolClass.getMethod("used")).asType(MethodType.methodType(long.class, Object.class));
         chosen = pub.unreflect(poolClass.getMethod("chosen")).asType(MethodType.methodType(long.class, Object.class));
         walls = wallsVH.get();
+        allPools = (Object[]) allVH.get();
+        if (allPools != null) {
+            for (Object p : allPools) if ("CPU".equals(keyOf(p))) { cpuPool = p; break; }
+        }
         bound = true;
         // the core GC watches for pool shrink (texMipsGpu's MemoryCare); off with the optimizer, silent without the core
         try {
@@ -92,6 +96,8 @@ public final class VpPoolCaps {
     static void ensureBound() throws ReflectiveOperationException { if (!bound) bind(); }
 
     static Object[] all() {
+        Object[] p = allPools;
+        if (p != null) return p;
         try { return (Object[]) allVH.get(); }
         catch (Throwable t) { return new Object[0]; }
     }
@@ -120,7 +126,7 @@ public final class VpPoolCaps {
                 int mib = capMib(key, ram, vram);
                 if (mib == 0) continue;
                 if ("CPU".equals(key)) mib = trimmed(mib, trim);
-                set(pools[i], mib << 20);
+                set(pools[i], (long) mib << 20);
             }
             applied = true;
         }
@@ -134,12 +140,10 @@ public final class VpPoolCaps {
     }
 
     private static synchronized void retrimCpu() throws Throwable {
-        int ram = VpTiers.ram(), vram = VpTiers.vram();
-        for (Object p : all()) {
-            if (!"CPU".equals(keyOf(p))) continue;
-            int mib = capMib("CPU", ram, vram);
-            if (mib != 0) set(p, (long) trimmed(mib, trim) << 20);
-        }
+        Object cpu = cpuPool;
+        if (cpu == null) return;
+        int mib = capMib("CPU", VpTiers.ram(), VpTiers.vram());
+        if (mib != 0) set(cpu, (long) trimmed(mib, trim) << 20);
     }
 
     public static synchronized void reset() {
@@ -166,7 +170,7 @@ public final class VpPoolCaps {
             if (!listening) { listening = true; HostMemGovernor.addListener(l -> { boolean t = l != HostMemGovernor.Level.NORMAL; if (t != trim) { trim = t; retrim = true; } }); }
             if (!applied) apply();
             else if (retrim) { retrim = false; retrimCpu(); }
-            if (!wallGate.on || tick % 64 != 0) return;
+            if (!wallGate.on || (tick & 63) != 0) return;
             boolean pressure = VpTiers.Vram.pressure(System.currentTimeMillis());
             long capMib = capOf(walls) >> 20, usedMib = (long) used.invokeExact((Object) walls) >> 20;
             long next = wallStepMib(capMib, usedMib, VpTiers.vram(), pressure);

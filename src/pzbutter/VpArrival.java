@@ -69,16 +69,16 @@ public final class VpArrival {
             this.arrival = arrival;
         }
 
-        void raise(boolean arrived) {
-            if (!gate.on || arrival && !arrived) return;
+        boolean raise(boolean arrived) {
+            if (!gate.on || arrival && !arrived) return false;
             try {
                 if (swap == null) {
                     num = VpPacing.number(cls, field);
-                    if (num == null) return;
+                    if (num == null) return false;
                     swap = new VpTiers.Swap(VpPacing.numberValue, num);
                 }
-                if ((float) VpPacing.numberValue.get(num) < want) swap.write(want);
-            } catch (Throwable t) { gate.fail(t); }
+                return swap.writeIfLess(want);
+            } catch (Throwable t) { gate.fail(t); return false; }
         }
     }
 
@@ -89,16 +89,37 @@ public final class VpArrival {
         new Far("farWorkers", "viewpoint.far.FarWorkers", "THREADS", workers(Runtime.getRuntime().availableProcessors()), false),
     };
 
+    private static boolean farActive;
+
     /** @Patch.OnEnter from FarWorld.update. */
     public static void onFarEnter() {
-        boolean any = false;
-        for (Far f : FAR) any |= f.gate.on;
+        boolean any = false, needArrival = false;
+        for (int i = 0; i < FAR.length; i++) {
+            Far f = FAR[i];
+            if (f.gate.on) {
+                any = true;
+                if (f.arrival) needArrival = true;
+            }
+        }
         if (!any) return;
-        long now = System.nanoTime();
-        look(now);
-        for (Far f : FAR) f.raise(now < farUntilNs);
+        boolean arrived = false;
+        if (needArrival) {
+            long now = System.nanoTime();
+            look(now);
+            arrived = now < farUntilNs;
+        }
+        boolean swapped = false;
+        for (int i = 0; i < FAR.length; i++) swapped |= FAR[i].raise(arrived);
+        farActive = swapped;
     }
 
     /** @Patch.OnExit (also on throwable) from FarWorld.update. */
-    public static void onFarExit() { for (Far f : FAR) if (f.swap != null) f.swap.restore(); }
+    public static void onFarExit() {
+        if (!farActive) return;
+        farActive = false;
+        for (int i = 0; i < FAR.length; i++) {
+            VpTiers.Swap s = FAR[i].swap;
+            if (s != null) s.restore();
+        }
+    }
 }

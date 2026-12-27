@@ -14,7 +14,7 @@ import zombie.characters.ecs.ECSEntity;
 final class EcsSitesTest {
     static void run() throws Exception {
         sitesRewrite();
-        try { boundSiteIsStock(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
+        try { boundSiteIsStock(); cachedFollowsTheOwner(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }
 
     private static void sitesRewrite() {
@@ -55,6 +55,33 @@ final class EcsSitesTest {
         var sm = EcsFast.bootstrap(MethodHandles.lookup(), "tryGetECSComponent", type, StateMachineComponent.class).dynamicInvoker();
         check((ECSComponent) sm.invokeExact(e) == null, "state machine on a non-character");
         check(EcsFast.castOrNull("a", String.class).equals("a") && EcsFast.castOrNull("a", Integer.class) == null && EcsFast.castOrNull(null, String.class) == null, "cast");
+    }
+
+    static ECSComponent kept;
+    static ECSComponent keptOf(Object e) { return kept; }
+    static void keep(Object e, ECSComponent c) { kept = c; }
+
+    /** The component kept in the character's field is used only while the character still owns it: taken off or replaced, the map answers. */
+    private static void cachedFollowsTheOwner() throws Throwable {
+        ECSEntity e = (ECSEntity) ModScanTest.unsafe().allocateInstance(zombie.characters.IsoZombie.class);
+        var field = zombie.iso.IsoObject.class.getDeclaredField("ecsComponentMap");
+        field.setAccessible(true);
+        field.set(e, new HashMap<Class<? extends ECSComponent>, ECSComponent>());
+        var l = MethodHandles.lookup();
+        var get = l.findStatic(EcsSitesTest.class, "keptOf", MethodType.methodType(ECSComponent.class, Object.class));
+        var set = l.findStatic(EcsSitesTest.class, "keep", MethodType.methodType(void.class, Object.class, ECSComponent.class));
+        var map = MethodHandles.insertArguments(l.findStatic(EcsFast.class, "trySame",
+            MethodType.methodType(ECSComponent.class, Class.class, ECSEntity.class)), 0, FrameKeeperComponent.class);
+        check(EcsFast.cachedSame(get, set, map, e) == null && kept == null, "none: nothing kept");
+        var first = new FrameKeeperComponent();
+        e.setECSComponent(first);
+        check(EcsFast.cachedSame(get, set, map, e) == first && kept == first && EcsFast.cachedSame(get, set, map, e) == first, "kept");
+        var second = new FrameKeeperComponent();
+        e.setECSComponent(second);
+        check(EcsFast.cachedSame(get, set, map, e) == second && kept == second, "replaced");
+        e.removeECSComponent(second);
+        check(EcsFast.cachedSame(get, set, map, e) == null, "taken off");
+        check(EcsFast.cachedSub(get, set, map, StateMachineComponent.class, e) == null, "another kind");
     }
 
     private static String failure(Runnable r) {

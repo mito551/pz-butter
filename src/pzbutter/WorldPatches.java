@@ -46,17 +46,34 @@ public final class WorldPatches {
         LightChecks.lightInfoStamp(jni);
     }
 
+    private static long lastSwitchFrameNs = Long.MIN_VALUE, lastSwitchFrameMs;
+
+    private static long frameMs() {
+        long ns = FrameClock.frameStartNs;
+        if (ns != lastSwitchFrameNs) {
+            lastSwitchFrameNs = ns;
+            lastSwitchFrameMs = ns / 1_000_000L;
+        }
+        return lastSwitchFrameMs;
+    }
+
+    /** IsoLightSwitch.hasElectricityAround entry: -1 = miss (stock runs), 0 = false, 1 = true. */
+    public static int onSwitchEnterInt(Object sw) {
+        if (!switchGuard.on || !FrameClock.on) return -1;
+        try { return LightChecks.switchMemoInt(sw, frameMs(), LightChecks.Cfg.SWITCH_MS); }
+        catch (Throwable t) { switchGuard.fail(t); return -1; }
+    }
+
     /** IsoLightSwitch.hasElectricityAround entry: a fresh stored answer, or null (stock runs). */
     public static Boolean onSwitchEnter(Object sw) {
-        if (!switchGuard.on || !FrameClock.on) return null;
-        try { return LightChecks.switchMemo(sw, FrameClock.frameStartNs / 1_000_000L, LightChecks.Cfg.SWITCH_MS); }
-        catch (Throwable t) { switchGuard.fail(t); return null; }
+        int r = onSwitchEnterInt(sw);
+        return r < 0 ? null : (r != 0 ? Boolean.TRUE : Boolean.FALSE);
     }
 
     /** IsoLightSwitch.hasElectricityAround exit on a miss: stores the answer the stock body computed. */
     public static void onSwitchExit(Object sw, boolean answer) {
         if (!switchGuard.on || !FrameClock.on) return;
-        try { LightChecks.switchStore(sw, FrameClock.frameStartNs / 1_000_000L, answer); }
+        try { LightChecks.switchStore(sw, frameMs(), answer); }
         catch (Throwable t) { switchGuard.fail(t); }
     }
 
@@ -188,14 +205,14 @@ public final class WorldPatches {
     @Uses({"lighting"})
     public static class SwitchPower {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("v") Object v) {
-            v = onSwitchEnter(self);
-            return v != null;
+        public static boolean enter(@Patch.This Object self, @Patch.Local("v") int v) {
+            v = onSwitchEnterInt(self);
+            return v >= 0;
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Object v) {
-            if (v != null) ret = (Boolean) v;
+        public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") int v) {
+            if (v >= 0) ret = v != 0;
             else onSwitchExit(self, ret);
         }
     }
