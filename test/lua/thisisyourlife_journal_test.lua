@@ -13,7 +13,7 @@ Events = setmetatable({}, { __index = function(t, n)
     t[n] = e
     return e
 end })
-PZButter = { Census = {
+PZButter = { smooth = { thisisyourlife = true }, Census = {
     finish = function() end,
     route = function(event, match)
         assert(event == "OnTick")
@@ -29,10 +29,10 @@ PZButter = { Census = {
         return found.fn
     end,
 } }
-require = function() end
+
 local now = 0
 getTimestampMs = function() return now end
-dofile("mod/PZButter_ThisIsYourLife/42/media/lua/client/PZB_TIYL_Journal.lua")
+dofile("mod/PZButter/42/media/lua/client/PZButter/Mods/ThisIsYourLife/PZB_TIYL_Journal.lua")
 for _, f in ipairs(on.OnGameStart) do f() end
 assert(#entries == 1, "three TIYL handlers taken, the other left")
 assert(#on.OnTick == 1, "one dispatcher")

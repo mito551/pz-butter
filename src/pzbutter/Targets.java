@@ -44,6 +44,8 @@ public final class Targets {
         CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks"),
         BETTERGENERATORINFO("BetterGeneratorInfo", true, "bettergeneratorinfo", "modBetterGeneratorInfo"),
         EXPANDEDSTORAGE("ExpandedStorage", false, "expandedstorage", "modExpandedStorage"),
+        THISISYOURLIFE("ThisIsYourLife", true, "thisisyourlife", "modThisIsYourLife"),
+        LIVINGPROPSREVIVED("LivingPropsRevived", true, "livingpropsrevived", "modLivingPropsRevived"),
         SMBQOL("SMB_QOL", true, "smbqol", "modSMBQOL"),
         KJEVERYWALL3D("KJEveryWall3D", true, "kjeverywall3d", "modKJEveryWall3D");
 

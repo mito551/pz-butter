@@ -941,6 +941,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modConvenienceLargeGates` | modpatch | `true` | overrides | patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off. |
 | `modBetterGeneratorInfo` | modpatch | `true` | overrides | patch for BetterGeneratorInfo: runs while that mod is enabled. Set -modBetterGeneratorInfo in overrides to turn it off. |
 | `modExpandedStorage` | modpatch | `true` | overrides | patch for ExpandedStorage: runs while that mod is enabled, on servers too. Set -modExpandedStorage in overrides to turn it off. |
+| `modThisIsYourLife` | modpatch | `true` | overrides | patch for This Is Your Life: runs while that mod is enabled. Set -modThisIsYourLife in overrides to turn it off. |
+| `modLivingPropsRevived` | modpatch | `true` | overrides | patch for Living Props Revived: runs while that mod is enabled. Set -modLivingPropsRevived in overrides to turn it off. |
 | `modLiveWater` | modpatch | `true` | overrides | patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off. |
 | `modViewpointVisibleLoot` | modpatch | `true` | overrides | patch for ViewpointVisibleLoot: runs while that mod is enabled. Set -modViewpointVisibleLoot in overrides to turn it off. |
 | `modFittedBarricades` | modpatch | `true` | overrides | patch for FittedBarricades: runs while that mod is enabled. Set -modFittedBarricades in overrides to turn it off. |

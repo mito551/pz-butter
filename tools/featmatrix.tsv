@@ -254,7 +254,7 @@ mod:PZButter_SizeMatter	mod			mod optimization	S6	SizeMatter,PZButter_SizeMatter
 mod:PZButter_TienCoolers	mod			mod optimization	S9	TienCoolers,PZButter_TienCoolers	Sandbox/pzb-test-PZButter_TienCoolers	none	item classification on container walks	
 mod:PZButter_TrippingZombies	mod			mod optimization	S6	TrippingZombies,PZButter_TrippingZombies	Sandbox/pzb-test-PZButter_TrippingZombies	none	per-zombie ModData per tick	
 mod:PZButter_ViewpointExtendedSupport	mod			mod optimization	S3	Viewpoint,ViewpointExtendedSupport,PZButter_ViewpointExtendedSupport	Sandbox/pzb-test-PZButter_ViewpointExtendedSupport	none	per-tick window search	
-mod:PZButter_LivingPropsRevived	mod			mod optimization	S3,S4	Viewpoint,LivingPropsRevived,PZButter_LivingPropsRevived	Sandbox/pzb-test-PZButter_LivingPropsRevived	none	clock check + per-square campfire skip	
+modLivingPropsRevived	perf	modLivingPropsRevived=true	handlerCensus=true	mod optimization	S3,S4	Viewpoint,LivingPropsRevived	Sandbox/pzb-test-PZButter_LivingPropsRevived	none	merged into PZ Butter (was PZButter_LivingPropsRevived); off arm = overrides -modLivingPropsRevived; its searches around the player see only new or changed squares; campfire and fireplace checks behind the square check	
 mod:PZButter_XensEnhancedGUI	mod			mod optimization	S3,S9	XensEnhancedGUI,PZButter_XensEnhancedGUI	Sandbox/pzb-test-PZButter_XensEnhancedGUI	none	hotbar key wrapper, cursor checks	
 mod:PZButter_ViewpointWindSway	mod			mod optimization	S8	Viewpoint,ViewpointWindSway,PZButter_ViewpointWindSway	Sandbox/pzb-test-PZButter_ViewpointWindSway	none	wind sound FMOD skip; windy forest	
 mod:PZButter_EnhancedWeapons	mod			mod optimization	S3	EnhancedWeapons,PZButter_EnhancedWeapons	Sandbox/pzb-test-PZButter_EnhancedWeapons	none	retired-item purge at load; loot tables (modopt-24)	
@@ -356,7 +356,7 @@ hordePanelsCalm	perf	hordePanelsCalm=true	hordePanels	still windows redrawn less
 hordePerf	perf	hordePerf=true	horde	horde misc perf (panels, cars, blood, events)	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none	sub-keys: hordePanels hordeCars hordeMask hordeTab hordeBlood hordeDolls hordeMips hordeBeasts hordeEarly hordePack	
 hordeTune	perf	hordeTune=true	horde	horde adaptive tuning (Tune)	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none		
 mod:PZButter_LastOnesStanding	mod			mod optimization	GAP:new patch, one q1217 run row	LastOnesStanding1993,PZButter_LastOnesStanding	Sandbox/pzb-test-bare	none		
-mod:PZButter_ThisIsYourLife	mod			mod optimization	GAP:new patch, one q1217 run row	ThisIsYourLife,PZButter_ThisIsYourLife	Sandbox/pzb-test-bare	none		
+modThisIsYourLife	perf	modThisIsYourLife=true	handlerCensus=true	mod optimization	GAP:new patch, one q1217 run row	ThisIsYourLife	Sandbox/pzb-test-bare	none	merged into PZ Butter (was PZButter_ThisIsYourLife); off arm = overrides -modThisIsYourLife	
 fastRejoin	perf	fastRejoin=true		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	C-353: MP only, auto-continue a rejoin after the join text; needs the MP rig (P-043)	bootscreens
 vehicleRemoteMode	perf	vehicleRemoteMode=smooth vehicleRemoteSmooth=true	vehicleRemoteSmooth	multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	C-364: preset of the remote-vehicle smoothing (realtime/balanced/smooth); needs the MP rig (P-043)	server
 serverDisconnectLeakFix	perf	serverDisconnectLeakFix=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
