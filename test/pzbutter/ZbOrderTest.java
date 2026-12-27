@@ -4,7 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 final class ZbOrderTest {
-    static final String ES = "\"PZButter_ExpandedStorage\": {\n      \"infPath\": \"C:\\\\a\\\\mod.info\",\n      \"jarPath\": \"C:\\\\a\\\\E.jar\"\n    }";
+    static final String ES = "\"PZButter_Bicycle\": {\n      \"infPath\": \"C:\\\\a\\\\mod.info\",\n      \"jarPath\": \"C:\\\\a\\\\E.jar\"\n    }";
     static final String US = "\"PZButter\": {\n      \"infPath\": \"C:\\\\{b}\\\\mod.info\",\n      \"jarPath\": \"C:\\\\b\\\\P.jar\"\n    }";
     static final String LL = "\"Other\": {}";
 

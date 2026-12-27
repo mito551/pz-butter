@@ -16,7 +16,7 @@ def rig(tmp):
     zb = os.path.join(user, ".zombie_buddy")
     os.makedirs(pz)
     os.makedirs(zb)
-    json.dump({"preload_mods": {"PZOptPreloader": {}, "PZButter_ExpandedStorage": {}}}, open(os.path.join(zb, "config.json"), "w"))
+    json.dump({"preload_mods": {"PZOptPreloader": {}, "PZButter_Bicycle": {}}}, open(os.path.join(zb, "config.json"), "w"))
     json.dump({"formatVersion": 2, "mods": []}, open(os.path.join(zb, "mod_approvals.json"), "w"))
     for mid in ("PZButter", "SomeoneElsesMod"):
         d = os.path.join(user, "Zomboid/mods", mid, "42")
@@ -93,7 +93,7 @@ class Zbprep(unittest.TestCase):
             z, zb = rig(t)
             z.on(["PZButter"])
             mods = list(json.load(open(os.path.join(zb, "config.json")))["preload_mods"])
-            self.assertEqual(mods, ["PZButter", "PZButter_ExpandedStorage"])
+            self.assertEqual(mods, ["PZButter", "PZButter_Bicycle"])
 
     def test_off_restores_and_ends_the_swap(self):
         with tempfile.TemporaryDirectory() as t:

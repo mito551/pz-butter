@@ -246,7 +246,7 @@ class zb_without_pzo:
         drop = [k for k in pre if not k.startswith("PZButter")]
         for k in drop:
             del pre[k]
-        # PZButter's preload must run before PZButter_ExpandedStorage's, or IsoGameCharacter loads first and the worker keys stay off.
+        # PZButter's preload must run before another mod's, or IsoGameCharacter loads first and the worker keys stay off.
         if "PZButter" in pre:
             cfg["preload_mods"] = {"PZButter": pre["PZButter"], **{k: v for k, v in pre.items() if k != "PZButter"}}
             drop = drop or ["(reordered: PZButter first)"]

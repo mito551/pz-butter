@@ -940,6 +940,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modHNB` | modpatch | `true` | overrides | patch for Hotsco's New Body: runs while that mod is enabled. It calls the head appearance refresh of each zombie once in 3 updates and the chest one once in 6; the mod's own per-zombie timer (1 s / 2 s) decides when work happens, so fewer calls between timer ends change nothing. Set -modHNB in overrides to turn it off. |
 | `modConvenienceLargeGates` | modpatch | `true` | overrides | patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off. |
 | `modBetterGeneratorInfo` | modpatch | `true` | overrides | patch for BetterGeneratorInfo: runs while that mod is enabled. Set -modBetterGeneratorInfo in overrides to turn it off. |
+| `modExpandedStorage` | modpatch | `true` | overrides | patch for ExpandedStorage: runs while that mod is enabled, on servers too. Set -modExpandedStorage in overrides to turn it off. |
 | `modLiveWater` | modpatch | `true` | overrides | patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off. |
 | `modViewpointVisibleLoot` | modpatch | `true` | overrides | patch for ViewpointVisibleLoot: runs while that mod is enabled. Set -modViewpointVisibleLoot in overrides to turn it off. |
 | `modFittedBarricades` | modpatch | `true` | overrides | patch for FittedBarricades: runs while that mod is enabled. Set -modFittedBarricades in overrides to turn it off. |
