@@ -29,6 +29,7 @@ final class VpKnobsTest {
         crashJournal();
         saveSeesThePlayersValues();
         commitReaction();
+        trimGivesBackTheLimitItFound();
         throttleLevers();
         System.out.println("VpKnobsTest ok");
     }
@@ -42,7 +43,7 @@ final class VpKnobsTest {
         assert VpKnobs.target(40, 0, 100, 0.1f, true) == 8 : "the nearest eight corpses stay 3D";
         assert VpKnobs.target(5, 0, 100, 0.5f, true) == 5 : "but never above the player's own value";
         assert VpKnobs.factor(spec("FloorBakes.BUDGET"), 5) == 0.70f : "floor over the tier's detail 0.55";
-        assert VpKnobs.factor(spec("Corpses.LIMIT"), 5) == 0.55f;
+        assert VpKnobs.factor(spec("Corpses.MOST"), 5) == 0.55f;
         assert VpKnobs.factor(spec("FarWorld.DETAIL_1"), 3) == 0.94f;
         assert VpKnobs.factor(spec("ChunkBuilds.BUILD_MAX"), 1) == 0.85f;
     }
@@ -51,7 +52,7 @@ final class VpKnobsTest {
         VpKnobs k = new VpKnobs(journal());
         Fake build = new Fake(7.3f, 1, 20, 0.1f), corpses = new Fake(40, 0, 100, 1);
         k.bind(spec("ChunkBuilds.BUILD_MAX"), build);
-        k.bind(spec("Corpses.LIMIT"), corpses);
+        k.bind(spec("Corpses.MOST"), corpses);
         float stock = build.v;
         for (int t : new int[] {1, 2, 3, 4, 5, 4, 3, 2, 1, 0}) k.tier(t);
         assert build.v == stock && corpses.v == 40 : build.v + " " + corpses.v;
@@ -63,7 +64,7 @@ final class VpKnobsTest {
     static void playerEdits() throws Exception {
         VpKnobs k = new VpKnobs(journal());
         Fake c = new Fake(40, 0, 100, 1);
-        k.bind(spec("Corpses.LIMIT"), c);
+        k.bind(spec("Corpses.MOST"), c);
         c.v = 30;           // edited at rest
         k.tier(5); k.tier(0);
         assert c.v == 30 : c.v;
@@ -81,16 +82,16 @@ final class VpKnobsTest {
         File f = journal();
         VpKnobs first = new VpKnobs(f);
         Fake c = new Fake(40, 0, 100, 1);
-        first.bind(spec("Corpses.LIMIT"), c);
+        first.bind(spec("Corpses.MOST"), c);
         first.tier(5);                       // reduced, then the process dies
         Fake again = new Fake(c.v, 0, 100, 1);
         VpKnobs second = new VpKnobs(f);
-        second.bind(spec("Corpses.LIMIT"), again);
+        second.bind(spec("Corpses.MOST"), again);
         assert again.v == 40 : "a dirty journal restores the player's value on bind: " + again.v;
         again.v = 25;                        // after a clean state the journal must not override the player
         second.tier(1); second.tier(0);
         Fake third = new Fake(25, 0, 100, 1);
-        new VpKnobs(f).bind(spec("Corpses.LIMIT"), third);
+        new VpKnobs(f).bind(spec("Corpses.MOST"), third);
         assert third.v == 25 : third.v;
     }
 
@@ -98,7 +99,7 @@ final class VpKnobsTest {
     static void saveSeesThePlayersValues() throws Exception {
         VpKnobs k = new VpKnobs(journal());
         Fake c = new Fake(40, 0, 100, 1);
-        k.bind(spec("Corpses.LIMIT"), c);
+        k.bind(spec("Corpses.MOST"), c);
         k.tier(5);
         float reduced = c.v;
         k.beforeSave();
@@ -114,11 +115,11 @@ final class VpKnobsTest {
         VpKnobs k = new VpKnobs(journal());
         Fake cooking = new Fake(6, 1, 12, 1), corpses = new Fake(40, 0, 100, 1);
         k.bind(spec("ChunkBuilds.MAX_COOKING"), cooking);
-        k.bind(spec("Corpses.LIMIT"), corpses);
+        k.bind(spec("Corpses.MOST"), corpses);
         long[] used = {400L << 20};
         long[] limit = {1024L << 20};
         Fake chosen = new Fake(1024, 128, 4096, 64);
-        VpKnobs.Trim pool = new VpKnobs.Trim(chosen, () -> used[0], v -> limit[0] = v);
+        VpKnobs.Trim pool = new VpKnobs.Trim(chosen, () -> used[0], v -> limit[0] = v, () -> limit[0]);
         k.pools(pool);
         k.commit(2000);
         assert cooking.v == 6 && chosen.v == 1024 : "above the trigger: nothing";
@@ -139,13 +140,29 @@ final class VpKnobsTest {
         assert cooking.v == 1 : "an unreadable value changes nothing";
     }
 
+    /** Viewpoint's pools start without a limit (Long.MAX_VALUE); a pool whose size the player raised meanwhile must not stay cut either. */
+    static void trimGivesBackTheLimitItFound() {
+        for (boolean picked : new boolean[] {false, true}) {
+            long[] limit = {Long.MAX_VALUE};
+            Fake chosen = new Fake(1024, 128, 4096, 64);
+            VpKnobs.Trim pool = new VpKnobs.Trim(chosen, () -> 400L << 20, v -> limit[0] = v, () -> limit[0]);
+            pool.trim();
+            pool.trim();
+            assert limit[0] == 512L << 20 : limit[0];
+            if (picked) chosen.v = 2048;
+            pool.restore();
+            assert limit[0] == Long.MAX_VALUE : "the limit it found, player's pick " + picked + ": " + limit[0];
+            assert chosen.v == (picked ? 2048 : 1024) : chosen.v;
+        }
+    }
+
     /** G14: throttle 1/2 scale the pacing levers, never raise, floors hold; a save sees baselines; restore resets the throttle. */
     static void throttleLevers() throws Exception {
         VpKnobs k = new VpKnobs(journal());
         Fake build = new Fake(7.3f, 1, 20, 0.1f), budget = new Fake(4f, 1, 20, 0.1f), other = new Fake(40, 0, 100, 1);
         k.bind(spec("ChunkBuilds.BUILD_MAX"), build);
         k.bind(spec("FarWorld.BUDGET"), budget);
-        k.bind(spec("Corpses.LIMIT"), other);
+        k.bind(spec("Corpses.MOST"), other);
         k.tier(5);
         float reducedBuild = build.v, reducedBudget = budget.v, reducedOther = other.v;
         k.throttle(2);

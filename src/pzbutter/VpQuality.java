@@ -84,6 +84,7 @@ public final class VpQuality {
         VarHandle chosen = AddonGate.field(pool, "chosen", number);
         MethodHandle used = MethodHandles.publicLookup().findVirtual(pool, "used", MethodType.methodType(long.class));
         MethodHandle limit = MethodHandles.publicLookup().findVirtual(pool, "limit", MethodType.methodType(void.class, long.class));
+        VarHandle limitNow = AddonGate.field(pool, "limit", long.class);
         String[] names = {"SHELL", "NEAR_MESHES", "CPU", "FAR", "RELIEF"};
         VpKnobs.Trim[] out = new VpKnobs.Trim[names.length];
         for (int i = 0; i < names.length; i++) {
@@ -92,7 +93,7 @@ public final class VpQuality {
                 try { return (long) used.invoke(p); } catch (Throwable t) { throw new IllegalStateException(t); }
             }, v -> {
                 try { limit.invoke(p, v); } catch (Throwable t) { throw new IllegalStateException(t); }
-            });
+            }, () -> (long) limitNow.get(p));
         }
         return out;
     }

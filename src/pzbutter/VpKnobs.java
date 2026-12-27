@@ -42,7 +42,7 @@ public final class VpKnobs {
         new Spec("viewpoint.far.FarShell", "JOBS", PACING, 0.55f, true, false),
         new Spec("viewpoint.render.FloorBakes", "BUDGET", DETAIL, 0.70f, false, false),
         new Spec("viewpoint.render.ShellGround", "BUDGET", DETAIL, 0.75f, false, false),
-        new Spec("viewpoint.models.Corpses", "LIMIT", DETAIL, 0.50f, false, true),
+        new Spec("viewpoint.models.Corpses", "MOST", DETAIL, 0.50f, false, true),   // how many are 3D (0.1.7.2: 0 to 512, 256); LIMIT is how far, in squares
         new Spec("viewpoint.far.FarWorld", "DETAIL_1", DISTANCE, 0.80f, false, false),
         new Spec("viewpoint.far.FarWorld", "DETAIL_2", DISTANCE, 0.80f, false, false),
         new Spec("viewpoint.far.FarWorld", "DETAIL_4", DISTANCE, 0.80f, false, false),
@@ -119,13 +119,16 @@ public final class VpKnobs {
         final Num chosen;
         final LongSupplier used;
         final LongConsumer limit;
+        final LongSupplier found;
         private float stock, written;
+        private long stockLimit;   // Viewpoint starts its pools without one (Long.MAX_VALUE)
         private boolean trimmed;
 
-        public Trim(Num chosen, LongSupplier used, LongConsumer limit) { this.chosen = chosen; this.used = used; this.limit = limit; }
+        public Trim(Num chosen, LongSupplier used, LongConsumer limit, LongSupplier found) { this.chosen = chosen; this.used = used; this.limit = limit; this.found = found; }
 
         void trim() {
             float live = chosen.get();
+            if (!trimmed) stockLimit = found.getAsLong();
             if (!trimmed || live != written) stock = live;   // the first time, or the player picked a size meanwhile
             long usedMib = used.getAsLong() >> 20;
             chosen.set(Math.max(chosen.min(), Math.min(stock, usedMib * 1.25f + 16)));
@@ -136,10 +139,8 @@ public final class VpKnobs {
 
         void restore() {
             if (!trimmed) return;
-            if (chosen.get() == written) {
-                chosen.set(stock);
-                limit.accept((long) chosen.get() << 20);
-            }
+            if (chosen.get() == written) chosen.set(stock);   // else the player picked a size meanwhile: it stays
+            limit.accept(stockLimit);
             trimmed = false;
         }
     }

@@ -153,7 +153,7 @@ public final class VpLadders {
             bindGrass();
             grassWas = (int) grassGet.invoke(grass);
             if (grassWas != 2) grassSet.invoke(grass, 2);
-            VpQuality.knobs().cap("viewpoint.models.Corpses", "LIMIT", 128f);
+            VpQuality.knobs().cap("viewpoint.models.Corpses", "MOST", 128f);
             assistOn = true;
             System.out.println("[PZ Butter Viewpoint] ladderAssist on: grass Medium, corpses capped at 128");
         } catch (Throwable t) {
