@@ -14,7 +14,35 @@ public final class TargetsTest {
         forcedOff();
         unreadableList();
         luaTablePublished();
+        ownLuaOnAServerWithoutUs();
         reset();
+    }
+
+    /** C-523: the game loads the Lua of the mods in getModIDs(); loadMod alone only registers the files. A server that checks Lua gets none of ours. */
+    static void ownLuaOnAServerWithoutUs() {
+        fresh("clientLuaUnlisted=true\n");
+        var mods = zombie.ZomboidFileSystem.instance.getModIDs();
+        var checks = zombie.network.ServerOptions.instance.doLuaChecksum;
+        boolean client = zombie.network.GameClient.client, checked = checks.getValue();
+        try {
+            zombie.network.GameClient.client = true;
+            checks.setValue(false);
+            mods.clear();
+            mods.add("damnlib");
+            Targets.loadOwnLuaOnClient();
+            assert mods.equals(List.of("damnlib", "PZButter")) : "loaded last: " + mods;
+            Targets.resetForTest();
+            Targets.loadOwnLuaOnClient();
+            assert mods.equals(List.of("damnlib", "PZButter")) : "only once: " + mods;
+            for (boolean server : new boolean[] {true, false}) {   // it checks Lua files; single player
+                Targets.resetForTest();
+                zombie.network.GameClient.client = server;
+                checks.setValue(server);
+                mods.clear();
+                Targets.loadOwnLuaOnClient();
+                assert mods.isEmpty() : (server ? "a server that checks Lua: " : "single player: ") + mods;
+            }
+        } finally { zombie.network.GameClient.client = client; checks.setValue(checked); mods.clear(); }
     }
 
     private static void list(String... ids) {

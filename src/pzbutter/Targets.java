@@ -144,6 +144,7 @@ public final class Targets {
     /**
      * C-267 (VPMC 7): a multiplayer client loads only the mods its server lists, so a server without PZ Butter would leave out
      * every file of its Lua (options page, mod patches, dev scene). Load our folder last, after the mods it patches.
+     * Not on a server that checks Lua files: files it does not have get the player kicked, and its owner asked for that.
      * ponytail: loadMods(String) calls loadMods(List) and both exits come here, so a second call within 3 s is the same load.
      */
     static void loadOwnLuaOnClient() {
@@ -154,7 +155,12 @@ public final class Targets {
             ownLuaAt = now;
             var fs = zombie.ZomboidFileSystem.instance;
             if (fs.getModIDs().contains("PZButter")) return;
+            if (zombie.network.ServerOptions.instance.doLuaChecksum.getValue()) {
+                Log.say("clientLuaUnlisted: this server does not list PZ Butter and checks Lua files, so ours stay out: no options page, no mod patches written in Lua");
+                return;
+            }
             fs.loadMod("PZButter");
+            fs.getModIDs().add("PZButter");   // the live list: the game runs the Lua folders of the mods in it, loadMod only registers the files (C-523)
             Log.say("clientLuaUnlisted: this server does not list PZ Butter, its Lua is loaded for this client");
         } catch (Throwable t) {
             Log.say("clientLuaUnlisted failed: " + t);
@@ -163,6 +169,7 @@ public final class Targets {
 
     static void resetForTest() {
         resetActive();
+        ownLuaAt = 0;
         modIds = () -> zombie.ZomboidFileSystem.instance.getModIDs();
         damnLib = ki5 = tsarsLib = false;
         PrRates.refreshOn = PrRates.backOn = false;
