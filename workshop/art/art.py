@@ -190,19 +190,8 @@ def crate(w, h, label):
 
 # ---- pieces ----------------------------------------------------------------------------------------------------
 def butter_header(_):
-    split = ("The mods are split into two groups: those that require BSF because they are integrated tightly with it, "
-             "and those that do not. The latter group can be enabled without BSF, and combined with other optimizers, "
-             "just for the mods that you want!")
-    lines = [""]                                             # greedy wrap to the header's inner width
-    for word in split.split():
-        longer = f"{lines[-1]} {word}".strip()
-        if text(longer, 30, 0, 0, INK2, "Barlow")[1] <= W - 100:
-            lines[-1] = longer
-        else:
-            lines.append(word)
-    extra = 40 * len(lines) + 16                             # the lower half moves down by this much
-    doc = Doc(W, 590 + extra, "Butter Smooth Frames. Does the bare minimum to give you the absolute maximum. " + split)
-    doc.add(f'<rect width="{W}" height="{590 + extra}" fill="{BG}"/>')
+    doc = Doc(W, 590, "Butter Smooth Frames. Does the bare minimum to give you the absolute maximum.")
+    doc.add(f'<rect width="{W}" height="590" fill="{BG}"/>')
     b, _ = text("BUTTER", 0, 48, 236, YEL, fit=744)
     s, _ = text("SMOOTH FRAMES", 0, 48, 334, INK, fit=744)
     t1, w1 = text("DOES THE BARE MINIMUM TO GIVE YOU THE ", 33, 50, 388, INK2, "Barlow")
@@ -214,8 +203,6 @@ def butter_header(_):
         a = doc.anim({0: hide, start: hide, start + 1: "transform:translateY(0);opacity:1", start + 6: fall + "1", start + 7: fall + "0", 100: fall + "0"}, ease="ease-in")
         doc.add(f'<g transform="translate(1024 126)"><path {a} opacity="0" d="M0-12C6-2 9 2 9 7a9 9 0 0 1-18 0C-9 2-6-2 0-12Z" fill="#e9b44c"/></g>')
     doc.add(b, drips(doc, [(98, 26, 34), (356, 20, 24), (572, 24, 40)], 232, start=30), s, t1, t2, pat(170, 78))
-    doc.add(*(text(l, 30, 50, 438 + 40 * i, INK2, "Barlow")[0] for i, l in enumerate(lines)))
-    doc.add(f'<g transform="translate(0 {extra})">')
     # frame times: spikes, then the knife spreads butter over them
     rnd, x, pts = random.Random(42), 48, []
     while x < 1224:
@@ -233,7 +220,6 @@ def butter_header(_):
     at = lambda px, o: f"transform:translateX({px}px);opacity:{o}"
     slide = doc.anim({0: at(0, 0), 31: at(0, 0), 34: at(0, 1), 36: at(0, 1), 74: at(1176, 1), 79: at(1240, 0), 100: at(1240, 0)})
     doc.add(f'<g transform="translate(48 512)"><g {slide} opacity="0">{knife()}</g></g>')
-    doc.add("</g>")
     return doc
 
 
@@ -363,7 +349,16 @@ def light_icon(_):
     return doc
 
 
+# what a heading says under itself, in a card
+UNDER = {("butter", "What mods does it patch?"):
+         "The mods are split into two groups: those that require BSF because they are integrated tightly with it, "
+         "and those that do not. The latter group can be enabled without BSF, and combined with other optimizers, "
+         "just for the mods that you want!"}
+
+
 def heading(mod, title):
+    if (mod, title) in UNDER:                                # a heading with text is built like the other text boxes
+        return section(title, *cards([[(UNDER[mod, title], INK2, 0)]], bullets=False))
     doc = Doc(W, 112, title, 2.88)
     t, w = text(title.upper(), 52, 136, 72, INK)
     doc.add(f'<rect width="{W}" height="112" fill="{BG}"/>', t)
