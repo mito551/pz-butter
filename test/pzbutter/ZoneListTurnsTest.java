@@ -14,13 +14,27 @@ public final class ZoneListTurnsTest {
         try (var s = ClassLoader.getSystemResourceAsStream(CLS.replace('.', '/') + ".class")) { stock = s.readAllBytes(); }
         byte[] ours = Rewrites.ALL.stream().filter(r -> r.key().equals("zoneListTurns")).findFirst().orElseThrow().fn().apply(stock, ClassLoader.getSystemClassLoader());
         assert ours != null;
-        long turns = java.lang.classfile.ClassFile.of().parse(ours).methods().stream()
-            .filter(m -> m.flags().has(java.lang.reflect.AccessFlag.SYNCHRONIZED)).map(m -> m.methodName().stringValue()).distinct().count();
-        assert turns == 3 : turns + " methods take turns, not addZone, removeZone and saveZone";
+        String turns = locking(ours);
+        assert turns.equals("addZone removeZone saveZone") : "take turns: " + turns;
+        assert ownFlags(ours).equals(ownFlags(stock)) : "a class that is already loaded refuses changed method flags";
         assert failures(stock, 10_000) > 0 : "the game's own class no longer fails: is the fix still needed?";
         int f = failures(ours, 1_000);
         assert f == 0 : f + " saves failed";
         System.out.println("ZoneListTurnsTest ok");
+    }
+
+    /** The methods whose first two instructions take this object's monitor. */
+    static String locking(byte[] bytes) {
+        return java.lang.classfile.ClassFile.of().parse(bytes).methods().stream().filter(m -> m.code().isPresent()).filter(m -> {
+            var first = m.code().get().elementStream().filter(java.lang.classfile.Instruction.class::isInstance).limit(2)
+                .map(i -> ((java.lang.classfile.Instruction) i).opcode().name()).toList();
+            return first.equals(java.util.List.of("ALOAD_0", "MONITORENTER"));
+        }).map(m -> m.methodName().stringValue()).sorted().collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    static java.util.List<String> ownFlags(byte[] bytes) {
+        return java.lang.classfile.ClassFile.of().parse(bytes).methods().stream()
+            .map(m -> m.methodName().stringValue() + m.methodType().stringValue() + m.flags().flagsMask()).toList();
     }
 
     /** Failed saves while a second thread adds and removes zones; stops at the first one or after ms. */

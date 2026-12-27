@@ -2,12 +2,20 @@ package pzbutter;
 
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.Label;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodTransform;
+import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Map;
 import zombie.iso.BuildingDef;
 import zombie.iso.IsoMetaCell;
 import zombie.iso.IsoMetaChunk;
@@ -25,6 +33,43 @@ public final class MetaBuildingsFast {
     private MetaBuildingsFast() {}
 
     static final String META_GRID = "zombie/iso/IsoMetaGrid";
+
+    private static final Map<String, String> TURNS = Map.of(
+        "addZone", "(Lzombie/iso/zones/Zone;)V", "removeZone", "(Lzombie/iso/zones/Zone;)V", "saveZone", "(Ljava/nio/ByteBuffer;)V");
+
+    /**
+     * zoneListTurns: addZone, removeZone and saveZone run holding the grid's monitor. Inside the body, not as a synchronized flag: another
+     * mod can load IsoMetaGrid before PZ Butter starts, and a loaded class accepts new bodies only.
+     */
+    static byte[] zoneTurns(byte[] bytes, ClassLoader loader) {
+        ClassFile cf = FastTransform.classFile(loader);
+        int[] matched = {0};
+        byte[] out = cf.transformClass(cf.parse(bytes), (cb, e) -> {
+            if (e instanceof MethodModel m && m.methodType().equalsString(TURNS.getOrDefault(m.methodName().stringValue(), ""))) {
+                matched[0]++;
+                cb.transformMethod(m, MethodTransform.transformingCode(holding()));
+            } else cb.with(e);
+        });
+        return matched[0] == TURNS.size() ? out : null;
+    }
+
+    /** The body between monitorenter and monitorexit on this, on every way out. */
+    private static CodeTransform holding() {
+        return new CodeTransform() {
+            private Label from, to;
+            @Override public void atStart(CodeBuilder c) {
+                from = c.newLabel(); to = c.newLabel();
+                c.aload(0).monitorenter().labelBinding(from);
+            }
+            @Override public void accept(CodeBuilder c, CodeElement e) {
+                if (e instanceof ReturnInstruction) c.aload(0).monitorexit();
+                c.with(e);
+            }
+            @Override public void atEnd(CodeBuilder c) {
+                c.labelBinding(to).aload(0).monitorexit().athrow().exceptionCatchAll(from, to, to);
+            }
+        };
+    }
 
     /** Loaded by the first call in the game, never by a rewrite: a game class loaded while a class is being patched misses its own patches. */
     private static final class H {
