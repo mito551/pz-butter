@@ -6,7 +6,6 @@
 --    (via WSPerf.jar) or the 30 s sentinel changed (upstream rescans every 3 s standing still)
 --  - the tree scans read a per-chunk tree cache in WSPerf.jar (WS_Trees_rect) when that is
 --    loaded, with the upstream per-square loops as fallback
-if not PZButter then return end
 do local m = getModInfoByID and getModInfoByID("ViewpointWindSway"); local v = m and m:getModVersion()
    if v and v ~= "1.3.1" then print("[VWS_Perf] WARNING: ViewpointWindSway is " .. tostring(v) .. ", this override was built from 1.3.1; disable VWS_Perf until it is rebuilt") end end
 --

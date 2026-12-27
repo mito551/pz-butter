@@ -222,6 +222,14 @@ def check(mod_dir, packaged=False, install_root=None):
                     if not (first_code and GUARD.match(first_code)):
                         problems.append("%s: no leading `if not PZButter ... return end` guard"
                                         % os.path.relpath(p, mod_dir))
+    else:
+        # the add-on also runs without PZ Butter, and its copy is the only one the game loads: a copy that stops there takes the target's file away
+        for rel in overrides(mod_dir, install_root) if install_root else ():
+            p = os.path.join(mod_dir, "42", "media", "lua", *rel.split("/"))
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    if any(GUARD.match(line.strip()) for line in f):
+                        problems.append("override %s stops without PZ Butter, but the mod does not require it" % rel)
     if packaged:
         for sub in ("tools", "upstream"):
             if os.path.isdir(os.path.join(mod_dir, sub)) or os.path.isdir(os.path.join(mod_dir, "42", sub)):

@@ -271,6 +271,20 @@ class OverrideFreshnessTest(unittest.TestCase):
         self.reviewed(d, "lineA\nlineB\n")
         self.assertEqual(fixmods.check(d, install_root=self.install), [])
 
+    def test_overrideMustNotStopWithoutPZButter(self):
+        # Viewpoint Wind Sway, 2026-12-27: without PZ Butter the copy returned at once, and the target's own file was not loaded either
+        self.target("lineA\n")
+        d = self.override(quick="-- head\nif not PZButter then return end\nlineA\n")
+        self.reviewed(d, "lineA\n")
+        flagged = lambda: [p for p in fixmods.check(d, install_root=self.install) if "stops without PZ Butter" in p]
+        self.assertEqual(len(flagged()), 1)
+        info = os.path.join(d, "42", "mod.info")
+        with open(info) as f:
+            text = f.read()
+        with open(info, "w") as f:
+            f.write(text.replace("require=", "require=\\PZButter,"))
+        self.assertEqual(flagged(), [], "an add-on that requires PZ Butter never runs without it")
+
     def test_targetNotInstalledSkipped(self):
         d = self.override(quick="lineA\n")
         self.assertEqual(fixmods.check(d, install_root=self.install), [])
