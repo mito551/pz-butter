@@ -93,6 +93,7 @@ final class Preload {
             WovenJar.preInit();   // before any transformer or game class
             Training.preInit();   // before ZombieBuddy collects patches: a training run arms the dev scene hooks
             BootSampler.start(Thread.currentThread());
+            PatchLoad.install(ZbAccess.instrumentation());   // zbPatchBatch: before any mod's patch class is defined
             try { ZbTransform.install(ZbAccess.instrumentation()); }
             catch (Throwable t) { try { Log.say("zbTransform install " + t); } catch (Throwable ignored) {} }
             ModPremain.install(FastTransform.Registrar.of(ZbAccess.instrumentation()));   // Atmospheric Light, GL pops, Real Water, mod ports: one transformer

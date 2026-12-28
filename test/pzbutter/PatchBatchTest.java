@@ -55,11 +55,28 @@ public final class PatchBatchTest {
             assert annos(defs[0].getDefinitionClassFile()).contains("Lnet/bytebuddy/asm/Advice$Argument;") : annos(defs[0].getDefinitionClassFile());
             assert annos(defs[0].getDefinitionClassFile()).contains("Lme/zed_0xff/zombie_buddy/Patch;") : "the class-level @Patch stays: applyPatches reads it next";
 
+
+            // C-527: the same rewrite from the bytes, before the class is defined
+            var load = new PatchLoad(ZbAccess.patchRewriter());
+            for (ClassDefinition d : defs) {
+                Class<?> c = d.getDefinitionClass();
+                byte[] out = load.rewrite(bytes(c));
+                assert annos(out).equals(annos(d.getDefinitionClassFile())) : c.getSimpleName() + ": " + annos(out) + " / " + annos(d.getDefinitionClassFile());
+                assert PatchLoad.delegates(bytes(c)).equals(ZbAccess.patchDelegates(c)) : c;
+                assert load.transform(c.getClassLoader(), c.getName(), c, null, bytes(c)) == null : "a redefinition is left alone";
+            }
+            assert annos(load.rewrite(bytes(Plain.class))).equals(annos(bytes(Plain.class)));
+            assert load.rewrite(bytes(PatchBatchTest.class)) == null : "no class-level @Patch";
+
             calls.clear();
             PatchBatch.guard.on = false;
             assert PatchBatch.prepare(List.of(AdviceA.class), fake) == 0 && calls.isEmpty() : "off: nothing";
         } finally { PatchBatch.guard.on = was; }
         System.out.println("PatchBatchTest OK");
+    }
+
+    private static byte[] bytes(Class<?> c) throws java.io.IOException {
+        try (var in = c.getClassLoader().getResourceAsStream(c.getName().replace('.', '/') + ".class")) { return in.readAllBytes(); }
     }
 
     /** Every annotation descriptor in the class file (class and method level). */
