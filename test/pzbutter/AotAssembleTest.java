@@ -4,6 +4,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+/** A top-level class (so it is the nest host) that an agent redefines while in use, with a lambda in its nested class. */
+final class AotHole {
+    public static void main(String[] a) { System.out.println("hole " + In.five()); }
+    static final class In { static int five() { java.util.function.IntSupplier s = () -> 5; return s.getAsInt(); } }
+    static final class Redefine {
+        public static void premain(String a, java.lang.instrument.Instrumentation i) throws Exception {
+            Class<?> c = Class.forName("pzbutter.AotHole");
+            try (var in = ClassLoader.getSystemResourceAsStream("pzbutter/AotHole.class")) { i.redefineClasses(new java.lang.instrument.ClassDefinition(c, in.readAllBytes())); }
+        }
+    }
+}
+
 final class AotAssembleTest {
     static void run() throws Exception {
         Path d = Files.createTempDirectory("aot asm");
@@ -11,6 +23,7 @@ final class AotAssembleTest {
             createArgsQuoteAndKeepOnlyShapeFlags(d);
             createAcceptsARecordingMadeWithJitSteady(d);
             createFindsTheAgentsClasses(d);
+            noCacheThatKillsTheJvm(d);
             pendingOnlyWhenConfigWaits(d);
             assembleRunsOnceAndRenames(d);
             jsonTopArrayOnlyAndSmallMarker();
@@ -75,10 +88,42 @@ final class AotAssembleTest {
         assert out.contains("made null") && out.lines().anyMatch(l -> l.contains(App.class.getName() + " source: shared objects file")) : "not served from the cache: " + out.lines().filter(l -> l.contains("App") || l.contains("rror")).toList();
     }
 
+
+    /**
+     * R-429: with class linking JDK 25 leaves a hole in the cache for a class that was redefined while recording and whose nested class has a lambda,
+     * and every start with that cache dies before main. The build must leave no hole, and a cache that kills the JVM must not be taken.
+     */
+    static void noCacheThatKillsTheJvm(Path d) throws Exception {
+        Path p = Files.createTempDirectory(d, "hole"), app = p.resolve("app.jar"), agent = p.resolve("agent.jar"), config = p.resolve("client.aot.config"), tmp = p.resolve("client.aot.tmp");
+        jar(app, null, AotHole.class, AotHole.In.class);
+        jar(agent, AotHole.Redefine.class.getName(), AotHole.Redefine.class);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString(), cp = app.toString();
+        List<String> game = List.of("-XX:+UseG1GC", "-javaagent:" + agent);
+        List<String> rec = new java.util.ArrayList<>(List.of(java, "-Djava.class.path=" + cp, "-Xmx256m", "-XX:AOTMode=record", "-XX:AOTConfiguration=" + config));
+        rec.addAll(game); rec.add(AotHole.class.getName());
+        exec(p, rec);
+        assert Files.isRegularFile(config) : "no recording: " + Files.readString(p.resolve("out"));
+
+        Path args = AotAssemble.writeCreateArgs(p, config, p.resolve("client.aot"), game, cp);
+        assert AotAssemble.create(p) == 0 : "the build or its trial start failed: " + Files.readString(p.resolve("aot-create.out"));
+        List<String> use = new java.util.ArrayList<>(List.of(java, "-Djava.class.path=" + cp, "-Xmx256m", "-XX:AOTMode=on", "-XX:AOTCache=" + tmp, "-Xlog:aot", "-XX:ErrorFile=" + p.resolve("use.err")));
+        use.addAll(game); use.add(AotHole.class.getName());
+        exec(p, use);
+        String out = Files.readString(p.resolve("out"));
+        assert out.contains("hole 5") && out.contains("Using AOT-linked classes: true") : "the linked cache does not start: " + out;
+
+        Files.delete(tmp);
+        Files.write(args, Files.readAllLines(args).stream().filter(l -> !l.contains("AOTInvokeDynamicLinking")).toList());
+        int rc = AotAssemble.create(p);
+        assert Files.isRegularFile(tmp) : "the build itself still works: " + Files.readString(p.resolve("aot-create.out"));
+        assert rc != 0 : "a cache with a hole was accepted (or this JDK no longer makes one: then lambdas can be linked again)";
+    }
+
     private static void jar(Path jar, String premain, Class<?>... classes) throws Exception {
         var m = new java.util.jar.Manifest();
         m.getMainAttributes().putValue("Manifest-Version", "1.0");
         if (premain != null) m.getMainAttributes().putValue("Premain-Class", premain);
+        m.getMainAttributes().putValue("Can-Redefine-Classes", "true");
         try (var z = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), m)) {
             for (Class<?> c : classes) {
                 String n = c.getName().replace('.', '/') + ".class";

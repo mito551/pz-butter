@@ -48,6 +48,7 @@ final class WovenJarTest {
         captureIsOneCall();
         unifiedJarMergesGameWovenAndSafeMods();
         pingPongLuaEntriesNeverOverwriteRunningJar();
+        linkedCacheStamp();
         WovenJar.reset();
     }
 
@@ -295,6 +296,42 @@ final class WovenJarTest {
         }
     }
 
+    /** A linked start cache has the saved classes loaded before premain: the stamp is what makes the JVM refuse it in time. */
+    private static void linkedCacheStamp() throws Exception {
+        try (var t = new Tmp()) {
+            var classes = new java.util.HashMap<String, byte[]>();
+            for (int i = 0; i < 101; i++) classes.put("zombie/C" + i, new byte[] {9});
+            Path input = t.file("mod.jar", "v1");
+            WovenManifest.write(t.jar, t.list, classes, List.of(), List.of(input, t.game), null, t.game, null);
+            var m = WovenManifest.read(t.list);
+
+            String cp = JvmFlags.watched(t.jar + java.io.File.pathSeparator + t.game.getFileName(), m, Path.of("x", WovenJar.STAMP));
+            var entries = WovenManifest.parseClasspath(cp, java.io.File.pathSeparator);
+            check(entries.contains(input.toString()) && entries.getLast().endsWith(WovenJar.STAMP), "the mod jar and the stamp are watched: " + cp);
+            check(!entries.contains(t.game.toString()), "the game jar is there once: " + cp);
+
+            t.start(true, true);
+            WovenJar.putStamp();
+            Path stamp = WovenJar.stamp();
+            check(Files.exists(stamp) && Files.getLastModifiedTime(stamp).toMillis() == 946_684_800_000L, "put back with the same time every start");
+            WovenJar.dropStampIfStale();
+            check(Files.exists(stamp), "nothing changed: it stays");
+            WovenJar.reachedFirstFrame();
+            t.start(true, true);
+            check(!Files.exists(stamp), "gone until the first frame");
+            WovenJar.reachedFirstFrame();
+
+            Files.writeString(input, "v2");
+            WovenJar.putStamp();
+            WovenJar.dropStampIfStale();
+            check(!Files.exists(stamp), "a changed input at exit takes it away");
+            WovenJar.reset();
+            t.installed.clear();
+            WovenJar.start(t.dir, t.jar + ":" + t.game, ":", true, classes.keySet(), t.installed::add);
+            check(WovenJar.mode == WovenJar.Mode.SERVE && t.installed.isEmpty(), "already loaded by the cache: served, no fallback: " + WovenJar.mode);
+        }
+    }
+
     private static void freshJarIsServed() throws Exception {
         try (var t = new Tmp()) {
             t.save();
@@ -526,6 +563,9 @@ final class WovenJarTest {
                 check(entries.contains(unsigned.toString()) && entries.indexOf("projectzomboid.jar") != 1, "its classes sit beside the unsigned copy: " + cp);
             }
             check(!launcherClassPath("aotCache=true", t.dir.resolve("aot"), game).contains("unsigned"), "aotCache alone stays on the game's own jar");
+            Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\naotCache=true\nwovenJar=true\n"));
+            var linked = JvmFlags.all("{\"classpath\": [\".\", \"projectzomboid.jar\"], \"vmArgs\": []}", true, new JvmFlags.AotPaths(t.dir.resolve("aot"), game));
+            check(linked.stream().noneMatch(e -> e.add().contains("-XX:-AOTClassLinking")), "the saved jar's cache is linked");
         } finally { Settings.load(SelfTest.writeRaw("enabled=true\n")); }
     }
 

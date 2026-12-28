@@ -52,6 +52,9 @@ final class AotAssemble {
         // an agent and a flight recording each added their module to the recording, and the JVM compares that list
         if (jvmArgs.stream().anyMatch(f -> f.startsWith("-javaagent:"))) a.add("--add-modules=java.instrument");
         if (jvmArgs.stream().anyMatch(f -> f.startsWith("-XX:StartFlightRecording"))) a.add("--add-modules=jdk.jfr");
+        // JDK 25 with class linking: a lambda whose nest host was redefined while recording leaves a hole in the cache, and every start with it crashes
+        a.add("-XX:+UnlockDiagnosticVMOptions");
+        a.add("-XX:-AOTInvokeDynamicLinking");
         a.add("-Xmx1024m");
         a.add("-XX:AOTMode=create");
         a.add("-XX:AOTConfiguration=" + config);
@@ -75,10 +78,21 @@ final class AotAssemble {
     /** Test seam: runs the create JVM, returns its exit code. */
     interface Runner { int run(Path dir) throws Exception; }
 
-    private static int create(Path dir) throws Exception {
+    /** Builds the cache, then starts a JVM with it once: a cache can kill the JVM before any code of ours runs, and then the game would never start again. */
+    static int create(Path dir) throws Exception {
+        int rc = java(dir, ARGS, "aot-create.out");
+        if (rc != 0) return rc;
+        List<String> trial = new ArrayList<>(Files.readAllLines(dir.resolve(ARGS)));
+        trial.removeIf(l -> l.startsWith("\"-Xlog") || l.contains("AOT") && !l.startsWith("\"-XX:AOTCache="));   // the game starts with the cache alone
+        for (String a : List.of("-XX:-CreateCoredumpOnCrash", "-XX:ErrorFile=" + dir.resolve("aot-trial.err"), "-version")) trial.add(quote(a));
+        Files.write(dir.resolve("aot-trial.args"), trial);
+        return java(dir, "aot-trial.args", "aot-trial.out");
+    }
+
+    private static int java(Path dir, String args, String out) throws Exception {
         Path java = Path.of(System.getProperty("java.home"), "bin", System.getProperty("os.name", "").toLowerCase().contains("win") ? "java.exe" : "java");
-        Process p = new ProcessBuilder(java.toString(), "@" + dir.resolve(ARGS)).redirectErrorStream(true)
-            .redirectOutput(dir.resolve("aot-create.out").toFile()).start();
+        Process p = new ProcessBuilder(java.toString(), "@" + dir.resolve(args)).redirectErrorStream(true)
+            .redirectOutput(dir.resolve(out).toFile()).start();
         if (p.waitFor(5, TimeUnit.MINUTES)) return p.exitValue();
         p.destroyForcibly();
         return -1;
