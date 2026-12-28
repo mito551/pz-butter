@@ -58,6 +58,19 @@ assert(ISTimedActionQueue.queues[player] == nil, "closing the window ends it")
 xegOpen = true; mouseX = 500; run(2000)
 assert(started == 1, "the mouse is elsewhere: the mod's own rule holds")
 
+-- someone wraps Add after the patch, as HandlerCensus does: it stays, and still sees what later mods add
+load(); dofile(PATCH)
+local below, seen = Events.OnTick.Add, 0
+local census = function(f) seen = seen + 1 return below(f) end
+Events.OnTick.Add = census
+dofile(VIA_FILE)
+assert(Events.OnTick.Add == census, "the later wrapper is kept")
+Events.OnTick.Add(function() end)
+assert(seen == 2 and #handlers == 2, "it sees the next handler too, which goes through once")
+load(); dofile(PATCH); dofile(VIA_FILE); xegOpen = true; mouseX = 50; run(1000)
+assert(started == 1, "and without such a wrapper as before")
+page = getPlayerInventory
+
 -- an error inside the mod: the game's function is back, the error is reported as before
 mouseX = 50; XEG.dock.getIsVisible = function() error("boom") end
 assert(not pcall(run, 1000) and getPlayerInventory == page, "restored after an error")

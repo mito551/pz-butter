@@ -10,10 +10,12 @@ local function shown(pn)
     return real(pn)
 end
 
--- Its client file sets the global VIA first and then adds this one handler; every handler before that goes through as it is.
-Events.OnTick.Add = function(f)
-    if not VIA then return add(f) end
-    Events.OnTick.Add = add
+-- Its client file sets the global VIA first and then adds this one handler; every handler before and after that goes through as it is.
+local done
+local function watch(f)
+    if done or not VIA then return add(f) end
+    done = true
+    if Events.OnTick.Add == watch then Events.OnTick.Add = add end      -- not when somebody (PZ Butter's HandlerCensus) wrapped it since
     return add(function(tick)
         real = getPlayerInventory
         getPlayerInventory = shown
@@ -22,3 +24,4 @@ Events.OnTick.Add = function(f)
         if not ok then error(err) end
     end)
 end
+Events.OnTick.Add = watch
