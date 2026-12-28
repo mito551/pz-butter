@@ -36,18 +36,18 @@ public final class PlayerLos {
 
     static volatile Peek peek;
 
-    private static boolean active;
-    private static int activePlayer;
+    /** Active player index, or -1 when no pass is active (combines active + activePlayer into 1 compare). */
+    private static int activePlayer = -1;
     private static Object[] keys = new Object[512];
     private static byte[] vals = new byte[512];
     private static Object[] cand = new Object[1024];
     private static byte[] res = new byte[1024];
 
     static void init() {
-        WorldExit.join("playerLosParallel", () -> { Arrays.fill(keys, null); Arrays.fill(cand, null); }).holds(() -> WorldExit.filled(cand));
+        WorldExit.join("playerLosParallel", () -> { Arrays.fill(keys, null); Arrays.fill(cand, null); activePlayer = -1; }).holds(() -> WorldExit.filled(cand));
         guard.on = Settings.enabled && Settings.flag("playerLosParallel");
         dev = guard.on && Settings.flag("devLosCheck");
-        active = false;
+        activePlayer = -1;
         failures = 0;
     }
 
@@ -60,7 +60,7 @@ public final class PlayerLos {
 
     /** IsoPlayer.updateLOS entry (game thread): computes the answers. Never throws. */
     public static void prepare(Object player) {
-        active = false;
+        activePlayer = -1;
         try {
             if (!guard.on || FrameBatch.width() <= 1 || !Threads.main()) return;
             if (zombie.network.GameServer.server || zombie.network.GameClient.client) return;
@@ -68,16 +68,18 @@ public final class PlayerLos {
             Peek k = peek;
             if (k == null) peek = k = new Real();
             int n = 0;
+            zombie.iso.IsoGridSquare prevSq = null;
             for (zombie.iso.IsoMovingObject o : p.getCell().getObjectList()) {
                 if (o == p) continue;
                 zombie.iso.IsoGridSquare sq = o.getCurrentSquare();
-                if (sq == null) continue;
+                if (sq == null || sq == prevSq) continue;
+                prevSq = sq;
                 if (n == cand.length) { cand = Arrays.copyOf(cand, n * 2); res = new byte[n * 2]; }
                 cand[n++] = sq;
             }
             run(k, p.getPlayerNum(), cand, n);
         } catch (Throwable t) {
-            active = false;
+            activePlayer = -1;
             failures++;
             guard.fail(t);
         }
@@ -114,33 +116,34 @@ public final class PlayerLos {
         answered += known;
         tableMask = mask;
         activePlayer = pi;
-        active = true;
         Arrays.fill(c, 0, n, null);
     }
 
     private static int tableMask;
 
     private static int slot(Object o, int mask) {
-        int h = System.identityHashCode(o);
-        return (h ^ (h >>> 16)) & mask;
+        return System.identityHashCode(o) & mask;
     }
 
     /** IsoPlayer.updateLOS exit, also on a throw: the answers are dropped. */
     public static void finish() {
-        active = false;
+        activePlayer = -1;
         if (keys.length > 1 << 16) { keys = new Object[512]; vals = new byte[512]; cand = new Object[1024]; res = new byte[1024]; }
     }
 
     // ---- the rewritten calls ----
 
     static int answer(Object sq, int pi) {
-        if (!active || pi != activePlayer) return 0;
+        if (pi != activePlayer) return 0;
+        Object[] ks = keys;
         int mask = tableMask;
-        int h = slot(sq, mask);
-        Object k;
-        while ((k = keys[h]) != null) {
-            if (k == sq) return vals[h];
+        int h = System.identityHashCode(sq) & mask;
+        Object k = ks[h];
+        if (k == sq) return vals[h];
+        while (k != null) {
             h = (h + 1) & mask;
+            k = ks[h];
+            if (k == sq) return vals[h];
         }
         return 0;
     }
@@ -154,7 +157,7 @@ public final class PlayerLos {
             if (dev && sq.isCouldSee(pi) != got) mismatch("could-see", sq);
             return got;
         } catch (Throwable t) {
-            active = false;
+            activePlayer = -1;
             failures++;
             guard.fail(t);
             return sq.isCouldSee(pi);
@@ -170,7 +173,7 @@ public final class PlayerLos {
             if (dev && sq.isCanSee(pi) != got) mismatch("can-see", sq);
             return got;
         } catch (Throwable t) {
-            active = false;
+            activePlayer = -1;
             failures++;
             guard.fail(t);
             return sq.isCanSee(pi);

@@ -157,19 +157,99 @@ public final class CullSort {
         }
         long[] k = keys;
         Object[] it = items;
+        java.util.ArrayList<Object> al = list instanceof java.util.ArrayList<Object> a ? a : null;
         try {
-            for (int i = 0; i < n; i++) {
-                it[i] = list.get(i);
-                float v = s.of(it[i]);
+            int head = Math.min(n, HEAD);
+            int headInv = 0;
+            long prev = Long.MIN_VALUE;
+            long maxHead = Long.MIN_VALUE;
+            for (int i = 0; i < head; i++) {
+                Object elem = al != null ? al.get(i) : list.get(i);
+                it[i] = elem;
+                float v = s.of(elem);
                 if (v != v) return false;
-                k[i] = key(v, i);
+                long ki = key(v, i);
+                k[i] = ki;
+                headInv += (ki < prev) ? 1 : 0;
+                prev = ki;
+                if (ki > maxHead) maxHead = ki;
+            }
+            int invaders = 0;
+            int firstInv = -1;
+            for (int i = head; i < n; i++) {
+                Object elem = al != null ? al.get(i) : list.get(i);
+                it[i] = elem;
+                float v = s.of(elem);
+                if (v != v) return false;
+                long ki = key(v, i);
+                k[i] = ki;
+                if (ki < maxHead) {
+                    if (firstInv < 0) firstInv = i;
+                    invaders++;
+                }
             }
             misses += n;
+            if (invaders == 0) {
+                if (headInv == 0) return true;
+                if (headInv <= 16) {
+                    insertionSort(k, head);
+                    writeBackSparse(list, al, k, it, head);
+                    return true;
+                }
+                java.util.Arrays.sort(k, 0, head);
+                writeBackDense(list, al, k, it, head);
+                return true;
+            }
+            // Frame-to-frame horde: a few tail elements crossed into top-HEAD. Pull them into head and insertion-sort head.
+            if (invaders <= 8 && headInv <= 16) {
+                insertionSort(k, head);
+                int maxIdx = head - 1;
+                long cut = k[maxIdx];
+                for (int i = firstInv; i < n; i++) {
+                    long ki = k[i];
+                    if (ki < cut) {
+                        k[i] = cut;
+                        int j = maxIdx - 1;
+                        while (j >= 0 && ki < k[j]) { k[j + 1] = k[j]; j--; }
+                        k[j + 1] = ki;
+                        cut = k[maxIdx];
+                    }
+                }
+                writeBackSparse(list, al, k, it, n);
+                return true;
+            }
             sortHead(k, n, HEAD);
-            for (int i = 0; i < n; i++) list.set(i, it[(int) k[i]]);
+            writeBackDense(list, al, k, it, n);
             return true;
         } finally {
             java.util.Arrays.fill(it, 0, n, null);
+        }
+    }
+
+    private static void insertionSort(long[] k, int n) {
+        for (int i = 1; i < n; i++) {
+            long cur = k[i];
+            if (cur < k[i - 1]) {
+                int j = i - 1;
+                do { k[j + 1] = k[j]; j--; } while (j >= 0 && cur < k[j]);
+                k[j + 1] = cur;
+            }
+        }
+    }
+
+    private static void writeBackSparse(java.util.List<Object> list, java.util.ArrayList<Object> al, long[] k, Object[] it, int n) {
+        if (al != null) {
+            for (int i = 0; i < n; i++) { int idx = (int) k[i]; if (idx != i) al.set(i, it[idx]); }
+        } else {
+            for (int i = 0; i < n; i++) { int idx = (int) k[i]; if (idx != i) list.set(i, it[idx]); }
+        }
+    }
+
+    private static void writeBackDense(java.util.List<Object> list, java.util.ArrayList<Object> al, long[] k, Object[] it, int n) {
+        if (al != null) {
+            for (int i = 0; i < n; i++) al.set(i, it[(int) k[i]]);
+        } else {
+            for (int i = 0; i < n; i++) list.set(i, it[(int) k[i]]);
         }
     }
 

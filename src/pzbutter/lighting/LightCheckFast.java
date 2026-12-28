@@ -23,21 +23,78 @@ public final class LightCheckFast {
 
     static final String CLS = "zombie/iso/LightingJNI";
     public static final Guard guard = Guard.auto("lightCheckFast");
-    private static final IdentityHashMap<Object, Boolean> set = new IdentityHashMap<>();
-    private static boolean built;
+    /** Immutable per-call snapshot: lock-free reads in has() eliminate per-check synchronized overhead. */
+    private static final class Snap {
+        final Object[] arr;
+        final int len, mask;
+        final boolean linear, hasNull;
+        Snap(Object[] arr, int len, int mask, boolean linear, boolean hasNull) {
+            this.arr = arr; this.len = len; this.mask = mask; this.linear = linear; this.hasNull = hasNull;
+        }
+    }
+    private static final Snap EMPTY = new Snap(new Object[0], 0, 0, true, false);
+    private static volatile Snap cur;
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("lightCheckFast");
 
     static { WorldExit.join("lightCheckFast", LightCheckFast::reset); }   // the set holds lights, each holding its chunk
 
     /** Start of checkLights: the set of the last call is stale. */
-    public static synchronized void reset() { built = false; set.clear(); }
+    public static void reset() {
+        cur = null;
+    }
+
+    private static Snap build(List<?> list) {
+        Object[] arr = list.toArray();
+        int n = arr.length;
+        if (n == 0) { cur = EMPTY; return EMPTY; }
+        if (n <= 8) {
+            Snap s = new Snap(arr, n, 0, true, false);
+            cur = s;
+            return s;
+        }
+        int cap = Integer.highestOneBit(Math.max(16, n * 2) - 1) << 1;
+        int m = cap - 1;
+        Object[] t = new Object[cap];
+        boolean hasNull = false;
+        for (int i = 0; i < n; i++) {
+            Object x = arr[i];
+            if (x == null) { hasNull = true; continue; }
+            int h = System.identityHashCode(x);
+            int slot = (h ^ (h >>> 16)) & m;
+            while (t[slot] != null && t[slot] != x) slot = (slot + 1) & m;
+            t[slot] = x;
+        }
+        Snap s = new Snap(t, n, m, false, hasNull);
+        cur = s;
+        return s;
+    }
 
     /** {@code list.contains(o)} for a list this call does not change. */
-    public static synchronized boolean has(List<?> list, Object o) {
+    public static boolean has(List<?> list, Object o) {
         if (!guard.on) return list.contains(o);
-        WORK.increment();
-        if (!built) { set.clear(); for (Object x : list.toArray()) set.put(x, Boolean.TRUE); built = true; }   // toArray: one locked copy, nulls allowed
-        return set.containsKey(o);
+        Snap s = cur;
+        if (s == null) {
+            WORK.increment();
+            s = build(list);
+        }
+        if (s.linear) {
+            Object[] a = s.arr;
+            for (int i = 0, n = s.len; i < n; i++) if (a[i] == o) return true;
+            return false;
+        }
+        if (o == null) return s.hasNull;
+        Object[] t = s.arr;
+        int m = s.mask;
+        int h = System.identityHashCode(o);
+        int slot = (h ^ (h >>> 16)) & m;
+        Object e = t[slot];
+        if (e == o) return true;
+        while (e != null) {
+            slot = (slot + 1) & m;
+            e = t[slot];
+            if (e == o) return true;
+        }
+        return false;
     }
 
     private static boolean contains(CodeElement e) {

@@ -26,35 +26,48 @@ final class TextWidths {
     }
 
     static Integer get(Object font, String text) {
+        String[] ts = texts;
+        Object[] fs = fonts;
         for (int i = slot(font, text); ; i = (i + 1) & MASK) {
-            String t = texts[i];
+            String t = ts[i];
             if (t == null) return null;
-            if (fonts[i] == font && t.equals(text)) return widths[i];
+            if (fs[i] == font && (t == text || t.equals(text))) return widths[i];
         }
+    }
+
+    static int getInt(Object font, String text) {
+        Integer w = get(font, text);
+        return w == null ? -1 : w.intValue();
     }
 
     static void put(Object font, String text, int width) {
+        String[] ts = texts;
+        Object[] fs = fonts;
         int i = slot(font, text);
-        for (; texts[i] != null; i = (i + 1) & MASK)
-            if (fonts[i] == font && texts[i].equals(text)) { widths[i] = width; return; }
+        for (; ts[i] != null; i = (i + 1) & MASK)
+            if (fs[i] == font && (ts[i] == text || ts[i].equals(text))) { widths[i] = width; return; }
         if (size >= MAX) {   // full: drop one random entry (backward-shift delete), then re-find the free slot
             rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5;
             int d = rng & MASK;
-            while (texts[d] == null) d = (d + 1) & MASK;
+            while (ts[d] == null) d = (d + 1) & MASK;
             remove(d);
-            for (i = slot(font, text); texts[i] != null; i = (i + 1) & MASK) { }
+            for (i = slot(font, text); ts[i] != null; i = (i + 1) & MASK) { }
         }
-        fonts[i] = font; texts[i] = text; widths[i] = width; size++;
+        fs[i] = font; ts[i] = text; widths[i] = width; size++;
     }
 
     private static void remove(int d) {
+        String[] ts = texts;
+        Object[] fs = fonts;
+        Integer[] ws = widths;
         for (int j = d; ; ) {
             j = (j + 1) & MASK;
-            if (texts[j] == null) break;
-            int h = slot(fonts[j], texts[j]);
-            if (((j - h) & MASK) >= ((j - d) & MASK)) { fonts[d] = fonts[j]; texts[d] = texts[j]; widths[d] = widths[j]; d = j; }
+            String tj = ts[j];
+            if (tj == null) break;
+            int h = slot(fs[j], tj);
+            if (((j - h) & MASK) >= ((j - d) & MASK)) { fs[d] = fs[j]; ts[d] = tj; ws[d] = ws[j]; d = j; }
         }
-        fonts[d] = null; texts[d] = null; widths[d] = null; size--;
+        fs[d] = null; ts[d] = null; ws[d] = null; size--;
     }
 
     static int size() { return size; }

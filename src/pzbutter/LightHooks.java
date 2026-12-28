@@ -26,7 +26,12 @@ public final class LightHooks {
                 if (chunks == null) throw new IllegalStateException("no on-screen chunk list");
                 LightQueue.collect(q, chunks, c -> markOf(p, (IsoChunk) c), c -> LightQueue.key(((IsoChunk) c).wx, ((IsoChunk) c).wy));
             }
-            LightQueue.selected[p] = new HashMap<>(q.select(LightQueue.budget, (c, m) -> onScreenMask(p, (IsoChunk) c, m)));
+            if (q.isEmpty()) {
+                var sel = LightQueue.selected[p];
+                if (!sel.isEmpty()) sel.clear();
+                return cur;
+            }
+            LightQueue.selected[p] = q.select(LightQueue.budget, (c, m) -> onScreenMask(p, (IsoChunk) c, m));
             return LightQueue.selected[p].isEmpty() ? cur : cur + 1;
         } catch (Throwable t) {
             failed(t);

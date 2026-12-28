@@ -57,17 +57,18 @@ final class LightQueue {
          */
         LinkedHashMap<Long, Entry> select(int budget, java.util.function.BiFunction<Object, Long, Long> onScreenMask) {
             LinkedHashMap<Long, Entry> out = new LinkedHashMap<>();
-            ArrayList<Long> drop = new ArrayList<>();
-            for (var e : q.entrySet()) {
+            if (q.isEmpty()) return out;
+            var it = q.entrySet().iterator();
+            while (it.hasNext()) {
                 if (budget > 0 && out.size() >= budget) break;
+                var e = it.next();
                 Entry en = e.getValue();
                 long m = onScreenMask.apply(en.chunk, en.mask);
                 if (m == 0) continue;
                 long rest = en.mask & ~m;
-                if (rest == 0) { drop.add(e.getKey()); out.put(e.getKey(), en); }
+                if (rest == 0) { it.remove(); out.put(e.getKey(), en); }
                 else { en.mask = rest; out.put(e.getKey(), new Entry(en.chunk, m)); }
             }
-            for (Long k : drop) q.remove(k);
             return out;
         }
     }
@@ -99,15 +100,18 @@ final class LightQueue {
 
     /** Chunk picks (indices into the grid by distance from the centre, nearest first) for one pass; ties by index. */
     static int[] nearest(int[] xs, int[] ys, int cx, int cy, int count) {
-        Integer[] ix = new Integer[xs.length];
-        for (int i = 0; i < ix.length; i++) ix[i] = i;
-        java.util.Arrays.sort(ix, (a, b) -> {
-            int da = (xs[a] - cx) * (xs[a] - cx) + (ys[a] - cy) * (ys[a] - cy), db = (xs[b] - cx) * (xs[b] - cx) + (ys[b] - cy) * (ys[b] - cy);
-            return da != db ? Integer.compare(da, db) : Integer.compare(a, b);
-        });
-        int n = Math.min(count, ix.length);
+        int len = xs.length;
+        int n = Math.min(count, len);
+        if (n <= 0) return new int[0];
+        long[] packed = new long[len];
+        for (int i = 0; i < len; i++) {
+            int dx = xs[i] - cx, dy = ys[i] - cy;
+            long d2 = (long) dx * dx + (long) dy * dy;
+            packed[i] = (d2 << 32) | (i & 0xFFFFFFFFL);
+        }
+        java.util.Arrays.sort(packed);
         int[] out = new int[n];
-        for (int i = 0; i < n; i++) out[i] = ix[i];
+        for (int i = 0; i < n; i++) out[i] = (int) packed[i];
         return out;
     }
 

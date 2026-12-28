@@ -81,50 +81,79 @@ final class UploadSizer {
 
     /** Per buffer object: [capacity, id it was made for]. */
     private static final WeakHashMap<Object, long[]> state = new WeakHashMap<>();   // the game's VBO has no equals(): identity, and a destroyed one is dropped (C-350)
+    // 128-slot weak front cache (low collision rate, zero expungeStaleEntries on hit, GC-safe for destroyed VBOs).
+    @SuppressWarnings("unchecked")
+    private static final java.lang.ref.WeakReference<Object>[] fcKey = new java.lang.ref.WeakReference[128];
+    private static final long[][] fcVal = new long[128][];
+
+    private static void clearFrontCache() {
+        java.util.Arrays.fill(fcKey, null);
+        java.util.Arrays.fill(fcVal, null);
+    }
 
     static long uploads, bytes, reallocs, passed;
 
-    private static VarHandle typeH, usageH, idH;
-    private static volatile boolean bound;
-
-    private static boolean bind() {
-        Class<?> c = zombie.core.VBO.GLVertexBufferObject.class;
-        typeH = Game.field(c, "type", int.class);
-        usageH = Game.field(c, "usage", int.class);
-        idH = Game.field(c, "id", int.class);
-        bound = true;
-        if (typeH == null || usageH == null || idH == null) {
-            mode = OFF;
-            guard.on = false;
-            Log.say("vboSizeClasses off: cannot reach GLVertexBufferObject fields");
-            return false;
+    /** Static-final VarHandles so C2 compiles field reads to single mov instructions (no VarHandleGuards). */
+    private static final class F {
+        static final VarHandle TYPE, USAGE, ID;
+        static final boolean OK;
+        static {
+            Class<?> c = zombie.core.VBO.GLVertexBufferObject.class;
+            TYPE = Game.field(c, "type", int.class);
+            USAGE = Game.field(c, "usage", int.class);
+            ID = Game.field(c, "id", int.class);
+            OK = TYPE != null && USAGE != null && ID != null;
+            if (!OK) Log.say("vboSizeClasses off: cannot reach GLVertexBufferObject fields");
         }
-        return true;
     }
 
     /** True when the batch was uploaded here (the game's bufferData is skipped); false leaves it to the game. */
     static boolean upload(Object vbo, ByteBuffer data) {
-        if (mode == OFF) return false;
+        int m = mode;
+        if (m == OFF) return false;
         if (!(zombie.core.VBO.GLVertexBufferObject.funcs instanceof zombie.core.VBO.GLBufferObject15) || data == null || data.remaining() <= 0) {
             passed++;
             return false;
         }
-        if (!bound && !bind()) return false;
-        long t0 = System.nanoTime();
-        int type = (int) typeH.get(vbo), usage = (int) usageH.get(vbo), id = (int) idH.get(vbo);
+        if (!F.OK) { mode = OFF; guard.on = false; return false; }
+        int id = (int) F.ID.get(vbo);
         long n = data.remaining();
+        int slot = (System.identityHashCode(vbo) * 0x9E3779B9) >>> 25;
+        var ref = fcKey[slot];
+        long[] st = (ref != null && ref.refersTo(vbo)) ? fcVal[slot] : null;
+        if (st == null) {
+            st = state.get(vbo);
+            if (st != null) { fcKey[slot] = new java.lang.ref.WeakReference<>(vbo); fcVal[slot] = st; }
+        }
+        // Fast path for SUBDATA hits: skips sizeClass(), F.USAGE.get(), and decide() branch tree.
+        if (m == SUBDATA && st != null && st[1] == id && st[0] >= n) {
+            if (!GlBuffers.own(id, GlBuffers.SUBDATA)) { passed++; return false; }
+            int type = (int) F.TYPE.get(vbo);
+            long t0 = System.nanoTime();
+            gl.sub(type, data);
+            uploads++;
+            bytes += n;
+            long now = System.nanoTime();
+            if (lag.add(now - t0, now)) {
+                mode = OFF;
+                guard.on = false;
+                Log.say("vboSizeClasses: uploads took " + Math.round(lag.lastPerSec / 1e6) + " ms per second here, back to the game's upload for this session");
+            }
+            return true;
+        }
         long cls = sizeClass(n, minBytes);
-        long[] st = state.get(vbo);
-        int d = decide(st != null, st != null && st[1] != id, st == null ? 0 : st[0], n, cls, mode);
+        int d = decide(st != null, st != null && st[1] != id, st == null ? 0 : st[0], n, cls, m);
         if (!GlBuffers.own(id, GlBuffers.SUBDATA) || d != SUB && !GlBuffers.respec(id)) { passed++; return false; }   // another feature owns this buffer
+        int type = (int) F.TYPE.get(vbo);
+        long t0 = System.nanoTime();
         if (d == ALLOC) {
-            gl.alloc(type, cls, usage);
-            if (st == null) { st = new long[2]; state.put(vbo, st); }
+            gl.alloc(type, cls, (int) F.USAGE.get(vbo));
+            if (st == null) { st = new long[2]; state.put(vbo, st); fcKey[slot] = new java.lang.ref.WeakReference<>(vbo); fcVal[slot] = st; }
             st[0] = cls;
             st[1] = id;
             reallocs++;
         } else if (d == RESPEC) {
-            gl.alloc(type, st[0], usage);
+            gl.alloc(type, st[0], (int) F.USAGE.get(vbo));
         }
         gl.sub(type, data);
         uploads++;
@@ -145,6 +174,7 @@ final class UploadSizer {
         guard.on = false;
         lag = new Guard3();
         state.clear();
+        clearFrontCache();
         uploads = bytes = reallocs = passed = 0;
         gl = LWJGL;
     }

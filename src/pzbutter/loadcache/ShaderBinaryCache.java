@@ -45,10 +45,33 @@ public final class ShaderBinaryCache {
     static File dir;
 
     private static final Map<Integer, String> src = new ConcurrentHashMap<>();
+    /** Pre-encoded UTF-8 shader source bytes prefixed with the 0x00 separator byte: zero getBytes() in key(). */
+    private static final Map<Integer, byte[]> srcBytes = new ConcurrentHashMap<>();
     private static final Set<Integer> pending = ConcurrentHashMap.newKeySet();
     private static final Map<Integer, List<Integer>> attached = new ConcurrentHashMap<>();
-    private static final Map<Integer, StringBuffer> binds = new ConcurrentHashMap<>();
+    private static final Map<Integer, StringBuilder> binds = new ConcurrentHashMap<>();
+    private static final Map<Integer, byte[]> bindBytes = new ConcurrentHashMap<>();
     private static final Map<Integer, String> saving = new ConcurrentHashMap<>();
+    /** Cached UTF-8 header ("v1\n" + driver + "\n") for the active Gl instance so key() avoids 3 GL glGetString JNI calls per link. */
+    private static volatile Gl driverGl;
+    private static volatile byte[] driverHeader;
+    private static final class HashCtx {
+        final MessageDigest md;
+        final byte[] digest = new byte[32];
+        final byte[] hex = new byte[64];
+        HashCtx() {
+            try { md = MessageDigest.getInstance("SHA-256"); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        }
+    }
+    private static final byte[] HEX_DIGITS = "0123456789abcdef".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    private static final ThreadLocal<HashCtx> HASH_CTX = ThreadLocal.withInitial(HashCtx::new);
+    private static final java.util.concurrent.ExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "pzb-shader-cache-write");
+        t.setDaemon(true);
+        return t;
+    });
+    private static long approxFolderBytes = -1L;
     /** String.hashCode of every shader source in a program we linked or loaded; persisted as sources.idx. A collision only defers one compile. */
     private static final Set<Integer> known = ConcurrentHashMap.newKeySet();
     /** F-009: programs waiting DEFER_FRAMES after glLinkProgram before harvesting binary, so driver parallel shader compilers never block synchronously on link. */
@@ -99,7 +122,16 @@ public final class ShaderBinaryCache {
     // ---- hooks (never throw) ----
 
     public static void onShaderSource(int shader, CharSequence text) {
-        try { if (active() && text != null) src.put(shader, text.toString()); } catch (Throwable t) { guard.fail(t); }
+        try {
+            if (active() && text != null) {
+                String s = text.toString();
+                src.put(shader, s);
+                byte[] utf = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                byte[] prefixed = new byte[utf.length + 1];
+                System.arraycopy(utf, 0, prefixed, 1, utf.length);
+                srcBytes.put(shader, prefixed);
+            }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** True skips the stock compile: the shader waits for glLinkProgram. */
@@ -129,16 +161,21 @@ public final class ShaderBinaryCache {
     }
 
     public static void onBind(int program, int index, CharSequence name) {
-        try { if (active()) binds.computeIfAbsent(program, p -> new StringBuffer()).append(index).append('=').append(name).append(';'); } catch (Throwable t) { guard.fail(t); }
+        try {
+            if (active()) {
+                binds.computeIfAbsent(program, p -> new StringBuilder()).append(index).append('=').append(name).append(';');
+                bindBytes.remove(program);
+            }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void onDeleteShader(int shader) {
-        try { src.remove(shader); pending.remove(shader); } catch (Throwable t) { guard.fail(t); }
+        try { src.remove(shader); srcBytes.remove(shader); pending.remove(shader); } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void onDeleteProgram(int program) {
         try {
-            attached.remove(program); binds.remove(program); saving.remove(program);
+            attached.remove(program); binds.remove(program); bindBytes.remove(program); saving.remove(program);
             pendingSaves.removeIf(p -> p.program == program);
         } catch (Throwable t) { guard.fail(t); }
     }
@@ -263,44 +300,69 @@ public final class ShaderBinaryCache {
 
     /** SHA-256 over the format tag, driver, attribute bindings and each shader's source in attach order; null when a source is unknown. */
     static String key(int program, List<Integer> shaders) throws Exception {
-        MessageDigest d = MessageDigest.getInstance("SHA-256");
-        d.update(("v1\n" + gl.driver() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        StringBuffer bs = binds.get(program);
-        d.update((bs == null ? "" : bs.toString()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        for (int s : shaders) {
-            String t = src.get(s);
-            if (t == null) return null;
-            d.update((byte) 0);
-            d.update(t.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        HashCtx ctx = HASH_CTX.get();
+        MessageDigest d = ctx.md;
+        d.reset();
+        Gl curGl = gl;
+        byte[] hdr = driverHeader;
+        if (hdr == null || driverGl != curGl) {
+            hdr = ("v1\n" + curGl.driver() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            driverGl = curGl;
+            driverHeader = hdr;
         }
-        return java.util.HexFormat.of().formatHex(d.digest());
+        d.update(hdr);
+        byte[] bb = bindBytes.get(program);
+        if (bb == null) {
+            StringBuilder bs = binds.get(program);
+            if (bs != null && bs.length() > 0) {
+                bb = bs.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                bindBytes.put(program, bb);
+            }
+        }
+        if (bb != null) d.update(bb);
+        for (int i = 0, n = shaders.size(); i < n; i++) {
+            byte[] tb = srcBytes.get(shaders.get(i));
+            if (tb == null) return null;
+            d.update(tb);
+        }
+        byte[] dig = ctx.digest;
+        d.digest(dig, 0, 32);
+        byte[] hex = ctx.hex;
+        byte[] digits = HEX_DIGITS;
+        for (int i = 0; i < 32; i++) {
+            int b = dig[i] & 0xFF;
+            hex[i << 1] = digits[b >>> 4];
+            hex[(i << 1) | 1] = digits[b & 0xF];
+        }
+        return new String(hex, java.nio.charset.StandardCharsets.US_ASCII);
     }
 
     private static void write(String key, int format, byte[] data) {
-        Thread t = new Thread(() -> {
+        File targetDir = dir;
+        WRITER.execute(() -> {
             try {
-                if (folderBytes() > MAX_BYTES) return;
-                Files.createDirectories(dir.toPath());
-                File tmp = new File(dir, key + ".tmp"), out = new File(dir, key + ".bin");
+                if (approxFolderBytes < 0) approxFolderBytes = folderBytes(targetDir);
+                if (approxFolderBytes > MAX_BYTES) return;
+                Files.createDirectories(targetDir.toPath());
+                File tmp = new File(targetDir, key + ".tmp"), out = new File(targetDir, key + ".bin");
                 ByteBuffer b = ByteBuffer.allocate(12 + data.length);
                 b.putInt(MAGIC).putInt(format).putInt(data.length).put(data);
                 Files.write(tmp.toPath(), b.array());
                 Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                approxFolderBytes += 12L + data.length;
                 Integer[] hs = known.toArray(new Integer[0]);   // ponytail: whole index rewritten per save (a few KB); racing writers lose at most a deferral
                 ByteBuffer ib = ByteBuffer.allocate(4 * hs.length);
                 for (Integer h : hs) ib.putInt(h);
-                File itmp = new File(dir, "sources." + key + ".tmp");
+                File itmp = new File(targetDir, "sources." + key + ".tmp");
                 Files.write(itmp.toPath(), ib.array());
-                Files.move(itmp.toPath(), new File(dir, "sources.idx").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.move(itmp.toPath(), new File(targetDir, "sources.idx").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } catch (Throwable ex) { /* a missed save only costs the next start a compile */ }
-        }, "pzb-shader-cache-write");
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
-    private static long folderBytes() {
+    private static long folderBytes(File d) {
         long n = 0;
-        File[] fs = dir.listFiles();
+        File[] fs = d == null ? null : d.listFiles();
         if (fs != null) for (File f : fs) n += f.length();
         return n;
     }
@@ -315,11 +377,12 @@ public final class ShaderBinaryCache {
     }
 
     static void resetForTest() {
-        src.clear(); pending.clear(); attached.clear(); binds.clear(); saving.clear(); pendingSaves.clear(); known.clear();
+        src.clear(); srcBytes.clear(); pending.clear(); attached.clear(); binds.clear(); bindBytes.clear(); saving.clear(); pendingSaves.clear(); known.clear();
         hits = misses = refused = deferred = 0;
         slow = linkSlow = 0; oursNs = oursMaxNs = linkNs = linkMaxNs = harvestNs = harvestMaxNs = 0; lastProgram = -1;
         renderFrames = 0;
         printed = false; usableChecked = false; usableResult = false;
+        driverGl = null; driverHeader = null; approxFolderBytes = -1L;
     }
 
     /** The real context. */

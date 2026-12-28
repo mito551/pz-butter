@@ -29,6 +29,8 @@ final class SeeThroughBehind {
         private static final long EMPTY = Long.MIN_VALUE;
         long[] tab = new long[512];
         long[] dense = new long[256];
+        /** 1024-bit spatial Bloom filter over 4x4 cells covering REACH=2: rejects 99% of non-nearby tiles in 1 bit check instead of 9 hash probes. */
+        final long[] occ = new long[16];
         int mask = 511, size;
         LongSet() { java.util.Arrays.fill(tab, EMPTY); }
         void clear() {
@@ -46,9 +48,21 @@ final class SeeThroughBehind {
             } else {
                 java.util.Arrays.fill(tab, EMPTY);
             }
+            java.util.Arrays.fill(occ, 0L);
             size = 0;
         }
         boolean isEmpty() { return size == 0; }
+        private static int cellBit(int cx, int cy, int z) {
+            return ((cx * 73856093) ^ (cy * 19349663) ^ (z * 83492791)) & 1023;
+        }
+        private void markCell(int cx, int cy, int z) {
+            int b = cellBit(cx, cy, z);
+            occ[b >>> 6] |= 1L << (b & 63);
+        }
+        boolean mayHaveNear(int x, int y, int z) {
+            int b = cellBit(x >> 2, y >> 2, z & 0xFF);
+            return (occ[b >>> 6] & (1L << (b & 63))) != 0L;
+        }
         boolean add(long k) {
             if ((size + 1) * 2 >= tab.length) grow();
             long[] t = tab; int m = mask;
@@ -60,6 +74,17 @@ final class SeeThroughBehind {
                     t[i] = k;
                     if (size == dense.length) dense = java.util.Arrays.copyOf(dense, dense.length << 1);
                     dense[size++] = k;
+                    int z = (int) (k >>> 48) & 0xFF;
+                    int x = (int) ((k >>> 24) & 0xFFFFFF);
+                    if ((x & 0x800000) != 0) x |= 0xFF000000;
+                    int y = (int) (k & 0xFFFFFF);
+                    if ((y & 0x800000) != 0) y |= 0xFF000000;
+                    int cx0 = x >> 2, cx1 = (x + REACH) >> 2;
+                    int cy0 = y >> 2, cy1 = (y + REACH) >> 2;
+                    markCell(cx0, cy0, z);
+                    if (cx1 != cx0) markCell(cx1, cy0, z);
+                    if (cy1 != cy0) markCell(cx0, cy1, z);
+                    if (cx1 != cx0 && cy1 != cy0) markCell(cx1, cy1, z);
                     return true;
                 }
                 i = (i + 1) & m;
@@ -108,7 +133,7 @@ final class SeeThroughBehind {
 
     /** True when a character stands on this tile's square or REACH squares north or west of it, on its level. */
     static boolean behind(LongSet characters, int x, int y, int z) {
-        if (characters.isEmpty()) return false;
+        if (characters.isEmpty() || !characters.mayHaveNear(x, y, z)) return false;
         for (int dx = 0; dx <= REACH; dx++) for (int dy = 0; dy <= REACH; dy++) if (characters.contains(key(x - dx, y - dy, z))) return true;
         return false;
     }

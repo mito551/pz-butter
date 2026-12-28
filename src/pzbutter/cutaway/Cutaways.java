@@ -82,15 +82,23 @@ final class Cutaways {
             poiZ = Game.field(poiClass, "z", int.class);
             visitSquares = Game.method(cut, "doCutawayVisitSquares",
                 MethodType.methodType(void.class, IsoGridSquare.class, long.class, ArrayList.class));
+            if (visitSquares != null) visitSquares = visitSquares.asType(MethodType.methodType(void.class, Object.class, IsoGridSquare.class, long.class, ArrayList.class));
             invalidateChunk = Game.method(cut, "invalidateChunk",
                 MethodType.methodType(void.class, int.class, IsoChunkMap.class, int.class, int.class, int.class));
+            if (invalidateChunk != null) invalidateChunk = invalidateChunk.asType(MethodType.methodType(void.class, Object.class, int.class, IsoChunkMap.class, int.class, int.class, int.class));
             hasAnyWalls = Game.method(cut, "hasAnyCutawayWalls",
                 MethodType.methodType(boolean.class, int.class, IsoChunk.class, int.class, byte.class, int.class, int.class, int.class, int.class));
+            if (hasAnyWalls != null) hasAnyWalls = hasAnyWalls.asType(MethodType.methodType(boolean.class, Object.class, int.class, IsoChunk.class, int.class, byte.class, int.class, int.class, int.class, int.class));
             isInRange = Game.method(cwClass, "isPlayerInRange", MethodType.methodType(boolean.class, int.class, pirClass));
+            if (isInRange != null) isInRange = isInRange.asType(MethodType.methodType(boolean.class, Object.class, int.class, Object.class));
             setVisited = Game.method(cwClass, "setVisitedSquares", MethodType.methodType(void.class, ppdClass));
+            if (setVisited != null) setVisited = setVisited.asType(MethodType.methodType(void.class, Object.class, Object.class));
             shouldCut = Game.method(cwClass, "shouldCutawayBuilding", MethodType.methodType(boolean.class, int.class));
+            if (shouldCut != null) shouldCut = shouldCut.asType(MethodType.methodType(boolean.class, Object.class, int.class));
             partOf = Game.method(cwClass, "isPartOfBuilding", MethodType.methodType(boolean.class, BuildingDef.class));
+            if (partOf != null) partOf = partOf.asType(MethodType.methodType(boolean.class, Object.class, Object.class));
             isHorizontal = Game.method(cwClass, "isHorizontal", MethodType.methodType(boolean.class));
+            if (isHorizontal != null) isHorizontal = isHorizontal.asType(MethodType.methodType(boolean.class, Object.class));
             outOfRange = Game.staticField(pirClass, "False", pirClass).get();
         } catch (Throwable t) {
             Log.say("cutaway members not found: " + t);
@@ -150,7 +158,7 @@ final class Cutaways {
     static void markWalk(Object wall, int z, IsoChunkMap map, IsoCell cell, HashSet<Object> visN, HashSet<Object> visW)
             throws Throwable {
         FBORenderCutaways.CutawayWall w = (FBORenderCutaways.CutawayWall) wall;
-        if ((boolean) isHorizontal.invoke(wall)) {
+        if ((boolean) isHorizontal.invokeExact(wall)) {
             for (int x = w.x1; x < w.x2; x++) {
                 IsoGridSquare sq = map.getGridSquare(x, w.y1, z);
                 if (sq != null) visN.add(sq);
@@ -227,26 +235,29 @@ final class Cutaways {
                 walls.addAll(chunk.getCutawayDataForLevel(camZ).allWalls);
             }
 
-            // cutawayVisitPrefilter: O(W) in-place compaction (replaces O(W^2) ArrayList.remove(i))
+            // cutawayVisitPrefilter: O(W) in-place compaction; skipped completely while peeking (every wall may cut).
             if (prefilter) {
                 boolean peeking = c.cell.playerWindowPeekingRoomId[p] != -1;
-                boolean idsEmpty = c.cell.tempPlayerCutawayRoomIds.get(p).isEmpty();
-                ArrayList<Object> collapsing = (ArrayList<Object>) buildingList.get(buildings.get(pd));
-                int wOut = 0;
-                for (int i = 0, wn = walls.size(); i < wn; i++) {
-                    Object w = walls.get(i);
-                    boolean collapseHit = false;
-                    for (int b = 0, bn = collapsing.size(); !collapseHit && b < bn; b++)
-                        collapseHit = (boolean) partOf.invoke(w, collapsing.get(b));
-                    boolean cutBuilding = !idsEmpty && (boolean) shouldCut.invoke(w, p);
-                    if (!mayCut(idsEmpty, collapseHit, cutBuilding, peeking)) {
-                        dropped.add(w);
-                    } else {
-                        if (wOut != i) walls.set(wOut, w);
-                        wOut++;
+                if (!peeking) {
+                    boolean idsEmpty = c.cell.tempPlayerCutawayRoomIds.get(p).isEmpty();
+                    ArrayList<Object> collapsing = (ArrayList<Object>) buildingList.get(buildings.get(pd));
+                    int bn = collapsing.size();
+                    int wOut = 0;
+                    for (int i = 0, wn = walls.size(); i < wn; i++) {
+                        Object w = walls.get(i);
+                        boolean collapseHit = false;
+                        for (int b = 0; !collapseHit && b < bn; b++)
+                            collapseHit = (boolean) partOf.invokeExact(w, collapsing.get(b));
+                        boolean cutBuilding = !idsEmpty && !collapseHit && (boolean) shouldCut.invokeExact(w, p);
+                        if (!mayCut(idsEmpty, collapseHit, cutBuilding, false)) {
+                            dropped.add(w);
+                        } else {
+                            if (wOut != i) walls.set(wOut, w);
+                            wOut++;
+                        }
                     }
+                    if (wOut < walls.size()) walls.subList(wOut, walls.size()).clear();
                 }
-                if (wOut < walls.size()) walls.subList(wOut, walls.size()).clear();
             }
 
             // stock 198-309: each point of interest on camZ is visited unless its square is already in a visited set.
@@ -256,7 +267,7 @@ final class Cutaways {
                 if ((int) poiZ.get(o) != camZ) continue;
                 IsoGridSquare sq = map.getGridSquare((int) poiX.get(o), (int) poiY.get(o), camZ);
                 if (sq == null || visN.contains(sq) || visW.contains(sq)) continue;
-                visitSquares.invoke(cut, sq, now, chunks);
+                visitSquares.invokeExact(cut, sq, now, chunks);
                 if (!marked) {
                     marked = true;
                     IsoChunkMap walkMap = c.cell.chunkMap[IsoCamera.frameState.playerIndex];
@@ -284,7 +295,7 @@ final class Cutaways {
                 var ext = chunk.getCutawayDataForLevel(camZ).exteriorWalls;
                 for (int ei = 0, en = ext.size(); ei < en; ei++) {
                     Object w = ext.get(ei);
-                    if (!(boolean) isInRange.invoke(w, p, outOfRange)) setVisited.invoke(w, pd);
+                    if (!(boolean) isInRange.invokeExact(w, p, outOfRange)) setVisited.invokeExact(w, pd);
                 }
             }
 
@@ -341,26 +352,26 @@ final class Cutaways {
                 FBORenderCutaways.ChunkLevelData d = chunk.getCutawayData().getDataForLevel(camZ);
                 if (d == null) continue;
                 int wx = chunk.wx, wy = chunk.wy;
-                boolean a = (boolean) hasAnyWalls.invoke(cut, p, chunk, camZ, (byte) NORTH, 0, 0, 0, 7);
+                boolean a = (boolean) hasAnyWalls.invokeExact(cut, p, chunk, camZ, (byte) NORTH, 0, 0, 0, 7);
                 if (a != d.hasCutawayNorthWallsOnWestEdge) {
                     d.hasCutawayNorthWallsOnWestEdge = a;
-                    invalidateChunk.invoke(cut, p, map, wx - 1, wy, camZ);
+                    invalidateChunk.invokeExact(cut, p, map, wx - 1, wy, camZ);
                 }
-                boolean b = (boolean) hasAnyWalls.invoke(cut, p, chunk, camZ, (byte) NORTH, 7, 0, 7, 7);
+                boolean b = (boolean) hasAnyWalls.invokeExact(cut, p, chunk, camZ, (byte) NORTH, 7, 0, 7, 7);
                 if (b != d.hasCutawayNorthWallsOnEastEdge) {
                     d.hasCutawayNorthWallsOnEastEdge = b;
-                    invalidateChunk.invoke(cut, p, map, wx + 1, wy, camZ);
+                    invalidateChunk.invokeExact(cut, p, map, wx + 1, wy, camZ);
                 }
-                boolean e = (boolean) hasAnyWalls.invoke(cut, p, chunk, camZ, (byte) WEST, 0, 0, 7, 0);
+                boolean e = (boolean) hasAnyWalls.invokeExact(cut, p, chunk, camZ, (byte) WEST, 0, 0, 7, 0);
                 if (e != d.hasCutawayWestWallsOnNorthEdge) {
                     d.hasCutawayWestWallsOnNorthEdge = e;
-                    invalidateChunk.invoke(cut, p, map, wx, wy - 1, camZ);
+                    invalidateChunk.invokeExact(cut, p, map, wx, wy - 1, camZ);
                 }
                 // stock stores the north-edge value (local 13) here; the ruling stores the south-edge value
-                boolean s = (boolean) hasAnyWalls.invoke(cut, p, chunk, camZ, (byte) WEST, 0, 7, 7, 7);
+                boolean s = (boolean) hasAnyWalls.invokeExact(cut, p, chunk, camZ, (byte) WEST, 0, 7, 7, 7);
                 if (s != d.hasCutawayWestWallsOnSouthEdge) {
                     d.hasCutawayWestWallsOnSouthEdge = s;
-                    invalidateChunk.invoke(cut, p, map, wx, wy + 1, camZ);
+                    invalidateChunk.invokeExact(cut, p, map, wx, wy + 1, camZ);
                 }
             }
         }, () -> {
@@ -450,11 +461,15 @@ final class Cutaways {
     static long truthOf(FBORenderCutaways.ChunkLevelData d, int p) {
         IsoChunk chunk = d.levelsData.chunk;
         IsoGridSquare[] squares = chunk.getSquaresForLevel(d.level);
+        IsoGridSquare[] below = (d.level > chunk.minLevel) ? chunk.getSquaresForLevel(d.level - 1) : null;
         long t = 0;
         for (int i = 0; i < CHUNK * CHUNK; i++) {
             IsoGridSquare sq = squares[i];
             if (sq == null || !d.shouldRenderSquare(p, sq)) continue;
-            if (!sq.getVisionMatrix(0, 0, -1) && chunk.getGridSquare(i % CHUNK, i / CHUNK, sq.z - 1) != null) continue;
+            if (!sq.getVisionMatrix(0, 0, -1)) {
+                IsoGridSquare bsq = (below != null && sq.z == d.level) ? below[i] : chunk.getGridSquare(i & 7, i >>> 3, sq.z - 1);
+                if (bsq != null) continue;
+            }
             t |= 1L << i;
         }
         return t;
@@ -466,19 +481,42 @@ final class Cutaways {
      * w is the grid width, gx2 - gx1 + 1.
      */
     static long replay(long mask, int wx, int wy, int z, int gx1, int gy1, int gx2, int gy2, int w, int[] grid) {
-        int ox = wx * CHUNK - 3 * z - gx1;
-        int oy = wy * CHUNK - 3 * z - gy1;
+        if (mask == 0L) return 0L;
+        int ox = (wx << 3) - 3 * z - gx1;
+        int oy = (wy << 3) - 3 * z - gy1;
         int bw = gx2 - gx1, bh = gy2 - gy1;
-        long in = 0;
-        for (long m = mask; m != 0; m &= m - 1) {   // set bits only, lowest first
-            int i = Long.numberOfTrailingZeros(m);
-            int dx = ox + (i & 7), dy = oy + (i >>> 3);
-            if ((dx | dy) < 0 || dx > bw || dy > bh) continue;
-            int k = dx + dy * w;
-            grid[k] = grid[k] < z ? z : grid[k];
-            in |= 1L << i;
+        // Fast path: entire 8x8 chunk lies inside the box -> flat 2x-unrolled branchless bit loop (zero bounds checks).
+        if (ox >= 0 && ox + 7 <= bw && oy >= 0 && oy + 7 <= bh) {
+            return replayUnclipped(mask, ox + oy * w, w, z, grid);
         }
-        return in;
+        // Completely outside the box: fast reject.
+        if (ox + 7 < 0 || ox > bw || oy + 7 < 0 || oy > bh) return 0L;
+        // Clipped path: pre-clip all 64 bits in O(1) via column & row bitmasks, then walk only surviving bits.
+        int xLo = ox < 0 ? -ox : 0;
+        int xHi = ox + 7 > bw ? bw - ox : 7;
+        long colMask = (((1L << (xHi - xLo + 1)) - 1L) << xLo) * 0x0101010101010101L;
+        int yLo = oy < 0 ? -oy : 0;
+        int yHi = oy + 7 > bh ? bh - oy : 7;
+        long rowSpan = (yHi - yLo == 7) ? -1L : (((1L << ((yHi - yLo + 1) << 3)) - 1L) << (yLo << 3));
+        long in = mask & colMask & rowSpan;
+        if (in == 0L) return 0L;
+        return replayUnclipped(in, ox + oy * w, w, z, grid);
+    }
+
+    private static long replayUnclipped(long mask, int base, int w, int z, int[] grid) {
+        long m = mask;
+        while (m != 0L) {
+            int i0 = Long.numberOfTrailingZeros(m);
+            m &= m - 1;
+            int k0 = base + (i0 & 7) + (i0 >>> 3) * w;
+            grid[k0] = Math.max(grid[k0], z);
+            if (m == 0L) break;
+            int i1 = Long.numberOfTrailingZeros(m);
+            m &= m - 1;
+            int k1 = base + (i1 & 7) + (i1 >>> 3) * w;
+            grid[k1] = Math.max(grid[k1], z);
+        }
+        return mask;
     }
 
     /** Stock is about to compute player p's mask: not current until endCompute. */

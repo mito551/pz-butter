@@ -224,6 +224,11 @@ final class UiRetain {
         private int idCount;
         private State[] states = new State[8];
         private int nStates;
+        // 1-slot MRU cache: consecutive Lua reads often target the same table (e.g. `self`).
+        private Object lastTable = NO_TABLE;
+        private State lastState;
+        /** True while every recorded table had a single non-negative write count throughout this render (enables O(nStates) stillSame). */
+        private boolean allTablesCounted = true;
 
         ReadSet() { this(UiRetain.keyIndex, INDEX_AT); }
 
@@ -237,19 +242,31 @@ final class UiRetain {
             if (dedupe) {
                 State st = stateFor(table);
                 if (st.contains(key)) return;
-                append(table, key, value);
+                append(table, key, value, st);
                 st.addKey(key, indexAt);
                 return;
             }
-            append(table, key, value);
+            append(table, key, value, null);
         }
 
         /** True when every read gives the value it gave when recorded. */
         boolean stillSame(BiFunction<Object, Object, Object> read) {
-            for (int i = 0; i < size; i++) {
-                int w = writes[i];
-                if (w >= 0 && UiWrites.reader.applyAsInt(tables[i]) == w) continue;   // no write changed this table since the read
-                if (!same(values[i], read.apply(tables[i], keys[i]))) return false;
+            // Fast path: when every read table had a consistent write count during render, verify O(nStates) tables instead of O(size) reads.
+            if (dedupe && allTablesCounted && nStates > 0 && UiWrites.active) {
+                State[] sts = states;
+                boolean allUnchanged = true;
+                for (int i = 0, m = nStates; i < m; i++) {
+                    State st = sts[i];
+                    if (UiWrites.readFast(st.table) != st.snapWrite) { allUnchanged = false; break; }
+                }
+                if (allUnchanged) return true;
+            }
+            Object[] ts = tables, ks = keys, vs = values;
+            int[] ws = writes;
+            for (int i = 0, n = size; i < n; i++) {
+                int w = ws[i];
+                if (w >= 0 && UiWrites.readFast(ts[i]) == w) continue;   // no write changed this table since the read
+                if (!same(vs[i], read.apply(ts[i], ks[i]))) return false;
             }
             return true;
         }
@@ -274,23 +291,35 @@ final class UiRetain {
             idCount = 0;
             for (int i = 0; i < nStates; i++) states[i].reset();
             nStates = 0;
+            lastTable = NO_TABLE;
+            lastState = null;
+            allTablesCounted = true;
             untracked = false;
         }
 
-        private void append(Object table, Object key, Object value) {
-            if (size == tables.length) {
-                int n = size * 2;
+        private void append(Object table, Object key, Object value, State st) {
+            int sz = size;
+            if (sz == tables.length) {
+                int n = sz * 2;
                 tables = Arrays.copyOf(tables, n);
                 keys = Arrays.copyOf(keys, n);
                 values = Arrays.copyOf(values, n);
                 writes = Arrays.copyOf(writes, n);
             }
-            tables[size] = table;
-            keys[size] = key;
-            values[size] = value;
-            writes[size] = UiWrites.snapshot(table);
-            if (UiWrites.epochOn && !UiWrites.watcher.test(table)) untracked = true;
-            size++;
+            tables[sz] = table;
+            keys[sz] = key;
+            values[sz] = value;
+            int w = UiWrites.snapshot(table);
+            writes[sz] = w;
+            if (st != null) {
+                if (w < 0) { st.snapWrite = -1; allTablesCounted = false; }
+                else if (st.n == 0) st.snapWrite = w;
+                else if (st.snapWrite != w) { st.snapWrite = -1; allTablesCounted = false; }
+            } else {
+                allTablesCounted = false;
+                if (UiWrites.epochOn && !UiWrites.watcher.test(table)) untracked = true;
+            }
+            size = sz + 1;
         }
 
         private int findState(Object table) {
@@ -306,17 +335,25 @@ final class UiRetain {
         }
 
         private State stateFor(Object table) {
+            Object tk = table != null ? table : NO_TABLE;
+            if (tk == lastTable && lastState != null) return lastState;
             int i = findState(table);
-            if (i >= 0) return states[i];
+            if (i >= 0) {
+                State st = states[i];
+                lastTable = tk; lastState = st;
+                return st;
+            }
             if (nStates == states.length) states = Arrays.copyOf(states, nStates * 2);
             State st = states[nStates];
             if (st == null) states[nStates] = st = new State();
             st.table = table;
-            Object tk = table != null ? table : NO_TABLE;
+            // Mark watched once per distinct table instead of once per read from that table.
+            if (UiWrites.epochOn && !UiWrites.watcher.test(table)) untracked = true;
             placeId(tk, nStates);
             nStates++;
             idCount++;
             if (idCount * 2 > idTab.length) rehashId();
+            lastTable = tk; lastState = st;
             return st;
         }
 
@@ -352,6 +389,7 @@ final class UiRetain {
         /** Keys of one table in order, plus its hash index once it has reached indexAt keys. */
         private static final class State {
             Object table;
+            int snapWrite = -1;
             Object[] keys = new Object[8];
             int n;
             boolean indexed;
@@ -361,6 +399,7 @@ final class UiRetain {
 
             void reset() {
                 table = null;
+                snapWrite = -1;
                 Arrays.fill(keys, 0, n, null);   // a Lua table used as a key must not stay reachable
                 n = 0;
                 if (indexed) {
@@ -371,8 +410,30 @@ final class UiRetain {
             }
 
             boolean contains(Object k) {
-                if (indexed && indexable(k)) return containsIndexed(k);
-                for (int j = 0; j < n; j++) if (same(keys[j], k)) return true;
+                if (indexed) {
+                    if (k instanceof String) return containsString((String) k);
+                    if (indexable(k)) return containsIndexed(k);
+                }
+                Object[] ks = keys;
+                for (int j = 0, len = n; j < len; j++) {
+                    Object e = ks[j];
+                    if (e == k || same(e, k)) return true;
+                }
+                return false;
+            }
+
+            private boolean containsString(String k) {
+                Object[] sl = slots;
+                int mask = sl.length - 1;
+                int h = k.hashCode();
+                int s = (h ^ (h >>> 16)) & mask;
+                Object e = sl[s];
+                if (e == k) return true;
+                while (e != null) {
+                    if (e == k || (e instanceof String && k.equals(e))) return true;
+                    s = (s + 1) & mask;
+                    e = sl[s];
+                }
                 return false;
             }
 
@@ -393,14 +454,15 @@ final class UiRetain {
             }
 
             private boolean containsIndexed(Object k) {
-                int mask = slots.length - 1;
-                int s = mix(k.hashCode()) & mask, step = 0;
+                Object[] sl = slots;
+                int mask = sl.length - 1;
+                int h = k.hashCode();
+                int s = (h ^ (h >>> 16)) & mask;
                 while (true) {
-                    Object e = slots[s];
+                    Object e = sl[s];
                     if (e == null) return false;
-                    if (same(e, k)) return true;
-                    step++;
-                    s = (s + step) & mask;
+                    if (e == k || same(e, k)) return true;
+                    s = (s + 1) & mask;
                 }
             }
 
@@ -418,19 +480,18 @@ final class UiRetain {
 
             private static void place(Object[] arr, Object k) {
                 int mask = arr.length - 1;
-                int s = mix(k.hashCode()) & mask, step = 0;
-                while (arr[s] != null) {
-                    step++;
-                    s = (s + step) & mask;
-                }
+                int h = k.hashCode();
+                int s = (h ^ (h >>> 16)) & mask;
+                while (arr[s] != null) s = (s + 1) & mask;
                 arr[s] = k;
             }
 
             /** Only String/Double/Integer/Long/Float/Boolean can be found through the index. */
             private static boolean indexable(Object k) {
+                if (k instanceof String) return true;
                 if (k == null) return false;
                 Class<?> c = k.getClass();
-                return c == String.class || c == Double.class || c == Integer.class || c == Long.class
+                return c == Double.class || c == Integer.class || c == Long.class
                     || c == Float.class || c == Boolean.class;
             }
 

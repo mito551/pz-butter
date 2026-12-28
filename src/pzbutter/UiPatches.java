@@ -54,22 +54,36 @@ public final class UiPatches {
         } catch (Throwable t) { widthGuard.fail(t); return null; }
     }
 
+    /** Primitive fast path for MeasureStringX: -1 on miss, >= 0 on hit (zero Integer boxing/unboxing). */
+    public static int cachedWidthInt(Object textManager, Object font, String text) {
+        if (!TextWidths.on || !widthGuard.on || text == null || !Threads.main()) return -1;
+        try {
+            Object f = ((TextManager) textManager).getFontFromEnum((UIFont) font);
+            return f == null ? -1 : TextWidths.getInt(f, text);
+        } catch (Throwable t) { widthGuard.fail(t); return -1; }
+    }
+
+    /** Font loads so far: map street labels laid out with older fonts are rebuilt. */
+    static volatile int fontsLoaded;
+    /** Once isAnyFontLoading() returns false after TextManager.Init, skip walking both ~50-font arrays on every width miss until next Init. */
+    private static boolean fontsReady;
+
     /** TextManager.MeasureStringX exit after a real measurement: keep it, unless a font is still loading. */
     public static void storeWidth(Object textManager, Object font, String text, int width) {
         if (!TextWidths.on || !widthGuard.on || text == null || !Threads.main()) return;
         try {
             TextManager tm = (TextManager) textManager;
-            if (tm.isAnyFontLoading()) return;
+            if (!fontsReady) {
+                if (tm.isAnyFontLoading()) return;
+                fontsReady = true;
+            }
             Object f = tm.getFontFromEnum((UIFont) font);
             if (f != null) TextWidths.put(f, text, width);
         } catch (Throwable t) { widthGuard.fail(t); }
     }
 
-    /** Font loads so far: map street labels laid out with older fonts are rebuilt. */
-    static volatile int fontsLoaded;
-
     /** TextManager.Init exit: fonts were (re)loaded. */
-    public static void onFontsLoaded() { fontsLoaded++; TextWidths.clear(); UiRetain.bumpEpoch(); }
+    public static void onFontsLoaded() { fontsLoaded++; fontsReady = false; TextWidths.clear(); UiRetain.bumpEpoch(); }
 
     @Patch(className = "zombie.ui.TextManager", methodName = "MeasureStringX")
     @Uses({"ui"})
@@ -77,15 +91,15 @@ public final class UiPatches {
     public static class MeasureX {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object font, @Patch.Argument(1) String text,
-                                    @Patch.Local("w") Object w) {
-            w = cachedWidth(self, font, text);
-            return w != null;
+                                    @Patch.Local("w") int w) {
+            w = cachedWidthInt(self, font, text);
+            return w >= 0;
         }
 
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object font, @Patch.Argument(1) String text,
-                                @Patch.Return(readOnly = false) int ret, @Patch.Local("w") Object w) {
-            if (w != null) ret = (Integer) w;
+                                @Patch.Return(readOnly = false) int ret, @Patch.Local("w") int w) {
+            if (w >= 0) ret = w;
             else storeWidth(self, font, text, ret);
         }
     }

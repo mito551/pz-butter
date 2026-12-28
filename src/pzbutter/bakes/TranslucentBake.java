@@ -47,11 +47,11 @@ final class TranslucentBake {
     static boolean glassPerFrame, lightsPerFrame;
 
     static void init() {
-        WorldExit.join("translucentTilesInChunkTexture", spriteBits::clear).holds(spriteBits::size);
+        WorldExit.join("translucentTilesInChunkTexture", TranslucentBake::clearSpriteBits).holds(() -> sbSize);
         ChunkPatches.translucentGuard.arm();
         glassPerFrame = Settings.flag("glassTilesPerFrame");
         lightsPerFrame = Settings.flag("translucentLightsPerFrame");
-        spriteBits.clear();
+        clearSpriteBits();
     }
 
     /** True when the Translucent flag is the only reason the object is per frame (and the key's glass / light rules allow it). */
@@ -96,12 +96,44 @@ final class TranslucentBake {
         return result;
     }
 
-    // GLASS / LIGHT bits per sprite (sprite properties never change after load); identity keys, game thread only.
-    private static final IdentityHashMap<IsoSprite, Integer> spriteBits = new IdentityHashMap<>();
+    // GLASS / LIGHT / DECAL / GRID bits per sprite: flat open-addressed identity table (zero Integer boxing). Game thread only.
+    private static IsoSprite[] sbKeys = new IsoSprite[512];
+    private static int[] sbVals = new int[512];
+    private static int sbSize;
+
+    private static void clearSpriteBits() {
+        java.util.Arrays.fill(sbKeys, null);
+        sbSize = 0;
+    }
+
+    private static void growSpriteBits() {
+        IsoSprite[] ok = sbKeys;
+        int[] ov = sbVals;
+        int n = ok.length << 1, mask = n - 1;
+        IsoSprite[] nk = new IsoSprite[n];
+        int[] nv = new int[n];
+        for (int i = 0; i < ok.length; i++) {
+            IsoSprite sp = ok[i];
+            if (sp == null) continue;
+            int s = (System.identityHashCode(sp) * 0x9E3779B9) & mask;
+            while (nk[s] != null) s = (s + 1) & mask;
+            nk[s] = sp;
+            nv[s] = ov[i];
+        }
+        sbKeys = nk;
+        sbVals = nv;
+    }
 
     private static int spriteBits(IsoSprite sprite) {
-        Integer cached = spriteBits.get(sprite);
-        if (cached != null) return cached;
+        IsoSprite[] ks = sbKeys;
+        int mask = ks.length - 1;
+        int s = (System.identityHashCode(sprite) * 0x9E3779B9) & mask;
+        for (;;) {
+            IsoSprite k = ks[s];
+            if (k == sprite) return sbVals[s];
+            if (k == null) break;
+            s = (s + 1) & mask;
+        }
         var props = sprite.getProperties();
         int bits = 0;
         if (isGlass(sprite.tilesetName, props.has(IsoFlagType.transparentN), props.has(IsoFlagType.transparentW),
@@ -110,7 +142,15 @@ final class TranslucentBake {
         // every attached or overlay floor sprite stays per frame, whether or not it fits the floor diamond: per frame is stock
         if (props.has(IsoFlagType.attachedFloor) || props.has(IsoFlagType.FloorOverlay)) bits |= DECAL;
         if (sprite.getSpriteGrid() != null) bits |= GRID;
-        spriteBits.put(sprite, bits);
+        if ((sbSize + 1) * 2 >= ks.length) {
+            growSpriteBits();
+            ks = sbKeys; mask = ks.length - 1;
+            s = (System.identityHashCode(sprite) * 0x9E3779B9) & mask;
+            while (ks[s] != null) s = (s + 1) & mask;
+        }
+        ks[s] = sprite;
+        sbVals[s] = bits;
+        sbSize++;
         return bits;
     }
 

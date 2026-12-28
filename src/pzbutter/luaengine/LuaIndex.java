@@ -28,7 +28,7 @@ public final class LuaIndex {
 
     private static final int[] bucket = new int[BUCKETS];
     private static final VarHandle B = MethodHandles.arrayElementVarHandle(int[].class);
-    private static int global;
+    private static volatile int global;
     private static final VarHandle G;
     static {
         try { G = MethodHandles.lookup().findStaticVarHandle(LuaIndex.class, "global", int.class); }
@@ -55,6 +55,15 @@ public final class LuaIndex {
     private static volatile boolean live;
 
     private record Entry(int g, int b, Object v) {}
+
+    /** Lock-free direct-mapped front cache for (metatable, String key) -> resolved value (final fields: safe publication without CHM lookup). */
+    private record FastEntry(Object mt, String key, int g, int b, int bIdx, Object v) {}
+    private static final FastEntry[] FAST = new FastEntry[4096];
+    static { WorldExit.join("luaIndexCache", () -> java.util.Arrays.fill(FAST, null)); }
+
+    private static int fastSlot(Object mt, int keyHash) {
+        return ((System.identityHashCode(mt) * 31 + keyHash) * 0x9E3779B9) >>> 20;
+    }
 
     // ---- called by the rewritten KahluaTableImpl (marked tables only) ----
 
@@ -97,7 +106,7 @@ public final class LuaIndex {
 
     private static Class<?> klass;
 
-    private static boolean plain(Object t) { Class<?> k = klass; return k != null && k.isInstance(t); }
+    private static boolean plain(Object t) { return t != null && t.getClass() == klass; }
 
     private static void mark(Object t) {
         if (live) Live.META.set((se.krka.kahlua.j2se.KahluaTableImpl) t, 1);
@@ -128,28 +137,45 @@ public final class LuaIndex {
     /** The value of {@code key} through the {@code __index} chain of {@code table}'s metatable, or UNHANDLED. */
     public static Object get(Object table, Object key) {
         if (!(key instanceof String sk)) return UNHANDLED;
-        KahluaTable o;
         Object mt;
         if (live) {
             if (!(table instanceof se.krka.kahlua.j2se.KahluaTableImpl impl)) return UNHANDLED;
             Object v = impl.rawget(sk);
             if (v != null) return v;
             mt = impl.getMetatable();
-            if (!(mt instanceof se.krka.kahlua.j2se.KahluaTableImpl)) return UNHANDLED;
+            if (mt == null) return UNHANDLED;
         } else {
-            if (!(table instanceof KahluaTable kt) || !plain(table)) return UNHANDLED;
-            o = kt;
+            if (table == null || table.getClass() != klass) return UNHANDLED;
+            KahluaTable o = (KahluaTable) table;
             Object v = o.rawget(sk);
             if (v != null) return v;
             mt = o.getMetatable();
-            if (!plain(mt)) return UNHANDLED;
+            if (mt == null) return UNHANDLED;
         }
+        int kh = sk.hashCode();
+        int fslot = fastSlot(mt, kh);
+        FastEntry fe = FAST[fslot];
+        int g = global;
+        if (fe != null && fe.mt == mt && fe.key == sk && fe.g == g && fe.b == (int) B.getVolatile(bucket, fe.bIdx)) {
+            return fe.v;
+        }
+        if (live) {
+            if (!(mt instanceof se.krka.kahlua.j2se.KahluaTableImpl)) return UNHANDLED;
+        } else if (mt.getClass() != klass) {
+            return UNHANDLED;
+        }
+        int bIdx = kh & (BUCKETS - 1);
+        int b = (int) B.getVolatile(bucket, bIdx);
         ConcurrentHashMap<String, Entry> cache = cacheOf(mt);
-        int g = (int) G.getVolatile(), b = (int) B.getVolatile(bucket, sk.hashCode() & (BUCKETS - 1));
         Entry e = cache.get(sk);
-        if (e != null && e.g == g && e.b == b) return e.v == NIL ? null : e.v == UNHANDLED ? UNHANDLED : e.v;
+        if (e != null && e.g == g && e.b == b) {
+            Object res = e.v == NIL ? null : e.v;
+            FAST[fslot] = new FastEntry(mt, sk, g, b, bIdx, res);
+            return res;
+        }
         Object r = walk((KahluaTable) mt, sk);
         cache.put(sk, new Entry(g, b, r == null ? NIL : r));
+        FAST[fslot] = new FastEntry(mt, sk, g, b, bIdx, r);
         return r;
     }
 
@@ -178,6 +204,7 @@ public final class LuaIndex {
 
     static void resetForTest() {
         java.util.Arrays.fill(bucket, 0);
+        java.util.Arrays.fill(FAST, null);
         G.setVolatile(0);
         testMeta = testIcache = null;
         live = false;

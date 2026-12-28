@@ -59,13 +59,18 @@ public final class UiWrites {
     public static boolean removed(Object old) { return old != null; }
 
     /** Test seam: the count of a table; -1 for none. */
-    static java.util.function.ToIntFunction<Object> reader = UiWrites::read;
+    static final java.util.function.ToIntFunction<Object> DEFAULT_READER = UiWrites::read;
+    static java.util.function.ToIntFunction<Object> reader = DEFAULT_READER;
 
-    private static int read(Object t) {
+    static int read(Object t) {
         if (GET == null || !(t instanceof se.krka.kahlua.j2se.KahluaTableImpl)) return -1;
         try { return (int) GET.invokeExact(t); } catch (Throwable e) { return -1; }
     }
 
+    static int readFast(Object t) {
+        return reader == DEFAULT_READER ? read(t) : reader.applyAsInt(t);
+    }
+
     /** The count to store with a read, -1 when the counter is off (then the read set never skips a re-read). */
-    static int snapshot(Object table) { return active ? reader.applyAsInt(table) : -1; }
+    static int snapshot(Object table) { return active ? readFast(table) : -1; }
 }
