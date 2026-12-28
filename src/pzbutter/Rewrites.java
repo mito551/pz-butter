@@ -99,7 +99,7 @@ final class Rewrites {
         for (String c : ZombieParseFast.CLASSES) ALL.add(new R("mpZombieParseFast", c, false, (b, l) -> ZombieParseFast.rewrite(b, l, c)));
         for (String c : MatchesCache.CLASSES) ALL.add(new R("worldGenRegexCache", c, false, (b, l) -> MatchesCache.rewrite(b, l, c)));
         ALL.add(new R("emptyActionTick", EmptyTick.TX, false, EmptyTick::rewrite));
-        ALL.add(new R("tileVertexDepth", TileVertexDepth.CLS, false, TileVertexDepth::rewrite));
+        ALL.add(new R("tileVertexDepth", TileVertexDepth.CLS, false, TileVertexDepth.Weave::rewrite));
         for (String c : new String[] {CarryWeight.MOODLE, CarryWeight.WARMTH}) ALL.add(new R("carryWeightShare", c, false, (b, l) -> CarryWeight.rewrite(b, l, c)));
         ALL.add(new R("uiUpdateOnce", FastTransform.UI_ELEMENT, false, UiUpdateOnce::rewrite));
         ALL.add(new R("itemIdRange", ItemIds.CLS, false, ItemIds::rewrite));
@@ -388,7 +388,7 @@ final class Rewrites {
         ALL.add(new R("vehicleSmooth", "zombie/vehicles/BaseVehicle", false, PhysicsStep::rewritePush));
         ALL.add(new R("corpseNoRagdoll", CorpseRagdoll.CHARACTER, false, CorpseRagdoll::rewrite));
         ALL.add(new R("carPartsInOrder", InOrderMap.PARTS, false, InOrderMap::parts));
-        ALL.add(new R("carSearchFast", "zombie/vehicles/BaseVehicle", false, CarSearch::rewrite));
+        ALL.add(new R("carSearchFast", "zombie/vehicles/BaseVehicle", false, CarSearch.Weave::rewrite));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("hotsaveIntervalSec", HotSaveFast.WORKER, false, HotSaveFast::rewrite));
         ALL.add(new R("corpseFliesCap", CorpseFliesFast.CORPSE_COUNT, false, CorpseFliesFast::rewriteCorpseCount));

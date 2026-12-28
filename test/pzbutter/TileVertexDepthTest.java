@@ -100,7 +100,7 @@ public final class TileVertexDepthTest {
                 assert TileVertexDepth.hash(Files.readString(s.resolve(f[0]))).equals(f[1]) : "the game changed its shader " + f[0] + ": compare ours with it";
         }
         ClassLoader cl = ClassLoader.getSystemClassLoader();
-        byte[] out = TileVertexDepth.rewrite(FastTest.bytes(TileVertexDepth.CLS + ".class"), cl);
+        byte[] out = TileVertexDepth.Weave.rewrite(FastTest.bytes(TileVertexDepth.CLS + ".class"), cl);
         assert out != null && FastTransform.verifyError(out, cl) == null : "the rewrite fits the game class";
     }
 }

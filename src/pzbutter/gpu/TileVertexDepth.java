@@ -203,38 +203,39 @@ public final class TileVertexDepth {
         } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 
-    // ---- the rewrite ----
+    /** The rewrite, in a class of its own: the fields above load TextureDraw, and a class that loads while another is rewritten never gets its own rewrites. */
+    static final class Weave {
+        private static final ClassDesc SELF = ClassDesc.of("pzbutter.TileVertexDepth"), RING = ClassDesc.of("zombie.core.SpriteRenderer$RingBuffer");
+        private static final String DRAW = "Lzombie/core/textures/TextureDraw;", STYLE = "Lzombie/core/Styles/Style;", TEX = "Lzombie/core/textures/Texture;";
 
-    private static final ClassDesc SELF = ClassDesc.of("pzbutter.TileVertexDepth"), RING = ClassDesc.of("zombie.core.SpriteRenderer$RingBuffer");
-    private static final String DRAW = "Lzombie/core/textures/TextureDraw;", STYLE = "Lzombie/core/Styles/Style;", TEX = "Lzombie/core/textures/Texture;";
-
-    /** add: step and before at the top, written before each return. isStateChanged: the three picture comparisons ask same. */
-    static byte[] rewrite(byte[] classFile, ClassLoader loader) {
-        ClassModel m = Rewrites.parseAs(classFile, CLS);
-        if (m == null) return Miss.because("TileVertexDepth.rewrite: not RingBuffer");
-        int[] tops = {0}, tests = {0};
-        byte[] one = Rewrites.apply(m, loader, x -> x.methodName().equalsString("add") && x.methodType().equalsString("(" + DRAW + DRAW + STYLE + ")V"), new CodeTransform() {
-            @Override public void atStart(CodeBuilder cb) {
-                tops[0]++;
-                Label go = cb.newLabel();
-                cb.aload(0).aload(1).aload(2).aload(3).invokestatic(SELF, "step", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;" + DRAW + DRAW + STYLE + ")" + DRAW))
-                  .dup().astore(1).ifnonnull(go).return_().labelBinding(go)
-                  .aload(2).invokestatic(SELF, "before", MethodTypeDesc.ofDescriptor("(" + DRAW + ")" + DRAW)).astore(2);
-            }
-            @Override public void accept(CodeBuilder cb, CodeElement e) {
-                if (e instanceof ReturnInstruction)
-                    cb.aload(0).getfield(RING, "currentVertices", ClassDesc.of("java.nio.FloatBuffer")).invokestatic(SELF, "written", MethodTypeDesc.ofDescriptor("(Ljava/nio/FloatBuffer;)V"));
-                cb.with(e);
-            }
-        });
-        boolean[] picture = {false};
-        byte[] two = Rewrites.apply(Rewrites.parseAs(one, CLS), loader, x -> x.methodName().equalsString("isStateChanged"), (cb, e) -> {
-            if (picture[0] && e instanceof BranchInstruction b && b.opcode() == Opcode.IF_ACMPEQ) {
-                tests[0]++;
-                cb.invokestatic(SELF, "same", MethodTypeDesc.ofDescriptor("(" + TEX + TEX + ")Z")).ifne(b.target());
-            } else cb.with(e);
-            if (e instanceof java.lang.classfile.Instruction) picture[0] = e instanceof FieldInstruction f && f.opcode() == Opcode.GETFIELD && f.type().equalsString(TEX);
-        });
-        return tops[0] == 1 && tests[0] == 3 ? two : Miss.because("TileVertexDepth.rewrite: expected 1 add and 3 picture tests, found " + tops[0] + " and " + tests[0]);
+        /** add: step and before at the top, written before each return. isStateChanged: the three picture comparisons ask same. */
+        static byte[] rewrite(byte[] classFile, ClassLoader loader) {
+            ClassModel m = Rewrites.parseAs(classFile, CLS);
+            if (m == null) return Miss.because("TileVertexDepth.rewrite: not RingBuffer");
+            int[] tops = {0}, tests = {0};
+            byte[] one = Rewrites.apply(m, loader, x -> x.methodName().equalsString("add") && x.methodType().equalsString("(" + DRAW + DRAW + STYLE + ")V"), new CodeTransform() {
+                @Override public void atStart(CodeBuilder cb) {
+                    tops[0]++;
+                    Label go = cb.newLabel();
+                    cb.aload(0).aload(1).aload(2).aload(3).invokestatic(SELF, "step", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;" + DRAW + DRAW + STYLE + ")" + DRAW))
+                      .dup().astore(1).ifnonnull(go).return_().labelBinding(go)
+                      .aload(2).invokestatic(SELF, "before", MethodTypeDesc.ofDescriptor("(" + DRAW + ")" + DRAW)).astore(2);
+                }
+                @Override public void accept(CodeBuilder cb, CodeElement e) {
+                    if (e instanceof ReturnInstruction)
+                        cb.aload(0).getfield(RING, "currentVertices", ClassDesc.of("java.nio.FloatBuffer")).invokestatic(SELF, "written", MethodTypeDesc.ofDescriptor("(Ljava/nio/FloatBuffer;)V"));
+                    cb.with(e);
+                }
+            });
+            boolean[] picture = {false};
+            byte[] two = Rewrites.apply(Rewrites.parseAs(one, CLS), loader, x -> x.methodName().equalsString("isStateChanged"), (cb, e) -> {
+                if (picture[0] && e instanceof BranchInstruction b && b.opcode() == Opcode.IF_ACMPEQ) {
+                    tests[0]++;
+                    cb.invokestatic(SELF, "same", MethodTypeDesc.ofDescriptor("(" + TEX + TEX + ")Z")).ifne(b.target());
+                } else cb.with(e);
+                if (e instanceof java.lang.classfile.Instruction) picture[0] = e instanceof FieldInstruction f && f.opcode() == Opcode.GETFIELD && f.type().equalsString(TEX);
+            });
+            return tops[0] == 1 && tests[0] == 3 ? two : Miss.because("TileVertexDepth.rewrite: expected 1 add and 3 picture tests, found " + tops[0] + " and " + tests[0]);
+        }
     }
 }

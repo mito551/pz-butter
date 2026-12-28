@@ -9,7 +9,8 @@ import java.util.Map;
  * What a rewrite must not load. Java shows a class that loads while another is being patched to no patcher: it stays the game's. If a rewrite
  * loads the very class it patches, that class is lost ("duplicate class definition", seen in the game 2026-12-25: autosave, menus and all
  * worker threads were off). If it loads a class that gets a field of ours, the field can never be added. Any other class is patched again
- * later (FastTransform.finish). Every rewrite runs here, the switched-off ones too; the fields are asked of a start with the default settings.
+ * later (FastTransform.finish). Every rewrite runs here, the switched-off ones too; the fields are asked of a player's start with every option on
+ * (a part follows its unit there, not its own default: CarSearch, 2026-12-28), and no class is defined in between, so none hides another's load.
  * A class that another one's turn loaded shows nothing in its own turn, and the game asks for the classes in another order (IsoChunk,
  * 2026-12-28: all worker threads were off): each of those runs once more, alone in a loader of its own.
  */
@@ -49,7 +50,12 @@ public final class RewriteLoadsTest {
     /** Inside the loader: every class's rewrites, then the class itself, as FastTransform.predefine does. Returns the classes, true for one that gets a field. */
     public static Map<String, Boolean> rewriteAll(String[] during, boolean all, String only) throws Exception {
         var loader = RewriteLoadsTest.class.getClassLoader();
-        SelfTest.load("enabled=true\n");
+        if (all) SelfTest.load("enabled=true\n");
+        else {
+            var on = new StringBuilder("enabled=true\n");
+            for (Keys.Key k : Keys.BY_NAME.values()) if (k.role() == Keys.Role.OPTION && k.type() == Keys.Type.FLAG) on.append(k.name()).append("=true\n");
+            Settings.load(SelfTest.writeRaw(on.toString()));
+        }
         var fields = new LinkedHashMap<String, Boolean>();
         for (Rewrites.R r : Rewrites.ALL) if ((all || r.enabled()) && (only == null || only.equals(r.cls()))) fields.merge(r.cls(), r.addsFields(), Boolean::logicalOr);
         for (String cls : List.copyOf(fields.keySet())) {
@@ -62,6 +68,7 @@ public final class RewriteLoadsTest {
             Side.enterTransform();
             try { for (Rewrites.R r : Rewrites.forClass(cls)) if (all || r.enabled()) try { r.fn().apply(b, loader); } catch (Throwable t) { /* what it makes is checked elsewhere */ } }
             finally { Side.exitTransform(); during[0] = null; }
+            if (!all) continue;
             during[1] = cls;
             Class.forName(cls.replace('/', '.'), false, loader);
         }

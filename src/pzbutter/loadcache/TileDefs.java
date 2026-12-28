@@ -45,7 +45,7 @@ public final class TileDefs {
     static volatile boolean built, failed, used, started;
     static zombie.iso.sprite.IsoSpriteManager priv;
     private static String[] names = new String[0];
-    private static zombie.iso.sprite.IsoSprite[] sprites = new zombie.iso.sprite.IsoSprite[0];
+    private static zombie.iso.sprite.IsoSprite[] sprites;   // null until built: made here, it would load IsoSprite while IsoWorld is rewritten (RewriteLoadsTest)
     static int cursor;
     static List<String> modIds = List.of();
     static String lang = "";

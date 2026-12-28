@@ -66,10 +66,13 @@ public final class CarSearch {
         return null;
     }
 
-    static byte[] rewrite(byte[] bytes, ClassLoader loader) {
-        ClassDesc self = ClassDesc.of("pzbutter.CarSearch"), d = ConstantDescs.CD_double;
-        return Edit.in(bytes, loader, "zombie/vehicles/BaseVehicle", "breakingObjects", Edit.start(b -> b.invokestatic(self, "begin", ConstantDescs.MTD_void)),
-            Edit.at(1, Edit.call("zombie/iso/IsoCell", "getGridSquare", null), (b, e, n) -> b.invokestatic(self, "at",
-                MethodTypeDesc.of(ClassDesc.of("zombie.iso.IsoGridSquare"), ClassDesc.of("zombie.iso.IsoCell"), d, d, d))));
+    /** A class of its own: the fields above load IsoGridSquare, and a class that loads while another is rewritten never gets its own rewrites. */
+    static final class Weave {
+        static byte[] rewrite(byte[] bytes, ClassLoader loader) {
+            ClassDesc self = ClassDesc.of("pzbutter.CarSearch"), d = ConstantDescs.CD_double;
+            return Edit.in(bytes, loader, "zombie/vehicles/BaseVehicle", "breakingObjects", Edit.start(b -> b.invokestatic(self, "begin", ConstantDescs.MTD_void)),
+                Edit.at(1, Edit.call("zombie/iso/IsoCell", "getGridSquare", null), (b, e, n) -> b.invokestatic(self, "at",
+                    MethodTypeDesc.of(ClassDesc.of("zombie.iso.IsoGridSquare"), ClassDesc.of("zombie.iso.IsoCell"), d, d, d))));
+        }
     }
 }

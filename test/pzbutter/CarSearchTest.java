@@ -10,7 +10,7 @@ import zombie.iso.IsoGridSquare;
 /** carSearchFast: the same squares as the game's own lookup, over piece borders, holes, missing levels and the map's edge. */
 final class CarSearchTest {
     static void run() throws Exception {
-        byte[] b = CarSearch.rewrite(FastTest.bytes("zombie/vehicles/BaseVehicle.class"), CarSearchTest.class.getClassLoader());
+        byte[] b = CarSearch.Weave.rewrite(FastTest.bytes("zombie/vehicles/BaseVehicle.class"), CarSearchTest.class.getClassLoader());
         ZombieMemoTest.verified(b);
         assert XmlShareTest.count(b, "pzbutter/CarSearch", "at") == 1 && XmlShareTest.count(b, "pzbutter/CarSearch", "begin") == 1;
 
