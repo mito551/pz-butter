@@ -547,4 +547,22 @@ final class StreamRewrites {
             x -> x.methodName().equalsString("processAllLoadGridSquare") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
+
+    /** chunkIdleSkip (1/2): the map asks ChunkIdle. Both parts stand here because ChunkIdle's static fields load IsoChunk, the class (2/2) rewrites. */
+    static byte[] idleMap(byte[] bytes, ClassLoader loader) {
+        ClassDesc self = ClassDesc.of("pzbutter.ChunkIdle"), chunk = ClassDesc.ofInternalName(ISOCHUNK), v = ConstantDescs.CD_void;
+        return Edit.in(bytes, loader, CHUNKMAP, "updateInternal",
+            Edit.start(b -> b.aload(0).invokestatic(self, "begin", MethodTypeDesc.of(v, ClassDesc.ofInternalName(CHUNKMAP)))),
+            Edit.at(1, Edit.call(ISOCHUNK, "update", null), (b, e, n) -> b.invokestatic(self, "update", MethodTypeDesc.of(v, chunk))));
+    }
+
+    /** chunkIdleSkip (2/2): the six methods report after their change. */
+    static byte[] idleChunk(byte[] bytes, ClassLoader loader) {
+        for (String m : new String[] {"setMinMaxLevel", "setBlendingDoneFull", "setBlendingModified", "setAttachmentsDoneFull", "setRandomVehicleStoryToSpawnLater", "resetForStore"}) {
+            if (bytes == null) return null;
+            bytes = Edit.in(bytes, loader, ISOCHUNK, m, Edit.at(Edit.atLeast(1), new Edit.Spot("return", e -> e instanceof java.lang.classfile.Instruction i && i.opcode() == java.lang.classfile.Opcode.RETURN),
+                (b, e, n) -> b.invokestatic(ClassDesc.of("pzbutter.ChunkIdle"), "changed", ConstantDescs.MTD_void).return_()));
+        }
+        return bytes;
+    }
 }

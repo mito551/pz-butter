@@ -10,6 +10,8 @@ import java.util.Map;
  * loads the very class it patches, that class is lost ("duplicate class definition", seen in the game 2026-12-25: autosave, menus and all
  * worker threads were off). If it loads a class that gets a field of ours, the field can never be added. Any other class is patched again
  * later (FastTransform.finish). Every rewrite runs here, the switched-off ones too; the fields are asked of a start with the default settings.
+ * A class that another one's turn loaded shows nothing in its own turn, and the game asks for the classes in another order (IsoChunk,
+ * 2026-12-28: all worker threads were off): each of those runs once more, alone in a loader of its own.
  */
 public final class RewriteLoadsTest {
     private RewriteLoadsTest() {}
@@ -21,12 +23,23 @@ public final class RewriteLoadsTest {
     }
 
     private static int check(boolean all) throws Exception {
-        var during = new String[1];   // the class being patched
+        var early = new java.util.LinkedHashSet<String>();
+        int n = check(all, null, early);
+        var bad = new ArrayList<String>();
+        if (all) for (String cls : early) try { check(true, cls, new java.util.HashSet<>()); } catch (AssertionError e) { bad.add(e.getMessage()); }
+        assert bad.isEmpty() : String.join("\n", bad);
+        return n;
+    }
+
+    /** only: this class alone, or null for every one. early: gets the classes that were loaded before their own turn. */
+    private static int check(boolean all, String only, java.util.Set<String> early) throws Exception {
+        var during = new String[2];   // the class being patched; the one that loads after its patches
         var loaded = new ArrayList<String[]>();
-        var loader = new GameLoader((c, b) -> { if (during[0] != null) loaded.add(new String[] {c, during[0]}); return b; });
+        var loader = new GameLoader((c, b) -> { if (during[0] != null) loaded.add(new String[] {c, during[0]}); if (!c.equals(during[1])) early.add(c); return b; });
         @SuppressWarnings("unchecked")
-        var fields = (Map<String, Boolean>) loader.loadClass(RewriteLoadsTest.class.getName()).getMethod("rewriteAll", String[].class, boolean.class).invoke(null, during, all);
-        assert fields.size() > (all ? 150 : 60) : fields.size() + " classes were patched";
+        var fields = (Map<String, Boolean>) loader.loadClass(RewriteLoadsTest.class.getName()).getMethod("rewriteAll", String[].class, boolean.class, String.class).invoke(null, during, all, only);
+        early.retainAll(fields.keySet());
+        assert only != null || fields.size() > (all ? 150 : 60) : fields.size() + " classes were patched";
         var bad = new ArrayList<String>();
         for (String[] l : loaded) if (l[1].equals(l[0]) || !all && Boolean.TRUE.equals(fields.get(l[0]))) bad.add(l[0] + (l[1].equals(l[0]) ? " is lost: its own rewrite loads it" : " gets no field: loaded while " + l[1] + " is patched"));
         assert bad.isEmpty() : String.join("\n", bad);
@@ -34,11 +47,11 @@ public final class RewriteLoadsTest {
     }
 
     /** Inside the loader: every class's rewrites, then the class itself, as FastTransform.predefine does. Returns the classes, true for one that gets a field. */
-    public static Map<String, Boolean> rewriteAll(String[] during, boolean all) throws Exception {
+    public static Map<String, Boolean> rewriteAll(String[] during, boolean all, String only) throws Exception {
         var loader = RewriteLoadsTest.class.getClassLoader();
         SelfTest.load("enabled=true\n");
         var fields = new LinkedHashMap<String, Boolean>();
-        for (Rewrites.R r : Rewrites.ALL) if (all || r.enabled()) fields.merge(r.cls(), r.addsFields(), Boolean::logicalOr);
+        for (Rewrites.R r : Rewrites.ALL) if ((all || r.enabled()) && (only == null || only.equals(r.cls()))) fields.merge(r.cls(), r.addsFields(), Boolean::logicalOr);
         for (String cls : List.copyOf(fields.keySet())) {
             byte[] b;
             try (var in = loader.getResourceAsStream(cls + ".class")) {
@@ -49,6 +62,7 @@ public final class RewriteLoadsTest {
             Side.enterTransform();
             try { for (Rewrites.R r : Rewrites.forClass(cls)) if (all || r.enabled()) try { r.fn().apply(b, loader); } catch (Throwable t) { /* what it makes is checked elsewhere */ } }
             finally { Side.exitTransform(); during[0] = null; }
+            during[1] = cls;
             Class.forName(cls.replace('/', '.'), false, loader);
         }
         return fields;

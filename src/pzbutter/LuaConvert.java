@@ -14,8 +14,6 @@ public final class LuaConvert {
 
     private static volatile int epoch;
     private static volatile boolean ok = true;
-    /** Set when the addJavaConverter rewrite applied: without it a converter added later would not drop the cache. */
-    static volatile boolean armed;
 
     private record Entry(Class<?> cls, KahluaConverterManager mgr, int epoch, JavaToLuaConverter conv) {}
 
@@ -58,7 +56,7 @@ public final class LuaConvert {
     /** Replaces mgr.fromJavaToLua(obj) in ReturnValues.push (the rewrite is only applied while luaJavaConvertCache is on). */
     public static Object toLua(KahluaConverterManager mgr, Object obj) {
         if (obj == null) return null;
-        if (!ok || !armed) return mgr.fromJavaToLua(obj);
+        if (!ok || !LuaRewrites.convertArmed) return mgr.fromJavaToLua(obj);
         Class<?> cls = obj.getClass();
         int idx = (cls.hashCode() >>> 4) & FAST_MASK;
         Entry e = FAST[idx];

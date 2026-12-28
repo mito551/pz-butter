@@ -1,9 +1,5 @@
 package pzbutter;
 
-import java.lang.classfile.Opcode;
-import java.lang.constant.ClassDesc;
-import java.lang.constant.ConstantDescs;
-import java.lang.constant.MethodTypeDesc;
 import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -85,22 +81,5 @@ public final class ChunkIdle {
                 && (c.isBlendingDoneFull() || c.isBlendingDone(0) && c.isBlendingDone(1) && c.isBlendingDone(2) && c.isBlendingDone(3)))
             && (int) PHYSICS_MIN.get(c) == c.minLevel && (int) PHYSICS_MAX.get(c) == c.maxLevel && (boolean) PHYSICS.get(c)
             && c.ragdollControllersForAddToWorld == null && c.vehicleStorySpawnData == null;
-    }
-
-    static byte[] rewriteMap(byte[] bytes, ClassLoader loader) {
-        ClassDesc self = ClassDesc.of("pzbutter.ChunkIdle"), chunk = ClassDesc.ofInternalName(CHUNK), v = ConstantDescs.CD_void;
-        return Edit.in(bytes, loader, StreamRewrites.CHUNKMAP, "updateInternal",
-            Edit.start(b -> b.aload(0).invokestatic(self, "begin", MethodTypeDesc.of(v, ClassDesc.ofInternalName(StreamRewrites.CHUNKMAP)))),
-            Edit.at(1, Edit.call(CHUNK, "update", null), (b, e, n) -> b.invokestatic(self, "update", MethodTypeDesc.of(v, chunk))));
-    }
-
-    /** The six methods report after their change. */
-    static byte[] rewriteChunk(byte[] bytes, ClassLoader loader) {
-        for (String m : new String[] {"setMinMaxLevel", "setBlendingDoneFull", "setBlendingModified", "setAttachmentsDoneFull", "setRandomVehicleStoryToSpawnLater", "resetForStore"}) {
-            if (bytes == null) return null;
-            bytes = Edit.in(bytes, loader, CHUNK, m, Edit.at(Edit.atLeast(1), new Edit.Spot("return", e -> e instanceof java.lang.classfile.Instruction i && i.opcode() == Opcode.RETURN),
-                (b, e, n) -> b.invokestatic(ClassDesc.of("pzbutter.ChunkIdle"), "changed", ConstantDescs.MTD_void).return_()));
-        }
-        return bytes;
     }
 }

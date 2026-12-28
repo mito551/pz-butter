@@ -256,8 +256,8 @@ final class LuaVmTest {
 
     /** More classes than the quick table has places, two managers in turn, converters added in between: always the manager's own answer. */
     static void convertManyClasses() {
-        boolean armed = LuaConvert.armed;
-        LuaConvert.armed = true;
+        boolean armed = LuaRewrites.convertArmed;
+        LuaRewrites.convertArmed = true;
         try {
             var one = new se.krka.kahlua.converter.KahluaConverterManager();
             var two = new se.krka.kahlua.converter.KahluaConverterManager();
@@ -273,7 +273,7 @@ final class LuaVmTest {
                     assert java.util.Objects.equals(LuaConvert.toLua(mgr, o), mgr.fromJavaToLua(o)) : "toLua " + o.getClass().getName().length() + " round " + round;
                 }
             }
-        } finally { LuaConvert.armed = armed; }
+        } finally { LuaRewrites.convertArmed = armed; }
     }
 
     static void convertNullResultNull() {

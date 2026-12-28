@@ -212,8 +212,8 @@ final class Rewrites {
         ALL.add(new R("propertySurfaceNoAlloc", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::surfaceWalk));
         ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::chunkExtents));
         ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::gridDirect));
-        ALL.add(new R("chunkIdleSkip", StreamRewrites.CHUNKMAP, false, ChunkIdle::rewriteMap));
-        ALL.add(new R("chunkIdleSkip", ChunkIdle.CHUNK, false, ChunkIdle::rewriteChunk));
+        ALL.add(new R("chunkIdleSkip", StreamRewrites.CHUNKMAP, false, StreamRewrites::idleMap));
+        ALL.add(new R("chunkIdleSkip", StreamRewrites.ISOCHUNK, false, StreamRewrites::idleChunk));
         ALL.add(new R("wallTestOnce", "zombie/iso/IsoGridSquare", false, EdgeOnce::rewrite));
         ALL.add(new R("actionConditionFast", ZombieRewrites.COND, false, ZombieRewrites::condOperand));
         ALL.add(new R("actionConditionFast", CondFast.CONDITION, false, CondFast::condition));

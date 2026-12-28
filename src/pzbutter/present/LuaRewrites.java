@@ -149,6 +149,9 @@ public final class LuaRewrites {
             (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.LuaConvert"), "toLua", MethodTypeDesc.ofDescriptor("(Lse/krka/kahlua/converter/KahluaConverterManager;Ljava/lang/Object;)Ljava/lang/Object;"))));
     }
 
+    /** Set when convertEpoch applied: without it a converter added later would not drop LuaConvert's cache. Not in LuaConvert, whose static fields load the class convertEpoch rewrites. */
+    static volatile boolean convertArmed;
+
     /** C4 luaJavaConvertCache (2/2): addJavaConverter bumps LuaConvert's epoch on entry and before every return. */
     static byte[] convertEpoch(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
@@ -165,7 +168,7 @@ public final class LuaRewrites {
         };
         byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("addJavaConverter") && x.methodType().equalsString(desc), ct));
-        if (out != null) LuaConvert.armed = true;
+        if (out != null) convertArmed = true;
         return out;
     }
 

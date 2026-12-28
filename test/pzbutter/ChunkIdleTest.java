@@ -39,8 +39,8 @@ final class ChunkIdleTest {
     static void round(IsoChunkMap m, List<Piece> pieces) { ChunkIdle.begin(m); for (Piece p : pieces) ChunkIdle.update(p.c); }
 
     static void run() throws Exception {
-        byte[] map = ChunkIdle.rewriteMap(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), ChunkIdleTest.class.getClassLoader());
-        byte[] chunk = ChunkIdle.rewriteChunk(FastTest.bytes(ChunkIdle.CHUNK + ".class"), ChunkIdleTest.class.getClassLoader());
+        byte[] map = StreamRewrites.idleMap(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), ChunkIdleTest.class.getClassLoader());
+        byte[] chunk = StreamRewrites.idleChunk(FastTest.bytes(ChunkIdle.CHUNK + ".class"), ChunkIdleTest.class.getClassLoader());
         ZombieMemoTest.verified(map);
         ZombieMemoTest.verified(chunk);
         assert XmlShareTest.count(map, "pzbutter/ChunkIdle", "begin") == 1 && XmlShareTest.count(map, "pzbutter/ChunkIdle", "update") == 1;
