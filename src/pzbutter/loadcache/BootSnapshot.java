@@ -6,24 +6,19 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Map;
 
 /**
- * bootSnapshot: persists walked BootDirs tables in a compact binary file (boot-dirs.snap) keyed by a fast
- * Merkle-like fingerprint of each root's top-level mtimes + Steam workshop manifest (appworkshop_108600.acf).
- * Warm boots validate in milliseconds and populate BootDirs immediately without walking 40k+ files under Wine/Proton.
+ * bootSnapshot: persists walked BootDirs tables in a compact binary file (boot-dirs.snap), each with a fingerprint of all its
+ * folders' dates. A warm boot asks only for the folders' dates instead of listing 40k+ files.
  */
 public final class BootSnapshot {
     private BootSnapshot() {}
@@ -31,10 +26,9 @@ public final class BootSnapshot {
     static final Guard guard = Guard.auto("bootSnapshot");
 
     private static final int MAGIC = 0x505A4253; // "PZBS"
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;   // 2: the fingerprint covers every folder
 
     static volatile Path snapshotPath;
-    static volatile Path workshopAcfPath;
 
     record SavedRoot(String rootKey, String fingerprint, BootDirs.Table table) {}
 
@@ -44,28 +38,22 @@ public final class BootSnapshot {
         return Dirs.out("cache").toPath().resolve("boot-dirs.snap");
     }
 
-    /** Computes a fast fingerprint of a mod root (root mtime + immediate child names/mtimes + optional workshop acf). */
-    static String fingerprint(Path root, Path acf) {
+    /**
+     * Hash of every listed folder's date: a folder's date moves when a name in it is added, removed or renamed, at any depth. Null when a
+     * folder is gone or changed after {@code before} (ms): such a listing is not kept. Until 2026-12-28 only the mod's top folder and its direct
+     * children counted, so a Workshop update that added files deeper down was not seen and the Lua reload stopped at the new file.
+     */
+    static String fingerprint(BootDirs.Table t, long before) {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            BasicFileAttributes ra = Files.readAttributes(root, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            if (!ra.isDirectory() || ra.isSymbolicLink()) return null;
-            updateStr(sha, "root:" + ra.lastModifiedTime().toMillis());
-            List<String> kids = new ArrayList<>();
-            try (DirectoryStream<Path> ds = Files.newDirectoryStream(root)) {
-                for (Path e : ds) {
-                    BasicFileAttributes a = Files.readAttributes(e, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                    kids.add(e.getFileName().toString() + "|" + (a.isDirectory() ? 'D' : 'F') + "|" + a.lastModifiedTime().toMillis() + "|" + a.size());
-                }
-            }
-            kids.sort(Comparator.naturalOrder());
-            for (String k : kids) updateStr(sha, k);
-            if (acf != null && Files.isRegularFile(acf)) {
-                BasicFileAttributes aa = Files.readAttributes(acf, BasicFileAttributes.class);
-                updateStr(sha, "acf:" + aa.lastModifiedTime().toMillis() + ":" + aa.size());
+            for (String dir : new java.util.TreeSet<>(t.dirs.keySet())) {
+                BasicFileAttributes a = Files.readAttributes(Path.of(dir), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                long date = a.lastModifiedTime().toMillis();
+                if (!a.isDirectory() || date >= before) return null;
+                updateStr(sha, dir + "|" + date);
             }
             return HexFormat.of().formatHex(sha.digest());
-        } catch (Throwable t) {
+        } catch (Throwable t2) {
             return null;
         }
     }

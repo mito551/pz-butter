@@ -104,28 +104,24 @@ public final class BootDirs {
         answers.set(0); verified.set(0); differ.set(0);
         Map<String, BootSnapshot.SavedRoot> saved = BootSnapshot.guard.on ? BootSnapshot.load(BootSnapshot.defaultPath()) : Map.of();
         Map<String, BootSnapshot.SavedRoot> toSave = BootSnapshot.guard.on ? new java.util.concurrent.ConcurrentHashMap<>() : null;
-        int snapHits = 0;
-        boolean anyWalked = false;
-        List<String[]> misses = new ArrayList<>();   // {path, key, snapshot fingerprint or null}
+        long begun = System.currentTimeMillis() - 2000;   // a folder changed since then may have been listed before the change
+        List<String[]> misses = new ArrayList<>();   // {path, key}
         for (File r : rootDirs) {
             String p = abs(r);
             if (p == null) continue;
             String k = key(p);
             if (idx.containsKey(k)) continue;
-            String fp = null;
-            if (BootSnapshot.guard.on) {
-                fp = BootSnapshot.fingerprint(Path.of(p), BootSnapshot.workshopAcfPath);
-                BootSnapshot.SavedRoot hit = fp != null ? saved.get(k) : null;
-                if (hit != null && fp.equals(hit.fingerprint()) && !hit.table().tainted) {
-                    idx.put(k, CompletableFuture.completedFuture(hit.table()));
+            BootSnapshot.SavedRoot hit = saved.get(k);
+            if (hit != null) {
+                idx.put(k, CompletableFuture.supplyAsync(() -> {
+                    if (!hit.fingerprint().equals(BootSnapshot.fingerprint(hit.table(), Long.MAX_VALUE))) return walk(p, k);
                     toSave.put(k, hit);
-                    snapHits++;
-                    continue;
-                }
-                anyWalked = true;
+                    return hit.table();
+                }, ex));
+                continue;
             }
             idx.put(k, null);   // keeps list order and the duplicate check; filled below
-            misses.add(new String[] {p, k, fp});
+            misses.add(new String[] {p, k});
         }
         CompletableFuture<Map<String, Table>> listed = null;
         if (WineList.guard.on && Wine.detected() && !misses.isEmpty()) {   // C-291: only the roots the snapshot did not answer
@@ -134,18 +130,24 @@ public final class BootDirs {
             listed = CompletableFuture.supplyAsync(() -> WineList.list(paths), ex);
         }
         for (String[] m : misses) {
-            String p = m[0], k = m[1], fp = m[2];
+            String p = m[0], k = m[1];
             CompletableFuture<Table> f = listed == null ? CompletableFuture.supplyAsync(() -> walk(p, k), ex)
                 : listed.thenApplyAsync(l -> { Table t = l == null ? null : l.get(k); return t != null ? t : walk(p, k); }, ex);
-            if (toSave != null && fp != null) f = f.thenApply(t -> { if (!t.tainted) toSave.put(k, new BootSnapshot.SavedRoot(k, fp, t)); return t; });
             idx.put(k, f);
         }
-        if (BootSnapshot.guard.on && anyWalked && !idx.isEmpty()) {
+        if (toSave != null && !idx.isEmpty()) {
             Path snapFile = BootSnapshot.defaultPath();
-            CompletableFuture.allOf(idx.values().toArray(new CompletableFuture<?>[0]))
-                .thenRunAsync(() -> BootSnapshot.save(snapFile, toSave), ex);
-        } else if (snapHits > 0) {
-            Log.say("bootSnapshot: restored " + snapHits + " mod root(s) without walking disk");
+            var all = new TreeMap<>(idx);
+            CompletableFuture.allOf(all.values().toArray(new CompletableFuture<?>[0])).thenRunAsync(() -> {
+                int kept = toSave.size();
+                all.forEach((k, f) -> {
+                    Table t = f.join();
+                    String fp = t.tainted || toSave.containsKey(k) ? null : BootSnapshot.fingerprint(t, begun);
+                    if (fp != null) toSave.put(k, new BootSnapshot.SavedRoot(k, fp, t));
+                });
+                if (toSave.size() > kept) BootSnapshot.save(snapFile, toSave);
+                Log.say("bootSnapshot: " + kept + " of " + all.size() + " mod folders unchanged since the last start");
+            }, ex);
         }
         @SuppressWarnings("unchecked")
         CompletableFuture<Table>[] futs = new CompletableFuture[idx.size()];

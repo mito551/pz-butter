@@ -83,7 +83,7 @@ public final class ModMegapack {
         if (!guard.on) { activePack = null; return; }
         Path p = defaultPath();
         if (Files.isRegularFile(p)) {
-            Pack loaded = open(p, currentFingerprint());
+            Pack loaded = open(p, "local");
             if (loaded != null) {
                 activePack = loaded;
                 Log.say("modMegapack: mapped " + loaded.keys().length + " files from " + p.getFileName());
@@ -115,17 +115,6 @@ public final class ModMegapack {
             var a = Files.readAttributes(f, java.nio.file.attribute.BasicFileAttributes.class);
             return a.isRegularFile() && a.size() > 0 && a.size() <= MAX_ENTRY_BYTES;
         } catch (IOException gone) { return false; }
-    }
-
-    static String currentFingerprint() {
-        Path acf = BootSnapshot.workshopAcfPath;
-        if (acf != null && Files.isRegularFile(acf)) {
-            try {
-                var a = Files.readAttributes(acf, java.nio.file.attribute.BasicFileAttributes.class);
-                return "acf:" + a.lastModifiedTime().toMillis() + ":" + a.size();
-            } catch (Throwable ignored) {}
-        }
-        return "local";
     }
 
     /** Builds a sorted single-file pack atomically from normalizedKey -> sourcePath entries. */
@@ -280,7 +269,7 @@ public final class ModMegapack {
         Threads.bootPool().execute(() -> {
             try {
                 Path out = defaultPath();
-                int n = build(out, currentFingerprint(), RECORDED);
+                int n = build(out, "local", RECORDED);
                 if (n > 0) Log.say("modMegapack: packed " + n + " files into " + out.getFileName() + " for next boot");
             } catch (Throwable ignored) {
             } finally {
