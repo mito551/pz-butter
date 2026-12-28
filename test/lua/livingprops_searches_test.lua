@@ -156,7 +156,8 @@ end
 local function around(px, py) for x = px - R, px + R do for y = py - R, py + R do for z = 0, 1 do fill(x, y, z) end end end end
 around(0, 0)
 for _, w in ipairs(both) do w.fire("OnGameStart") end
-assert(b.prints[#b.prints]:find("searches on") or table.concat(b.prints, "\n"):find("searches on %(5%)"), "all five searches wrapped: " .. table.concat(b.prints, "\n"))
+-- five searches up to version 1.2.0, two since (the player's floor, the other floors)
+assert(table.concat(b.prints, "\n"):find("searches on %([25]%)"), "every search wrapped: " .. table.concat(b.prints, "\n"))
 
 local function look(w)
     local out = {}
