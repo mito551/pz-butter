@@ -57,6 +57,7 @@ public final class Guard {
     /** Reads the settings key this guard is named after into {@code on}; the answer honours the master switch, side and forced-off. */
     public boolean arm() {
         assert Keys.BY_NAME.containsKey(name) : "guard " + name + " is not a settings key";
+        assert Keys.BY_NAME.get(name).type() == Keys.Type.FLAG : "guard " + name + ": its key is no switch, set on from its value";
         return on = Settings.flag(name);
     }
 

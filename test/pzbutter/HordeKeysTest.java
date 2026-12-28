@@ -113,7 +113,7 @@ public final class HordeKeysTest {
     private static void templateLines() {
         String t = Keys.template();
         for (String k : new String[]{"horde", "hordeSched", "hordeAnim", "hordeRender", "hordePerf", "hordeTune",
-                "hordePanels", "hordeCars", "hordeMask", "hordeTab", "hordeBlood", "hordeDolls", "hordeMips",
+                "hordePanels", "hordeMask", "hordeTab", "hordeBlood", "hordeDolls", "hordeMips",
                 "hordeBeasts", "hordeEarly", "hordeAtlas", "hordeNear", "hordeFar", "hordeGibs", "hordeMdl",
                 "hordeHzLow"})
             assert occurrences(t, k) == 1 : k + " in the template exactly once, found " + occurrences(t, k);

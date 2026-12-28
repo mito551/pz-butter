@@ -33,5 +33,5 @@ public final class SurfaceKeys {
         } catch (RuntimeException e) { return new boolean[0]; }   // the table is being made right now: every property goes the game's way
     }
 
-    public static boolean skip(boolean[] others, short id) { return id >= 0 && id < others.length && others[id]; }
+    public static boolean skip(boolean[] others, short id) { return Integer.compareUnsigned(id, others.length) < 0 && others[id]; }
 }

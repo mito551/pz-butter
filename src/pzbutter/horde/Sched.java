@@ -83,7 +83,7 @@ public final class Sched {
     /** Every part stands down and the borrowed values go back; nothing to do when all are down already. */
     static void off() {
         if (!(on || scan || schedOn || renderOn || animOn || perfOn)) return;
-        on = scan = schedOn = renderOn = animOn = perfOn = bloodOn = packOn = carsOn = false;
+        on = scan = schedOn = renderOn = animOn = perfOn = bloodOn = packOn = false;
         Fast.fastOn = false;
         clear(); restore();
     }
@@ -113,7 +113,7 @@ public final class Sched {
         finally { pzbutter.ViewpointCoord.culling(false); }
     }
 
-    public static volatile boolean schedOn, renderOn, animOn, perfOn, bloodOn, packOn, carsOn; static int opt;
+    public static volatile boolean schedOn, renderOn, animOn, perfOn, bloodOn, packOn; static int opt;
 
     static void gates() {
         schedOn = guard.on && pzbutter.Settings.hordeArmed("hordeSched");
@@ -123,7 +123,6 @@ public final class Sched {
         perfOn = Events.guard.on && pzbutter.Settings.hordeArmed("hordePerf");
         bloodOn = pzbutter.Settings.flag("hordeBlood");
         packOn = bloodOn && pzbutter.Settings.flag("hordePack");
-        carsOn = perfOn && pzbutter.Settings.flag("hordeCars");
         Tab.refresh();
         int o = 0;
         if (pzbutter.Settings.flag("hordePose")) o |= POSE;

@@ -162,14 +162,8 @@ final class StreamTest {
         gloveBoxSkipsOnlyNullContainer();
         gloveBoxOffIsStock();
         streamDefaultsWritten();
-        vehicleAnimSkipsThirdIdentical();
-        vehicleAnimResumesOnChange();
-        vehicleAnimNewTrackResets();
-        vehicleAnimReaps();
+        vehicleAnimPartsRest();
         masterSwitchOffDisablesStreamKeys();
-        vehicleAnimOnlyInPart();
-        vehicleAnimOtherPlayerNeverSkips();
-        vehicleAnimOtherThreadNeverSkips();
         vehicleAnimDefaultsWritten();
         pacingTests();
         hotsaveMsClamps();
@@ -857,8 +851,8 @@ final class StreamTest {
         FrameEnd.run();
         assert StreamPatches.streamStarted;   // reached StreamPatches.tick without entityTiming or zombieStats
         RecalcMemo.resetForTest();
-        // every key whose minute line tick() prints must reach it on its own: the six older gate keys off (earlier tests leave some on)
-        Guard[] older = {ChunkPacer.guard, VehicleFixes.animGuard, RecalcMemo.guard, RecalcDefer.guard, RecalcDefer.defer, StreamWake.guard};
+        // every key whose minute line tick() prints must reach it on its own: the five older gate keys off (earlier tests leave some on)
+        Guard[] older = {ChunkPacer.guard, RecalcMemo.guard, RecalcDefer.guard, RecalcDefer.defer, StreamWake.guard};
         boolean[] olderWas = new boolean[older.length];
         for (int i = 0; i < older.length; i++) { olderWas[i] = older[i].on; older[i].on = false; }
         boolean timingWas = StreamWake.timing;
@@ -959,73 +953,39 @@ final class StreamTest {
         assert SelfTest.dflt("hotsaveFlagIntervalSec=0") : t;
     }
 
-    static void vehicleAnimSkipsThirdIdentical() {
-        VehicleFixes.resetForTest();
-        Object player = new Object(), track = new Object(), skin = new Object();
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 1);
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 2);
-        assert VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 3);
-        VehicleFixes.resetForTest();
+    /** A parked car's door: with the default settings its bones rest once nothing has changed for a while, and move again at the first change. */
+    static void vehicleAnimPartsRest() throws Exception {
+        long was = FrameClock.frameNo;
+        SelfTest.load("enabled=true\ndefaultsRev=2\n");
+        VehicleFixes.init();
+        try {
+            var k = zombie.core.skinnedmodel.animation.AnimationPlayer.class.getDeclaredConstructor();
+            k.setAccessible(true);
+            var player = k.newInstance();
+            Game.poke(player.getClass(), "skinningData", player, ModScanTest.unsafe().allocateInstance(zombie.core.skinnedmodel.model.SkinningData.class));
+            var track = zombie.core.skinnedmodel.animation.AnimationTrack.alloc();
+            player.getMultiTrack().addTrack(track);
+            var car = ModScanTest.unsafe().allocateInstance(zombie.vehicles.BaseVehicle.class);
+
+            track.isPlaying = false;   // how BaseVehicle.playPartAnim leaves a door that stands open or closed
+            rests(car, player, 25);
+            assert rests(car, player, 300) == 290 : "a standing part runs once in 30 frames";
+            track.setBlendWeight(0.5f);
+            FrameClock.frameNo++;
+            assert !VehiclePatches.onAnimPart(car, player, null) : "a change runs at once";
+            track.isPlaying = true;   // the door swings
+            assert rests(car, player, 100) == 0 : "a moving part runs in every frame";
+            track.isPlaying = false;
+            rests(car, player, 25);
+            VehicleFixes.animGuard.on = false;
+            assert rests(car, player, 60) == 0 : "off: the game's way";
+        } finally { VehicleFixes.resetForTest(); FrameClock.frameNo = was; }
     }
 
-    static void vehicleAnimResumesOnChange() {
-        VehicleFixes.resetForTest();
-        Object player = new Object(), track = new Object(), skin = new Object();
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 1);
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 2);
-        assert VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 3);
-        assert !VehicleFixes.decide(player, track, skin, 9f, 2f, 3f, 4);
-        assert !VehicleFixes.decide(player, track, skin, 9f, 2f, 3f, 5);
-        assert VehicleFixes.decide(player, track, skin, 9f, 2f, 3f, 6);
-        VehicleFixes.resetForTest();
-    }
-
-    static void vehicleAnimNewTrackResets() {
-        VehicleFixes.resetForTest();
-        Object player = new Object(), track = new Object(), skin = new Object(), track2 = new Object();
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 1);
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 2);
-        assert VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 3);
-        assert !VehicleFixes.decide(player, track2, skin, 1f, 2f, 3f, 4);
-        VehicleFixes.resetForTest();
-    }
-
-    static void vehicleAnimReaps() {
-        VehicleFixes.resetForTest();
-        Object player = new Object(), track = new Object(), skin = new Object();
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 0);
-        Object other = new Object();
-        VehicleFixes.decide(other, track, skin, 1f, 2f, 3f, 1900);
-        assert !VehicleFixes.animStates.containsKey(player);
-        assert !VehicleFixes.decide(player, track, skin, 1f, 2f, 3f, 1900);
-        VehicleFixes.resetForTest();
-    }
-
-    static void vehicleAnimOnlyInPart() {
-        VehicleFixes.resetForTest();
-        VehicleFixes.animGuard.on = true;
-        assert !VehiclePatches.onAnimUpdate(new Object());
-        VehicleFixes.resetForTest();
-    }
-
-    static void vehicleAnimOtherPlayerNeverSkips() {
-        VehicleFixes.resetForTest();
-        Object p1 = new Object(), p2 = new Object();
-        VehicleFixes.animGuard.on = true;
-        VehicleFixes.currentPartPlayer = p1;
-        VehicleFixes.currentPartThread = Thread.currentThread();
-        assert !VehiclePatches.onAnimUpdate(p2);
-        VehicleFixes.resetForTest();
-    }
-
-    static void vehicleAnimOtherThreadNeverSkips() throws Exception {
-        VehicleFixes.resetForTest();
-        Object p = new Object();
-        VehicleFixes.animGuard.on = true;
-        VehicleFixes.currentPartPlayer = p;
-        VehicleFixes.currentPartThread = new Thread();
-        assert !VehiclePatches.onAnimUpdate(p);
-        VehicleFixes.resetForTest();
+    private static int rests(Object car, Object player, int frames) {
+        int n = 0;
+        for (int i = 0; i < frames; i++) { FrameClock.frameNo++; if (VehiclePatches.onAnimPart(car, player, null)) n++; }
+        return n;
     }
 
     static void vehicleAnimDefaultsWritten() {

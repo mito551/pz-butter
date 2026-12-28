@@ -2,9 +2,7 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
-import zombie.core.skinnedmodel.animation.AnimationMultiTrack;
 import zombie.core.skinnedmodel.animation.AnimationPlayer;
-import zombie.core.skinnedmodel.animation.AnimationTrack;
 
 /**
  * Plan 10 vehicle hooks: one holder per game method. Advice is inlined into the game class, so it reaches only public
@@ -34,47 +32,10 @@ public final class VehiclePatches {
         return false;
     }
 
-    /** Called by the updateAnimationPlayer holder to track the exact part player being processed. */
-    public static void onAnimPartEnter(Object player, Object part) {
-        if (part != null) {
-            VehicleFixes.currentPartPlayer = player;
-            VehicleFixes.currentPartThread = Thread.currentThread();
-        } else {
-            VehicleFixes.currentPartPlayer = null;
-            VehicleFixes.currentPartThread = null;
-        }
-    }
-
-    /** Called by the updateAnimationPlayer holder to clear the part tracking. */
-    public static void onAnimPartExit() {
-        VehicleFixes.currentPartPlayer = null;
-        VehicleFixes.currentPartThread = null;
-    }
-
-    /** AnimationPlayer.Update entry for parked parts: true skips the whole update. */
-    public static boolean onAnimUpdate(Object player) {
-        if (!VehicleFixes.animGuard.on) return false;
-        if (VehicleFixes.currentPartThread != Thread.currentThread()) return false;
-        if (player != VehicleFixes.currentPartPlayer) return false;
-        try {
-            VehicleFixes.animChecked++;
-            AnimationPlayer p = (AnimationPlayer) player;
-            AnimationMultiTrack mt = p.getMultiTrack();
-            if (mt == null || mt.getTrackCount() != 1) return false;
-            AnimationTrack t = mt.getTracks().get(0);
-            if (t == null || !t.isPlaying) {
-                VehicleFixes.removeState(player);
-                return false;
-            }
-            boolean skip = VehicleFixes.decide(player, t, p.getSkinningData(),
-                    t.getCurrentTimeValue(), t.getBlendWeight(), t.getSpeedDelta(),
-                    FrameClock.frameNo);
-            if (skip) VehicleFixes.animSkipped++;
-            return skip;
-        } catch (Throwable t) {
-            VehicleFixes.animGuard.fail(t);
-            return false;
-        }
+    /** BaseVehicle.updateAnimationPlayer entry: true skips a standing part's bones. */
+    @Guarded(value = "VehicleFixes.animGuard", orElse = "false", check = true)
+    public static boolean onAnimPart(Object vehicle, Object player, Object part) {
+        return pzbutter.horde.Cars.update((zombie.vehicles.BaseVehicle) vehicle, (AnimationPlayer) player, (zombie.vehicles.VehiclePart) part);
     }
 
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "addKeyToGloveBox")
@@ -87,28 +48,11 @@ public final class VehiclePatches {
     }
 
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "updateAnimationPlayer")
-    @Uses({"entity", "hordeCars", "hordePerf"})
+    @Uses({"entity"})
     public static class UpdateAnimationPlayer {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object player, @Patch.Argument(1) Object part, @Patch.Local("h") boolean h) {
-            h = pzbutter.horde.HordeHooks.carsUpdate(self, player, part);   // the horde skips a standing part's bones (one patch per method)
-            if (h) return true;
-            VehiclePatches.onAnimPartEnter(player, part);
-            return false;
-        }
-
-        @Patch.OnExit(onThrowable = Throwable.class)
-        public static void exit(@Patch.Local("h") boolean h) {
-            if (!h) VehiclePatches.onAnimPartExit();
-        }
-    }
-
-    @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "Update")
-    @Uses({"entity"})
-    public static class AnimationUpdate {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(float dt, @Patch.This Object player) {
-            return VehiclePatches.onAnimUpdate(player);
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object player, @Patch.Argument(1) Object part) {
+            return VehiclePatches.onAnimPart(self, player, part);
         }
     }
 }

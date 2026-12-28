@@ -30,10 +30,17 @@ final class OffScreenIdleTest {
             texture(l, 4);
             assert OffScreenIdle.firstLevel(c, 0) == 5 && !has(l, 4) : "a chunk that grew is gone through again";
 
-            IsoChunk far = chunk(20 + 13, -3, 0, 2);   // the same slot after the map moved on by its own width
+            IsoChunk far = chunk(20 + 64, -3, 0, 2);   // the same slot after the map moved on
             texture(far.getRenderLevels(0), 0);
             OffScreenIdle.firstLevel(far, 0);
             assert !has(far.getRenderLevels(0), 0) : "another chunk in the slot";
+
+            // the game's map is up to 19 pieces wide (13 only on a small screen), with the key chunkGridWidth up to 41: none may push out another
+            IsoChunk[] wide = new IsoChunk[41 * 41];
+            for (int i = 0; i < wide.length; i++) OffScreenIdle.firstLevel(wide[i] = chunk(1000 + i / 41, 400 + i % 41, 0, 0), 0);
+            for (IsoChunk w : wide) texture(w.getRenderLevels(0), 0);
+            for (IsoChunk w : wide) OffScreenIdle.firstLevel(w, 0);
+            for (IsoChunk w : wide) assert has(w.getRenderLevels(0), 0) : "gone through again: another piece of the same map took its place";
 
             texture(l, 0);
             OffScreenIdle.guard.on = false;

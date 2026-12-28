@@ -174,7 +174,6 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `hordeSched` | `true` | with horde, the adaptive crowd scheduler: per-zombie update periods, ranks and budgets, and the fast separate and sight paths. Replaces entityUpdateParallel, entityUpdatePipeline, schedulerClassifyParallel and playerLosParallel; set one of those explicitly to arm or disarm this module instead. |
 | `hordeAnim` | `true` | with horde, the shared bone work: one pose pass per animation with the pose cache, clips, slow-motion and skip paths. Replaces animBonesParallel, animBatchAsync, zombieAnimDistantSkip, zombieBoneSkipOffscreen, lazyPose and skinTransformsPrecompute; set one of those explicitly to arm or disarm this module instead. |
 | `hordeTune` | `true` | with horde, the scheduler's tuning: the update budget levels and the negative-feedback periods. |
-| `hordeCars` | `true` | with hordePerf, idle vehicles skip their animation-player update. |
 | `hordeBeasts` | `true` | with hordePerf, animals reuse the zombie atlas pages. |
 | `hordeNear` | `false` | RAW: with hordeSched, the nearest zombies keep the game's own detail path. pz-horde ships this off; turning it on trades fidelity for speed. |
 | `hordeFar` | `false` | RAW: with hordeSched, far zombies take the lowest detail path. pz-horde ships this off. |
@@ -766,7 +765,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `hordeSched` | tradeoff | `true` | line | with horde, the adaptive crowd scheduler: per-zombie update periods, ranks and budgets, and the fast separate and sight paths. Replaces entityUpdateParallel, entityUpdatePipeline, schedulerClassifyParallel and playerLosParallel; set one of those explicitly to arm or disarm this module instead. |
 | `hordeAnim` | tradeoff | `true` | line | with horde, the shared bone work: one pose pass per animation with the pose cache, clips, slow-motion and skip paths. Replaces animBonesParallel, animBatchAsync, zombieAnimDistantSkip, zombieBoneSkipOffscreen, lazyPose and skinTransformsPrecompute; set one of those explicitly to arm or disarm this module instead. |
 | `hordeTune` | tradeoff | `true` | line | with horde, the scheduler's tuning: the update budget levels and the negative-feedback periods. |
-| `hordeCars` | tradeoff | `true` | line | with hordePerf, idle vehicles skip their animation-player update. |
 | `hordeBeasts` | tradeoff | `true` | line | with hordePerf, animals reuse the zombie atlas pages. |
 | `hordeNear` | tradeoff | `false` | line | RAW: with hordeSched, the nearest zombies keep the game's own detail path. pz-horde ships this off; turning it on trades fidelity for speed. |
 | `hordeFar` | tradeoff | `false` | line | RAW: with hordeSched, far zombies take the lowest detail path. pz-horde ships this off. |

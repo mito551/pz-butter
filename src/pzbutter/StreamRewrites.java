@@ -556,12 +556,12 @@ final class StreamRewrites {
             Edit.at(1, Edit.call(ISOCHUNK, "update", null), (b, e, n) -> b.invokestatic(self, "update", MethodTypeDesc.of(v, chunk))));
     }
 
-    /** chunkIdleSkip (2/2): the six methods report after their change. */
+    /** chunkIdleSkip (2/2): the six methods report their piece after their change. */
     static byte[] idleChunk(byte[] bytes, ClassLoader loader) {
         for (String m : new String[] {"setMinMaxLevel", "setBlendingDoneFull", "setBlendingModified", "setAttachmentsDoneFull", "setRandomVehicleStoryToSpawnLater", "resetForStore"}) {
             if (bytes == null) return null;
             bytes = Edit.in(bytes, loader, ISOCHUNK, m, Edit.at(Edit.atLeast(1), new Edit.Spot("return", e -> e instanceof java.lang.classfile.Instruction i && i.opcode() == java.lang.classfile.Opcode.RETURN),
-                (b, e, n) -> b.invokestatic(ClassDesc.of("pzbutter.ChunkIdle"), "changed", ConstantDescs.MTD_void).return_()));
+                (b, e, n) -> b.aload(0).invokestatic(ClassDesc.of("pzbutter.ChunkIdle"), "changed", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.ofInternalName(ISOCHUNK))).return_()));
         }
         return bytes;
     }

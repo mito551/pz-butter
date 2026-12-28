@@ -12,6 +12,12 @@ final class AnimalFleeSoundTest {
 
         boolean on = AnimalFleeSound.guard.on; int every = AnimalFleeSound.every;
         try {
+            SelfTest.load("enabled=true\ndefaultsRev=2\n");
+            AnimalFleeSound.init();
+            assert AnimalFleeSound.guard.on && AnimalFleeSound.every == 4 : "on by default, one in four: " + AnimalFleeSound.every;
+            SelfTest.load("enabled=true\ndefaultsRev=2\ncarFleeSoundEvery=1\n");
+            AnimalFleeSound.init();
+            assert !AnimalFleeSound.guard.on : "1 is the game's way: nothing to do";
             AnimalFleeSound.guard.on = true; AnimalFleeSound.every = 4;
             Object a = new Object(), b = new Object();
             StringBuilder got = new StringBuilder();

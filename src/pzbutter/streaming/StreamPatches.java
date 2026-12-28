@@ -233,14 +233,13 @@ public final class StreamPatches {
 
     /** Some key has a minute line: the frame-end hook and tick() ask the same question. */
     static boolean wanted() {
-        return ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || RecalcDefer.defer.on || PairMemo.guard.on || PairMemo.check.on || BorderBits.guard.on || BorderBits.check.on || StreamWake.timing || StreamWake.guard.on
+        return ChunkPacer.guard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || RecalcDefer.defer.on || PairMemo.guard.on || PairMemo.check.on || BorderBits.guard.on || BorderBits.check.on || StreamWake.timing || StreamWake.guard.on
             || hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on || LightRead.guard.on;
     }
 
     /** Once a minute: print pacing and vehicle lines when something happened. */
     public static void tick(long nowNs) {
         boolean pacing = ChunkPacer.guard.on;
-        boolean veh = VehicleFixes.animGuard.on;
         boolean recalc = RecalcMemo.guard.on;
         boolean defer = RecalcDefer.guard.on;
         boolean stream = StreamWake.timing || StreamWake.guard.on;
@@ -266,15 +265,6 @@ public final class StreamPatches {
             long j = ChunkPacer.joins;
             String line = ChunkPacer.drain();
             if (j > 0) System.out.println(line);
-        }
-        if (veh) {
-            long checked = VehicleFixes.animChecked;
-            long skipped = VehicleFixes.animSkipped;
-            if (checked > 0) Log.say("vehicle parts: " + skipped + " of " + checked + " parked-part updates skipped");
-            long f = FrameClock.frameNo;
-            VehicleFixes.animStates.entrySet().removeIf(e -> f - e.getValue().seen > 1800);
-            VehicleFixes.animChecked = 0;
-            VehicleFixes.animSkipped = 0;
         }
         if (recalc) {
             long r = RecalcMemo.recalcRun;

@@ -18,7 +18,7 @@ public final class HordePerfPatches {
     /** The perf module's world-exit registrations. */
     public static void init() {
         Events.guard.on = pzbutter.Settings.hordeArmed("hordePerf");
-        Panels.init(); Cars.init(); Mask.init(); Blood.init(); Pack.init(); Dolls.init();
+        Panels.init(); Mask.init(); Blood.init(); Pack.init(); Dolls.init();
     }
 
     // ---- the UI's frame rate ----

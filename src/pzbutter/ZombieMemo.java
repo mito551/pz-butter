@@ -83,22 +83,46 @@ public final class ZombieMemo {
         return true;
     }
 
+    /** Static-final VarHandles for IsoZombie.renderlast checks so C2 compiles field reads to single movs without polymorphic calls. */
+    private static final class RenderLastF {
+        static final java.lang.invoke.VarHandle OUTLINE = Game.field(zombie.iso.IsoObject.class, "isOutlineHighlight", byte.class);
+        static final java.lang.invoke.VarHandle CHAT = Game.field(zombie.characters.IsoGameCharacter.class, "chatElement", zombie.chat.ChatElement.class);
+        static final java.lang.invoke.VarHandle HAS_CHAT = Game.field(zombie.chat.ChatElement.class, "hasChatToDisplay", boolean.class);
+        static final boolean OK = OUTLINE != null && CHAT != null && HAS_CHAT != null;
+    }
+
     /**
      * IsoZombie.renderlast has nothing to draw: no outline to take back, no speech, no debug drawing (its options exist only in debug
      * mode); the name above the head belongs to players. The place on the screen it would store is stored here.
      */
     @Guarded(value = "renderGuard", orElse = "false", check = true)
     public static boolean nothingLast(Object self) {
+        if (zombie.core.Core.debug) return false;
+        Boolean safe = renderSafe;
+        if (safe != Boolean.TRUE && !renderSafeSlow(safe)) return false;
         zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) self;
-        if (zombie.core.Core.debug || z.getChatElement().getHasChatToDisplay()
-            || z.isOutlineHighlight(zombie.iso.IsoCamera.frameState.playerIndex) || !renderLastSafe()) return false;
-        var def = z.def;
-        if (z.sx == 0f && def != null) {
-            float x = z.getX() + def.offX, y = z.getY() + def.offY, h = z.getZ() + def.offZ;
-            z.sx = zombie.iso.IsoUtils.XToScreen(x, y, h, 0) - (z.offsetX - 8f);
-            z.sy = zombie.iso.IsoUtils.YToScreen(x, y, h, 0) - (z.offsetY - 60f);
+        if (RenderLastF.OK) {
+            byte mask = (byte) RenderLastF.OUTLINE.get(z);
+            if (mask != 0 && outlineActive(mask)) return false;
+            var chat = (zombie.chat.ChatElement) RenderLastF.CHAT.get(z);
+            if ((boolean) RenderLastF.HAS_CHAT.get(chat)) return false;
+        } else {
+            if (z.getChatElement().getHasChatToDisplay() || z.isOutlineHighlight(zombie.iso.IsoCamera.frameState.playerIndex)) return false;
         }
+        if (z.sx == 0f) computeScreenPos(z);
         return true;
+    }
+
+    private static boolean renderSafeSlow(Boolean safe) { return safe == null && renderLastSafe(); }
+
+    private static boolean outlineActive(byte mask) { return (mask & (1 << zombie.iso.IsoCamera.frameState.playerIndex)) != 0; }
+
+    private static void computeScreenPos(zombie.characters.IsoZombie z) {
+        var def = z.def;
+        if (def == null) return;
+        float x = z.getX() + def.offX, y = z.getY() + def.offY, h = z.getZ() + def.offZ;
+        z.sx = zombie.iso.IsoUtils.XToScreen(x, y, h, 0) - (z.offsetX - 8f);
+        z.sy = zombie.iso.IsoUtils.YToScreen(x, y, h, 0) - (z.offsetY - 60f);
     }
 
     /** True when the class (or its nearest superclass declaring it) has a renderlast()V that is just a return. A failure answers false. */
