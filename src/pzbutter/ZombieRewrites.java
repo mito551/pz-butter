@@ -738,17 +738,25 @@ final class ZombieRewrites {
         var el = mm.code().get().elementList();
         if (el.stream().filter(e -> e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction).count() != 1
             || el.stream().filter(e -> e instanceof InvokeInstruction i && i.name().equalsString("forEachEntry")).count() != 1) return pzbutter.Miss.because("ZombieRewrites.surfaceWalk: || el.stream().filter(e -> e instanceof InvokeInstruction i && i.name().equalsString(\"forE");
+        var names = new java.util.HashSet<Object>();
+        for (var e : Rewrites.method(m, "lambda$initSurface$0", "(SS)Z").code().get())
+            if (e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof String) names.add(c.constantValue());
+        if (!names.equals(SurfaceKeys.NAMES)) return pzbutter.Miss.because("ZombieRewrites.surfaceWalk: initSurface looks for " + names);
         ClassDesc pc = ClassDesc.of("zombie.core.properties.PropertyContainer"), sa = ConstantDescs.CD_short.arrayType(), ba = ConstantDescs.CD_byte.arrayType();
+        ClassDesc keys = ClassDesc.of("pzbutter.SurfaceKeys"), za = ConstantDescs.CD_boolean.arrayType();
         CodeTransform ct = (cb, e) -> {
             if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction) { cb.pop().pop(); return; }
             if (!(e instanceof InvokeInstruction i && i.name().equalsString("forEachEntry"))) { cb.with(e); return; }
             int s = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), k = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE),
-                v = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), n = cb.allocateLocal(java.lang.classfile.TypeKind.INT);
+                v = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), n = cb.allocateLocal(java.lang.classfile.TypeKind.INT),
+                o = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
             java.lang.classfile.Label head = cb.newLabel(), end = cb.newLabel();
+            cb.invokestatic(keys, "others", MethodTypeDesc.of(za)).astore(o);
             cb.aload(0).getfield(pc, "_states", ba).astore(s).aload(0).getfield(pc, "_set", sa).astore(k).aload(0).getfield(pc, "_values", sa).astore(v)
                 .aload(k).arraylength().istore(n)
                 .labelBinding(head).iload(n).iinc(n, -1).ifle(end)
                 .aload(s).iload(n).baload().iconst_1().if_icmpne(head)
+                .aload(o).aload(k).iload(n).saload().invokestatic(keys, "skip", MethodTypeDesc.of(ConstantDescs.CD_boolean, za, ConstantDescs.CD_short)).ifne(head)
                 .aload(0).aload(k).iload(n).saload().aload(v).iload(n).saload()
                 .invokevirtual(pc, "lambda$initSurface$0", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short, ConstantDescs.CD_short)).ifne(head)
                 .labelBinding(end).iconst_1();

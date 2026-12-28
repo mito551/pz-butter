@@ -48,6 +48,7 @@ final class ZombieMemoTest {
         ecsVisitOrderMatchesIterator();
         ecsRewrites();
         surfaceWalkRewrite();
+        surfaceWalkSame();
         zExtentsWidthLoopSame();
         gridSquareDirectSame();
         typedMatchesParse();
@@ -623,6 +624,53 @@ final class ZombieMemoTest {
             : "the one forEachEntry call in initSurface is gone";
         assert ZombieRewrites.surfaceWalk(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten (no lambda call left to replace)";
         assert ZombieRewrites.surfaceWalk(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** What a getter answers, or the exception a wrong text in a number property ends in. */
+    private static Object answer(Class<?> c, String getter, Object o) throws ReflectiveOperationException {
+        try { return c.getMethod(getter).invoke(o); }
+        catch (java.lang.reflect.InvocationTargetException e) { return e.getCause().toString(); }
+    }
+
+    /** The nine surface values of random tiles are the game's, before and after the properties are numbered anew. */
+    static void surfaceWalkSame() throws Exception {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] tr = ZombieRewrites.surfaceWalk(FastTest.bytes("zombie/core/properties/PropertyContainer.class"), cl);
+        String name = "zombie.core.properties.PropertyContainer";
+        Class<?> ours = new ClassLoader(cl) {
+            @Override protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+                if (!n.equals(name)) return super.loadClass(n, resolve);
+                Class<?> c = findLoadedClass(n);
+                return c != null ? c : defineClass(n, tr, 0, tr.length);
+            }
+        }.loadClass(name), stock = Class.forName(name);
+        var map = zombie.core.TilePropertyAliasMap.instance;
+        var keptIds = new java.util.HashMap<>(map.propertyToId);
+        var kept = new java.util.ArrayList<>(map.properties);
+        var register = map.getClass().getDeclaredMethod("register", String.class, java.util.ArrayList.class);
+        register.setAccessible(true);
+        var r = new java.util.Random(21);
+        try {
+            for (int numbering = 0; numbering < 4; numbering++) {
+                map.properties.clear(); map.propertyToId.clear();
+                var names = new java.util.ArrayList<>(SurfaceKeys.NAMES);
+                for (int i = 0; i < 60; i++) names.add("Other" + i);
+                java.util.Collections.shuffle(names, r);
+                for (String n : names) register.invoke(map, n, new java.util.ArrayList<>(java.util.List.of("0", "17", "64", "127", "300", "N", "W", "x")));
+                for (int tile = 0; tile < 400; tile++) {
+                    Object a = stock.getConstructor().newInstance(), b = ours.getConstructor().newInstance();
+                    for (int k = r.nextInt(20); k > 0; k--) {
+                        short id = (short) r.nextInt(names.size()), v = (short) r.nextInt(8);
+                        for (Object o : new Object[] {a, b}) ((gnu.trove.map.hash.TShortShortHashMap) o).put(id, v);
+                    }
+                    for (String g : new String[] {"getSurface", "isSurfaceOffset", "isTable", "isTableTop", "getStackReplaceTileOffset", "getItemHeight", "getSlopedSurfaceDirection", "getSlopedSurfaceHeightMin", "getSlopedSurfaceHeightMax"})
+                        assert java.util.Objects.equals(answer(stock, g, a), answer(ours, g, b)) : g + " of " + a + " numbering " + numbering;
+                }
+            }
+        } finally {
+            map.properties.clear(); map.properties.addAll(kept);
+            map.propertyToId.clear(); map.propertyToId.putAll(keptIds);
+        }
     }
 
     /** chunkMapFast (E8): the rewritten getGridSquareDirect answers as the game's own for every square in and around a fixture map. */

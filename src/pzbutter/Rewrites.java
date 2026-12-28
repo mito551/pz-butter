@@ -212,6 +212,8 @@ final class Rewrites {
         ALL.add(new R("propertySurfaceNoAlloc", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::surfaceWalk));
         ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::chunkExtents));
         ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::gridDirect));
+        ALL.add(new R("chunkIdleSkip", StreamRewrites.CHUNKMAP, false, ChunkIdle::rewriteMap));
+        ALL.add(new R("chunkIdleSkip", ChunkIdle.CHUNK, false, ChunkIdle::rewriteChunk));
         ALL.add(new R("actionConditionFast", ZombieRewrites.COND, false, ZombieRewrites::condOperand));
         ALL.add(new R("actionConditionFast", CondFast.CONDITION, false, CondFast::condition));
         ALL.add(new R("actionConditionFast", CondFast.REFERENCE, true, CondFast::reference));
@@ -265,6 +267,7 @@ final class Rewrites {
         ALL.add(new R("parallel", StreamRewrites.ISOCHUNK, false, StreamRewrites::recalcChunk));
         ALL.add(new R("parallel", StreamRewrites.WSTREAMER, false, StreamRewrites::recalcStreamer));
         ALL.add(new R("centerFirstLoad", StreamRewrites.ISOWORLD, false, StreamRewrites::centerWorld));
+        ALL.add(new R("centerFirstJoin", "zombie/gameStates/GameLoadingState", false, StreamRewrites::centerScreen));
         ALL.add(new R("centerFirstLoad", StreamRewrites.COMPARATOR, false, StreamRewrites::centerComparator));
         ALL.add(new R("centerFirstLoad", StreamRewrites.CHUNKMAP, false, StreamRewrites::centerHandoff));
         ALL.add(new R("centerFirstLoad", StreamRewrites.LIGHTING, false, StreamRewrites::centerLighting));
@@ -276,6 +279,9 @@ final class Rewrites {
         ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomCheck));
         ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomLevel));
         ALL.add(new R("offScreenIdle", LightRewrites.CELL, false, BakeRewrites::offScreenIdle));
+        ALL.add(new R("dryWaterShared", "zombie/iso/IsoGridSquare", false, DryWater::rewrite));
+        ALL.add(new R("smartTextureRelease", "zombie/core/skinnedmodel/model/ModelInstanceTextureCreator", false, (b, l) -> SmartRelease.noteOwners(b, l, "zombie/core/skinnedmodel/model/ModelInstanceTextureCreator", "render()V", 3)));
+        ALL.add(new R("smartTextureRelease", "zombie/characters/EquippedTextureCreator", false, (b, l) -> SmartRelease.noteOwners(b, l, "zombie/characters/EquippedTextureCreator", "updateTexture(Lzombie/core/skinnedmodel/model/ModelInstance;F)V", 1)));
         ALL.add(new R("translucentOrderCache", LightRewrites.CELL, false, BakeRewrites::translucentOrder));
         ALL.add(new R("translucentOrderCache", "zombie/iso/fboRenderChunk/FBORenderCutaways", false, BakeRewrites::groundNotForced));
         ALL.add(new R("treeRebakeLazy", LightRewrites.CELL, false, BakeRewrites::treeLazy));
@@ -379,6 +385,9 @@ final class Rewrites {
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
         ALL.add(new R("vehicleSmooth", "zombie/core/physics/WorldSimulation", false, PhysicsStep::rewrite));
         ALL.add(new R("vehicleSmooth", "zombie/vehicles/BaseVehicle", false, PhysicsStep::rewritePush));
+        ALL.add(new R("corpseNoRagdoll", CorpseRagdoll.CHARACTER, false, CorpseRagdoll::rewrite));
+        ALL.add(new R("carPartsInOrder", InOrderMap.PARTS, false, InOrderMap::parts));
+        ALL.add(new R("carSearchFast", "zombie/vehicles/BaseVehicle", false, CarSearch::rewrite));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("hotsaveIntervalSec", HotSaveFast.WORKER, false, HotSaveFast::rewrite));
         ALL.add(new R("corpseFliesCap", CorpseFliesFast.CORPSE_COUNT, false, CorpseFliesFast::rewriteCorpseCount));
@@ -421,6 +430,7 @@ final class Rewrites {
         vp("traceLogGuard", VpTraceGuard.LAMPS, VpTraceGuard::rewriteLamps);
         vp("chunkWalkFast", VpChunkWalk.CLS, VpChunkWalk::rewrite);
         vp("drawListFast", VpDrawList.CLS, VpDrawList::rewrite);
+        vp("namesInOrder", InOrderMap.UNIFORMS, InOrderMap::uniforms);
         vp("floorPlansDirty", VpFloorPlans.LAYOUTS, VpFloorPlans::rewriteLayouts);
         vp("floorPlansDirty", VpFloorPlans.PLANS, VpFloorPlans::rewritePlans);
         vp("lightsFast", VpLightsFast.CLS, VpLightsFast::rewrite);

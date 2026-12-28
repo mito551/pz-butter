@@ -52,6 +52,10 @@ public class Main {
     @LuaMethod(name = "pzbLateNotice", global = true)
     public static boolean lateNotice() { return late.getAndSet(false); }
 
+    /** For the main menu: true once per installation, after the graphics card's memory was nearly full. */
+    @LuaMethod(name = "pzbVideoMemoryHint", global = true)
+    public static boolean videoMemoryHint() { return VideoMemoryHint.take(); }
+
     /** True when the system class loader can load the class (not initialised). */
     public static boolean classPresent(String name) {
         try { Class.forName(name, false, Main.class.getClassLoader()); return true; }

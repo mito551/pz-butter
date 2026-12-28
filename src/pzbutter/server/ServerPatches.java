@@ -46,13 +46,13 @@ public final class ServerPatches {
     }
 
     @Patch(className = "zombie.network.ServerMap", methodName = "preupdate")
-    @Uses({"serverTickLog", "serverLuaSample", "serverWarmCells", "serverCellSpread"})
+    @Uses({"serverTickLog", "serverLuaSample", "serverWarmCells", "serverCellSpread", "serverCellsAhead"})
     public static class NetDone {
         @Patch.OnEnter
         public static void enter() { ServerTick.netDone(); }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object map) { CellSpread.tick(); WarmCells.wanted(map); }
+        public static void exit(@Patch.This Object map) { CellSpread.tick(); WarmCells.wanted(map); CellsAhead.wanted(map); }
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisitedServer", methodName = "update")

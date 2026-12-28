@@ -15,10 +15,11 @@ final class GpuTest {
     static void runAll() throws Throwable {
         plan9KeysDefaults();
         settingsTemplateHasPlan9Keys();
-        releaseNullsBeforeRelease();
+        releaseGivesBackTheReplacedTexture();
         releaseHeldWhileInstanced();
         releaseSkipsTextureAlreadyPooled();
         releaseNothingWhenNullOrOff();
+        releaseTexturesOfDroppedModels();
         inPoolReadsCombinerFreeList();
         batchKbZeroInstallsNothing();
         batchSizesAndClamp();
@@ -85,17 +86,28 @@ final class GpuTest {
 
     // ---- Task 3: smartTextureRelease ----
 
-    static void releaseNullsBeforeRelease() {
+    static void releaseGivesBackTheReplacedTexture() {
         SmartRelease.resetForTest(); SmartRelease.guard.on = true;
         zombie.core.textures.SmartTexture st = new zombie.core.textures.SmartTexture();   // headless-constructible (research Surprise 5)
         zombie.core.textures.SmartTexture old = new zombie.core.textures.SmartTexture();
         st.result = old;
         java.util.List<Object> got = new java.util.ArrayList<>();
         SmartRelease.pooled = t -> false;
-        SmartRelease.release = t -> { assert st.result == null; got.add(t); };
-        GpuPatches.onSmartCalculate(st);
-        assert got.size() == 1 && got.get(0) == old && st.result == null && SmartRelease.released == 1;
+        SmartRelease.release = got::add;
+        Object before = GpuPatches.smartBefore(st);
+        assert before == old && got.isEmpty() && st.result == old : "nothing is given back before the new one is there";
+        GpuPatches.smartAfter(st, before);   // the composite failed, or got the same texture again
+        assert got.isEmpty() && st.result == old && SmartRelease.released == 0 : "the old picture stays";
+        composite(st);
+        assert got.size() == 1 && got.get(0) == old && st.result != null && st.result != old && SmartRelease.released == 1;
         SmartRelease.resetForTest();
+    }
+
+    /** What the game's calculate and our two hooks do together: another texture takes the place of the old one. */
+    private static void composite(zombie.core.textures.SmartTexture st) {
+        Object before = GpuPatches.smartBefore(st);
+        st.result = new zombie.core.textures.SmartTexture();
+        GpuPatches.smartAfter(st, before);
     }
 
     // C-270: with the instanced path on, an old result waits 400 ms before it goes back to the pool
@@ -109,8 +121,8 @@ final class GpuTest {
         java.util.List<Object> got = new java.util.ArrayList<>();
         SmartRelease.pooled = x -> false;
         SmartRelease.release = got::add;
-        GpuPatches.onSmartCalculate(st);
-        assert got.isEmpty() && st.result == null && SmartRelease.released == 0 : "held, not released at once";
+        composite(st);
+        assert got.isEmpty() && st.result != old && SmartRelease.released == 0 : "held, not released at once";
         t[0] += 399_000_000L;
         SmartRelease.drainHeld(t[0]);
         assert got.isEmpty() : "still held at 399 ms";
@@ -121,7 +133,7 @@ final class GpuTest {
         zombie.core.textures.SmartTexture st2 = new zombie.core.textures.SmartTexture(), old2 = new zombie.core.textures.SmartTexture();
         st2.result = old2;
         SmartRelease.pooled = x -> false;
-        GpuPatches.onSmartCalculate(st2);
+        composite(st2);
         SmartRelease.pooled = x -> x == old2;
         SmartRelease.release = x -> { throw new AssertionError("released twice"); };
         t[0] += 500_000_000L;
@@ -134,7 +146,7 @@ final class GpuTest {
         SmartRelease.pooled = x -> false;
         got.clear();
         SmartRelease.release = got::add;
-        GpuPatches.onSmartCalculate(st3);
+        composite(st3);
         assert got.size() == 1 && got.get(0) == old3 : "no instanced path: immediate";
         SmartRelease.resetForTest();
     }
@@ -145,8 +157,8 @@ final class GpuTest {
         st.result = old;
         SmartRelease.pooled = t -> t == old;
         SmartRelease.release = t -> { throw new AssertionError("released twice"); };
-        GpuPatches.onSmartCalculate(st);
-        assert st.result == old && SmartRelease.skipped == 1 && SmartRelease.released == 0;   // left as stock leaves it
+        composite(st);
+        assert SmartRelease.skipped == 1 && SmartRelease.released == 0;
         SmartRelease.resetForTest();
     }
 
@@ -155,12 +167,42 @@ final class GpuTest {
         zombie.core.textures.SmartTexture st = new zombie.core.textures.SmartTexture(), old = new zombie.core.textures.SmartTexture();
         st.result = old;
         SmartRelease.release = t -> { throw new AssertionError("off"); };
-        GpuPatches.onSmartCalculate(st);                       // key off
-        assert st.result == old;
+        composite(st);                       // key off
         SmartRelease.guard.on = true; st.result = null;
-        GpuPatches.onSmartCalculate(st); GpuPatches.onSmartCalculate(null);
+        composite(st);
+        GpuPatches.smartAfter(null, GpuPatches.smartBefore(null));
         assert SmartRelease.released == 0;
         SmartRelease.resetForTest();
+    }
+
+    /** A model that is dropped without its reset: its texture is destroyed once the model is garbage; one the game destroyed itself is left alone. */
+    static void releaseTexturesOfDroppedModels() throws Exception {
+        SmartRelease.resetForTest(); SmartRelease.guard.on = true;
+        var u = ModScanTest.unsafe();
+        Class<?> model = zombie.core.skinnedmodel.model.ModelInstance.class;
+        var destroyed = new java.util.ArrayList<Object>();
+        class Tex extends zombie.core.textures.SmartTexture {
+            @Override public void destroy() { GpuPatches.onSmartDestroy(this); destroyed.add(this); }
+        }
+        Tex lost = new Tex(), inTime = new Tex(), used = new Tex();
+        SmartRelease.owned((zombie.core.skinnedmodel.model.ModelInstance) u.allocateInstance(model), lost);
+        SmartRelease.owned((zombie.core.skinnedmodel.model.ModelInstance) u.allocateInstance(model), inTime);
+        var alive = (zombie.core.skinnedmodel.model.ModelInstance) u.allocateInstance(model);
+        SmartRelease.owned(alive, used);
+        inTime.destroy();
+        destroyed.clear();
+        for (int i = 0; i < 100 && destroyed.isEmpty(); i++) { System.gc(); Thread.sleep(10); SmartRelease.drainDropped(); }
+        assert destroyed.size() == 1 && destroyed.get(0) == lost : destroyed.size();
+        assert SmartRelease.inUse().equals("1 in use, 0.0 MiB") : SmartRelease.inUse();
+        java.lang.ref.Reference.reachabilityFence(alive);
+        SmartRelease.resetForTest();
+
+        for (String[] c : new String[][] {{"zombie/core/skinnedmodel/model/ModelInstanceTextureCreator", "render()V", "3"},
+                {"zombie/characters/EquippedTextureCreator", "updateTexture(Lzombie/core/skinnedmodel/model/ModelInstance;F)V", "1"}}) {
+            byte[] b = SmartRelease.noteOwners(FastTest.bytes(c[0] + ".class"), GpuTest.class.getClassLoader(), c[0], c[1], Integer.parseInt(c[2]));
+            ZombieMemoTest.verified(b);
+            assert XmlShareTest.count(b, "pzbutter/SmartRelease", "owned") == Integer.parseInt(c[2]) : c[0];
+        }
     }
 
     static void inPoolReadsCombinerFreeList() {
@@ -968,7 +1010,7 @@ final class GpuTest {
             GpuStats.tick(61_000);
             assert got.size() == 1;
             String l = got.get(0);
-            assert l.contains("textures returned 3 (0 already pooled)")
+            assert l.contains("textures returned 3 (0 already pooled; 0 in use, 0.0 MiB)")
                 && l.contains("answers fbo 10 uniform 0 shader 0 (0 mismatches)") && l.contains("gpu 6.0 ms") : l;
             GpuStats.tick(100_000);
             assert got.size() == 1;                              // not before the next 60 s
@@ -979,7 +1021,7 @@ final class GpuTest {
         UploadSizer.resetForTest(); SmartRelease.resetForTest(); BatchSize.resetForTest();
         NoSync.resetForTest(); GpuTimer.resetForTest(); if (!SelfTest.lean) GpuStats.resetForTest();
         assert !GpuPatches.onBufferData(null, null);
-        GpuPatches.onSmartCalculate(null); GpuPatches.onVboFormat(null);
+        GpuPatches.smartAfter(null, GpuPatches.smartBefore(null)); GpuPatches.onVboFormat(null);
         assert !NoSync.onGenTexture() && NoSync.onGenTextureExit(3) == 3 && !NoSync.onFboStatus() && NoSync.onFboStatusExit(1) == 1;
         assert !NoSync.onUniform(1, null) && !NoSync.onGetInteger(0x8B8D) && NoSync.onGetIntegerExit(0x8B8D, 4) == 4;
         NoSync.onFboInitEnter(null, null, false); NoSync.onFboInitExit(); NoSync.onUseProgram(1); NoSync.onProgramGone(1);

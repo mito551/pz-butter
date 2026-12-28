@@ -144,7 +144,11 @@ squareDeferTiming	diag	squareDeferTiming=true	squareDefer=true	diagnostic / dev	
 sleepCheckMemo	perf	sleepCheckMemo=true		zombie simulation, zombie render, animation	S3,S6	bare	Sandbox/pzb-test-bare	sleepCheckMemo	needs a restart	present
 windowFocusMemo	perf	windowFocusMemo=true		frame pacing / delivery	S3	bare	Sandbox/pzb-test-bare	none	needs a restart; Linux over X11 only; counts: glfwGetWindowAttrib samples on the render thread	present
 gloveBoxFix	fix	gloveBoxFix=true		fix / guard (no perf intent)	GAP:trigger is a vehicle whose GloveBox part has no container; the driven car has one	bare	Sandbox/pzb-test-bare	none	Plan 10b check	fixes
+corpseNoRagdoll	fix	corpseNoRagdoll=true		physics	S6	bare	Sandbox/pzb-test-bare	none	a dead character hit again	fixes
 vehicleAnimIdleSkip	perf	vehicleAnimIdleSkip=true		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	none	default on	entity
+carSearchFast	perf	carSearchFast=true		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	none	breakingObjects was 1.14 % of a drive, 0.65 of it the lookup	entity
+carPartsInOrder	perf	carPartsInOrder=true		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	none	getPartById was 0.4 % of a drive	entity
+chunkIdleSkip	perf	chunkIdleSkip=true		chunk streaming, handoff	S5,S6	bare	Sandbox/pzb-test-bare	none	IsoChunk.update was 1.6 % of a drive, 0.74 % of a crowd	streaming
 chunkHandoffDivisor	perf	chunkHandoffDivisor=8 chunkHandoffFrameBudgetUs=1500		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffDivisor	sub-keys: chunkHandoffFrameBudgetUs; Plan 10a check: no pop-in beyond stock	streaming
 chunkHandoffBacklogLimit	perf	chunkHandoffBacklogLimit=8		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffBacklogLimit	Plan 10a check: no pop-in beyond stock	streaming
 handoffRecalcFast	perf	handoffRecalcFast=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	handoffRecalcFast	default on	streaming
@@ -167,6 +171,7 @@ hostZombieBuddy	platform	hostZombieBuddy=true		multiplayer client	GAP:needs a ga
 hostJvmArgs	platform	hostJvmArgs=true		multiplayer client	GAP:needs a game hosted from the menu	bare	Sandbox/pzb-test-bare	none		launch
 vehicleEarlyParse	perf	vehicleEarlyParse=on		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	also verify mode (no placement)	streaming
 chunkRefill	perf	chunkRefill=true		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none		streaming
+centerFirstJoin	perf	centerFirstLoad=true centerFirstJoin=true	centerFirstLoad	multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	R-427: join time, then 60 s of walking without holes	streaming
 vehicleSendMs	perf	vehicleSendMs=16 vehicleRemoteSmooth=true		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	sub-keys: vehicleRemoteSmooth; covers SmoothRide; needs a second driver in MP: may be a GAP	server
 zombieDropItemsGuard	fix	zombieDropItemsGuard=true		fix / guard (no perf intent)	GAP:MP-only trigger (PlayerDropHeldItems from a zombie) and the S12 horde depends on Plan 14 Q5	bare	Sandbox/pzb-test-bare	none		fixes
 kahluaPoolDoublePut	fix	kahluaPoolDoublePut=true		fix / guard (no perf intent)	GAP:trigger is a failed Lua-to-Java call; no scene forces it	bare	Sandbox/pzb-test-bare	none		fixes
@@ -233,6 +238,7 @@ windowPump	platform	windowPump=true		platform not present here	GAP:Windows only	
 vboBatchKb	perf	vboBatchKb=1024		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	vboBatchKb		gpu
 vboSizeClasses	perf	vboSizeClasses=orphan vboBatchKb=1024		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: vboSizeClassMinKb; also arm `subdata`	gpu
 smartTextureRelease	perf	smartTextureRelease=true		GPU buffers, draw submission	S6	bare	Sandbox/pzb-test-bare	none	10 min fight with clothing changes, VRAM sampled (Task 4a)	gpu
+videoMemoryHint	ux	videoMemoryHint=true		GPU buffers, draw submission	S5	bare	Sandbox/pzb-test-bare	none	one line in the main menu, once; Zomboid/PZButter/video-memory-hint.txt remembers it	gpu
 bakeNoSync	perf	bakeNoSync=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	pair with bakeNoSyncCheck zero mismatches (Task 4a)	bakes
 bakeNoSyncCheck	diag	bakeNoSync=true bakeNoSyncCheck=true		diagnostic / dev	S5	bare	Sandbox/pzb-test-bare	none	zero mismatches	
 spriteDrawReuse	perf	spriteDrawReuse=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		bakes
@@ -348,7 +354,6 @@ wovenSkipRedone	perf	wovenSkipRedone=true		boot / load / asset pipeline	GAP:need
 modMegapack	perf	modMegapack=true		boot / load / asset pipeline	GAP:needs unattended warm boot A/B run	bare	Sandbox/pzb-test-bare	none		loadcache
 ghostChunk	perf	ghostChunk=true		chunk streaming / driving	GAP:needs unattended high-speed driving A/B run	bare	Sandbox/pzb-test-bare	none		streaming
 kinematicCoast	perf	kinematicCoast=true		entity update / distant zombies	GAP:needs unattended horde scene A/B run	bare	Sandbox/pzb-test-bare	none		entity
-bindlessMdi	perf	bindlessMdi=true		GPU draw batching	GAP:needs unattended live run on ARB_bindless_texture GPU	bare	Sandbox/pzb-test-bare	none		gpu
 horde	perf	horde=true		horde (pz-horde port)	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none	master switch; adapted from pz-horde (MIT, holydrug). sub-keys: hordeOpen hordeZState	
 hordeSched	perf	hordeSched=true	horde	horde scheduler / zombie update tiers	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none	sub-keys: hordeNear hordeFar hordeGibs hordePose hordeGlide hordeFast hordeSee hordeTouch hordePush hordeHzLow	
 hordeAnim	perf	hordeAnim=true	horde	horde bone pose cache / animation batch	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none		
@@ -378,6 +383,7 @@ mapVisitedPartial	perf	mapVisitedPartial=true		ui	S6	bare	Sandbox/pzb-test-bare	
 carFleeSoundEvery	perf	carFleeSoundEvery=4		entity	S5	bare	Sandbox/pzb-test-bare	none	the sound a running car makes for animals	entity
 buildingsInFrontTop	perf	buildingsInFrontTop=true		cutaway	S5	bare	Sandbox/pzb-test-bare	none		cutaway
 offScreenIdle	perf	offScreenIdle=true		bakes	S5,S6	bare	Sandbox/pzb-test-bare	none	devOffScreenCheck counts skipped levels that had a texture	bakes
+dryWaterShared	perf	dryWaterShared=true		bakes	S5,S6	bare	Sandbox/pzb-test-bare	none	getWater under prepareToRenderSprite: 1.0 % of a drive before	bakes
 tileVertexDepth	perf	tileVertexDepth=true		gpu	S4	bare	Sandbox/pzb-test-bare	none		gpu
 uiUpdateOnce	perf	uiUpdateOnce=true		ui	S6	bare	Sandbox/pzb-test-bare	none		ui
 luaCompactTables	perf	luaCompactTables=true		luaengine	S6	bare	Sandbox/pzb-test-bare	none		luaengine
@@ -394,6 +400,7 @@ tileDepthCache	perf	tileDepthCache=true		launch	S6	bare	Sandbox/pzb-test-bare	no
 soundStreamMb	perf	soundStreamMb=5		sound	S6	bare	Sandbox/pzb-test-bare	none		sound
 itemIdRange	perf	itemIdRange=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 serverWarmCells	perf	serverWarmCells=16		server	S12	bare	Sandbox/pzb-test-bare	none		server
+serverCellsAhead	perf	serverCellsAhead=true		server	S12	bare	Sandbox/pzb-test-bare	none	R-426: longest tick while two cars cross new land at 100 km/h	server
 frameThreadsAuto	perf	frameThreadsAuto=true		power	S6	bare	Sandbox/pzb-test-bare	none		power
 poolReturnGuard	perf	poolReturnGuard=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 logFileBuffer	perf	logFileBuffer=true		logs	S6	bare	Sandbox/pzb-test-bare	none		logs

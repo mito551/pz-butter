@@ -61,7 +61,7 @@ final class GpuStats {
             .append(d[REALLOCS]).append(" storage changes, ").append(d[PASSED]).append(" left to stock)");
         else b.append('-');
         b.append("; textures returned ");
-        if (rel) b.append(d[RELEASED]).append(" (").append(d[SKIPPED]).append(" already pooled)");
+        if (rel) b.append(d[RELEASED]).append(" (").append(d[SKIPPED]).append(" already pooled; ").append(SmartRelease.inUse()).append(')');
         else b.append('-');
         b.append("; names pooled ");
         if (ns) b.append(d[NAMES]);

@@ -9,7 +9,7 @@ import java.util.TreeSet;
  * weaves its hooks over them, and the JVM links the result (a retransform makes it check every method).
  */
 final class VpHeldRewritesJarTest {
-    static final String[] IDS = {"telemetryGate", "skeletonNanos", "relativePathsFast", "traceLogGuard", "chunkWalkFast", "drawListFast", "floorPlansDirty", "lightsFast", "bloodFast", "entitiesFast", "meshesFast",
+    static final String[] IDS = {"telemetryGate", "skeletonNanos", "relativePathsFast", "traceLogGuard", "chunkWalkFast", "drawListFast", "namesInOrder", "floorPlansDirty", "lightsFast", "bloodFast", "entitiesFast", "meshesFast",
         "glProgramFast", "modelPassFast", "glStateShadow", "irisExprFast", "shaderGtaoFast", "shaderLightFast", "shaderLampShadowFast", "shaderCloudsFast"};
 
     public static void main(String[] args) throws Throwable {

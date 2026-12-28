@@ -42,10 +42,15 @@ public final class GpuPatches {
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) java.nio.ByteBuffer data) { return GpuPatches.onBufferData(self, data); }
     }
 
-    /** SmartTexture.calculate entry, before the game's monitor: the old composite goes back to the combiner's pool. */
-    public static void onSmartCalculate(Object self) {
+    /** SmartTexture.calculate entry: the texture it is about to replace, or null when there is nothing to give back. */
+    public static Object smartBefore(Object self) {
+        return SmartRelease.guard.on && self != null ? ((zombie.core.textures.SmartTexture) self).result : null;
+    }
+
+    /** SmartTexture.calculate exit: the replaced texture goes back to the combiner's pool. */
+    public static void smartAfter(Object self, Object old) {
         if (!SmartRelease.guard.on || self == null) return;
-        try { SmartRelease.beforeCalculate((zombie.core.textures.SmartTexture) self); }
+        try { SmartRelease.replaced((zombie.core.textures.SmartTexture) self, (zombie.core.textures.Texture) old); }
         catch (Throwable t) { SmartRelease.guard.fail(t); }
     }
 
@@ -53,7 +58,23 @@ public final class GpuPatches {
     @Uses({"gpu", "gpuStats"})
     public static class SmartCalculate {
         @Patch.OnEnter
-        public static void enter(@Patch.This Object self) { GpuPatches.onSmartCalculate(self); }
+        public static void enter(@Patch.This Object self, @Patch.Local("old") Object old) { old = GpuPatches.smartBefore(self); }
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self, @Patch.Local("old") Object old) { GpuPatches.smartAfter(self, old); }
+    }
+
+    /** SmartTexture.destroy entry: this one needs no watching any more. */
+    public static void onSmartDestroy(Object self) {
+        if (!SmartRelease.guard.on || self == null) return;
+        try { SmartRelease.destroyed((zombie.core.textures.SmartTexture) self); }
+        catch (Throwable t) { SmartRelease.guard.fail(t); }
+    }
+
+    @Patch(className = "zombie.core.textures.SmartTexture", methodName = "destroy")
+    @Uses({"gpu", "gpuStats"})
+    public static class SmartDestroy {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { GpuPatches.onSmartDestroy(self); }
     }
 
     /** VBORenderer.setFormat exit: installs the wider batch buffers once a batch is empty. */
@@ -95,6 +116,10 @@ public final class GpuPatches {
         if (SmartRelease.guard.on) {
             try { SmartRelease.onSwapDone(); }
             catch (Throwable t) { SmartRelease.guard.fail(t); }
+        }
+        if (VideoMemoryHint.guard.on) {
+            try { VideoMemoryHint.onSwapDone(); }
+            catch (Throwable t) { VideoMemoryHint.guard.fail(t); }
         }
         if (GpuStats.guard.on) {   // @dev-begin
             try { GpuStats.tick(); }

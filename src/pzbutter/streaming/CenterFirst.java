@@ -14,17 +14,20 @@ import java.util.function.ToLongFunction;
  * player yet), the loader stops waiting for the whole queue once the 7 x 7 chunks around the spawn are loaded, only the chunks within
  * centerFirstEntryRadius of it are handed over before the first frame (the rest go back to the queue for the per-frame hand-over), and the
  * lighting engine is fed nearest-first for 20 s.
+ * <p>centerFirstJoin does the same when joining a server, around the spawn the server sent; there the loading screen asks a second time whether
+ * the streamer is idle. A near chunk the server never answers holds the screen exactly as long as it does in the game.
  */
 public final class CenterFirst {
     private CenterFirst() {}
 
-    static volatile boolean on;
+    static volatile boolean on, join;
     static int entryRadius = 3;
     static final int RADIUS = 3;
     static final long LIGHT_NS = 20_000_000_000L;
 
     static void init() {
         on = Settings.flag("centerFirstLoad");
+        join = Settings.flag("centerFirstJoin");
         entryRadius = 3;
         reset();
         WorldExit.join("centerFirstLoad", CenterFirst::reset).off(() -> on = false).holds(deferred::size).beforeToo();
@@ -78,7 +81,7 @@ public final class CenterFirst {
     public static void centerSet() {
         try {
             reset();
-            if (!on || mp.getAsBoolean()) return;
+            if (!on || !join && mp.getAsBoolean()) return;
             cx = Math.floorDiv(zombie.iso.IsoChunkMap.worldXa, 8);
             cy = Math.floorDiv(zombie.iso.IsoChunkMap.worldYa, 8);
             haveCenter = true;
@@ -114,6 +117,11 @@ public final class CenterFirst {
             on = false;
         }
         return busy;
+    }
+
+    /** The loading screen's own wait, after IsoWorld.init: a server's far chunks do not hold it once the near ones let init go on. */
+    public static boolean screenBusy(zombie.iso.WorldStreamer ws) {
+        return !(on && enteredEarly && mp.getAsBoolean()) && ws.isBusy();
     }
 
     /**

@@ -86,6 +86,7 @@ local TEXT = {
 	bloodRelevanceCull = { "Less network work", "For servers: blood goes only to players who can see it, unused statistics are gathered every 30 seconds, and map data is compressed faster but gets a little bigger. For players: packets are handled 5 ms sooner." },
 	serverQuitFast = { "Stop the server faster", "A stopping server waits one second after telling the players to leave instead of five, and not at all when nobody is connected." },
 	serverSaveNoPause = { "Do not freeze players during saves", "Players are no longer paused while the server saves for longer than 600 ms. What they do in that time may only be stored by the next save." },
+	serverCellsAhead = { "Load the map ahead of fast cars", "For servers: the parts of the map a fast car reaches in the next four seconds are read early, so other players feel less of a hitch. A few parts are read for nothing when the car turns." },
 	netSendNow = { "Send network packets at once", "In multiplayer your game sends its packets right away instead of with the next network tick. Slightly more traffic, slightly quicker answers." },
 	outfitPreload = { "Load zombie clothes at server start", "The server reads all zombie clothing files while it starts, not when the first zombie wears them. The start takes longer, play stutters less." },
 	playerDbBatch = { "Save all players in one go", "For servers: players saved together share one write to the disk. If the server crashes during that write, the last save of all of them is missing." },

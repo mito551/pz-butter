@@ -14,3 +14,9 @@ enter(); assert(#shown == 0, "a normal start: nothing")
 late = true
 enter(); enter()
 assert(#shown == 1 and shown[1]:find("Restart the game", 1, true), "told once")
+local hint = true
+pzbVideoMemoryHint = function() local was = hint; hint = false; return was end
+late = true
+enter(); assert(#shown == 2 and hint, "one dialog at a time: the hint waits for the next menu")
+enter(); enter()
+assert(#shown == 3 and shown[3]:find("Texture Compression", 1, true), "the full graphics card, told once")

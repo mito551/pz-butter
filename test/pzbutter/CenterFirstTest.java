@@ -14,6 +14,7 @@ final class CenterFirstTest {
         entryRadiusFilter();
         pollDefersFarChunks();
         centerFirstMpInert();
+        centerFirstJoin();
         centerFirstResetsOnWorldExit();
         rewrites();
     }
@@ -89,6 +90,26 @@ final class CenterFirstTest {
         } finally { CenterFirst.on = on; CenterFirst.mp = mp; CenterFirst.reset(); }
     }
 
+    /** A server: only with centerFirstJoin, and then the loading screen lets go when the near chunks did. */
+    static void centerFirstJoin() throws Exception {
+        boolean on = CenterFirst.on, join = CenterFirst.join;
+        var mp = CenterFirst.mp;
+        int players = zombie.iso.IsoChunkMap.worldXa;
+        try {
+            CenterFirst.on = CenterFirst.join = true;
+            CenterFirst.mp = () -> true;
+            zombie.iso.IsoChunkMap.worldXa = 807;
+            CenterFirst.centerSet();
+            assert CenterFirst.haveCenter && CenterFirst.cx == 100 : "the spawn the server sent";
+            var ws = (zombie.iso.WorldStreamer) ModScanTest.unsafe().allocateInstance(zombie.iso.WorldStreamer.class);
+            CenterFirst.enteredEarly = true;
+            assert !CenterFirst.screenBusy(ws) : "the far chunks do not hold the screen";
+            CenterFirst.join = false;
+            CenterFirst.centerSet();
+            assert !CenterFirst.haveCenter && !CenterFirst.enteredEarly : "without the key the game's own wait";
+        } finally { CenterFirst.on = on; CenterFirst.join = join; CenterFirst.mp = mp; zombie.iso.IsoChunkMap.worldXa = players; CenterFirst.reset(); }
+    }
+
     static void centerFirstResetsOnWorldExit() {
         boolean on = CenterFirst.on;
         try {
@@ -116,6 +137,8 @@ final class CenterFirstTest {
         assert c != null && ZombieMemoTest.verified(c);
         byte[] d = StreamRewrites.centerLighting(FastTest.bytes(StreamRewrites.LIGHTING + ".class"), cl);
         assert d != null && ZombieMemoTest.verified(d);
+        byte[] s = StreamRewrites.centerScreen(FastTest.bytes("zombie/gameStates/GameLoadingState.class"), cl);
+        assert s != null && ZombieMemoTest.verified(s);
         byte[] other = FastTest.bytes("zombie/characters/IsoZombie.class");
         assert StreamRewrites.centerWorld(other, cl) == null && StreamRewrites.centerComparator(other, cl) == null && StreamRewrites.centerHandoff(other, cl) == null && StreamRewrites.centerLighting(other, cl) == null;
     }
