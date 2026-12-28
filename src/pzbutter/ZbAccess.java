@@ -228,6 +228,14 @@ final class ZbAccess {
         return a == null ? null : !(Boolean) patch.getMethod("isAdvice").invoke(a);
     }
 
+    /** PatchTransformer's annotation-rewriting visitor: (api, next ClassVisitor, delegation). */
+    static java.lang.reflect.Constructor<?> patchRewriter() throws ReflectiveOperationException {
+        var c = Class.forName("me.zed_0xff.zombie_buddy.PatchTransformer$1", false, ClassLoader.getSystemClassLoader())
+            .getDeclaredConstructor(int.class, net.bytebuddy.jar.asm.ClassVisitor.class, boolean.class);
+        c.setAccessible(true);
+        return c;
+    }
+
     private static volatile Method transformPatchClassMethod;
 
     /** PatchTransformer.transformPatchClass(Class, Instrumentation, int, boolean). */
