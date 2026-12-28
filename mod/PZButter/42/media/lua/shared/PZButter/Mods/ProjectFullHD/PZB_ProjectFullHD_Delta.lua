@@ -22,6 +22,9 @@ if Policy.pzbDelta then return end
 Policy.pzbDelta = true
 
 local newarray = Policy.newarray or function() return {} end
+local distance = Policy.distance
+local liveAt = Policy.liveAt
+local _nowMs = getTimestampMs
 local moveCall, itemRadius = false, nil
 local prevCentres, prevRadius, prevAllowed = nil, nil, nil
 -- The target replaces its queue with every plan, so a move may drop chunks an earlier plan still had to visit. The last plan's
@@ -30,9 +33,18 @@ local MS_PER_CHUNK = 50
 local waiting, waitingUntil = {}, 0
 
 local function remember(plan)
-    waiting = {}
-    for i = 1, #plan do waiting[plan[i][1] * 65536 + plan[i][2]] = true end
-    waitingUntil = getTimestampMs() + #plan * MS_PER_CHUNK
+    local pn = #plan
+    if pn == 0 then
+        waitingUntil = 0
+        return
+    end
+    local w = {}
+    for i = 1, pn do
+        local p = plan[i]
+        w[p[1] * 65536 + p[2]] = true
+    end
+    waiting = w
+    waitingUntil = _nowMs() + pn * MS_PER_CHUNK
 end
 
 local origMoveExtent2 = Policy.moveExtent2
@@ -49,15 +61,20 @@ Policy.plan = function(centres, radius, allowed, extent)
         moveCall = false
         if prevCentres then
             local keep, n = newarray(), 0
-            local busy = getTimestampMs() < waitingUntil
-            local liveAt = Policy.liveAt
+            local busy = waitingUntil > 0 and _nowMs() < waitingUntil
+            local sameItemRadius = (itemRadius == prevRadius and allowed == prevAllowed)
+            local pR, pA, iR = prevRadius, prevAllowed, itemRadius
+            local pC = prevCentres
             for i = 1, #out do
                 local e = out[i]
-                local was, is = Policy.distance(e[1], e[2], prevCentres), Policy.distance(e[1], e[2], centres)
-                -- objects and items have a radius each; a move changes neither (a changed slider makes a policy plan)
-                if liveAt(was, prevRadius, prevAllowed) ~= e[3]
-                        or liveAt(was, itemRadius, prevAllowed) ~= liveAt(is, itemRadius, allowed)
-                        or (busy and waiting[e[1] * 65536 + e[2]]) then
+                local x, y = e[1], e[2]
+                local was = distance(x, y, pC)
+                local flip = liveAt(was, pR, pA) ~= e[3]
+                if not flip and not sameItemRadius then
+                    local is = distance(x, y, centres)
+                    flip = liveAt(was, iR, pA) ~= liveAt(is, iR, allowed)
+                end
+                if flip or (busy and waiting[x * 65536 + y]) then
                     n = n + 1
                     keep[n] = e
                 end

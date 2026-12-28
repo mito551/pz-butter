@@ -11,12 +11,14 @@ Events.OnGameStart.Add(function()
     local fn, why = C.routeByFile("OnZombieUpdate", "media/lua/client/QuickAdminMenu_Client.lua")
     if not fn then return print("[PZButter] Quick Admin Menu left alone (" .. tostring(why) .. ")") end
     local on = false
+    local onZombie = Events.OnZombieUpdate
     local function look()
         local soft = Client.soft
-        local want = (soft.Invisible or soft.ZombiesDontAttack) and true or false
-        if want == on then return end
-        on = want
-        if on then Events.OnZombieUpdate.Add(fn) else Events.OnZombieUpdate.Remove(fn) end
+        if soft.Invisible or soft.ZombiesDontAttack then
+            if not on then on = true onZombie.Add(fn) end
+        elseif on then
+            on = false onZombie.Remove(fn)
+        end
     end
     look()
     Events.OnTick.Add(look)

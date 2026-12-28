@@ -27,16 +27,33 @@ local AZ_SLOT_PREFIXES = {
     "BedrollBottom",
 }
 
+local azSlotMemo = {}
+local _sub = string.sub
 local function isAuthenticZSlot(slotType)
     if not slotType then return false end
-
-    for _, prefix in ipairs(AZ_SLOT_PREFIXES) do
-        if string.sub(slotType, 1, #prefix) == prefix then
+    local m = azSlotMemo[slotType]
+    if m ~= nil then return m end
+    for i = 1, #AZ_SLOT_PREFIXES do
+        local prefix = AZ_SLOT_PREFIXES[i]
+        if _sub(slotType, 1, #prefix) == prefix then
+            azSlotMemo[slotType] = true
             return true
         end
     end
-
+    azSlotMemo[slotType] = false
     return false
+end
+
+-- Cache hideSlotsOption for 16 calls: avoids 2+ Java getValue() crossings per frame while option is untouched.
+local hideCache, hideLeft = false, 0
+local function isHideSlots()
+    if hideLeft > 0 then
+        hideLeft = hideLeft - 1
+        return hideCache
+    end
+    hideLeft = 15
+    hideCache = hideSlotsOption:getValue()
+    return hideCache
 end
 
 -- The cache is valid while the option, the slot table and every slot's type are
@@ -59,8 +76,8 @@ local function isCacheValid(hotbar, hide, slots)
     return n == hotbar._azVisibleCount
 end
 
-local function getVisibleSlots(hotbar)
-    local hide = hideSlotsOption:getValue()
+local function getVisibleSlots(hotbar, hide)
+    if hide == nil then hide = isHideSlots() end
     local slots = hotbar.availableSlot or {}
 
     if isCacheValid(hotbar, hide, slots) then
@@ -100,11 +117,13 @@ end
 local originalSetSizeAndPosition = ISHotbar.setSizeAndPosition
 
 function ISHotbar:setSizeAndPosition()
-    if not hideSlotsOption:getValue() then
+    local hide = hideSlotsOption:getValue()
+    hideCache, hideLeft = hide, 15
+    if not hide then
         return originalSetSizeAndPosition(self)
     end
 
-    local visible = getVisibleSlots(self)
+    local visible = getVisibleSlots(self, hide)
     local count = #visible
 
     local width = count * self.slotWidth
@@ -128,7 +147,8 @@ end
 local originalGetSlotIndexAt = ISHotbar.getSlotIndexAt
 
 function ISHotbar:getSlotIndexAt(x, y)
-    if not hideSlotsOption:getValue() then
+    local hide = isHideSlots()
+    if not hide then
         return originalGetSlotIndexAt(self, x, y)
     end
 
@@ -136,7 +156,7 @@ function ISHotbar:getSlotIndexAt(x, y)
         return -1
     end
 
-    local visible = getVisibleSlots(self)
+    local visible = getVisibleSlots(self, hide)
 
     if #visible == 0 then
         return -1
@@ -155,7 +175,16 @@ end
 local originalRender = ISHotbar.render
 
 function ISHotbar:render()
-    if not hideSlotsOption:getValue() then
+    local hide
+    if hideLeft > 0 then
+        hideLeft = hideLeft - 1
+        hide = hideCache
+    else
+        hideLeft = 15
+        hide = hideSlotsOption:getValue()
+        hideCache = hide
+    end
+    if not hide then
         return originalRender(self)
     end
 
@@ -163,7 +192,7 @@ function ISHotbar:render()
         self:setVisible(false)
     end
 
-    local visible = getVisibleSlots(self)
+    local visible = getVisibleSlots(self, hide)
 
     self:drawRectBorderStatic(
         0, 0, self.width, self.height,

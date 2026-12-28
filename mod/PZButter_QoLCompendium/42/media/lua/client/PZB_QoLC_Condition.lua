@@ -13,27 +13,27 @@ if type(orig) ~= "function" then
 end
 
 local STRIDE, FLUSH = 8, 4000
-local NIL = {}   -- stored for an item that has no condition
+local memoV, memoL = {}, {}
 PZB_QoLC = PZB_QoLC or {}
-PZB_QoLC.memo = {}
-local calls = 0
+PZB_QoLC.memo = memoV
+local flushLeft = FLUSH
 
 function QolcConditionFraction(Item)
-    if not Item or not Item.getConditionMax then return orig(Item) end
-    calls = calls + 1
-    if calls >= FLUSH then PZB_QoLC.memo = {}; calls = 0 end   -- items that left the game are released
-    local memo = PZB_QoLC.memo
-    local m = memo[Item]
-    if m and m.left > 0 then
-        m.left = m.left - 1
-        local v = m.v
-        if v == NIL then return nil end
-        return v
+    flushLeft = flushLeft - 1
+    if flushLeft <= 0 then
+        memoV, memoL = {}, {}
+        PZB_QoLC.memo = memoV
+        flushLeft = FLUSH
     end
+    local left = memoL[Item]
+    if left and left > 0 then
+        memoL[Item] = left - 1
+        return memoV[Item]
+    end
+    if not Item or not Item.getConditionMax then return orig(Item) end
     local v = orig(Item)
-    local stored = v
-    if v == nil then stored = NIL end
-    if m then m.v, m.left = stored, STRIDE - 1 else memo[Item] = { v = stored, left = STRIDE - 1 } end
+    memoV[Item] = v
+    memoL[Item] = STRIDE - 1
     return v
 end
 print("[PZButter_QoLCompendium] condition memo on")

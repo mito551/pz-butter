@@ -31,14 +31,31 @@ public final class ShadowPrep {
     static long served;
 
     private static final class Entry {
+        final Object player;
         long frame;
         float angle, w, fm, bm;
+        Entry(Object player) { this.player = player; }
     }
 
     /** One entry per pooled animation player; the pool bounds it. Written by the one worker that has the player, read after the join. */
     private static final ConcurrentHashMap<Object, Entry> entries = new ConcurrentHashMap<>();
+    /** Lock-free direct-mapped front cache: avoids CHM hash/table traversal for pooled AnimationPlayers. */
+    private static final int FAST_MASK = 2047;
+    private static final Entry[] FAST = new Entry[2048];
     private static final ThreadLocal<ShadowParams> scratch = ThreadLocal.withInitial(() -> new ShadowParams(0f, 0f, 0f));
-    private static final ThreadLocal<float[]> answer = ThreadLocal.withInitial(() -> new float[3]);
+
+    private static Entry entryOf(Object player, boolean create) {
+        int slot = System.identityHashCode(player) & FAST_MASK;
+        Entry e = FAST[slot];
+        if (e != null && e.player == player) return e;
+        e = entries.get(player);
+        if (e == null) {
+            if (!create) return null;
+            e = entries.computeIfAbsent(player, Entry::new);
+        }
+        FAST[slot] = e;
+        return e;
+    }
 
     /** AnimBatch worker job, after the bones of {@code player} were rebuilt. Any thread; never throws. */
     @Guarded(value = "guard", check = true)
@@ -52,7 +69,7 @@ public final class ShadowPrep {
     }
 
     static void store(Object player, float angle, float w, float fm, float bm) {
-        Entry e = entries.computeIfAbsent(player, k -> new Entry());
+        Entry e = entryOf(player, true);
         e.angle = angle;
         e.w = w;
         e.fm = fm;
@@ -62,7 +79,7 @@ public final class ShadowPrep {
 
     static boolean lookup(Object player, float angle, float[] into) {
         if (!guard.on) return false;
-        Entry e = entries.get(player);
+        Entry e = entryOf(player, false);
         if (e == null || e.frame != AnimBatch.frame || Float.floatToRawIntBits(angle) != Float.floatToRawIntBits(e.angle)) return false;
         into[0] = e.w;
         into[1] = e.fm;
@@ -75,9 +92,9 @@ public final class ShadowPrep {
     public static boolean serve(IsoGameCharacter self, ShadowParams out) {
         if (!Threads.main() || !self.hasAnimationPlayer()) return false;
         AnimationPlayer p = self.getAnimationPlayer();   // the call the game's method makes, with the same effects
-        float[] a = answer.get();
-        if (!lookup(p, p.getAngle(), a)) return false;
-        out.set(a[0], a[1], a[2]);
+        Entry e = entryOf(p, false);
+        if (e == null || e.frame != AnimBatch.frame || Float.floatToRawIntBits(p.getAngle()) != Float.floatToRawIntBits(e.angle)) return false;
+        out.set(e.w, e.fm, e.bm);
         served++;
         return true;
     }

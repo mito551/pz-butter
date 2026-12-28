@@ -22,23 +22,37 @@ public final class ZoneLists {
     @Guarded("guard")
     static void init() {
         if (ZONES == null || SIZE == null) return;
-        WorldExit.join("metaZoneShare", () -> Arrays.fill(steps, null));
+        WorldExit.join("metaZoneShare", () -> { Arrays.fill(steps, null); Arrays.fill(singletons, null); });
         guard.arm();
     }
 
     /** List {@code from} with {@code zone} added is list {@code to}. Final fields: a thread that sees the record sees all of it. */
     private record Step(Zone[] from, Zone zone, Zone[] to) {}
+    private record Step1(Zone zone, Zone[] to) {}
     private static final Step[] steps = new Step[1024];
+    private static final Step1[] singletons = new Step1[256];
 
     /** The list after adding a zone. The size counts, not the length: a list from before the switch can have spare room. */
     static Zone[] plus(Zone[] from, int size, Zone zone) {
-        boolean full = from == null || from.length == size;
-        int at = (System.identityHashCode(from) * 31 + System.identityHashCode(zone)) & steps.length - 1;
-        Step s = steps[at];
-        if (full && s != null && s.from == from && s.zone == zone) return s.to;
-        Zone[] to = from == null ? new Zone[1] : Arrays.copyOf(from, size + 1);
+        if (from == null) {
+            int at = System.identityHashCode(zone) & 255;
+            Step1 s = singletons[at];
+            if (s != null && s.zone == zone) return s.to;
+            Zone[] to = new Zone[] { zone };
+            singletons[at] = new Step1(zone, to);
+            return to;
+        }
+        if (from.length == size) {
+            int at = (System.identityHashCode(from) ^ (System.identityHashCode(zone) * 31)) & 1023;
+            Step s = steps[at];
+            if (s != null && s.from == from && s.zone == zone) return s.to;
+            Zone[] to = Arrays.copyOf(from, size + 1);
+            to[size] = zone;
+            steps[at] = new Step(from, zone, to);
+            return to;
+        }
+        Zone[] to = Arrays.copyOf(from, size + 1);
         to[size] = zone;
-        if (full) steps[at] = new Step(from, zone, to);
         return to;
     }
 

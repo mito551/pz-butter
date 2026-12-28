@@ -56,62 +56,92 @@ public class AZPerf {
 
         // A new cell means the old lampposts died with the previous world.
         if (cell != lastCell) {
-            LIGHTS.clear();
+            if (!LIGHTS.isEmpty()) LIGHTS.clear();
             lastCell = cell;
         }
 
-        // Lights exist only for the player's current floor; leaving it removes them.
-        SEEN.clear();
-
         // The target scans the full +/-SCAN_RADIUS square, not a circle.
-        for (int x = px - SCAN_RADIUS; x <= px + SCAN_RADIUS; x++) {
-            for (int y = py - SCAN_RADIUS; y <= py + SCAN_RADIUS; y++) {
-                IsoGridSquare square = cell.getGridSquare(x, y, pz);
-                if (square == null) continue;
-
-                ArrayList<IsoWorldInventoryObject> objects = square.getWorldObjects();
-                for (int i = 0, n = objects.size(); i < n; i++) {
-                    IsoWorldInventoryObject worldObj = objects.get(i);
-                    if (worldObj == null) continue;
-
-                    InventoryItem item = worldObj.getItem();
-                    if (item == null) continue;
-
-                    float[] color = COLORS.get(item.getType());
-                    if (color == null) continue;
-
-                    SEEN.add(worldObj);
-
-                    IsoLightSource light = LIGHTS.get(worldObj);
-
-                    if (item.getCurrentUsesFloat() > 0.0f) {
-                        if (light == null) {
-                            light = new IsoLightSource(square.getX(), square.getY(), square.getZ(),
-                                    color[0], color[1], color[2], LIGHT_RADIUS);
-                            light.setActive(true);
-                            cell.addLamppost(light);
-                            LIGHTS.put(worldObj, light);
+        // Chunk-based traversal: <=16 getChunk calls instead of 625 getGridSquare calls; skips empty/unloaded chunks in O(1).
+        int x0 = px - SCAN_RADIUS, x1 = px + SCAN_RADIUS;
+        int y0 = py - SCAN_RADIUS, y1 = py + SCAN_RADIUS;
+        int cx0 = x0 >> 3, cx1 = x1 >> 3, cy0 = y0 >> 3, cy1 = y1 >> 3;
+        for (int cy = cy0; cy <= cy1; cy++) {
+            int by = cy << 3;
+            int ly0 = Math.max(0, y0 - by), ly1 = Math.min(7, y1 - by);
+            boolean fullY = (ly0 == 0 && ly1 == 7);
+            for (int cx = cx0; cx <= cx1; cx++) {
+                zombie.iso.IsoChunk chunk = cell.getChunk(cx, cy);
+                if (chunk == null || pz < chunk.minLevel || pz > chunk.maxLevel) continue;
+                IsoGridSquare[] level = chunk.getSquaresForLevel(pz);
+                if (level == null) continue;
+                int bx = cx << 3;
+                int lx0 = Math.max(0, x0 - bx), lx1 = Math.min(7, x1 - bx);
+                if (fullY && lx0 == 0 && lx1 == 7) {
+                    for (int idx = 0, len = level.length; idx < len; idx++) {
+                        IsoGridSquare square = level[idx];
+                        if (square != null) scanSquare(cell, square);
+                    }
+                } else {
+                    for (int ly = ly0; ly <= ly1; ly++) {
+                        int row = ly << 3;
+                        for (int lx = lx0; lx <= lx1; lx++) {
+                            IsoGridSquare square = level[row | lx];
+                            if (square != null) scanSquare(cell, square);
                         }
-                    } else if (light != null) {
-                        light.setActive(false);
-                        cell.removeLamppost(light);
-                        LIGHTS.remove(worldObj);
                     }
                 }
             }
         }
 
-        Iterator<Map.Entry<IsoWorldInventoryObject, IsoLightSource>> it = LIGHTS.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<IsoWorldInventoryObject, IsoLightSource> e = it.next();
-            if (SEEN.contains(e.getKey())) continue;
+        if (!LIGHTS.isEmpty()) {
+            Iterator<Map.Entry<IsoWorldInventoryObject, IsoLightSource>> it = LIGHTS.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<IsoWorldInventoryObject, IsoLightSource> e = it.next();
+                if (SEEN.contains(e.getKey())) continue;
 
-            IsoLightSource light = e.getValue();
-            light.setActive(false);
-            cell.removeLamppost(light);
-            it.remove();
+                IsoLightSource light = e.getValue();
+                light.setActive(false);
+                cell.removeLamppost(light);
+                it.remove();
+            }
         }
-        SEEN.clear();
+        if (!SEEN.isEmpty()) SEEN.clear();
+    }
+
+    private static void scanSquare(IsoCell cell, IsoGridSquare square) {
+        ArrayList<IsoWorldInventoryObject> objects = square.getWorldObjects();
+        int n = objects.size();
+        if (n == 0) return;
+        for (int i = 0; i < n; i++) {
+            IsoWorldInventoryObject worldObj = objects.get(i);
+            if (worldObj == null) continue;
+
+            InventoryItem item = worldObj.getItem();
+            if (item == null) continue;
+
+            String type = item.getType();
+            if (type == null || type.length() < 25 || type.charAt(0) != 'A' || type.charAt(18) != '_') continue;
+            float[] color = COLORS.get(type);
+            if (color == null) continue;
+
+            SEEN.add(worldObj);
+
+            IsoLightSource light = LIGHTS.get(worldObj);
+
+            if (item.getCurrentUsesFloat() > 0.0f) {
+                if (light == null) {
+                    light = new IsoLightSource(square.getX(), square.getY(), square.getZ(),
+                            color[0], color[1], color[2], LIGHT_RADIUS);
+                    light.setActive(true);
+                    cell.addLamppost(light);
+                    LIGHTS.put(worldObj, light);
+                }
+            } else if (light != null) {
+                light.setActive(false);
+                cell.removeLamppost(light);
+                LIGHTS.remove(worldObj);
+            }
+        }
     }
 
     /** Lua-side emptiness probe of LIGHTS (the idle scan interval in GlowstickGround). */
@@ -143,22 +173,43 @@ public class AZPerf {
             int py = (int) Math.floor(player.getY());
             int pz = (int) Math.floor(player.getZ());
 
-            for (int x = px - DRAIN_RADIUS; x <= px + DRAIN_RADIUS; x++) {
-                for (int y = py - DRAIN_RADIUS; y <= py + DRAIN_RADIUS; y++) {
-                    IsoGridSquare square = cell.getGridSquare(x, y, pz);
-                    if (square == null) continue;
+            int x0 = px - DRAIN_RADIUS, x1 = px + DRAIN_RADIUS;
+            int y0 = py - DRAIN_RADIUS, y1 = py + DRAIN_RADIUS;
+            int cx0 = x0 >> 3, cx1 = x1 >> 3, cy0 = y0 >> 3, cy1 = y1 >> 3;
+            for (int cy = cy0; cy <= cy1; cy++) {
+                int by = cy << 3;
+                int ly0 = Math.max(0, y0 - by), ly1 = Math.min(7, y1 - by);
+                for (int cx = cx0; cx <= cx1; cx++) {
+                    zombie.iso.IsoChunk chunk = cell.getChunk(cx, cy);
+                    if (chunk == null || pz < chunk.minLevel || pz > chunk.maxLevel) continue;
+                    IsoGridSquare[] level = chunk.getSquaresForLevel(pz);
+                    if (level == null) continue;
+                    int bx = cx << 3;
+                    int lx0 = Math.max(0, x0 - bx), lx1 = Math.min(7, x1 - bx);
+                    for (int ly = ly0; ly <= ly1; ly++) {
+                        int row = ly << 3;
+                        for (int lx = lx0; lx <= lx1; lx++) {
+                            IsoGridSquare square = level[row | lx];
+                            if (square == null) continue;
 
-                    ArrayList<IsoWorldInventoryObject> objects = square.getWorldObjects();
-                    // Backwards, so a stick that leaves the list while draining cannot skip a neighbour.
-                    for (int i = objects.size() - 1; i >= 0; i--) {
-                        if (i >= objects.size()) continue;
-                        IsoWorldInventoryObject worldObj = objects.get(i);
-                        if (worldObj == null) continue;
-                        if (processed != null && !processed.add(worldObj)) continue;
+                            ArrayList<IsoWorldInventoryObject> objects = square.getWorldObjects();
+                            int sz = objects.size();
+                            if (sz == 0) continue;
+                            // Backwards, so a stick that leaves the list while draining cannot skip a neighbour.
+                            for (int i = sz - 1; i >= 0; i--) {
+                                if (i >= objects.size()) continue;
+                                IsoWorldInventoryObject worldObj = objects.get(i);
+                                if (worldObj == null) continue;
+                                if (processed != null && !processed.add(worldObj)) continue;
 
-                        InventoryItem item = worldObj.getItem();
-                        if (item instanceof DrainableComboItem && COLORS.containsKey(item.getType())) {
-                            item.UseAndSync();
+                                InventoryItem item = worldObj.getItem();
+                                if (item instanceof DrainableComboItem) {
+                                    String type = item.getType();
+                                    if (type != null && type.length() >= 25 && type.charAt(0) == 'A' && type.charAt(18) == '_' && COLORS.containsKey(type)) {
+                                        item.UseAndSync();
+                                    }
+                                }
+                            }
                         }
                     }
                 }

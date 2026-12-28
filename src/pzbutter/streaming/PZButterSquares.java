@@ -71,9 +71,14 @@ public final class PZButterSquares {
 
     // Pre-boxed Double cache for masks 0..255 + 64-slot direct-mapped cache for higher masks (sprite set bits >= 1024).
     private static final Double[] MASK_DOUBLES = new Double[256];
+    private static final Double[] INT_KEYS = new Double[2049];
     private static final int[] HI_MASK_KEY = new int[64];
     private static final Double[] HI_MASK_VAL = new Double[64];
-    static { for (int i = 0; i < MASK_DOUBLES.length; i++) MASK_DOUBLES[i] = Double.valueOf(i); }
+    static {
+        for (int i = 0; i < MASK_DOUBLES.length; i++) MASK_DOUBLES[i] = Double.valueOf(i);
+        for (int i = 0; i < INT_KEYS.length; i++) INT_KEYS[i] = Double.valueOf(i);
+    }
+    private static Double intKey(int idx) { return idx < INT_KEYS.length ? INT_KEYS[idx] : Double.valueOf(idx); }
     private static Double boxedMask(int m) {
         if (m >= 0 && m < MASK_DOUBLES.length) return MASK_DOUBLES[m];
         int slot = (m * 0x9E3779B9) >>> 26;
@@ -128,10 +133,8 @@ public final class PZButterSquares {
         return m == null ? 0 : m;
     }
 
-    private static int cachedSpriteBits(zombie.iso.sprite.IsoSprite sp, Map<String, Integer> sets) {
-        if (sp == null) return 0;
-        zombie.iso.sprite.IsoSprite[] ks = scKey;
-        int[] vs = scVal;
+    private static int cachedSpriteBits(zombie.iso.sprite.IsoSprite sp, Map<String, Integer> sets,
+                                        zombie.iso.sprite.IsoSprite[] ks, int[] vs) {
         int slot = System.identityHashCode(sp) & SC_MASK;
         if (ks[slot] == sp) return vs[slot];
         String name = sp.getName();
@@ -219,26 +222,89 @@ public final class PZButterSquares {
         } catch (Throwable t) { return 0; }
     }
 
-    private static int objectBits(List<IsoObject> objects, int want, boolean checkContainer) {
-        Map<String, Integer> sets = bySprite;
-        int wantTypes = typeBits & want;
-        boolean wantSprites = (allSpriteBits & want) != 0 && !sets.isEmpty();
-        if (!checkContainer && wantTypes == 0 && !wantSprites) return 0;
+    private static int objectBits(List<IsoObject> objects, boolean checkContainer,
+                                  int wantTypes, boolean wantSprites, Map<String, Integer> sets,
+                                  zombie.iso.sprite.IsoSprite[] ks, int[] vs, int full,
+                                  zombie.iso.sprite.IsoSprite[] lastSp, int[] lastSpBits) {
         int m = 0;
-        int full = (checkContainer ? MASK_CONTAINER : 0) | wantTypes | (wantSprites ? (allSpriteBits & want) : 0);
-        for (int i = 0, n = objects.size(); i < n; i++) {
+        boolean checkBar = (wantTypes & MASK_BARRICADE) != 0;
+        boolean checkFire = (wantTypes & MASK_FIREPLACE) != 0;
+        zombie.iso.sprite.IsoSprite lsp = lastSp != null ? lastSp[0] : null;
+        int lspb = lastSp != null ? lastSpBits[0] : 0;
+        int n = objects.size();
+        if (GridObjects.hasElements()) {
+            Object[] elems = GridObjects.elements(objects);
+            for (int i = 0; i < n; i++) {
+                IsoObject o = (IsoObject) elems[i];
+                if (checkContainer && (m & MASK_CONTAINER) == 0 && o.getContainerCount() > 0) m |= MASK_CONTAINER;
+                if (checkBar && (m & MASK_BARRICADE) == 0 && o instanceof IsoBarricade) m |= MASK_BARRICADE;
+                if (checkFire && (m & MASK_FIREPLACE) == 0 && o instanceof IsoFireplace) m |= MASK_FIREPLACE;
+                if (wantSprites) {
+                    zombie.iso.sprite.IsoSprite sp = o.sprite;
+                    if (sp != null) {
+                        if (sp == lsp) {
+                            m |= lspb;
+                        } else {
+                            int sb = cachedSpriteBits(sp, sets, ks, vs);
+                            lsp = sp; lspb = sb;
+                            m |= sb;
+                        }
+                    }
+                    String sn = o.spriteName;
+                    if (sn != null && (sp == null || sn != sp.name)) m |= spriteBits(sn);
+                }
+                if ((m & full) == full) break;
+            }
+            if (lastSp != null) { lastSp[0] = lsp; lastSpBits[0] = lspb; }
+            return m;
+        }
+        if (objects instanceof ArrayList<IsoObject> al) {
+            for (int i = 0; i < n; i++) {
+                IsoObject o = al.get(i);
+                if (checkContainer && (m & MASK_CONTAINER) == 0 && o.getContainerCount() > 0) m |= MASK_CONTAINER;
+                if (checkBar && (m & MASK_BARRICADE) == 0 && o instanceof IsoBarricade) m |= MASK_BARRICADE;
+                if (checkFire && (m & MASK_FIREPLACE) == 0 && o instanceof IsoFireplace) m |= MASK_FIREPLACE;
+                if (wantSprites) {
+                    zombie.iso.sprite.IsoSprite sp = o.sprite;
+                    if (sp != null) {
+                        if (sp == lsp) {
+                            m |= lspb;
+                        } else {
+                            int sb = cachedSpriteBits(sp, sets, ks, vs);
+                            lsp = sp; lspb = sb;
+                            m |= sb;
+                        }
+                    }
+                    String sn = o.spriteName;
+                    if (sn != null && (sp == null || sn != sp.name)) m |= spriteBits(sn);
+                }
+                if ((m & full) == full) break;
+            }
+            if (lastSp != null) { lastSp[0] = lsp; lastSpBits[0] = lspb; }
+            return m;
+        }
+        for (int i = 0; i < n; i++) {
             IsoObject o = objects.get(i);
             if (checkContainer && (m & MASK_CONTAINER) == 0 && o.getContainerCount() > 0) m |= MASK_CONTAINER;
-            if ((wantTypes & MASK_BARRICADE) != 0 && (m & MASK_BARRICADE) == 0 && o instanceof IsoBarricade) m |= MASK_BARRICADE;
-            if ((wantTypes & MASK_FIREPLACE) != 0 && (m & MASK_FIREPLACE) == 0 && o instanceof IsoFireplace) m |= MASK_FIREPLACE;
+            if (checkBar && (m & MASK_BARRICADE) == 0 && o instanceof IsoBarricade) m |= MASK_BARRICADE;
+            if (checkFire && (m & MASK_FIREPLACE) == 0 && o instanceof IsoFireplace) m |= MASK_FIREPLACE;
             if (wantSprites) {
-                zombie.iso.sprite.IsoSprite sp = o.getSprite();
-                if (sp != null) m |= cachedSpriteBits(sp, sets);
-                String sn = o.getSpriteName();
-                if (sn != null && (sp == null || sn != sp.getName())) m |= spriteBits(sn);
+                zombie.iso.sprite.IsoSprite sp = o.sprite;
+                if (sp != null) {
+                    if (sp == lsp) {
+                        m |= lspb;
+                    } else {
+                        int sb = cachedSpriteBits(sp, sets, ks, vs);
+                        lsp = sp; lspb = sb;
+                        m |= sb;
+                    }
+                }
+                String sn = o.spriteName;
+                if (sn != null && (sp == null || sn != sp.name)) m |= spriteBits(sn);
             }
             if ((m & full) == full) break;
         }
+        if (lastSp != null) { lastSp[0] = lsp; lastSpBits[0] = lspb; }
         return m;
     }
 
@@ -255,10 +321,23 @@ public final class PZButterSquares {
     static int maskWanted(IsoGridSquare square, int want) {
         if (!on) return all();
         if (square == null) return all();
+        boolean h = helper;
+        Map<String, Integer> sets = bySprite;
+        int wt = typeBits & want;
+        boolean ws = (allSpriteBits & want) != 0 && !sets.isEmpty();
+        boolean wc = h && (want & MASK_CONTAINER) != 0;
+        int full = (wc ? MASK_CONTAINER : 0) | wt | (ws ? (allSpriteBits & want) : 0);
+        return maskFast(square, want, h, wc, wt, ws, sets, scKey, scVal, full, null, null);
+    }
+
+    private static int maskFast(IsoGridSquare square, int want, boolean h, boolean checkContainer,
+                                int wantTypes, boolean wantSprites, Map<String, Integer> sets,
+                                zombie.iso.sprite.IsoSprite[] ks, int[] vs, int full,
+                                zombie.iso.sprite.IsoSprite[] lastSp, int[] lastSpBits) {
         try {
-            // Fast broken-square check (bare allocated squares in tests have null object/static lists).
+            // Fast broken-square check (bare allocated squares in tests have null object list).
             List<IsoObject> objects = GridObjects.list(square);
-            if (objects == null || square.getStaticMovingObjects() == null) return all();
+            if (objects == null) return all();
             if (want == 0) return 0;
             int m = 0;
             if ((want & (MASK_DOOR | MASK_SPECIAL)) != 0) {
@@ -283,13 +362,16 @@ public final class PZButterSquares {
                 java.util.ArrayList<?> items = square.getWorldObjects();
                 if (items != null && !items.isEmpty()) m |= MASK_WORLD_ITEMS;
             }
-            boolean h = helper;
             if (!h) {
                 m |= (MASK_STATIC_MOVERS | MASK_CONTAINER);
-            } else if ((want & MASK_STATIC_MOVERS) != 0 && !square.getStaticMovingObjects().isEmpty()) {
-                m |= MASK_STATIC_MOVERS;
+            } else if ((want & MASK_STATIC_MOVERS) != 0) {
+                var sm = square.getStaticMovingObjects();
+                if (sm == null) return all();
+                if (!sm.isEmpty()) m |= MASK_STATIC_MOVERS;
             }
-            m |= objectBits(objects, want, h && (want & MASK_CONTAINER) != 0);
+            if (full != 0 && !objects.isEmpty()) {
+                m |= objectBits(objects, checkContainer, wantTypes, wantSprites, sets, ks, vs, full, lastSp, lastSpBits);
+            }
             if (coordBit != 0 && (want & MASK_COORD) != 0) m |= coordBits(square.getX(), square.getY(), square.getZ());
             return m;
         } catch (Throwable t) {
@@ -362,28 +444,69 @@ public final class PZButterSquares {
     }
 
     private static int fill(IsoChunk chunk, int wanted, KahluaTable out, boolean unfiltered) {
-        if (!out.isEmpty()) out.wipe();
-        if (!unfiltered && wanted == 0) return 0;
+        if (!unfiltered && wanted == 0) {
+            if (!out.isEmpty()) out.wipe();
+            return 0;
+        }
         int effWanted = wanted;
         if (!unfiltered) {
             if ((effWanted & MASK_VEHICLE) != 0 && !chunkHasNearbyVehicles(chunk)) effWanted &= ~MASK_VEHICLE;
             if (coordBit != 0 && (effWanted & MASK_COORD) != 0 && !chunkHasCoords(chunk.wx, chunk.wy)) effWanted &= ~MASK_COORD;
-            if (effWanted == 0) return 0;
+            if (effWanted == 0) {
+                if (!out.isEmpty()) out.wipe();
+                return 0;
+            }
         }
-        int n = 0, every = unfiltered ? all() : 0;
-        Double everyBoxed = unfiltered ? boxedMask(every) : null;
+        // Hoist per-chunk invariants once instead of re-reading volatile fields & recomputing masks for every square.
+        boolean enabled = on;
+        boolean h = helper;
+        Map<String, Integer> sets = bySprite;
+        int wt = typeBits & effWanted;
+        boolean ws = (allSpriteBits & effWanted) != 0 && !sets.isEmpty();
+        boolean wc = h && (effWanted & MASK_CONTAINER) != 0;
+        int full = (wc ? MASK_CONTAINER : 0) | wt | (ws ? (allSpriteBits & effWanted) : 0);
+        zombie.iso.sprite.IsoSprite[] ks = scKey;
+        int[] vs = scVal;
+
+        int n = 0, every = (unfiltered || !enabled) ? all() : 0;
+        Double everyBoxed = (unfiltered || !enabled) ? boxedMask(every) : null;
+        boolean forceAll = unfiltered || !enabled;
+        Map<Object, Object> del = (out instanceof se.krka.kahlua.j2se.KahluaTableImpl kt) ? kt.delegate : null;
+        Double[] ik = INT_KEYS;
+        zombie.iso.sprite.IsoSprite[] lastSp = ws ? new zombie.iso.sprite.IsoSprite[1] : null;
+        int[] lastSpBits = ws ? new int[1] : null;
         for (int z = chunk.getMinLevel(); z <= chunk.getMaxLevel(); z++) {
             IsoGridSquare[] level = chunk.getSquaresForLevel(z);
             if (level == null) continue;
             for (int i = 0, len = level.length; i < len; i++) {
                 IsoGridSquare sq = level[i];
                 if (sq == null) continue;
-                int m = unfiltered ? every : maskWanted(sq, effWanted);
+                int m = forceAll ? every : maskFast(sq, effWanted, h, wc, wt, ws, sets, ks, vs, full, lastSp, lastSpBits);
                 if (wanted != -1 && (m & wanted) == 0) continue;
                 int idx = n << 1;
-                out.rawset(idx + 1, sq);
-                out.rawset(idx + 2, unfiltered ? everyBoxed : boxedMask(m));
+                Double mv = forceAll ? everyBoxed : boxedMask(m);
+                if (del != null) {
+                    del.put(idx + 1 < ik.length ? ik[idx + 1] : Double.valueOf(idx + 1), sq);
+                    del.put(idx + 2 < ik.length ? ik[idx + 2] : Double.valueOf(idx + 2), mv);
+                } else {
+                    out.rawset(idx + 1, sq);
+                    out.rawset(idx + 2, mv);
+                }
                 n++;
+            }
+        }
+        // Clear only stale trailing pairs from an earlier larger call instead of wiping the whole table up front.
+        if (del != null) {
+            int expected = n << 1;
+            if (del.size() > expected) {
+                for (int idx = expected + 1; del.remove(intKey(idx)) != null; idx += 2) {
+                    del.remove(intKey(idx + 1));
+                }
+            }
+        } else {
+            for (int idx = (n << 1) + 1; out.rawget(idx) != null; idx += 2) {
+                out.rawset(idx, null);
+                out.rawset(idx + 1, null);
             }
         }
         return n;

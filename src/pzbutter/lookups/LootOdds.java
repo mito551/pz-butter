@@ -74,8 +74,39 @@ public final class LootOdds {
 
     // ---- what a loot list's entry stands for, kept on the entry itself ----
 
+    private static final String[] LOOT_TYPES = {
+        "Other", "Generator", "Memento", "Medical", "Mechanics", "Material", "Farming", "Tool",
+        "Cookware", "SurvivalGears", "CannedFood", "Food", "Ammo", "Weapon", "RangedWeapon",
+        "Key", "Container", "SkillBook", "RecipeResource", "Literature", "Clothing", "Media"
+    };
+
+    private static int typeCodeOf(String t) {
+        if (t == null) return 0;
+        for (int i = 1; i < LOOT_TYPES.length; i++) if (LOOT_TYPES[i].equals(t)) return i;
+        return 0;
+    }
+
     /** An entry's item with its category, and whether the sandbox's removal list names it. Dropped when scripts are loaded again. */
-    record Entry(long gen, long counts, String name, Item script, Kept kept, String removalList, boolean removed) {}
+    static final class Entry {
+        final long gen, counts;
+        final String name;
+        final Item script;
+        final Kept kept;
+        final String removalList;
+        final boolean removed;
+        final int typeCode;
+        final boolean moreWhenNoZombies;
+        final boolean ignoreZombieDensity;
+        /** Roll epoch at which this entry was already verified (avoids re-checking counts/fits/removalList on every item in the same roll). */
+        int verifiedEpoch;
+        Entry(long gen, long counts, String name, Item script, Kept kept, String removalList, boolean removed, int verifiedEpoch) {
+            this.gen = gen; this.counts = counts; this.name = name; this.script = script;
+            this.kept = kept; this.removalList = removalList; this.removed = removed; this.verifiedEpoch = verifiedEpoch;
+            this.typeCode = kept == null ? 0 : typeCodeOf(kept.type);
+            this.moreWhenNoZombies = script != null && script.hasTag(zombie.scripting.objects.ItemTag.MORE_WHEN_NO_ZOMBIES);
+            this.ignoreZombieDensity = script != null && script.ignoreZombieDensity();
+        }
+    }
 
     static final String ENTRY = "zombie/inventory/ItemPickerJava$ItemPickerItem", PICKER = "zombie/inventory/ItemPickerJava", FIELD = "pzb$loot";
 
@@ -88,44 +119,117 @@ public final class LootOdds {
     }
     static java.util.Map<Object, Object> testStore;   // tests: in place of the field
 
+    // Per-container roll state (zero Roll allocation; hoists ScriptPatches.counts, removalList, noZombies, and loot modifiers once per container).
+    private static Thread rollThread;
+    private static int rollEpoch;
+    private static long rollGen, rollCounts;
+    private static String rollRemovalList;
+    private static boolean rollNoZombies;
+    private static final float[] rollMods = new float[LOOT_TYPES.length];
+    private static int rollModsMask;
+    private static IsoGridSquare rollSquare;
+    private static float rollOverTime, rollNullOverTime;
+    private static boolean rollOverTimeValid, rollNullOverTimeValid;
+    private static ItemPickerJava.ItemPickerItem lastPickerItem;
+    private static Entry lastEntry;
+
+    private static float modifierFor(Entry e, boolean inRoll) {
+        if (!inRoll) return ItemPickerJava.getLootModifierFromType(e.kept.type);
+        int code = e.typeCode;
+        int bit = 1 << code;
+        if ((rollModsMask & bit) != 0) return rollMods[code];
+        float v = ItemPickerJava.getLootModifierFromType(e.kept.type);
+        rollMods[code] = v;
+        rollModsMask |= bit;
+        return v;
+    }
+
     /** The entry's note, made or renewed; null when there is nowhere to keep it. */
-    private static Entry entry(ItemPickerJava.ItemPickerItem item) throws Exception {
+    private static Entry entry(ItemPickerJava.ItemPickerItem item, boolean inRoll) throws Exception {
         if (H.SLOT == null && testStore == null) return null;
+        String name = item.itemName;
+        if (inRoll && item == lastPickerItem && lastEntry != null && lastEntry.name == name && lastEntry.verifiedEpoch == rollEpoch) {
+            return lastEntry;
+        }
         Object o = testStore != null ? testStore.get(item) : H.SLOT.get(item);
+        if (inRoll && o instanceof Entry e && e.name == name && e.verifiedEpoch == rollEpoch) {
+            lastPickerItem = item;
+            lastEntry = e;
+            return e;
+        }
         ScriptManager m = ScriptManager.instance;
-        long gen = ScriptPatches.gen, counts = ScriptPatches.counts(m, ScriptPatches.itemsMemo(m));
-        String name = item.itemName, list = SandboxOptions.instance.lootItemRemovalList.getValue();
-        if (o instanceof Entry e && e.name == name && e.gen == gen && e.counts == counts && e.removalList == list && (e.script == null || e.kept.fits(e.script))) return e;
+        long gen, counts;
+        String list;
+        if (inRoll) {
+            gen = rollGen; counts = rollCounts; list = rollRemovalList;
+        } else {
+            gen = ScriptPatches.gen;
+            counts = ScriptPatches.counts(m, ScriptPatches.itemsMemo(m));
+            list = SandboxOptions.instance.lootItemRemovalList.getValue();
+        }
+        if (o instanceof Entry e && e.name == name && e.gen == gen && e.counts == counts && e.removalList == list && (e.script == null || e.kept.fits(e.script))) {
+            if (inRoll) { e.verifiedEpoch = rollEpoch; lastPickerItem = item; lastEntry = e; }
+            return e;
+        }
         Item script = m.FindItem(name);
         SandboxOptions box = SandboxOptions.instance;
         Entry e = new Entry(gen, counts, name, script, script == null ? null : Kept.of(script, ItemPickerJava.getLootType(script)), list,
-            script != null && (box.lootItemRemovalListContains(name) || box.lootItemRemovalListContains(ScriptManager.getItemName(name))));
+            script != null && (box.lootItemRemovalListContains(name) || box.lootItemRemovalListContains(ScriptManager.getItemName(name))),
+            inRoll ? rollEpoch : 0);
         if (testStore != null) testStore.put(item, e); else H.SLOT.set(item, e);
+        if (inRoll) { lastPickerItem = item; lastEntry = e; }
         return e;
     }
 
     /** ScriptManager.FindItem(name) for the entry whose name it is. Public: the rewritten loot rolls call it. */
     public static Item find(ScriptManager m, String name, ItemPickerJava.ItemPickerItem item) {
         if (guard.on && item != null && name == item.itemName && m == ScriptManager.instance) try {
-            Entry e = entry(item);
+            boolean inRoll = rollThread != null && rollThread == Thread.currentThread();
+            Entry e = entry(item, inRoll);
             if (e != null) return e.script;
         } catch (Throwable t) { guard.fail(t); }
         return m.FindItem(name);
     }
 
-    /** The loot left over time on the square of the container being rolled: the same for each of its items. */
-    private record Roll(Thread thread, IsoGridSquare square, float overTime) {}
-    private static Roll roll;
-
     /** A container's roll begins: nothing is carried over from another one. Public: the rewritten loot rolls call it. */
-    public static void begin() { roll = null; }
+    public static void begin() {
+        rollOverTimeValid = false;
+        rollNullOverTimeValid = false;
+        rollSquare = null;
+        rollModsMask = 0;
+        lastPickerItem = null;
+        lastEntry = null;
+        try {
+            ScriptManager m = ScriptManager.instance;
+            SandboxOptions box = SandboxOptions.instance;
+            if (m != null && box != null && box.lootItemRemovalList != null) {
+                rollGen = ScriptPatches.gen;
+                rollCounts = ScriptPatches.counts(m, ScriptPatches.itemsMemo(m));
+                rollRemovalList = box.lootItemRemovalList.getValue();
+                rollNoZombies = box.zombies.getValue() == 6 || box.zombieConfig.populationMultiplier.getValue() == 0.0;
+                if (++rollEpoch == 0) rollEpoch = 1;
+                rollThread = Thread.currentThread();
+                return;
+            }
+        } catch (Throwable ignored) {}
+        rollThread = null;
+    }
 
-    private static float overTime(SandboxOptions box, IsoGridSquare square) {
-        if (square == null) return box.getCurrentLootMultiplier();
-        Roll r = roll;
-        if (r != null && r.square == square && r.thread == Thread.currentThread()) return r.overTime;
+    private static float overTime(SandboxOptions box, IsoGridSquare square, boolean inRoll) {
+        if (square == null) {
+            if (inRoll && rollNullOverTimeValid) return rollNullOverTime;
+            float f = box.getCurrentLootMultiplier();
+            if (inRoll) { rollNullOverTime = f; rollNullOverTimeValid = true; }
+            return f;
+        }
+        if (rollOverTimeValid && rollSquare == square && rollThread == Thread.currentThread()) return rollOverTime;
         float f = box.getCurrentLootMultiplier(square);
-        if (hooked()) roll = new Roll(Thread.currentThread(), square, f);   // without begin() it would outlive its container
+        if (inRoll || hooked()) {
+            rollSquare = square;
+            rollOverTime = f;
+            rollOverTimeValid = true;
+            if (rollThread == null) rollThread = Thread.currentThread();
+        }
         return f;
     }
 
@@ -141,18 +245,26 @@ public final class LootOdds {
     public static float chance(ItemPickerJava.ItemPickerItem item, ItemContainer container, IsoGameCharacter character, float zombieDensity, boolean junk) {
         if (!guard.on) return Float.NaN;
         try {
-            String name = item.itemName;
+            boolean inRoll = rollThread != null && rollThread == Thread.currentThread();
             SandboxOptions box = SandboxOptions.instance;
-            Entry e = entry(item);
-            Item script = e != null ? e.script : ScriptManager.instance.FindItem(name);
+            Entry e = entry(item, inRoll);
+            Item script = e != null ? e.script : ScriptManager.instance.FindItem(item.itemName);
             if (script == null) return Float.NaN;
-            boolean removed = e != null ? e.removed : box.lootItemRemovalListContains(name) || box.lootItemRemovalListContains(ScriptManager.getItemName(name));
-            float modifier = removed ? 0.0F : ItemPickerJava.getLootModifierFromType(e != null ? e.kept.type : ItemPickerJava.getLootType(script));
+            boolean removed = e != null ? e.removed : box.lootItemRemovalListContains(item.itemName) || box.lootItemRemovalListContains(ScriptManager.getItemName(item.itemName));
+            float modifier = removed ? 0.0F : (e != null ? modifierFor(e, inRoll) : ItemPickerJava.getLootModifierFromType(ItemPickerJava.getLootType(script)));
             if (junk && modifier > 0.0F) modifier = 1.0F;
             if (modifier == 0.0F) return 0.0F;
-            float base = item.chance * ItemPickerJava.getBaseChanceMultiplier(character, junk, script);
-            float density = ItemPickerJava.getAdjustedZombieDensity(zombieDensity, script, junk);
-            return (base * 100.0F * modifier + density) * overTime(box, container.getSourceGrid());
+            float baseMul;
+            if (inRoll && e != null) {
+                baseMul = junk ? 1.4F : 1.0F;
+                if (rollNoZombies && e.moreWhenNoZombies) baseMul *= 2.0F;
+            } else {
+                baseMul = ItemPickerJava.getBaseChanceMultiplier(character, junk, script);
+            }
+            float base = item.chance * baseMul;
+            float density = (e != null) ? (!junk && !e.ignoreZombieDensity ? zombieDensity : 0.0F)
+                : ItemPickerJava.getAdjustedZombieDensity(zombieDensity, script, junk);
+            return (base * 100.0F * modifier + density) * overTime(box, container.getSourceGrid(), inRoll);
         } catch (Throwable t) { guard.fail(t); return Float.NaN; }
     }
 
@@ -204,7 +316,12 @@ public final class LootOdds {
         return out;
     }
 
-    static void resetForTest() { kept.clear(); keptGen = ScriptPatches.gen; testStore = null; roll = null; }
+    static void resetForTest() {
+        kept.clear(); keptGen = ScriptPatches.gen; testStore = null;
+        rollThread = null; rollSquare = null; rollOverTimeValid = false; rollNullOverTimeValid = false;
+        rollModsMask = 0; lastPickerItem = null; lastEntry = null;
+        if (++rollEpoch == 0) rollEpoch = 1;
+    }
 
     @Patch(className = "zombie.inventory.ItemPickerJava", methodName = "getLootType", strictMatch = true)
     @Uses({"lootOddsFast"})

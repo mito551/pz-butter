@@ -47,19 +47,23 @@ final class Tune {
         return clamp(b, 0.05f, 1f);
     }
 
-    /** Strobe: 8 flashes a second, on 45 % of each cycle, 12 % light in between. */
+    /** Strobe: 8 flashes a second, on 45 % of each cycle, 12 % light in between. Exact integer arithmetic (0.45 * 125_000_000 = 56_250_000). */
     static float strobe(long nanos) {
-        double ph = (nanos % 125_000_000L) / 125_000_000.0;
-        return ph < 0.45 ? 1f : 0.12f;
+        long r = nanos % 125_000_000L;
+        if (r < 0L) r += 125_000_000L;
+        return r < 56_250_000L ? 1f : 0.12f;
     }
+
+    private static final float DEG_TO_RAD = (float) (Math.PI / 180.0);
 
     /** Reach never goes past this many squares (Viewpoint's own limit for the reach setting is 80). */
     static final float MAX_REACH = 70f;
 
     static TorchBeam apply(TorchBeam b, Mode m, float brightness) {
-        float edge = (float) Math.toRadians(m.edgeDeg());
+        float edge = m.edgeDeg() * DEG_TO_RAD;
         float intensity = b.intensity() * m.strength() * brightness;
-        float reach = Math.min(MAX_REACH, b.reach() * m.reachScale() * (float) Math.sqrt(brightness));
+        float sqrtB = brightness == 1f ? 1f : (float) Math.sqrt(brightness);
+        float reach = Math.min(MAX_REACH, b.reach() * m.reachScale() * sqrtB);
         return new TorchBeam(intensity, reach, edge * m.hotShare(), edge, b.spill(), b.soft(), b.rings(), b.hole(),
             b.seed(), b.near(), b.falloff());
     }

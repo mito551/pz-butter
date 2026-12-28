@@ -13,6 +13,13 @@ public final class Patches {
 
     private static boolean enabled = true;
     private static int lastKey = -1;
+    // Steady-state memo: avoids 4 HashMap lookups + acos + 2 sqrt + TorchBeam allocation when mode/config/battery/input beam are unchanged.
+    private static java.util.Map<String, Float> cachedEff;
+    private static float cCos, cRange, cStrength, cHot;
+    private static Tune.Mode cachedMode;
+    private static TorchBeam cachedIn, cachedOut;
+    private static Tune.Mode cachedOutMode;
+    private static float cachedBright = Float.NaN;
 
     /** The held flashlight's beam, as Viewpoint built it; this returns the beam of the current Advanced Flashlight mode. */
     public static TorchBeam beam(String type, TorchBeam b) {
@@ -20,11 +27,28 @@ public final class Patches {
         try {
             if (Stock.gunHeld() || Stock.modeCount() <= 1) return b;
             int mode = Stock.mode();
-            Tune.Mode m = Tune.mode(Stock.eff(mode == 3 ? 1 : mode));
+            java.util.Map<String, Float> eff = Stock.eff(mode == 3 ? 1 : mode);
+            Tune.Mode m;
+            float cos = Tune.get(eff, "spot.flashCos", 0.9f);
+            float range = Tune.get(eff, "spot.flashRange", 80f);
+            float strength = Tune.get(eff, "spot.flashStrength", 3.5f);
+            float hot = Tune.get(eff, "flashHot", 0.1f);
+            if (eff == cachedEff && cachedMode != null && cos == cCos && range == cRange && strength == cStrength && hot == cHot) {
+                m = cachedMode;
+            } else {
+                m = Tune.mode(eff);
+                cachedEff = eff; cCos = cos; cRange = range; cStrength = strength; cHot = hot; cachedMode = m;
+            }
             float bright = Stock.bcfg("batteryEnabled", 1f) < 0.5f ? 1f
                 : Tune.battery(Stock.battery(), Stock.bcfg("batteryDimAt20", 0.65f), Stock.bcfg("batteryEmptyBrightness", 0.5f));
             if (mode == 3) bright *= Tune.strobe(System.nanoTime());
-            TorchBeam out = Tune.apply(b, m, bright);
+            TorchBeam out;
+            if (b == cachedIn && m == cachedOutMode && bright == cachedBright && cachedOut != null) {
+                out = cachedOut;
+            } else {
+                out = Tune.apply(b, m, bright);
+                cachedIn = b; cachedOutMode = m; cachedBright = bright; cachedOut = out;
+            }
             // one line per change of mode or battery step (strobe flickers every frame: logged by mode only)
             int key = mode * 1000 + (mode == 3 ? 0 : Math.round(bright * 20f));
             if (key != lastKey) {

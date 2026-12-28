@@ -44,53 +44,60 @@ local BlendTiredCurrent = 0
 local BlendPainCurrent = 0
 local BlendPainIdeal = 0
 local BlendPainRate = 0.09
--- PZ Butter QoLC-3: frame counter for idle moodle sampling.
-local FrameCounter = 0
+-- PZ Butter QoLC-3: countdown + idle flag + localized engine calls/enums; zero blend/alpha work when healthy.
+local Idle = true
+local Wait = 0
 local ScreenX
 local ScreenY
+local ALPHA_FACTOR = ALPHA_SCALE / (MOODLE_LEVEL_MAX * 100)
+local _getPlayer = getPlayer
+local _drawTex
+local MT_HYPER, MT_HYPO, MT_INJURED, MT_TIRED, MT_PAIN
 
 --// Functions
 -- Returns the alpha to draw an overlay at, or nil when it should be skipped.
--- One toggle covers every overlay, each still has its own strength.
 local function GetAlpha(BlendCurrent, StrengthOption)
-	if BlendCurrent <= 0 then return nil end
-	if Options.Enabled and not Options.Enabled:getValue() then return nil end
-
 	local Strength = StrengthOption and StrengthOption:getValue() or 100
 	if Strength <= 0 then return nil end
-
-	return (BlendCurrent / MOODLE_LEVEL_MAX) * (Strength / 100) * ALPHA_SCALE
+	return BlendCurrent * Strength * ALPHA_FACTOR
 end
 
 local function OnPreUIDraw()
-	-- PZ Butter QoLC-3: early-out while all blends are zero. Moodle levels are only
-	-- re-sampled every tenth frame in that idle state, which keeps the engine calls
-	-- (getPlayer, getMoodles, five getMoodleLevel) off the hot path; the moment a blend is non-zero the body
-	-- runs every frame so fade-out finishes before the bar reaches zero.
-	local allBlendsZero = BlendHyperthermiaCurrent <= 0 and BlendHypothermiaCurrent <= 0
-		and BlendHealthCurrent <= 0 and BlendTiredCurrent <= 0 and BlendPainCurrent <= 0
-	if allBlendsZero then
-		FrameCounter = FrameCounter + 1
-		if (FrameCounter % 10) ~= 0 then return end
+	if Idle then
+		if Wait > 0 then
+			Wait = Wait - 1
+			return
+		end
+		Wait = 9
 	end
-	local Player = getPlayer()
+	local Player = _getPlayer()
 	if not Player then return end
 
 	local Moodles = Player:getMoodles()
 	if not Moodles then return end
 
+	if not MT_HYPER then
+		MT_HYPER = MoodleType.HYPERTHERMIA
+		MT_HYPO = MoodleType.HYPOTHERMIA
+		MT_INJURED = MoodleType.INJURED
+		MT_TIRED = MoodleType.TIRED
+		MT_PAIN = MoodleType.PAIN
+		_drawTex = UIManager.DrawTexture
+	end
+
 	--// Levels
-	-- Build 42 renamed these constants to UPPER_SNAKE_CASE
-	local HyperthermiaLevel = Moodles:getMoodleLevel(MoodleType.HYPERTHERMIA)
-	local HypothermiaLevel = Moodles:getMoodleLevel(MoodleType.HYPOTHERMIA)
-	local HealthLevel = Moodles:getMoodleLevel(MoodleType.INJURED)
-	local TiredLevel = Moodles:getMoodleLevel(MoodleType.TIRED)
-	local PainLevel = Moodles:getMoodleLevel(MoodleType.PAIN)
+	local HyperthermiaLevel = Moodles:getMoodleLevel(MT_HYPER)
+	local HypothermiaLevel = Moodles:getMoodleLevel(MT_HYPO)
+	local HealthLevel = Moodles:getMoodleLevel(MT_INJURED)
+	local TiredLevel = Moodles:getMoodleLevel(MT_TIRED)
+	local PainLevel = Moodles:getMoodleLevel(MT_PAIN)
+
+	-- Fast exit when idle and every moodle is zero: skip all blend math and alpha checks.
+	if Idle and HyperthermiaLevel == 0 and HypothermiaLevel == 0 and HealthLevel == 0 and TiredLevel == 0 and PainLevel == 0 then
+		return
+	end
 
 	--// Pain Overlay
-	-- Rate is set from level, so we get a dull throb on low levels and a sharp ache on high levels.
-	-- At zero pain a level driven rate would also be zero, which strands the blend at whatever
-	-- value it held, so fall back to a fixed rate and let the overlay fade out.
 	local BlendPainUpper = PainLevel
 	local BlendPainLower = 0
 
@@ -101,14 +108,12 @@ local function OnPreUIDraw()
 	end
 
 	if PainLevel >= 0 then
-		-- Set our ideal state
 		if BlendPainCurrent > BlendPainUpper then
 			BlendPainIdeal = BlendPainLower
 		elseif BlendPainCurrent < BlendPainLower then
 			BlendPainIdeal = BlendPainUpper
 		end
 	else
-		-- Blend out after the player has died
 		if BlendPainCurrent >= 0 then
 			BlendPainCurrent = BlendPainCurrent - BlendPainRate
 		end
@@ -117,12 +122,10 @@ local function OnPreUIDraw()
 		end
 	end
 
-	-- Weirdness clamp
 	if BlendPainCurrent < 0 then
 		BlendPainCurrent = 0
 	end
 
-	-- Regular pain blend
 	if BlendPainCurrent >= BlendPainIdeal then
 		BlendPainCurrent = BlendPainCurrent - BlendPainRate
 	elseif BlendPainCurrent <= BlendPainIdeal then
@@ -193,31 +196,37 @@ local function OnPreUIDraw()
 		end
 	end
 
-	--// Draw Order
-	-- Bottom to top. DO NOT FORGET TO ADD NEW OVERLAYS HERE.
-	local Alpha = GetAlpha(BlendTiredCurrent, Options.TiredStrength)
-	if Alpha then
-		UIManager.DrawTexture(OverlayTired, 0, 0, ScreenX, ScreenY, Alpha)
+	Idle = BlendHyperthermiaCurrent <= 0 and BlendHypothermiaCurrent <= 0
+		and BlendHealthCurrent <= 0 and BlendTiredCurrent <= 0 and BlendPainCurrent <= 0
+	if Idle then return end
+
+	-- Check master toggle once per active frame instead of five times.
+	if Options.Enabled and not Options.Enabled:getValue() then return end
+
+	--// Draw Order (bottom to top)
+	if BlendTiredCurrent > 0 then
+		local Alpha = GetAlpha(BlendTiredCurrent, Options.TiredStrength)
+		if Alpha then _drawTex(OverlayTired, 0, 0, ScreenX, ScreenY, Alpha) end
 	end
 
-	Alpha = GetAlpha(BlendHyperthermiaCurrent, Options.HyperthermiaStrength)
-	if Alpha then
-		UIManager.DrawTexture(OverlayHyperthermia, 0, 0, ScreenX, ScreenY, Alpha)
+	if BlendHyperthermiaCurrent > 0 then
+		local Alpha = GetAlpha(BlendHyperthermiaCurrent, Options.HyperthermiaStrength)
+		if Alpha then _drawTex(OverlayHyperthermia, 0, 0, ScreenX, ScreenY, Alpha) end
 	end
 
-	Alpha = GetAlpha(BlendHypothermiaCurrent, Options.HypothermiaStrength)
-	if Alpha then
-		UIManager.DrawTexture(OverlayHypothermia, 0, 0, ScreenX, ScreenY, Alpha)
+	if BlendHypothermiaCurrent > 0 then
+		local Alpha = GetAlpha(BlendHypothermiaCurrent, Options.HypothermiaStrength)
+		if Alpha then _drawTex(OverlayHypothermia, 0, 0, ScreenX, ScreenY, Alpha) end
 	end
 
-	Alpha = GetAlpha(BlendHealthCurrent, Options.DamageStrength)
-	if Alpha then
-		UIManager.DrawTexture(OverlayDamage, 0, 0, ScreenX, ScreenY, Alpha)
+	if BlendHealthCurrent > 0 then
+		local Alpha = GetAlpha(BlendHealthCurrent, Options.DamageStrength)
+		if Alpha then _drawTex(OverlayDamage, 0, 0, ScreenX, ScreenY, Alpha) end
 	end
 
-	Alpha = GetAlpha(BlendPainCurrent, Options.PainStrength)
-	if Alpha then
-		UIManager.DrawTexture(OverlayPain, 0, 0, ScreenX, ScreenY, Alpha)
+	if BlendPainCurrent > 0 then
+		local Alpha = GetAlpha(BlendPainCurrent, Options.PainStrength)
+		if Alpha then _drawTex(OverlayPain, 0, 0, ScreenX, ScreenY, Alpha) end
 	end
 end
 

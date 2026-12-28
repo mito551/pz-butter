@@ -61,13 +61,14 @@ public final class AnimBatch {
         Class<AnimationPlayer> ap = AnimationPlayer.class;
         VarHandle pending = Game.field(ap, "pzb$pending", boolean.class);
         VarHandle dt = Game.field(ap, "pzb$dt", float.class);
-        MethodHandle bones = Game.method(ap, "pzb$bones", MethodType.methodType(void.class, float.class));
+        MethodHandle bonesRaw = Game.method(ap, "pzb$bones", MethodType.methodType(void.class, float.class));
         VarHandle claimH = Game.field(ap, "pzb$claim", int.class);
         if (claimH == null) asyncOn = false;
-        if (pending == null || dt == null || bones == null) {
+        if (pending == null || dt == null || bonesRaw == null) {
             guard.fail(new IllegalStateException("animBonesParallel: no pzb$ members"));
             return;
         }
+        MethodHandle bones = bonesRaw.asType(MethodType.methodType(void.class, AnimationPlayer.class, float.class));
         access = new Access() {
             public boolean eligible(Object p) {
                 AnimationPlayer a = (AnimationPlayer) p;
@@ -86,7 +87,7 @@ public final class AnimBatch {
             public void release(Object p) { pending.set((AnimationPlayer) p, false); if (claimH != null) claimH.set((AnimationPlayer) p, 0); }
             public float dt(Object p) { return (float) dt.get((AnimationPlayer) p); }
             public void dt(Object p, float v) { dt.set((AnimationPlayer) p, v); }
-            public void bones(Object p, float dt) throws Throwable { bones.invoke((AnimationPlayer) p, dt); }
+            public void bones(Object p, float dt) throws Throwable { bones.invokeExact((AnimationPlayer) p, dt); }
             public void failed(Object p, Throwable t) { zombie.core.logger.ExceptionLogger.logException(t); }
             public boolean skipsThisUpdate(Object p) {
                 if (!AnimSkip.distGuard.on && !AnimSkip.offGuard.on) return false;

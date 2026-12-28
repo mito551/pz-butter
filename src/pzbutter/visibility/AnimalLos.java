@@ -33,8 +33,9 @@ public final class AnimalLos {
     // game thread: the sight pass in progress
     private static IsoAnimal animal;
     private static BaseAnimalBehavior behavior;
+    private static boolean fleesZombies;
 
-    static { WorldExit.join("animalLosFast", () -> { animal = null; behavior = null; }); }
+    static { WorldExit.join("animalLosFast", () -> { animal = null; behavior = null; fleesZombies = false; }); }
     private static int pending;
 
     static int pending() { return pending; }
@@ -43,9 +44,11 @@ public final class AnimalLos {
 
     /** What that many such calls leave in lastAlerted: one subtraction each, never below zero, in the game's float order. */
     static float ticked(float lastAlerted, float multiplier, int times) {
+        if (times <= 0) return lastAlerted;
+        if (lastAlerted <= 0f) return 0f;
         for (int i = 0; i < times; i++) {
-            if (lastAlerted > 0f) lastAlerted -= multiplier;
-            if (lastAlerted < 0f) lastAlerted = 0f;
+            lastAlerted -= multiplier;
+            if (lastAlerted <= 0f) return 0f;
         }
         return lastAlerted;
     }
@@ -56,6 +59,9 @@ public final class AnimalLos {
         animal = self;
         behavior = null;
         pending = 0;
+        boolean f = true;
+        try { if (self != null && self.adef != null) f = self.adef.fleeZombies; } catch (Throwable ignored) {}
+        fleesZombies = f;
     }
 
     /** In place of the call for a zombie. */
@@ -64,18 +70,10 @@ public final class AnimalLos {
             b.spotted(z, forced, distance);
             return;
         }
-        if (guard.on && animal != null && b.getClass() == BaseAnimalBehavior.class) {
-            boolean skip = false;
-            try {
-                skip = onlyTicks(animal.adef.fleeZombies, distance);
-            } catch (Throwable t) {
-                guard.fail(t);
-            }
-            if (skip) {
-                behavior = b;
-                pending++;
-                return;
-            }
+        if (guard.on && animal != null && b.getClass() == BaseAnimalBehavior.class && (!fleesZombies || distance > ACTS_WITHIN)) {
+            behavior = b;
+            pending++;
+            return;
         }
         flush();
         b.spotted(z, forced, distance);

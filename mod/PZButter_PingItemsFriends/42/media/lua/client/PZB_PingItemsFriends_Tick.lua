@@ -15,19 +15,33 @@ Events.OnGameStart.Add(function()
     local stock, why = census.routeByFile("OnTick", "media/lua/client/WorldPing_Client.lua")
     if not stock then print("[PZButter] Ping Items: tick check off (" .. tostring(why) .. ")") return end
 
+    local _isKeyDown, _isMouseButtonDown = isKeyDown, isMouseButtonDown
+    local _pcall, _tonumber, _type = pcall, tonumber, type
+    local getBinding = options.getPingBinding
     local left, known, key, button = 0, false, nil, nil
     local function readBinding()
-        local ok, binding = pcall(options.getPingBinding)
-        known = ok and type(binding) == "table"
-        key, button = known and tonumber(binding.keyboardCode) or nil, known and tonumber(binding.mouseButton) or nil
+        local ok, binding = _pcall(getBinding)
+        known = ok and _type(binding) == "table"
+        local nk = known and _tonumber(binding.keyboardCode) or nil
+        local nb = known and _tonumber(binding.mouseButton) or nil
+        local changed = nk ~= key or nb ~= button
+        key, button = nk, nb
+        return changed
     end
     Events.OnTick.Add(function(...)
-        left = left - 1
-        if left > 0 and known and client.holdState == nil and client.bindingWasSatisfied == false
-            and not (key and isKeyDown(key)) and not (button and isMouseButtonDown(button)) then return end
-        if left <= 0 then
-            left = STRIDE
-            readBinding()
+        if left > 1 then
+            left = left - 1
+            if known and client.holdState == nil and client.bindingWasSatisfied == false then
+                if key ~= nil and _isKeyDown(key) then return stock(...) end
+                if button ~= nil and _isMouseButtonDown(button) then return stock(...) end
+                return
+            end
+            return stock(...)
+        end
+        left = STRIDE
+        local changed = readBinding()
+        if not changed and known and client.holdState == nil and client.bindingWasSatisfied == false then
+            if (key == nil or not _isKeyDown(key)) and (button == nil or not _isMouseButtonDown(button)) then return end
         end
         return stock(...)
     end)

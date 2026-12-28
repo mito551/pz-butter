@@ -37,6 +37,8 @@ public final class Trees {
         long at;
         /** lx, ly, size, evergreen (1/0) per tree. */
         int[] data;
+        /** Pre-boxed (worldX, worldY, size, evergreen) Doubles for zero-alloc rectTbl output. */
+        Double[] boxed;
     }
 
     private static final String[] EVERGREENS = { "e_americanholly", "e_canadianhemlock", "e_virginiapine" };
@@ -107,6 +109,17 @@ public final class Trees {
         }
     }
 
+    private static final Double[] SMALL_DOUBLES = new Double[16];
+    private static final Double[] INT_KEYS = new Double[4097];
+    static {
+        for (int i = 0; i < SMALL_DOUBLES.length; i++) SMALL_DOUBLES[i] = Double.valueOf(i);
+        for (int i = 0; i < INT_KEYS.length; i++) INT_KEYS[i] = Double.valueOf(i);
+    }
+
+    private static Double smallDouble(int v) {
+        return (v >= 0 && v < SMALL_DOUBLES.length) ? SMALL_DOUBLES[v] : Double.valueOf(v);
+    }
+
     /**
      * Flat numeric Lua table alternative to WS_Trees_rect: fills {@code out} with 4 numbers per tree
      * (x, y, size, evergreen) and returns the number of entries written (4 * trees), or -1 on error.
@@ -117,23 +130,53 @@ public final class Trees {
         try {
             if (cell == null || out == null) return 0;
             long now = clockMs.getAsLong();
-            int cx0 = Math.floorDiv(x0, CHUNK), cx1 = Math.floorDiv(x1, CHUNK);
-            int cy0 = Math.floorDiv(y0, CHUNK), cy1 = Math.floorDiv(y1, CHUNK);
+            int cx0 = x0 >> 3, cx1 = x1 >> 3;
+            int cy0 = y0 >> 3, cy1 = y1 >> 3;
             int n = 0;
+            java.util.Map<Object, Object> del = (out instanceof se.krka.kahlua.j2se.KahluaTableImpl kt) ? kt.delegate : null;
+            Double[] ik = INT_KEYS;
             for (int cy = cy0; cy <= cy1; cy++) {
                 for (int cx = cx0; cx <= cx1; cx++) {
                     IsoChunk chunk = cell.getChunk(cx, cy);
                     if (chunk == null) continue;
                     Entry e = entry(chunk, now);
                     int[] data = e.data;
-                    int bx = e.wx * CHUNK, by = e.wy * CHUNK;
-                    for (int i = 0; i < data.length; i += 4) {
-                        int x = bx + data[i], y = by + data[i + 1];
-                        if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-                        out.rawset(++n, Double.valueOf(x));
-                        out.rawset(++n, Double.valueOf(y));
-                        out.rawset(++n, Double.valueOf(data[i + 2]));
-                        out.rawset(++n, Double.valueOf(data[i + 3]));
+                    int len = data.length;
+                    if (len == 0) continue;
+                    Double[] b = e.boxed;
+                    int bx = e.wx << 3, by = e.wy << 3;
+                    if (bx >= x0 && bx + 7 <= x1 && by >= y0 && by + 7 <= y1) {
+                        if (del != null && n + len < ik.length) {
+                            for (int i = 0; i < len; i += 4) {
+                                del.put(ik[++n], b[i]);
+                                del.put(ik[++n], b[i + 1]);
+                                del.put(ik[++n], b[i + 2]);
+                                del.put(ik[++n], b[i + 3]);
+                            }
+                        } else {
+                            for (int i = 0; i < len; i += 4) {
+                                out.rawset(++n, b[i]);
+                                out.rawset(++n, b[i + 1]);
+                                out.rawset(++n, b[i + 2]);
+                                out.rawset(++n, b[i + 3]);
+                            }
+                        }
+                    } else {
+                        for (int i = 0; i < len; i += 4) {
+                            int x = bx + data[i], y = by + data[i + 1];
+                            if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+                            if (del != null && n + 4 < ik.length) {
+                                del.put(ik[++n], b[i]);
+                                del.put(ik[++n], b[i + 1]);
+                                del.put(ik[++n], b[i + 2]);
+                                del.put(ik[++n], b[i + 3]);
+                            } else {
+                                out.rawset(++n, b[i]);
+                                out.rawset(++n, b[i + 1]);
+                                out.rawset(++n, b[i + 2]);
+                                out.rawset(++n, b[i + 3]);
+                            }
+                        }
                     }
                 }
             }
@@ -145,6 +188,7 @@ public final class Trees {
     }
 
     private static final int[] WALK_SCRATCH = new int[4 * 64];
+    private static final Double[] EMPTY_BOXED = new Double[0];
 
     private static void walkInto(Entry e, IsoChunk chunk, long now) {
         e.wx = chunk.wx;
@@ -166,7 +210,22 @@ public final class Trees {
                 n += 4;
             }
         }
-        e.data = n == 0 ? EMPTY : Arrays.copyOf(buf, n);
+        if (n == 0) {
+            e.data = EMPTY;
+            e.boxed = EMPTY_BOXED;
+        } else {
+            int[] d = Arrays.copyOf(buf, n);
+            Double[] b = new Double[n];
+            int bx = e.wx << 3, by = e.wy << 3;
+            for (int i = 0; i < n; i += 4) {
+                b[i] = Double.valueOf(bx + d[i]);
+                b[i + 1] = Double.valueOf(by + d[i + 1]);
+                b[i + 2] = smallDouble(d[i + 2]);
+                b[i + 3] = SMALL_DOUBLES[d[i + 3]];
+            }
+            e.data = d;
+            e.boxed = b;
+        }
     }
 
     private static final int[] EMPTY = new int[0];
@@ -175,11 +234,8 @@ public final class Trees {
         try {
             zombie.iso.sprite.IsoSprite s = tree.getSprite();
             String name = s == null ? null : s.name;
-            if (name == null) return false;
-            for (String ev : EVERGREENS) {
-                if (name.startsWith(ev)) return true;
-            }
-            return false;
+            if (name == null || name.length() < 14 || name.charAt(0) != 'e' || name.charAt(1) != '_') return false;
+            return name.startsWith("e_americanholly") || name.startsWith("e_canadianhemlock") || name.startsWith("e_virginiapine");
         } catch (Throwable t) {
             return false;
         }

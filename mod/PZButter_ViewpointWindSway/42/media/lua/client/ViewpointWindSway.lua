@@ -230,10 +230,15 @@ local leafScan = { row = nil, cx = 0, cy = 0, nextAt = 0 }
 -- square, the loaded-chunk count from WSPerf.jar, or the 30 s sentinel (picks up chopped
 -- trees and unloaded-area changes even while nothing else moved).
 local leafGate = { x = nil, y = nil, z = nil, chunks = nil, forcedAt = 0 }
+local _getTimestampMs = getTimestampMs
+local _getSpecificPlayer = getSpecificPlayer
+local _getCell = getCell
+local _floor = math.floor
+local _pcall = pcall
 local function chunkStamp()
     local f = WS_Trees_chunkCount
     if not f then return nil end
-    local ok, n = pcall(f, getCell())
+    local ok, n = _pcall(f, _getCell())
     return ok and n or nil
 end
 
@@ -241,16 +246,20 @@ local function leafScanStep(p, fall, now)
     local s = leafScan
     if not s.row then
         if now < s.nextAt then return end
-        local px, py, pz = math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ())
+        local px, py, pz = _floor(p:getX()), _floor(p:getY()), _floor(p:getZ())
         local stamp = chunkStamp()
         local moved = px ~= leafGate.x or py ~= leafGate.y or pz ~= leafGate.z
         local changed = stamp ~= nil and stamp ~= leafGate.chunks
-        if not moved and not changed and now < leafGate.forcedAt then return end
+        if not moved and not changed and now < leafGate.forcedAt then
+            -- Re-check surroundings at 4 Hz while standing still instead of hammering chunkCount at 60 Hz for 27 s.
+            s.nextAt = now + 250
+            return
+        end
         leafGate.x, leafGate.y, leafGate.z = px, py, pz
         leafGate.chunks = stamp
         leafGate.forcedAt = now + 30000
         s.row = -LEAF_RANGE
-        s.cx, s.cy = math.floor(p:getX()), math.floor(p:getY())
+        s.cx, s.cy = px, py
         fall.beginTrees()
         fall.beginCover(s.cx, s.cy)
         s.coverRow = -LEAF_COVER_RANGE
@@ -548,53 +557,61 @@ end
 -- ------------------------------------------------------------ events
 
 local function onTick()
-    local b, w = bridge(), sound()
+    local b, w = WindSway, WindSound
     if not b or not w then return end
-    local now = getTimestampMs()
+    local now = _getTimestampMs()
 
-    pushOptions(b, now)
+    if now >= state.nextOptions then pushOptions(b, now) end
     b.tick()
 
-    state.startedMs = state.startedMs or now
-    if not state.warned and now - state.startedMs > 15000 then
-        state.warned = true
-        if not b.isShaderReady() then
-            print("[ViewpointWindSway] plant shader not patched yet: is Viewpoint's 3D view on? See earlier [ViewpointWindSway] lines.")
-        end
-    end
-
-    local p = getSpecificPlayer(0)
-    local fall = options.fall and leafFall() or nil
-    if p and not p:isDead() and fall then
-        local ok, err = pcall(leafScanStep, p, fall, now)
-        if not ok then
-            leafScan.row = nil
-            leafScan.nextAt = now + LEAF_RESCAN_MS
-            if not state.leafWarned then
-                state.leafWarned = true
-                print("[ViewpointWindSway] leaf tree scan failed: " .. tostring(err))
+    if not state.warned then
+        state.startedMs = state.startedMs or now
+        if now - state.startedMs > 15000 then
+            state.warned = true
+            if not b.isShaderReady() then
+                print("[ViewpointWindSway] plant shader not patched yet: is Viewpoint's 3D view on? See earlier [ViewpointWindSway] lines.")
             end
         end
     end
-    if p and not p:isDead() and now >= state.nextTrees and options.sound then
-        state.nextTrees = now + 1500
-        local ok, level, chosen = pcall(scanTrees, p)
-        if ok then
-            state.trees = options.leaves and level or 0.6
-            state.chosen = chosen
-        elseif not state.scanWarned then
-            state.scanWarned = true
-            print("[ViewpointWindSway] tree scan failed: " .. tostring(level))
+
+    local p = _getSpecificPlayer(0)
+    local alive = p ~= nil and not p:isDead()
+    if alive then
+        if options.fall and (leafScan.row ~= nil or now >= leafScan.nextAt) then
+            local fall = LeafFall
+            if fall then
+                local ok, err = _pcall(leafScanStep, p, fall, now)
+                if not ok then
+                    leafScan.row = nil
+                    leafScan.nextAt = now + LEAF_RESCAN_MS
+                    if not state.leafWarned then
+                        state.leafWarned = true
+                        print("[ViewpointWindSway] leaf tree scan failed: " .. tostring(err))
+                    end
+                end
+            end
+        end
+        if now >= state.nextTrees and options.sound then
+            state.nextTrees = now + 1500
+            local ok, level, chosen = _pcall(scanTrees, p)
+            if ok then
+                state.trees = options.leaves and level or 0.6
+                state.chosen = chosen
+            elseif not state.scanWarned then
+                state.scanWarned = true
+                print("[ViewpointWindSway] tree scan failed: " .. tostring(level))
+            end
         end
     end
-    if not p or p:isDead() or not options.sound then
+    if not alive or not options.sound then
         stopAll()
         return
     end
     -- PZ Butter C-370: the volume glide and the per-slot calls into Java run at most 20 times a second, not once per tick
     -- (the glide is time based, so the sound is the same; the profile had this handler at 0.11 ms a tick).
-    if state.lastMs and now - state.lastMs < MIX_EVERY_MS then return end
-    local dt = state.lastMs and clamp((now - state.lastMs) / 1000, 0, 0.25) or 0
+    local lastMs = state.lastMs
+    if lastMs and now - lastMs < MIX_EVERY_MS then return end
+    local dt = lastMs and clamp((now - lastMs) / 1000, 0, 0.25) or 0
     state.lastMs = now
     mix(p, b, w, dt, now)
 end

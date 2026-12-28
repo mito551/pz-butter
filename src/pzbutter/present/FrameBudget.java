@@ -17,13 +17,23 @@ final class FrameBudget {
     static final Guard guard = new Guard("frameBudgetShared");
     private static final int N = Lane.values().length;
     private static final long[] spent = new long[N];
-    private static final boolean[] now = new boolean[N], before = new boolean[N];
-    private static long roomAtStart;
+    /** 6-bit active masks (N = 6 lanes): eliminates two boolean[] loops and caches roomAtStart / active division. */
+    private static int nowMask, beforeMask, activeMask, floorMask = -1;
+    private static long roomAtStart, cachedFloor;
 
     /** Once per game frame, from Patches.Frame. */
     static void frameStart(long frameStartNs) {
-        for (int i = 0; i < N; i++) { before[i] = now[i]; now[i] = false; spent[i] = 0; }
+        int m = nowMask;
+        beforeMask = m;
+        activeMask = m;
+        nowMask = 0;
+        while (m != 0) {
+            int i = Integer.numberOfTrailingZeros(m);
+            spent[i] = 0;
+            m &= m - 1;
+        }
         roomAtStart = SlackWork.active() ? SlackWork.roomNs(frameStartNs) : 0;
+        floorMask = -1;
     }
 
     // TODO: Variant rounds (V-034)
@@ -31,17 +41,46 @@ final class FrameBudget {
     static boolean take(Lane l, long estNs) { return take(l, estNs, System.nanoTime()); }
 
     static boolean take(Lane l, long estNs, long nowNs) {
-        now[l.ordinal()] = true;
+        int ord = l.ordinal();
+        int bit = 1 << ord;
+        nowMask |= bit;
+        int act = activeMask | bit;
+        activeMask = act;
         if (!guard.on || !SlackWork.active()) return true;
-        int active = 0;
-        for (int i = 0; i < N; i++) if (now[i] || before[i]) active++;
-        long floor = roomAtStart / active, reserved = 0;
-        for (int i = 0; i < l.ordinal(); i++) if (now[i] || before[i]) reserved += Math.max(0, floor - spent[i]);
+        int higher = act & (bit - 1);
+        long reserved = 0;
+        if (higher != 0) {
+            long floor;
+            if (act == floorMask) {
+                floor = cachedFloor;
+            } else {
+                floor = roomAtStart / Integer.bitCount(act);
+                cachedFloor = floor;
+                floorMask = act;
+            }
+            while (higher != 0) {
+                int i = Integer.numberOfTrailingZeros(higher);
+                long rem = floor - spent[i];
+                if (rem > 0) reserved += rem;
+                higher &= higher - 1;
+            }
+        }
         return SlackWork.roomNs(nowNs) - reserved >= estNs;
     }
 
     // TODO: Variant rounds (V-034)
-    static void spent(Lane l, long ns) { now[l.ordinal()] = true; spent[l.ordinal()] += ns; }
+    static void spent(Lane l, long ns) {
+        int ord = l.ordinal();
+        int bit = 1 << ord;
+        nowMask |= bit;
+        activeMask |= bit;
+        spent[ord] += ns;
+    }
 
-    static void resetForTest() { java.util.Arrays.fill(spent, 0); java.util.Arrays.fill(now, false); java.util.Arrays.fill(before, false); roomAtStart = 0; }
+    static void resetForTest() {
+        java.util.Arrays.fill(spent, 0);
+        nowMask = beforeMask = activeMask = 0;
+        floorMask = -1;
+        roomAtStart = cachedFloor = 0;
+    }
 }

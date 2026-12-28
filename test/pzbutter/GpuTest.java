@@ -378,6 +378,8 @@ final class GpuTest {
             for (boolean back : new boolean[] {false, true}) {
                 f.log.setLength(0);
                 UploadSizer.resetForTest(); UploadSizer.gl = f; UploadSizer.mode = UploadSizer.SUBDATA; UploadSizer.guard.on = true;
+                assert GpuPatches.onBufferData(v, java.nio.ByteBuffer.allocateDirect(500)) && f.log.toString().equals("A65536 S500 ");   // known before the trial: its size is forgotten in it
+                f.log.setLength(0);
                 UploadSizer.tryStock(back ? 1e12 : 0);
                 for (int i = 0; i < UploadSizer.TRIAL; i++) assert GpuPatches.onBufferData(v, java.nio.ByteBuffer.allocateDirect(7));
                 assert f.log.toString().equals("G7 ".repeat(UploadSizer.TRIAL));
