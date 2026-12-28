@@ -14,11 +14,11 @@ public final class OffScreenIdle {
     private OffScreenIdle() {}
 
     public static final Guard guard = new Guard("offScreenIdle");
-    /** At least IsoChunkMap.chunkGridWidth, so no two chunks of a map share a slot; a chunk keeps its slot while the map scrolls. */
-    private static final int W = 13;
-    /** By player and slot: the levels that need no pass, and the lowest and highest level the last pass went through. */
-    private static final FBORenderLevels[][] DONE = new FBORenderLevels[4][W * W];
-    private static final int[][] SPAN = new int[4][W * W];
+    /** Power-of-two stride >= IsoChunkMap.chunkGridWidth (13): bitmask indexing instead of floorMod, no two chunks of a map share a slot. */
+    private static final int SHIFT = 4, MASK = (1 << SHIFT) - 1, SLOTS = 1 << (SHIFT * 2);
+    /** Flat by (player << 8 | slot): keyed by IsoChunk so steady-state off-screen checks skip c.getRenderLevels(p). */
+    private static final IsoChunk[] DONE = new IsoChunk[4 * SLOTS];
+    private static final int[] SPAN = new int[4 * SLOTS];
     private static final LongAdder WORK = Work.counter("offScreenIdle");
     private static boolean check;   // @dev
     static final LongAdder STALE = Work.counter("offScreenIdleStale");   // @dev
@@ -30,43 +30,48 @@ public final class OffScreenIdle {
         guard.arm();
     }
 
-    static void clear() { for (var d : DONE) java.util.Arrays.fill(d, null); }
+    static void clear() { java.util.Arrays.fill(DONE, null); }
 
-    private static int slot(IsoChunk c) { return Math.floorMod(c.wx, W) * W + Math.floorMod(c.wy, W); }
+    private static int slot(int p, IsoChunk c) { return (p << 8) | ((c.wx & MASK) << SHIFT) | (c.wy & MASK); }
 
     /** In place of chunk.IsOnScreen(border): what is on screen needs a pass when it leaves. */
     public static boolean onScreen(IsoChunk c, boolean border, int p) {
-        boolean on = c.IsOnScreen(border);
-        if (on) DONE[p][slot(c)] = null;
-        return on;
+        if (!c.IsOnScreen(border)) return false;
+        int i = slot(p, c);
+        if (DONE[i] != null) DONE[i] = null;
+        return true;
     }
 
     /** In place of chunk.minLevel, where the loop over the levels of a chunk off screen starts: past its end, the pass is made here. */
     public static int firstLevel(IsoChunk c, int p) {
         if (!guard.on) return c.minLevel;
-        try {
-            pass(c, p);
-            return c.maxLevel + 1;
-        } catch (Throwable t) { guard.fail(t); return c.minLevel; }
+        try { return pass(c, p); }
+        catch (Throwable t) { guard.fail(t); return c.minLevel; }
     }
 
-    private static void pass(IsoChunk c, int p) {
+    private static int pass(IsoChunk c, int p) {
         Threads.assertMain("offScreenIdle");
-        FBORenderLevels l = c.getRenderLevels(p);
-        int i = slot(c), span = c.minLevel << 16 | c.maxLevel & 0xffff;
-        if (DONE[p][i] == l && SPAN[p][i] == span) {
+        int min = c.minLevel, max = c.maxLevel;
+        int i = slot(p, c), span = (min << 16) | (max & 0xffff);
+        if (DONE[i] == c && SPAN[i] == span) {
             WORK.increment();
-            if (check) for (int z = c.minLevel; z <= c.maxLevel; z++) if (hasTexture(l, z) || l.isOnScreen(z)) STALE.increment();   // @dev
-            return;
+            if (check) { FBORenderLevels l = c.getRenderLevels(p); for (int z = min; z <= max; z++) if (hasTexture(l, z) || l.isOnScreen(z)) STALE.increment(); }   // @dev
+            return max + 1;
         }
+        return passSlow(c, p, min, max, i, span);
+    }
+
+    private static int passSlow(IsoChunk c, int p, int min, int max, int i, int span) {
+        FBORenderLevels l = c.getRenderLevels(p);
         boolean none = true;
-        for (int z = c.minLevel; z <= c.maxLevel; z++) {
+        for (int z = min; z <= max; z++) {
             l.setOnScreen(z, false);
             ZoomRetain.release(l, z, c, p);   // plain freeing while zoomRetain is off
-            none &= !hasTexture(l, z);
+            if (none && hasTexture(l, z)) none = false;
         }
-        DONE[p][i] = none ? l : null;
-        SPAN[p][i] = span;
+        DONE[i] = none ? c : null;
+        SPAN[i] = span;
+        return max + 1;
     }
 
     private static boolean hasTexture(FBORenderLevels l, int z) { return l.getFBOForLevel(z, 1.0f) != null || l.getFBOForLevel(z, 0.5f) != null; }
@@ -75,8 +80,9 @@ public final class OffScreenIdle {
     @Guarded(value = "guard", check = true)
     public static void made(Object levels) {
         FBORenderLevels l = (FBORenderLevels) levels;
-        int p = l.getPlayerIndex(), i = slot(l.getChunk());
-        if (DONE[p][i] == l) DONE[p][i] = null;
+        IsoChunk c = l.getChunk();
+        int i = slot(l.getPlayerIndex(), c);
+        if (DONE[i] == c) DONE[i] = null;
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderLevels", methodName = "createFBOForLevel")

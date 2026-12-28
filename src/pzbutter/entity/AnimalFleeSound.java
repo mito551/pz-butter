@@ -1,7 +1,7 @@
 package pzbutter;
 
-import java.util.Collections;
-import java.util.Map;
+import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.LongAdder;
 import me.zed_0xff.zombie_buddy.Patch;
@@ -17,16 +17,30 @@ public final class AnimalFleeSound {
 
     public static final Guard guard = new Guard("carFleeSoundEvery");
     static int every = 1;
-    /** Updates left until an engine's next sound. */
-    private static final Map<Object, int[]> LEFT = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static final class Slot extends WeakReference<Object> {
+        int left;
+        Slot(Object engine) { super(engine); }
+    }
+
+    /** Updates left until an engine's next sound; direct-mapped front cache avoids locking WeakHashMap on hits. */
+    private static final Slot[] CACHE = new Slot[64];
+    private static final WeakHashMap<Object, Slot> LEFT = new WeakHashMap<>();
     private static final LongAdder WORK = Work.counter("carFleeSoundEvery");
 
     @Guarded("guard")
     public static void init() {
         every = Settings.num("carFleeSoundEvery");
         if (every > 1) guard.arm();
-        WorldExit.join("carFleeSoundEvery", LEFT::clear).holds(LEFT::size);
+        WorldExit.join("carFleeSoundEvery", AnimalFleeSound::clear).holds(AnimalFleeSound::size);
     }
+
+    private static void clear() {
+        Arrays.fill(CACHE, null);
+        synchronized (LEFT) { LEFT.clear(); }
+    }
+
+    private static int size() { synchronized (LEFT) { return LEFT.size(); } }
 
     /** Whether this update makes the sound; {@code left} counts down to the next one. */
     static boolean due(int[] left, int every) {
@@ -35,11 +49,30 @@ public final class AnimalFleeSound {
         return true;
     }
 
+    private static Slot lookup(Object engine, int idx) {
+        Slot s;
+        synchronized (LEFT) {
+            s = LEFT.get(engine);
+            if (s == null) LEFT.put(engine, s = new Slot(engine));
+        }
+        CACHE[idx] = s;
+        return s;
+    }
+
     @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean skip(Object engine) {
-        if (due(LEFT.computeIfAbsent(engine, e -> new int[1]), every)) return false;
-        WORK.increment();
-        return true;
+        if (engine == null) return false;
+        int idx = (System.identityHashCode(engine) * 0x9E3779B9) >>> 26;
+        Slot s = CACHE[idx];
+        if (s == null || !s.refersTo(engine)) s = lookup(engine, idx);
+        int ev = every, l = s.left;
+        if (ev > 1 && l > 0) {
+            s.left = l - 1;
+            WORK.increment();
+            return true;
+        }
+        s.left = ev - 1;
+        return false;
     }
 
     @Patch(className = "zombie.vehicles.VehicleEngine", methodName = "emitAnimalFleeingWorldSound")

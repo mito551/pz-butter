@@ -195,7 +195,7 @@ public final class UiPatches {
 
     /** Someone notes what Lua reads from Java right now (the hooks above): every call has to reach MethodCaller.call. */
     static boolean callsWatched() {
-        return UiRetain.noting || UiRetain.any || LuaBoundary.guard.on || LuaZombie.watching() || UiCensus.active();
+        return (UiRetain.noting | UiRetain.any) || LuaZombie.watching() || LuaBoundary.guard.on || UiCensus.active();
     }
 
     /** MethodCaller.call exit, also when it threw. */

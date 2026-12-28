@@ -44,34 +44,29 @@ public final class SmartRelease {
     /** Old results given back, and old results left in the pool (already there). */
     static long released, skipped;
 
-    /** TextureCombiner.getFBO(II), private: the pool entry of one size, or null. Adapted for invokeExact (zero boxing). */
-    private static MethodHandle getFBO;
-    /** TextureCombiner$CombinerFBO.textures, package-private: the entry's free list. */
-    private static VarHandle texturesOf;
-    /** TextureCombiner.fboPool: ArrayList<CombinerFBO> for idle VRAM trimming. */
-    private static VarHandle fboPoolOf;
-    private static volatile boolean bound;
+    /** Static-final handles so C2 compiles TextureCombiner lookups to direct calls/loads without VarHandleGuards. */
+    private static final class F {
+        static final MethodHandle GET_FBO;
+        static final VarHandle TEXTURES, FBO_POOL;
+        static {
+            Class<?> comb = TextureCombiner.class;
+            Class<?> cfbo = null;
+            for (Class<?> c : comb.getDeclaredClasses()) if (c.getSimpleName().equals("CombinerFBO")) cfbo = c;
+            MethodHandle raw = Game.method(comb, "getFBO", MethodType.methodType(cfbo, int.class, int.class));
+            GET_FBO = raw == null ? null : raw.asType(MethodType.methodType(Object.class, TextureCombiner.class, int.class, int.class));
+            TEXTURES = Game.field(cfbo, "textures", ArrayDeque.class);
+            FBO_POOL = Game.field(comb, "fboPool", java.util.ArrayList.class);
+        }
+    }
     private static int trimTick;
     private static final int POOL_KEEP_FLOOR = 8, TRIM_EVERY_FRAMES = 120, MAX_TRIM_PER_TICK = 2;
 
-    private static void bind() {
-        Class<?> comb = TextureCombiner.class;
-        Class<?> cfbo = null;
-        for (Class<?> c : comb.getDeclaredClasses()) if (c.getSimpleName().equals("CombinerFBO")) cfbo = c;
-        MethodHandle raw = Game.method(comb, "getFBO", MethodType.methodType(cfbo, int.class, int.class));
-        getFBO = raw == null ? null : raw.asType(MethodType.methodType(Object.class, TextureCombiner.class, int.class, int.class));
-        texturesOf = Game.field(cfbo, "textures", ArrayDeque.class);
-        fboPoolOf = Game.field(comb, "fboPool", java.util.ArrayList.class);
-        bound = true;
-    }
-
     /** True when t is in the free list of the pool entry of its size. A size with no entry (nothing ever pooled) answers false. */
     static boolean inPool(Texture t) {
-        if (!bound) bind();
         try {
-            Object fbo = getFBO == null ? null : (Object) getFBO.invokeExact(TextureCombiner.instance, t.getWidth(), t.getHeight());
+            Object fbo = F.GET_FBO == null ? null : (Object) F.GET_FBO.invokeExact(TextureCombiner.instance, t.getWidth(), t.getHeight());
             if (fbo == null) return false;
-            for (Object x : (ArrayDeque<?>) texturesOf.get(fbo)) if (x == t) return true;
+            for (Object x : (ArrayDeque<?>) F.TEXTURES.get(fbo)) if (x == t) return true;
             return false;
         } catch (RuntimeException | Error e) { throw e; }
         catch (Throwable e) { throw new IllegalStateException(e); }
@@ -121,15 +116,16 @@ public final class SmartRelease {
 
     /** The calculate exit: the texture that was there before goes to the pool (at once, or after the hold), unless it is still in use or already there. */
     static void replaced(SmartTexture st, Texture old) {
-        boolean inst = instancedOn.getAsBoolean();
         long t = 0L;
-        if (inst || heldCount > 0) {
+        boolean hasTime = false;
+        if (heldCount > 0) {
             t = now.getAsLong();
-            if (heldCount > 0) drainHeld(t);
+            hasTime = true;
+            drainHeld(t);
         }
         if (old == null || old == st.result) return;   // the first composite; or it failed, or the pool lent the same texture again
         if (pooled.test(old)) { skipped++; return; }
-        if (inst) { enqueueHeld(old, t); return; }
+        if (instancedOn.getAsBoolean()) { enqueueHeld(old, hasTime ? t : now.getAsLong()); return; }
         release.accept(old);
         released++;
     }
@@ -165,16 +161,15 @@ public final class SmartRelease {
         drainDropped();
         if (++trimTick < TRIM_EVERY_FRAMES) return;
         trimTick = 0;
-        if (!bound) bind();
-        if (fboPoolOf == null || texturesOf == null || TextureCombiner.instance == null) return;
+        if (F.FBO_POOL == null || F.TEXTURES == null || TextureCombiner.instance == null) return;
         try {
             @SuppressWarnings("unchecked")
-            var pool = (java.util.ArrayList<Object>) fboPoolOf.get(TextureCombiner.instance);
+            var pool = (java.util.ArrayList<Object>) F.FBO_POOL.get(TextureCombiner.instance);
             if (pool == null) return;
             int freed = 0;
             for (int i = 0, n = pool.size(); i < n && freed < MAX_TRIM_PER_TICK; i++) {
                 @SuppressWarnings("unchecked")
-                ArrayDeque<Texture> q = (ArrayDeque<Texture>) texturesOf.get(pool.get(i));
+                ArrayDeque<Texture> q = (ArrayDeque<Texture>) F.TEXTURES.get(pool.get(i));
                 while (q != null && q.size() > POOL_KEEP_FLOOR && freed < MAX_TRIM_PER_TICK) {
                     Texture tex = q.pollFirst();
                     if (tex != null) { tex.destroy(); freed++; }
@@ -196,7 +191,10 @@ public final class SmartRelease {
 
     /** After {@code model.tex = tex} where the game makes a texture for one model. */
     public static void owned(ModelInstance model, Texture tex) {
-        if (guard.on && model != null && tex instanceof SmartTexture st && owners.put(st, new Owner(model, st)) == null) kept.increment();
+        if (!guard.on || model == null || !(tex instanceof SmartTexture st)) return;
+        Owner cur = owners.get(st);
+        if (cur != null && cur.refersTo(model)) return;
+        if (owners.put(st, new Owner(model, st)) == null) kept.increment();
     }
 
     /** Models' composed textures in use and their size at four bytes a pixel, for the gpuStats line. */
@@ -211,7 +209,7 @@ public final class SmartRelease {
 
     /** SmartTexture.destroy entry: the game gives this one back itself. */
     static void destroyed(SmartTexture st) {
-        if (owners.remove(st) != null) kept.decrement();
+        if (!owners.isEmpty() && owners.remove(st) != null) kept.decrement();
     }
 
     /** Destroys the textures of models that are garbage, as the model's reset would have. */

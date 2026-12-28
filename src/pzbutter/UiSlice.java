@@ -67,10 +67,12 @@ final class UiSlice {
 
     /** Same range, every field exact. */
     static boolean sameAs(UiSlice a, GenericSpriteRenderState s, int from, int to) {
-        if (a.n != to - from) return false;
-        for (int i = 0; i < a.n; i++) {
-            if (a.styles[i] != s.style[from + i]) return false;
-            if (!sameEntry(a.entries[i], s.sprite[from + i], true)) return false;
+        int n = a.n;
+        if (n != to - from) return false;
+        Style[] as = a.styles, ss = s.style;
+        TextureDraw[] ae = a.entries, se = s.sprite;
+        for (int i = 0; i < n; i++) {
+            if (as[i] != ss[from + i] || !sameEntry(ae[i], se[from + i], true)) return false;
         }
         return true;
     }
@@ -82,14 +84,17 @@ final class UiSlice {
 
     /** The live range equals the kept one translated by (dx, dy): draw quads' positions within MOVE_TOL, every other field exact. */
     static boolean sameShifted(UiSlice a, GenericSpriteRenderState s, int from, int to, double dx, double dy) {
-        if (a.n != to - from) return false;
+        int n = a.n;
+        if (n != to - from) return false;
+        Style[] as = a.styles, ss = s.style;
+        TextureDraw[] ae = a.entries, se = s.sprite;
         boolean inPlace = true;
-        for (int i = 0; i < a.n; i++) {
-            if (a.styles[i] != s.style[from + i]) return false;
-            TextureDraw x = a.entries[i], y = s.sprite[from + i];
+        for (int i = 0; i < n; i++) {
+            if (as[i] != ss[from + i]) return false;
+            TextureDraw x = ae[i], y = se[from + i];
             if (x.type != TextureDraw.Type.glDraw) { if (!sameEntry(x, y, true)) return false; }
             else if (!sameEntry(x, y, false)) return false;
-            else if (!near(x, y, dx, dy)) inPlace = false;
+            else if (inPlace && !near(x, y, dx, dy)) inPlace = false;
         }
         (inPlace ? SAME : OFF_PLACE).increment();
         return inPlace;
@@ -113,63 +118,101 @@ final class UiSlice {
         }
     }
 
+    /** Verifies TextureDraw's contiguous 4-byte primitive spans at clinit so sameEntry() can compare 64-bit longs with zero vmovd. */
+    private static final class Layout {
+        static final sun.misc.Unsafe U;
+        static final long OFF1, OFF_POS, OFF2;
+        static final boolean OK;
+        static {
+            sun.misc.Unsafe u = null;
+            long o1 = -1, op = -1, o2 = -1;
+            boolean ok = false;
+            try {
+                var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+                f.setAccessible(true);
+                u = (sun.misc.Unsafe) f.get(null);
+                String[] g1 = {"a", "b", "f1", "c", "d", "col0", "col1", "col2", "col3"};
+                String[] gp = {"x0", "x1", "x2", "x3", "y0", "y1", "y2", "y3"};
+                String[] g2 = {
+                    "u0", "u1", "u2", "u3", "v0", "v1", "v2", "v3", "z", "chunkDepth",
+                    "tex1U0", "tex1U1", "tex1U2", "tex1U3", "tex1V0", "tex1V1", "tex1V2", "tex1V3",
+                    "tex1Col0", "tex1Col1", "tex1Col2", "tex1Col3",
+                    "tex2U0", "tex2U1", "tex2U2", "tex2U3", "tex2V0", "tex2V1", "tex2V2", "tex2V3"
+                };
+                o1 = contiguous(u, g1);
+                op = contiguous(u, gp);
+                o2 = contiguous(u, g2);
+                ok = o1 >= 0 && op >= 0 && o2 >= 0;
+            } catch (Throwable ignored) {}
+            U = u; OFF1 = o1; OFF_POS = op; OFF2 = o2; OK = ok;
+        }
+        private static long contiguous(sun.misc.Unsafe u, String[] names) throws NoSuchFieldException {
+            long base = u.objectFieldOffset(TextureDraw.class.getDeclaredField(names[0]));
+            for (int i = 1; i < names.length; i++) {
+                if (u.objectFieldOffset(TextureDraw.class.getDeclaredField(names[i])) != base + (long) i * 4L) return -1;
+            }
+            return base;
+        }
+    }
+
+    private static int fdiff(float a, float b) { return Float.floatToRawIntBits(a) ^ Float.floatToRawIntBits(b); }
+
     /** Every field of two entries; positions (the eight quad corners) only when asked. */
     private static boolean sameEntry(TextureDraw x, TextureDraw y, boolean positions) {
         if (x.type != y.type || x.tex != y.tex || x.tex1 != y.tex1 || x.tex2 != y.tex2
                 || x.drawer != y.drawer || x.future != y.future || x.probe != y.probe
-                || x.imDrawData != y.imDrawData) return false;
-        if (!java.util.Arrays.equals(x.vars, y.vars)) return false;
-        if (x.flipped != y.flipped
-                || x.a != y.a
-                || x.b != y.b
-                || Float.floatToRawIntBits(x.f1) != Float.floatToRawIntBits(y.f1)
-                || x.c != y.c
-                || x.d != y.d
-                || x.col0 != y.col0
-                || x.col1 != y.col1
-                || x.col2 != y.col2
-                || x.col3 != y.col3
-                || Float.floatToRawIntBits(x.u0) != Float.floatToRawIntBits(y.u0)
-                || Float.floatToRawIntBits(x.u1) != Float.floatToRawIntBits(y.u1)
-                || Float.floatToRawIntBits(x.u2) != Float.floatToRawIntBits(y.u2)
-                || Float.floatToRawIntBits(x.u3) != Float.floatToRawIntBits(y.u3)
-                || Float.floatToRawIntBits(x.v0) != Float.floatToRawIntBits(y.v0)
-                || Float.floatToRawIntBits(x.v1) != Float.floatToRawIntBits(y.v1)
-                || Float.floatToRawIntBits(x.v2) != Float.floatToRawIntBits(y.v2)
-                || Float.floatToRawIntBits(x.v3) != Float.floatToRawIntBits(y.v3)
-                || Float.floatToRawIntBits(x.z) != Float.floatToRawIntBits(y.z)
-                || Float.floatToRawIntBits(x.chunkDepth) != Float.floatToRawIntBits(y.chunkDepth)
-                || x.useAttribArray != y.useAttribArray
-                || Float.floatToRawIntBits(x.tex1U0) != Float.floatToRawIntBits(y.tex1U0)
-                || Float.floatToRawIntBits(x.tex1U1) != Float.floatToRawIntBits(y.tex1U1)
-                || Float.floatToRawIntBits(x.tex1U2) != Float.floatToRawIntBits(y.tex1U2)
-                || Float.floatToRawIntBits(x.tex1U3) != Float.floatToRawIntBits(y.tex1U3)
-                || Float.floatToRawIntBits(x.tex1V0) != Float.floatToRawIntBits(y.tex1V0)
-                || Float.floatToRawIntBits(x.tex1V1) != Float.floatToRawIntBits(y.tex1V1)
-                || Float.floatToRawIntBits(x.tex1V2) != Float.floatToRawIntBits(y.tex1V2)
-                || Float.floatToRawIntBits(x.tex1V3) != Float.floatToRawIntBits(y.tex1V3)
-                || x.tex1Col0 != y.tex1Col0
-                || x.tex1Col1 != y.tex1Col1
-                || x.tex1Col2 != y.tex1Col2
-                || x.tex1Col3 != y.tex1Col3
-                || Float.floatToRawIntBits(x.tex2U0) != Float.floatToRawIntBits(y.tex2U0)
-                || Float.floatToRawIntBits(x.tex2U1) != Float.floatToRawIntBits(y.tex2U1)
-                || Float.floatToRawIntBits(x.tex2U2) != Float.floatToRawIntBits(y.tex2U2)
-                || Float.floatToRawIntBits(x.tex2U3) != Float.floatToRawIntBits(y.tex2U3)
-                || Float.floatToRawIntBits(x.tex2V0) != Float.floatToRawIntBits(y.tex2V0)
-                || Float.floatToRawIntBits(x.tex2V1) != Float.floatToRawIntBits(y.tex2V1)
-                || Float.floatToRawIntBits(x.tex2V2) != Float.floatToRawIntBits(y.tex2V2)
-                || Float.floatToRawIntBits(x.tex2V3) != Float.floatToRawIntBits(y.tex2V3)
-                || x.singleCol != y.singleCol) return false;
-        if (positions && (Float.floatToRawIntBits(x.x0) != Float.floatToRawIntBits(y.x0)
-                || Float.floatToRawIntBits(x.x1) != Float.floatToRawIntBits(y.x1)
-                || Float.floatToRawIntBits(x.x2) != Float.floatToRawIntBits(y.x2)
-                || Float.floatToRawIntBits(x.x3) != Float.floatToRawIntBits(y.x3)
-                || Float.floatToRawIntBits(x.y0) != Float.floatToRawIntBits(y.y0)
-                || Float.floatToRawIntBits(x.y1) != Float.floatToRawIntBits(y.y1)
-                || Float.floatToRawIntBits(x.y2) != Float.floatToRawIntBits(y.y2)
-                || Float.floatToRawIntBits(x.y3) != Float.floatToRawIntBits(y.y3))) return false;
-        return true;
+                || x.imDrawData != y.imDrawData
+                || x.flipped != y.flipped || x.useAttribArray != y.useAttribArray || x.singleCol != y.singleCol) return false;
+        if (Layout.OK) {
+            sun.misc.Unsafe u = Layout.U;
+            long o1 = Layout.OFF1;
+            if (((u.getLong(x, o1) ^ u.getLong(y, o1))
+                | (u.getLong(x, o1 + 8) ^ u.getLong(y, o1 + 8))
+                | (u.getLong(x, o1 + 16) ^ u.getLong(y, o1 + 16))
+                | (u.getLong(x, o1 + 24) ^ u.getLong(y, o1 + 24))
+                | ((u.getInt(x, o1 + 32) ^ u.getInt(y, o1 + 32)) & 0xFFFFFFFFL)) != 0L) return false;
+            if (positions) {
+                long op = Layout.OFF_POS;
+                if (((u.getLong(x, op) ^ u.getLong(y, op))
+                    | (u.getLong(x, op + 8) ^ u.getLong(y, op + 8))
+                    | (u.getLong(x, op + 16) ^ u.getLong(y, op + 16))
+                    | (u.getLong(x, op + 24) ^ u.getLong(y, op + 24))) != 0L) return false;
+            }
+            long o2 = Layout.OFF2;
+            if (((u.getLong(x, o2) ^ u.getLong(y, o2))
+                | (u.getLong(x, o2 + 8) ^ u.getLong(y, o2 + 8))
+                | (u.getLong(x, o2 + 16) ^ u.getLong(y, o2 + 16))
+                | (u.getLong(x, o2 + 24) ^ u.getLong(y, o2 + 24))
+                | (u.getLong(x, o2 + 32) ^ u.getLong(y, o2 + 32))
+                | (u.getLong(x, o2 + 40) ^ u.getLong(y, o2 + 40))
+                | (u.getLong(x, o2 + 48) ^ u.getLong(y, o2 + 48))
+                | (u.getLong(x, o2 + 56) ^ u.getLong(y, o2 + 56))
+                | (u.getLong(x, o2 + 64) ^ u.getLong(y, o2 + 64))
+                | (u.getLong(x, o2 + 72) ^ u.getLong(y, o2 + 72))
+                | (u.getLong(x, o2 + 80) ^ u.getLong(y, o2 + 80))
+                | (u.getLong(x, o2 + 88) ^ u.getLong(y, o2 + 88))
+                | (u.getLong(x, o2 + 96) ^ u.getLong(y, o2 + 96))
+                | (u.getLong(x, o2 + 104) ^ u.getLong(y, o2 + 104))
+                | (u.getLong(x, o2 + 112) ^ u.getLong(y, o2 + 112))) != 0L) return false;
+            return x.vars == y.vars || java.util.Arrays.equals(x.vars, y.vars);
+        }
+        return sameEntrySlow(x, y, positions);
+    }
+
+    private static boolean sameEntrySlow(TextureDraw x, TextureDraw y, boolean positions) {
+        if (((x.a ^ y.a) | (x.b ^ y.b) | (x.c ^ y.c) | (x.d ^ y.d)
+                | (x.col0 ^ y.col0) | (x.col1 ^ y.col1) | (x.col2 ^ y.col2) | (x.col3 ^ y.col3)
+                | fdiff(x.f1, y.f1) | fdiff(x.z, y.z) | fdiff(x.chunkDepth, y.chunkDepth)) != 0) return false;
+        if ((fdiff(x.u0, y.u0) | fdiff(x.u1, y.u1) | fdiff(x.u2, y.u2) | fdiff(x.u3, y.u3)
+                | fdiff(x.v0, y.v0) | fdiff(x.v1, y.v1) | fdiff(x.v2, y.v2) | fdiff(x.v3, y.v3)) != 0) return false;
+        if ((fdiff(x.tex1U0, y.tex1U0) | fdiff(x.tex1U1, y.tex1U1) | fdiff(x.tex1U2, y.tex1U2) | fdiff(x.tex1U3, y.tex1U3)
+                | fdiff(x.tex1V0, y.tex1V0) | fdiff(x.tex1V1, y.tex1V1) | fdiff(x.tex1V2, y.tex1V2) | fdiff(x.tex1V3, y.tex1V3)
+                | (x.tex1Col0 ^ y.tex1Col0) | (x.tex1Col1 ^ y.tex1Col1) | (x.tex1Col2 ^ y.tex1Col2) | (x.tex1Col3 ^ y.tex1Col3)) != 0) return false;
+        if ((fdiff(x.tex2U0, y.tex2U0) | fdiff(x.tex2U1, y.tex2U1) | fdiff(x.tex2U2, y.tex2U2) | fdiff(x.tex2U3, y.tex2U3)
+                | fdiff(x.tex2V0, y.tex2V0) | fdiff(x.tex2V1, y.tex2V1) | fdiff(x.tex2V2, y.tex2V2) | fdiff(x.tex2V3, y.tex2V3)) != 0) return false;
+        if (positions && (fdiff(x.x0, y.x0) | fdiff(x.x1, y.x1) | fdiff(x.x2, y.x2) | fdiff(x.x3, y.x3)
+                | fdiff(x.y0, y.y0) | fdiff(x.y1, y.y1) | fdiff(x.y2, y.y2) | fdiff(x.y3, y.y3)) != 0) return false;
+        return x.vars == y.vars || java.util.Arrays.equals(x.vars, y.vars);
     }
 
     static void copy(TextureDraw from, TextureDraw to) {

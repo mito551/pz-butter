@@ -7,6 +7,7 @@ import zombie.characters.IsoPlayer;
 import zombie.core.math.PZMath;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoChunk;
+import zombie.iso.IsoChunkMap;
 import zombie.iso.IsoGridSquare;
 
 /**
@@ -19,37 +20,48 @@ public final class CarSearch {
 
     public static final Guard guard = Guard.auto("carSearchFast");
     static { WorldExit.join("carSearchFast", CarSearch::begin); }
-    /** The squares of one map piece on one level, 8 x 8; null when the piece or the level is not there. */
-    private static IsoGridSquare[] level;
-    private static int wx, wy, wz;
-    private static boolean known;
+    /** 2x2 parity-indexed chunk level cache: an 8x8 search box straddles at most 4 chunks, all mapping to distinct slots. */
+    private static final IsoGridSquare[][] levels = new IsoGridSquare[4][];
+    private static final int[] wx = new int[4], wy = new int[4],
+        wz = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
 
     /** BaseVehicle.breakingObjects starts. Public (both): the rewritten class calls them. */
-    public static void begin() { known = false; level = null; }
+    public static void begin() {
+        wz[0] = wz[1] = wz[2] = wz[3] = Integer.MIN_VALUE;
+        levels[0] = levels[1] = levels[2] = levels[3] = null;
+    }
 
     /** IsoCell.getGridSquare(double, double, double). */
     public static IsoGridSquare at(IsoCell cell, double x, double y, double z) {
         if (!guard.on) return cell.getGridSquare(x, y, z);
         int tx = PZMath.fastfloor(x), ty = PZMath.fastfloor(y), tz = PZMath.fastfloor(z);
-        if (!known || tx >> 3 != wx || ty >> 3 != wy || tz != wz) {
+        int cx = tx >> 3, cy = ty >> 3;
+        int s = ((cx & 1) << 1) | (cy & 1);
+        IsoGridSquare[] l;
+        if (((cx ^ wx[s]) | (cy ^ wy[s]) | (tz ^ wz[s])) == 0) {
+            l = levels[s];
+        } else {
             try {
                 Threads.assertMain("carSearchFast");
-                level = find(cell, tx, ty, tz);
-            } catch (Throwable t) { guard.fail(t); known = false; return cell.getGridSquare(x, y, z); }
-            wx = tx >> 3; wy = ty >> 3; wz = tz;
-            known = true;
+                l = find(cell, tx, ty, tz);
+            } catch (Throwable t) { guard.fail(t); wz[s] = Integer.MIN_VALUE; return cell.getGridSquare(x, y, z); }
+            wx[s] = cx; wy[s] = cy; wz[s] = tz;
+            levels[s] = l;
         }
-        IsoGridSquare[] l = level;
         return l == null ? null : l[(ty & 7) << 3 | tx & 7];
     }
 
     private static IsoGridSquare[] find(IsoCell cell, int tx, int ty, int tz) {
-        for (int n = 0; n < IsoPlayer.numPlayers; n++) {
-            if (cell.chunkMap[n].ignore) continue;
-            IsoChunk c = cell.chunkMap[n].getChunkForGridSquare(tx, ty);
+        IsoChunkMap[] maps = cell.chunkMap;
+        for (int n = 0, np = IsoPlayer.numPlayers; n < np; n++) {
+            IsoChunkMap m = maps[n];
+            if (m.ignore) continue;
+            IsoChunk c = m.getChunkForGridSquare(tx, ty);
             if (c == null || !c.loaded) continue;   // the players' maps share one object per piece
+            if (tz < c.minLevel || tz > c.maxLevel) return null;
             int i = c.squaresIndexOfLevel(tz);
-            return tz < c.minLevel || tz > c.maxLevel || i < 0 || i >= c.squares.length ? null : c.squares[i];
+            IsoGridSquare[][] sq = c.squares;
+            return Integer.compareUnsigned(i, sq.length) >= 0 ? null : sq[i];
         }
         return null;
     }

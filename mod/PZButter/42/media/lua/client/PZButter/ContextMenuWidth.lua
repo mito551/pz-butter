@@ -8,25 +8,41 @@ if not PZButter then return end
 local M = { checkFirst = 50, checkEvery = 64 }
 PZButter.ContextMenuWidth = M
 
+local max = math.max
 local orig, wrapper, calls, checked, disabled
 
 local function width(menu)
     local options, font = menu.options, menu.font
-    local m = menu.pzbWidth
-    if not m then m = { n = -2 }; menu.pzbWidth = m end
     local n = #options
-    local from, before = n, options[n - 1]
-    if n ~= m.n + 1 or font ~= m.font or before ~= m.last or before and before.name ~= m.lastName then
-        from, m.font, m.widest, m.arrow = 1, font, 0, getTextManager():MeasureStringX(font, ">")
-    end
-    for i = from, n do
-        local w = getTextManager():MeasureStringX(font, options[i].name)
-        if w > m.widest then m.widest = w end
-    end
     local last = options[n]
-    m.n, m.last, m.lastName = n, last, last and last.name
-    local textForIconShift = (menu.itemHgt - 12) + 2 * 2 + 2
-    return math.max(textForIconShift + m.widest + 24 + m.arrow + 4, 100)
+    local m = menu.pzbWidth
+    if m and font == m.font then
+        local mn = m.n
+        if n == mn + 1 then
+            local before = options[n - 1]
+            if before == m.last and (not before or before.name == m.lastName) then
+                local w = getTextManager():MeasureStringX(font, last.name)
+                local widest = m.widest
+                if w > widest then widest = w; m.widest = w end
+                m.n, m.last, m.lastName = n, last, last.name
+                return max(menu.itemHgt + widest + m.arrow + 22, 100)
+            end
+        elseif n == mn and last == m.last and (not last or last.name == m.lastName) then
+            return max(menu.itemHgt + m.widest + m.arrow + 22, 100)
+        end
+    end
+    local tm = getTextManager()
+    local widest, arrow = 0, tm:MeasureStringX(font, ">")
+    for i = 1, n do
+        local w = tm:MeasureStringX(font, options[i].name)
+        if w > widest then widest = w end
+    end
+    if m then
+        m.n, m.font, m.widest, m.arrow, m.last, m.lastName = n, font, widest, arrow, last, last and last.name
+    else
+        menu.pzbWidth = { n = n, font = font, widest = widest, arrow = arrow, last = last, lastName = last and last.name }
+    end
+    return max(menu.itemHgt + widest + arrow + 22, 100)
 end
 
 function M.calcWidth(menu)

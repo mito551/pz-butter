@@ -25,8 +25,11 @@ final class Weather {
     private static final byte SPLASH_BIT = 2;
     private static final ThreadLocal<SplittableRandom> RNG = ThreadLocal.withInitial(SplittableRandom::new);
 
-    // IsoWeatherFX.instance is protected (null handle when missing: the mask skip stays off, stock runs)
-    private static VarHandle fxInstance;
+    // IsoWeatherFX.instance is protected: static-final VarHandle so C2 folds reads to a single mov
+    private static final class FxF {
+        static final VarHandle INSTANCE = Game.staticField(IsoWeatherFX.class, "instance", IsoWeatherFX.class);
+    }
+    private static boolean fxBound;
 
     static void init() {
         WorldPatches.splashGuard.arm();
@@ -34,7 +37,7 @@ final class Weather {
         if (WorldPatches.splashGuard.on) Main.classPresent("zombie.iso.IsoChunkLevel");
         if (WorldPatches.maskGuard.on) {
             Main.classPresent("zombie.iso.weather.fx.WeatherFxMask");
-            fxInstance = Game.staticField(IsoWeatherFX.class, "instance", IsoWeatherFX.class);
+            fxBound = FxF.INSTANCE != null;
             bindMask();
         }
         RainTiles.init();
@@ -137,8 +140,8 @@ final class Weather {
      * initMask, which FBORenderCell drives, so it stays as stock.
      */
     static boolean maskSkip() {
-        if (fxInstance == null) return false;
-        IsoWeatherFX fx = (IsoWeatherFX) fxInstance.get();
+        if (!fxBound) return false;
+        IsoWeatherFX fx = (IsoWeatherFX) FxF.INSTANCE.get();
         if (fx == null) return false;
         boolean clouds = fx.hasCloudsToRender();
         boolean fog = PerformanceSettings.fogQuality == 2 && fx.hasFogToRender();
@@ -162,14 +165,16 @@ final class Weather {
         return idle;
     }
 
-    // null when missing: the scan then always runs, as in the game
-    private static VarHandle maskOf, maskPlayer, maskDue;
-
-    static void bindMask() {
-        maskOf = Game.staticField(WeatherFxMask.class, "playerMasks", WeatherFxMask.PlayerFxMask[].class);
-        maskPlayer = Game.staticField(WeatherFxMask.class, "curPlayerIndex", int.class);
-        maskDue = Game.field(WeatherFxMask.PlayerFxMask.class, "requiresUpdate", boolean.class);
+    /** Static-final VarHandles so C2 compiles field reads to single mov instructions (no VarHandleGuards). */
+    private static final class MaskF {
+        static final VarHandle OF = Game.staticField(WeatherFxMask.class, "playerMasks", WeatherFxMask.PlayerFxMask[].class);
+        static final VarHandle PLAYER = Game.staticField(WeatherFxMask.class, "curPlayerIndex", int.class);
+        static final VarHandle DUE = Game.field(WeatherFxMask.PlayerFxMask.class, "requiresUpdate", boolean.class);
+        static final boolean OK = OF != null && PLAYER != null && DUE != null;
     }
+    private static boolean maskBound;
+
+    static void bindMask() { maskBound = MaskF.OK; }
 
     /**
      * Whether WeatherFxMask.scanForTiles has anything to do: it hands every square on screen to addMaskLocation, which returns at once unless
@@ -177,7 +182,7 @@ final class Weather {
      * those differ from the stored ones, so without a mark they are the same.
      */
     static boolean scanDue() {
-        if (maskOf == null || maskPlayer == null || maskDue == null) return true;
-        return (boolean) maskDue.get(((WeatherFxMask.PlayerFxMask[]) maskOf.get())[(int) maskPlayer.get()]);
+        if (!maskBound) return true;
+        return (boolean) MaskF.DUE.get(((WeatherFxMask.PlayerFxMask[]) MaskF.OF.get())[(int) MaskF.PLAYER.get()]);
     }
 }

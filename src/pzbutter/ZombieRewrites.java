@@ -749,16 +749,22 @@ final class ZombieRewrites {
             if (!(e instanceof InvokeInstruction i && i.name().equalsString("forEachEntry"))) { cb.with(e); return; }
             int s = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), k = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE),
                 v = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), n = cb.allocateLocal(java.lang.classfile.TypeKind.INT),
-                o = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
-            java.lang.classfile.Label head = cb.newLabel(), end = cb.newLabel();
-            cb.invokestatic(keys, "others", MethodTypeDesc.of(za)).astore(o);
+                o = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), oLen = cb.allocateLocal(java.lang.classfile.TypeKind.INT),
+                rem = cb.allocateLocal(java.lang.classfile.TypeKind.INT), key = cb.allocateLocal(java.lang.classfile.TypeKind.INT);
+            java.lang.classfile.Label head = cb.newLabel(), call = cb.newLabel(), next = cb.newLabel(), end = cb.newLabel();
+            cb.aload(0).getfield(pc, "_size", ConstantDescs.CD_int).dup().istore(rem).ifle(end);
+            cb.invokestatic(keys, "others", MethodTypeDesc.of(za)).dup().astore(o).arraylength().istore(oLen);
             cb.aload(0).getfield(pc, "_states", ba).astore(s).aload(0).getfield(pc, "_set", sa).astore(k).aload(0).getfield(pc, "_values", sa).astore(v)
                 .aload(k).arraylength().istore(n)
                 .labelBinding(head).iload(n).iinc(n, -1).ifle(end)
                 .aload(s).iload(n).baload().iconst_1().if_icmpne(head)
-                .aload(o).aload(k).iload(n).saload().invokestatic(keys, "skip", MethodTypeDesc.of(ConstantDescs.CD_boolean, za, ConstantDescs.CD_short)).ifne(head)
-                .aload(0).aload(k).iload(n).saload().aload(v).iload(n).saload()
-                .invokevirtual(pc, "lambda$initSurface$0", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short, ConstantDescs.CD_short)).ifne(head)
+                .aload(k).iload(n).saload().dup().istore(key).iflt(call)
+                .iload(key).iload(oLen).if_icmpge(call)
+                .aload(o).iload(key).baload().ifne(next)
+                .labelBinding(call)
+                .aload(0).iload(key).aload(v).iload(n).saload()
+                .invokevirtual(pc, "lambda$initSurface$0", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short, ConstantDescs.CD_short)).ifeq(end)
+                .labelBinding(next).iinc(rem, -1).iload(rem).ifgt(head)
                 .labelBinding(end).iconst_1();
         };
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
