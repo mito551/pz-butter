@@ -360,9 +360,43 @@ public final class DrawRecorder {
         finally { inCheck = false; }
     }
 
+    private static final java.lang.invoke.MethodHandle OBJECT = Game.method(zombie.iso.fboRenderChunk.FBORenderCell.class, "renderMinusFloor_NotDoorOrWall",
+        java.lang.invoke.MethodType.methodType(void.class, zombie.iso.IsoObject.class));
+    static long passObjects, passPlain, passDraws, passBad;
+
+    /** OnEnter of renderMinusFloor_NotDoorOrWall: the see-through pass's own check (Task 2.9), only for objects a worker may draw; else -1. */
+    public static int objectStart(Object cell, zombie.iso.IsoObject o) {
+        if (!guard.on || inCheck || active() || !((zombie.iso.fboRenderChunk.FBORenderCell) cell).renderTranslucentOnly) return -1;
+        try {
+            passObjects++;
+            if (!pzbutter.bakes.TileRecord.plain(o, zombie.iso.IsoCamera.frameState.playerIndex)) return -1;
+            passPlain++;
+            return floorStart();
+        }
+        catch (Throwable t) { guard.fail(t); return -1; }
+    }
+
+    /** OnExit: the same object drawn again recorded, spliced, compared. */
+    @Guarded("guard")
+    public static void objectCheck(Object cell, zombie.iso.IsoObject o, int start) {
+        var st = zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState();
+        long draws = checkedDraws;
+        inCheck = true;
+        try {
+            passBad += compareRerun(st, start, new Runnable[] {() -> {
+                try { OBJECT.invoke((zombie.iso.fboRenderChunk.FBORenderCell) cell, o); }
+                catch (Throwable t) { throw new IllegalStateException(t); }
+            }}, floorGl);
+        } finally { inCheck = false; }
+        passDraws += checkedDraws - draws;
+    }
+
     /** At world exit: the applied line, then the counts start over. */
     public static void report() {
         String line = line();
+        if (passObjects > 0) Log.say("devBakeRecordCheck, see-through pass: " + passBad + " mismatches in " + passDraws + " draws; "
+            + passPlain + " of " + passObjects + " objects may be drawn by a worker");
+        passObjects = passPlain = passDraws = passBad = 0;
         checkedDraws = 0;
         mismatches = 0;
         stateMismatches = 0;

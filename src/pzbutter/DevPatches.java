@@ -139,6 +139,25 @@ public final class DevPatches {
                                 @me.zed_0xff.zombie_buddy.Patch.Local("start") int start) {
             if (start >= 0) DrawRecorder.floorCheck(self, square, start);
         }
+    }
+
+    /** devBakeRecordCheck on the see-through pass (Task 2.9): each object a worker may draw is drawn again recorded, and the draws compared. */
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderMinusFloor_NotDoorOrWall", strictMatch = true)
+    @Uses({"devBakeRecordCheck"})
+    public static class ObjectCheck {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.This Object self,
+                                 @me.zed_0xff.zombie_buddy.Patch.Argument(0) zombie.iso.IsoObject object,
+                                 @me.zed_0xff.zombie_buddy.Patch.Local("start") int start) {
+            start = DrawRecorder.objectStart(self, object);
+        }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.This Object self,
+                                @me.zed_0xff.zombie_buddy.Patch.Argument(0) zombie.iso.IsoObject object,
+                                @me.zed_0xff.zombie_buddy.Patch.Local("start") int start) {
+            if (start >= 0) DrawRecorder.objectCheck(self, object, start);
+        }
     }   // @dev-end
 
     /** F12 probe (tileVertexDepth): how many per-tile depth shader starts the stock draws make, logged once a minute (devTileStartCount). */   // @dev-begin
