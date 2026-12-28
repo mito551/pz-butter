@@ -75,13 +75,16 @@ public final class WeatherFxScale {
 
     private static final int[] vp = new int[4];
 
+    /** Weather passes name their player; TextureCombiner starts every character and item picture through the same method with -1. */
+    static boolean scales(int player) { return player >= 0 && scale < 1f; }
+
     // TODO: Variant rounds (V-032)
     /** Render thread, after Core.DoStartFrameStuffSmartTextureFx: viewport and scissor at the scale (the projection stays). */
     @Guarded(value = "guard", check = true)
-    public static void viewport() {
+    public static void viewport(int player) {
         Threads.assertRender("weatherFxAuto viewport");
+        if (!scales(player)) return;
         float s = scale;
-        if (s >= 1f) return;
         org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_VIEWPORT, vp);
         org.lwjgl.opengl.GL11.glViewport(Math.round(vp[0] * s), Math.round(vp[1] * s), Math.round(vp[2] * s), Math.round(vp[3] * s));
         org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_SCISSOR_BOX, vp);

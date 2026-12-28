@@ -23,6 +23,7 @@ public final class HordePerfTest {
         guardTrips();
         swapsResolve();
         calmPanels();
+        hoveredPanelStaysLive();
         carPartsStayKnown();
     }
 
@@ -59,6 +60,17 @@ public final class HordePerfTest {
         assert Panels.keep(0, true) == Panels.KEEP && Panels.keep(9, true) == Panels.KEEP : "just changed: as before";
         assert Panels.keep(10, true) == 2 * Panels.KEEP && Panels.keep(20, true) == 3 * Panels.KEEP && Panels.keep(1000, true) == 3 * Panels.KEEP : "never over 0.2 s";
         assert Panels.keep(1000, false) == Panels.KEEP;
+    }
+
+    /** A window under a resting mouse draws itself every frame: hover texts live only as long as its own code renews them. */
+    static void hoveredPanelStaysLive() {
+        int x = Panels.mx, y = Panels.my;
+        try {
+            Panels.mx = 150; Panels.my = 120;
+            assert Panels.hovered(100, 100, 200, 50);
+            Panels.mx = 900;
+            assert !Panels.hovered(100, 100, 200, 50) : "the mouse is elsewhere";
+        } finally { Panels.mx = x; Panels.my = y; }
     }
 
     /** The fingerprint -> filter-name table, spot checks. */

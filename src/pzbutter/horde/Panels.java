@@ -24,7 +24,7 @@ import zombie.ui.UIManager;
 public final class Panels {
     private Panels() {}
 
-    static final long KEEP = 66_000_000L, TOUCH = 250_000_000L; static final int CALM = 3, SLACK = 48;
+    static final long KEEP = 66_000_000L; static final int CALM = 3, SLACK = 48;
 
     static final class P {
         TextureDraw[] d = new TextureDraw[32]; Style[] st = new Style[32];
@@ -34,7 +34,7 @@ public final class Panels {
 
     static final IdentityHashMap<Object, P> map = new IdentityHashMap<>();
     static int frame, shift, mx, my; static boolean fresh;
-    static long now, moved, pressed; static boolean off, action; static boolean[] keys = new boolean[0];
+    static long now, pressed; static boolean off, action; static boolean[] keys = new boolean[0];
     static volatile boolean on, calm;
 
     /** How long a recording may be shown: 66 ms, and with hordePanelsCalm up to 200 ms for a picture that came out the same 10, 20 redraws in a row. */
@@ -51,15 +51,10 @@ public final class Panels {
 
     static boolean moveKey(int i) { return i == 17 || i == 30 || i == 31 || i == 32 || i == 42 || i == 57 || i == 29 || i == 56; }   // WASD, LShift, Space, LCtrl, LAlt
 
-    static boolean mouseBusy;
-
     static void begin() {
         fresh = false; frame++; now = System.nanoTime();
-        int x = Mouse.getXA(), y = Mouse.getYA();
-        if (x != mx || y != my) { mx = x; my = y; moved = now; }
+        mx = Mouse.getXA(); my = Mouse.getYA();
         boolean lmb = Mouse.isLeftDown() || Mouse.isMiddleDown() || Mouse.wheelDelta != 0;
-        boolean rmb = Mouse.isRightDown();
-        mouseBusy = lmb || rmb;
         boolean press = lmb;
         boolean[] k = GameKeyboard.down;
         if (k != null) {
@@ -106,8 +101,12 @@ public final class Panels {
     static boolean use(UIElement u, P p) {
         if (off || !p.ok || p.live || p.ep != HordeCore.epoch || now - p.at >= keep(p.same, calm) || frame - p.seen > 2 || UIElement.stencilLevel != p.sten || p.busy && action || u.capture) return false;
         if (u.x != p.x || u.y != p.y || u.width != p.w || u.height != p.h || u.table != p.table || u.controls.size() != p.kids) return false;
-        if ((mouseBusy || now - moved < TOUCH) && mx >= u.x - 8 && my >= u.y - 8 && mx <= u.x + u.width + 8 && my <= u.y + u.height + 8) return false;
-        return p.same >= CALM || p.inside;
+        return !hovered(u.x, u.y, u.width, u.height) && (p.same >= CALM || p.inside);
+    }
+
+    /** The mouse is on it, moving or not: a hover text is gone as soon as the code that asks for it misses a frame (Xen's Enhanced GUI). */
+    static boolean hovered(double x, double y, float w, float h) {
+        return mx >= x - 8 && my >= y - 8 && mx <= x + w + 8 && my <= y + h + 8;
     }
 
     static void play(P p, GenericSpriteRenderState s) {

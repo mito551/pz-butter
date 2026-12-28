@@ -319,7 +319,7 @@ public final class WorldPatches {
     @On(Threads.Kind.RENDER)
     public static class WeatherFxViewport {
         @Patch.OnExit
-        public static void exit() { WeatherFxScale.viewport(); }
+        public static void exit(@Patch.Argument(2) int player) { WeatherFxScale.viewport(player); }
     }
 
     @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "renderFxMask")

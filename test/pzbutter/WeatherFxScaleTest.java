@@ -22,10 +22,13 @@ final class WeatherFxScaleTest {
             assert WeatherFxScale.scale == 0.5f;
             assert WeatherFxScale.size(1919) == 960 && WeatherFxScale.size(1080) == 540 : WeatherFxScale.size(1919);
             assert WeatherFxScale.hw(960) == 1920;
+            assert WeatherFxScale.scales(0) && WeatherFxScale.scales(3);
+            assert !WeatherFxScale.scales(-1) : "TextureCombiner starts every character picture with player -1: never at half size";
             WeatherFxScale.decide(8, 16.7); WeatherFxScale.decide(8, 16.7);
             assert WeatherFxScale.scale == 0.5f : "two calm seconds are not enough";
             WeatherFxScale.decide(8, 16.7);
             assert WeatherFxScale.scale == 1f : "full size after three";
+            assert !WeatherFxScale.scales(0);
             assert WeatherFxScale.size(1919) == 1919 && WeatherFxScale.hw(960) == 960;
             WeatherFxScale.decide(-1, 16.7);
             assert WeatherFxScale.scale == 1f : "no GPU sample: no decision";
