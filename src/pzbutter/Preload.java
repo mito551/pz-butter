@@ -115,8 +115,10 @@ final class Preload {
             Runnable fast = fast(inst, loaded, log);   // registered before the worker transformer defines its classes
             var list = WorkerList.load(gameRevision());
             int ft = FrameBatch.effectiveThreads(Settings.num("frameThreads"), Runtime.getRuntime().availableProcessors());
+            if (list != null) Scratch.init(list);   // whatever is decided below: classes from the saved jar read their fields through it
+            // A linked start cache loads the saved jar's classes before any agent. They hold this transform already; install() checks each marker.
             var d = decide(gameRevision(), list, ft, Settings.flag("luaWorkerGate"),
-                    Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);
+                    Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, WovenJar.serving() ? Set.of() : loaded);
             if (!d.install()) { reason = d.reason(); state = State.OFF; note(log, "workers off: " + reason); fast.run(); return; }
             install(inst, list, log);
             fast.run();
@@ -173,7 +175,7 @@ final class Preload {
             java.util.Set<String> want = new java.util.HashSet<>(list.classes());
             java.util.List<String> early = new java.util.ArrayList<>();
             for (Class<?> k : inst.getAllLoadedClasses()) if (want.contains(k.getName())) early.add(k.getName());
-            if (!early.isEmpty()) {
+            if (!early.isEmpty() && !WovenJar.serving()) {
                 java.util.Collections.sort(early);
                 reason = "already loaded before the transformer: " + early.size() + " of " + want.size() + " (" + String.join(", ", early.subList(0, Math.min(5, early.size()))) + (early.size() > 5 ? ", ..." : "") + ")";
                 state = State.OFF;

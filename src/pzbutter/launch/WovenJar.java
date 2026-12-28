@@ -101,6 +101,9 @@ public final class WovenJar {
         return isWovenName(p.substring(p.lastIndexOf('/') + 1));
     }
 
+    /** This launch runs on the saved jar. */
+    public static boolean serving() { return mode == Mode.SERVE; }
+
     /** Premain, before the game's classes load. */
     static void preInit() {
         try {
@@ -126,7 +129,9 @@ public final class WovenJar {
         paths(dir, onWoven ? firstName(classPath, separator) : "woven.jar");
         early = loaded;
         boolean onPath = onWoven && Files.isRegularFile(jar);   // the JVM skips a missing entry
+        outdated = false;
         try {
+            if (onPath) Files.deleteIfExists(stamp());   // back at the first frame: a start that dies gets no linked cache next time
             boolean died = Files.exists(serving);
             if (died) {
                 // ponytail: a launch the player closes before the first frame counts too; saving again waits for a changed input
@@ -149,8 +154,15 @@ public final class WovenJar {
                     if (stale.size() * 2 > m.classes().size()) why = stale.size() + " of its " + m.classes().size() + " classes changed with their mods";
                 }
                 if (why != null) {
-                    fallback(why, classPath, separator, install);
-                    return;
+                    if (m == null) try { m = read(list); } catch (Exception x) { /* no list: nothing to tell a linked start by */ }
+                    if (!linked(m, loaded)) {
+                        fallback(why, classPath, separator, install);
+                        return;
+                    }
+                    // too late to hand the game's bytes back. The JVM refuses a changed jar itself, so this is a changed setting or text file.
+                    Log.say("wovenJar: " + why + ", but the start cache has already loaded the saved classes: this launch runs on them, the next one starts normally");
+                    stale = Set.of();
+                    outdated = true;
                 }
                 var origJars = new LinkedHashSet<>(m.modJars().keySet());
                 origJars.addAll(m.mergedJars().keySet());
@@ -502,6 +514,43 @@ public final class WovenJar {
         catch (IOException io) { Log.say("wovenJar: " + io); }
     }
 
+    // ---- the linked start cache's stamp ----
+
+    /** A file on the class path of a linked cache: the JVM refuses that cache, before it loads anything, when the file is missing. */
+    static final String STAMP = "stamp";
+    private static final java.nio.file.attribute.FileTime STAMP_TIME = java.nio.file.attribute.FileTime.fromMillis(946_684_800_000L);   // the JVM compares it
+    /** This launch runs on saved classes that no longer match. */
+    private static volatile boolean outdated;
+    private static boolean exitArmed;
+
+    static Path stamp() { return jar.getParent().resolveSibling("aot").resolve(STAMP); }
+
+    /** The linked cache loads thousands of the jar's classes before any agent; without one only a handful are there. */
+    static boolean linked(Manifest m, Set<String> loaded) {
+        return m != null && loaded.stream().filter(m.classes()::contains).limit(101).count() > 100;
+    }
+
+    /** At a good first frame; taken away again at exit when the jar no longer matches by then. */
+    static void putStamp() {
+        try {
+            Path s = stamp();
+            Files.createDirectories(s.getParent());
+            Files.writeString(s, "");
+            Files.setLastModifiedTime(s, STAMP_TIME);
+            if (exitArmed) return;
+            exitArmed = true;
+            Threads.onExit(() -> dropStampIfStale(), "PZButter-wovenStamp");
+        } catch (Throwable t) { Log.say("wovenJar: no stamp for the start cache: " + t); }
+    }
+
+    static void dropStampIfStale() {
+        try {
+            if (stale(read(list)) != null) Files.deleteIfExists(stamp());
+        } catch (Throwable t) {
+            try { Files.deleteIfExists(stamp()); } catch (IOException io) { Log.say("wovenJar: " + io); }
+        }
+    }
+
     /** The loaded classes that came from the saved jar. */
     private static Set<String> fromJar(Instrumentation inst) {
         var names = new LinkedHashSet<String>();
@@ -556,9 +605,11 @@ public final class WovenJar {
             boolean modsChanged = jar != null && (Settings.flag("wovenJarMods") || needsModJars(jar)) && ModJars.record(jar.getParent());   // Plan 38c M2
             if (mode == Mode.DUMP) {
                 dump(inst);
+                putStamp();
                 onSaved.run();   // the launcher edit again: it can now put the jar on the class path
             } else {
                 if (!recapture.isEmpty()) resave(inst);
+                if (!outdated) putStamp();
                 if (modsChanged || !recapture.isEmpty()) onSaved.run();   // a new mod jar list or a new saved jar for the next launch
                 reachedFirstFrame();
                 if (Settings.flag("devWovenCheck")) verify(inst);   // redefines every served class: never in a launch that records

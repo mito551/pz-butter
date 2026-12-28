@@ -356,6 +356,21 @@ final class JvmFlags {
     }
 
     /**
+     * cp with what a linked cache depends on: every jar the saved jar was made from (the JVM refuses the cache when one changed or is
+     * gone) and the stamp PZ Butter takes away when anything else did. Text files the game rewrites stay out; the stamp covers them.
+     */
+    static String watched(String cp, WovenManifest.Manifest m, Path stamp) {
+        if (m == null) return cp;
+        String sep = java.io.File.pathSeparator;
+        var have = new java.util.HashSet<>(WovenManifest.parseClasspath(cp, sep));
+        var out = new StringBuilder(cp);
+        for (var jars : List.of(m.inputs().keySet(), m.mergedJars().keySet(), m.modJars().keySet()))
+            for (Path p : jars)
+                if (p.toString().endsWith(".jar") && !have.contains(p.getFileName().toString()) && have.add(p.toString())) out.append(sep).append(p);
+        return out.append(sep).append(stamp).toString();
+    }
+
+    /**
      * wovenJar without the AOT cache: only the class path changes (the unsigned game copy or unified jar, the Lua cache,
      * and non-merged mod jars), no AOT flag. An undo-only edit when there is no usable jar yet: that launch saves one.
      */
@@ -411,6 +426,7 @@ final class JvmFlags {
                 cp = withZombieBuddy(wovenClasspath(cp, woven, added), Path.of(me.zed_0xff.zombie_buddy.Patch.class.getProtectionDomain().getCodeSource().getLocation().toURI()), added);
                 inputs = Arrays.copyOf(inputs, inputs.length + added.size());
                 for (int i = 0; i < added.size(); i++) inputs[inputs.length - added.size() + i] = added.get(i);   // a new jar, cache or mod list records again
+                cp = watched(cp, WovenManifest.manifestOf(woven), aot.dir().resolve(WovenJar.STAMP));
             }
             String fp = fingerprint(inputs);
             Files.createDirectories(cache.getParent());
@@ -441,10 +457,12 @@ final class JvmFlags {
             Files.writeString(state, fp + "\n" + tries);
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
             if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches gave no usable cache (no normal exit, or the JVM rejected it each time); off until a game file changes"); return undo("aot"); }
-            // the woven jar's fallback cannot reach classes that AOT class linking loads before our preload
+            // With the woven jar the cache is linked (that keeps the method profiles, about 12 s of the start). Linking loads the jar's classes before
+            // our preload, where its fallback cannot reach them: the JVM must refuse an outdated cache itself (watched(), WovenJar's stamp).
             Aot next = nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok || pending);
             // not while recording: the JVM then parses that jar's 3 MB of signatures (about 5 s) and could not open its log in a deleted folder anyway
-            JvmJson.Edit edit = aotEdit(next, cache, Settings.flag("aotNoIndy") || woven != null, next == Aot.USE ? withGame(cp, aot.installed()[0]) : cp, twoStep);
+            JvmJson.Edit edit = aotEdit(next, cache, (woven == null || !twoStep) && Settings.flag("aotNoIndy"),   // one-step assembly has no JDK 25 lambda workaround and no trial start
+                     next == Aot.USE ? withGame(cp, aot.installed()[0]) : cp, twoStep);
             if (woven != null && WovenManifest.hasBakedLuajit(woven) && !edit.add().isEmpty()) {
                 List<String> withStock = new ArrayList<>(edit.add());
                 withStock.add("-Dpzluajit.stockJar=" + aot.installed()[0].toAbsolutePath());
