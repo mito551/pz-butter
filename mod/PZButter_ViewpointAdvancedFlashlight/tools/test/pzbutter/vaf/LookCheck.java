@@ -15,6 +15,8 @@ import se.krka.kahlua.vm.LuaClosure;
 /** The stock mod's own file is run up to the look handler; of all its handlers only that one may fit. Argument: the stock Lua file. */
 public class LookCheck {
     public static void main(String[] a) throws Exception {
+        check(Stock.ready(), "the stock mod's class is readable");
+        Stock.shaderHasDrag();   // package-private there: throws when the handle has no access
         String text = Files.readString(Path.of(a[0]));
         int end = text.indexOf("Events.OnRenderTick.Add(function() pushLook() end)");
         check(end > 0, "the stock file still registers the look handler this way");

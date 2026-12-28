@@ -410,6 +410,21 @@ public final class VpPatches {
         public static boolean enter() { return VpIsoUpkeep.skip(System.nanoTime()); }
     }
 
+    /** Both overloads; every mod that opens an ImGui window. */
+    @Patch(className = "imgui.ImGui", methodName = "createContext")
+    public static class ImGuiCreate {
+        @Patch.OnEnter
+        public static void enter() { VpImGui.beforeCreate(); }
+    }
+
+    @Patch(className = "viewpoint.platform.ImGuiFrame", methodName = "draw")
+    public static class ImGuiFrameDraw {
+        @Patch.OnEnter
+        public static void enter() { VpImGui.beforeDraw(); }
+        @Patch.OnExit
+        public static void exit() { VpImGui.afterDraw(); }
+    }
+
     /** Its end(span) needs no hook: it returns for the answer a skipped begin gives. */
     @Patch(className = "viewpoint.render.OwnerTimers", methodName = "begin")
     public static class OwnerTimersBegin {

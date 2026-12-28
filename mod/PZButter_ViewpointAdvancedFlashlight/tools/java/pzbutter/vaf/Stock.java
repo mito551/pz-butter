@@ -31,8 +31,7 @@ final class Stock {
 
     private static VarHandle unreflectField(MethodHandles.Lookup lk, Class<?> c, String name, boolean declared) throws Exception {
         Field f = declared ? c.getDeclaredField(name) : c.getField(name);
-        f.setAccessible(true);
-        return lk.unreflectVarHandle(f);
+        return MethodHandles.privateLookupIn(f.getDeclaringClass(), lk).unreflectVarHandle(f);   // a VarHandle ignores setAccessible
     }
 
     static boolean ready() {
