@@ -31,6 +31,8 @@ public final class SceneDrive implements SceneDriver.Action {
         void holdLeft(boolean on);
         void holdRight(boolean on);
         void holdBack(boolean on);
+        /** Back on its wheels, same heading. */
+        default void upright(Object vehicle) {}
         boolean dead(Object player);
     }
 
@@ -312,7 +314,10 @@ public final class SceneDrive implements SceneDriver.Action {
                 int bits = steer(headDeg, targetDeg, driver.speed(vehicle), p == null ? targetKmh : cap(p.x - originX, p.y - originY, route, index, targetKmh));
                 int tries = unstick.tries;
                 bits = unstick.bits(nowMs, driver.speed(vehicle), bits);
-                if (unstick.tries != tries) Log.say("devScene drive: stuck at " + (p == null ? "?" : (int) p.x + "," + (int) p.y) + ", backing up (try " + unstick.tries + ")");
+                if (unstick.tries != tries) {
+                    Log.say("devScene drive: stuck at " + (p == null ? "?" : (int) p.x + "," + (int) p.y) + ", backing up (try " + unstick.tries + ")");
+                    if (unstick.tries >= 2) driver.upright(vehicle);   // backing up did not help: it lies on its roof (2026-12-28: 62 % of a drive was measured that way)
+                }
                 lastSteer = " | steer: heading " + (int) headDeg + " target " + (int) targetDeg + " waypoint " + index + " (" + wx + "," + wy + ") bits " + bits;
                 long nowS = System.currentTimeMillis();
                 if (nowS >= nextSteerLog) { nextSteerLog = nowS + 2000; Log.say("devScene drive:" + lastSteer + ", speed " + driver.speed(vehicle) + " km/h at " + (p == null ? "?" : (int) p.x + "," + (int) p.y)); }
@@ -506,6 +511,14 @@ public final class SceneDrive implements SceneDriver.Action {
             int c = code("Right");
             if (on) VirtualKeys.hold(c); else VirtualKeys.release(c);
         }
+        @Override
+        public void upright(Object vehicle) {
+            var v = (zombie.vehicles.BaseVehicle) vehicle;
+            var f = new org.joml.Vector3f();
+            v.getForwardVector(f);   // getAngleY is ambiguous for a car on its roof
+            v.setAngles(0, (float) Math.toDegrees(Math.atan2(f.x, f.z)), 0);
+        }
+
         public void holdBack(boolean on) {
             int c = code("Backward");
             if (on) VirtualKeys.hold(c); else VirtualKeys.release(c);
