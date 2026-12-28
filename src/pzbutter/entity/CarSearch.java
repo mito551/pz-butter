@@ -32,8 +32,10 @@ public final class CarSearch {
         if (!guard.on) return cell.getGridSquare(x, y, z);
         int tx = PZMath.fastfloor(x), ty = PZMath.fastfloor(y), tz = PZMath.fastfloor(z);
         if (!known || tx >> 3 != wx || ty >> 3 != wy || tz != wz) {
-            Threads.assertMain("carSearchFast");
-            level = find(cell, tx, ty, tz);
+            try {
+                Threads.assertMain("carSearchFast");
+                level = find(cell, tx, ty, tz);
+            } catch (Throwable t) { guard.fail(t); known = false; return cell.getGridSquare(x, y, z); }
             wx = tx >> 3; wy = ty >> 3; wz = tz;
             known = true;
         }

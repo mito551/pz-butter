@@ -244,6 +244,7 @@ final class GovernorTest {
     }
 
     static void tierChangeAppliesAndJournals() throws Exception {
+        SelfTest.load("enabled=true\n");   // qualityMayLower is on by default
         java.io.File j = java.io.File.createTempFile("pzb-quality", ".properties");
         j.delete();
         FakeGame g = new FakeGame(new QualityOptions.Values(20, 0, 0, true, 15));
@@ -260,6 +261,10 @@ final class GovernorTest {
         check(Quality.tierForTest() == 1, "two bad seconds after the grace give tier 1, got " + Quality.tierForTest());
         check(g.values().equals(new QualityOptions.Values(15, 1, 0, true, 15)), "the tier 1 values, got " + g.values());
         check(QualityJournal.readDirty(j) != null, "the journal is dirty while reduced");
+        Quality.beforeSave();
+        check(g.values().equals(new QualityOptions.Values(20, 0, 0, true, 15)), "the options file gets the player's values, got " + g.values());
+        Quality.afterSave();
+        check(g.values().equals(new QualityOptions.Values(15, 1, 0, true, 15)) && Quality.tierForTest() == 1, "tier 1 again after the save, got " + g.values());
         Quality.onMainMenu();
         check(g.values().equals(new QualityOptions.Values(20, 0, 0, true, 15)), "the menu restores the baseline, got " + g.values());
         check(QualityJournal.readDirty(j) == null, "the menu writes the journal clean");

@@ -156,9 +156,10 @@ public final class WorldPatches {
             return s;
         }
 
-        @Patch.OnExit
-        public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("s") boolean s) {
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("s") boolean s, @Patch.Thrown Throwable thrown) {
             ClimbTop.close();
+            if (thrown != null) return;
             if (s) { ret = false; onGridScanSkipped(self); }   // skipped scan: the debounce stays as it is
             else onGridScanExit(self);
         }

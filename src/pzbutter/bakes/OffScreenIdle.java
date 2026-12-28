@@ -51,6 +51,7 @@ public final class OffScreenIdle {
     }
 
     private static void pass(IsoChunk c, int p) {
+        Threads.assertMain("offScreenIdle");
         FBORenderLevels l = c.getRenderLevels(p);
         int i = slot(c), span = c.minLevel << 16 | c.maxLevel & 0xffff;
         if (DONE[p][i] == l && SPAN[p][i] == span) {

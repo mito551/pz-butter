@@ -91,6 +91,11 @@ public final class LoadScreen {
         else zombie.core.PerformanceSettings.lightingFps = v;
     }
 
+    /** While the options file is written the player's rate stands in the game's field, not the boost's. */
+    static void boostRate(boolean on) {
+        if (savedLightingFps >= 0) zombie.core.PerformanceSettings.lightingFps = on ? 240 : savedLightingFps;
+    }
+
     static void endBoost() {
         boostUntilNs = 0;
         if (savedLightingFps >= 0) { zombie.core.PerformanceSettings.lightingFps = savedLightingFps; savedLightingFps = -1; }

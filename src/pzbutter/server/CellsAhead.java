@@ -39,6 +39,7 @@ public final class CellsAhead {
     /** After the server cleared its list of wanted areas for this tick. */
     @Guarded(value = "guard", check = true)
     public static void wanted(Object map) {
+        Threads.assertMain("serverCellsAhead");
         ServerMap m = (ServerMap) map;
         for (IsoPlayer p : GameServer.Players) {
             BaseVehicle car = p.getVehicle();

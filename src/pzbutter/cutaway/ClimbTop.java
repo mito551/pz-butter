@@ -25,7 +25,10 @@ public final class ClimbTop {
 
     /** CalculateBuildingsToCollapse entry. */
     @Guarded(value = "guard", check = true)
-    public static void open() { top = top(IsoWorld.instance.currentCell); }
+    public static void open() {
+        Threads.assertMain("buildingsInFrontTop");
+        top = top(IsoWorld.instance.currentCell);
+    }
 
     /** CalculateBuildingsToCollapse exit, also when it threw. */
     public static void close() { top = NONE; }

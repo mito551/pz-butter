@@ -158,6 +158,22 @@ public final class Quality {
         } catch (Throwable t) { /* exit path: nothing to gain from counting */ }
     }
 
+    /** The game writes its options file, which it does in the middle of a game too: the player's own values go into it. Public (both): the hook calls them. */
+    public static void beforeSave() {
+        try {
+            LoadScreen.boostRate(false);
+            if (lastTier > 0) tracker.restore(game);
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** The options file is written: the lowered values again. */
+    public static void afterSave() {
+        try {
+            if (lastTier > 0) tracker.apply(game, target(lastTier, lastFast));
+            LoadScreen.boostRate(true);
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
     /** The gate tripped while the options may be reduced: put the player's values back before it goes quiet. */
     private static void onTripRestore() { onMainMenu(); }
 

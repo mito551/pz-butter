@@ -12,6 +12,7 @@ final class VideoMemoryHintTest {
         assert !VideoMemoryHint.full(0, 0) : "a driver that says nothing";
 
         var was = VideoMemoryHint.file;
+        var compressed = VideoMemoryHint.compressed;
         boolean on = VideoMemoryHint.guard.on;
         var dir = Files.createTempDirectory("pzb-hint");
         try {
@@ -19,11 +20,15 @@ final class VideoMemoryHintTest {
             VideoMemoryHint.guard.on = true;
             assert !VideoMemoryHint.take() : "nothing noted";
             Files.writeString(VideoMemoryHint.file.toPath(), "wanted");
+            VideoMemoryHint.compressed = () -> true;
+            assert !VideoMemoryHint.take() : "the player has switched compression on by now";
+            VideoMemoryHint.compressed = () -> false;
             assert VideoMemoryHint.take() && !VideoMemoryHint.take() : "once";
         } finally {
             VideoMemoryHint.file.delete();
             Files.delete(dir);
             VideoMemoryHint.file = was;
+            VideoMemoryHint.compressed = compressed;
             VideoMemoryHint.guard.on = on;
         }
     }

@@ -37,7 +37,7 @@ public final class ChunkIdle {
     private static final Seen[] maps = {new Seen(), new Seen(), new Seen(), new Seen()};
     private static Seen map = maps[0];
     private static int next, idleNow;
-    /** Set once IsoChunk really reports its changes; without that nothing is skipped. */
+    /** Set once IsoChunk really reports its changes and no other mod hooks its update; without that nothing is skipped. */
     static boolean reports;
     /** The game's update. Tests swap it: IsoChunk is final. */
     static java.util.function.Consumer<IsoChunk> game = IsoChunk::update;
@@ -51,8 +51,9 @@ public final class ChunkIdle {
     public static void changed() { changes.incrementAndGet(); }
 
     /** IsoChunkMap.updateInternal starts. */
+    @Guarded(value = "guard", check = true)
     public static void begin(IsoChunkMap m) {
-        if (!guard.on || !reports && !(reports = FastTransform.applied.contains("chunkIdleSkip|" + CHUNK))) return;
+        if (!reports && !(reports = FastTransform.applied.contains("chunkIdleSkip|" + CHUNK) && !hooked(ModCompat.theirs()))) return;
         Threads.assertMain("chunkIdleSkip");
         if (next < map.end) Arrays.fill(map.idle, next, map.end, null);   // the last round had fewer pieces than the one before
         map.end = next;
@@ -65,6 +66,9 @@ public final class ChunkIdle {
         map.changes = now;
     }
 
+    /** Another mod's code on IsoChunk.update wants to run for every piece. */
+    static boolean hooked(java.util.List<ModCompat.Target> theirs) { return ModCompat.hooks(theirs, "zombie.iso.IsoChunk", "update"); }
+
     /** IsoChunk.update, once for each piece of the map. */
     public static void update(IsoChunk c) {
         if (!guard.on || !reports || next >= map.idle.length) { game.accept(c); return; }
@@ -74,7 +78,8 @@ public final class ChunkIdle {
         map.idle[i] = idle(c) ? c : null;
     }
 
-    /** Whether update() would do nothing: its conditions, one by one. */
+    /** Whether update() would do nothing: its conditions, one by one. Not when it cannot be told: then the piece is asked again. */
+    @Guarded(value = "guard", orElse = "false")
     static boolean idle(IsoChunk c) {
         return (!IsoChunk.doAttachments || c.isAttachmentsDoneFull()
                 && (c.isBlendingDoneFull() || c.isBlendingDone(0) && c.isBlendingDone(1) && c.isBlendingDone(2) && c.isBlendingDone(3)))

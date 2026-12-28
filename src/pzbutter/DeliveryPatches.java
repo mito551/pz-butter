@@ -475,6 +475,16 @@ public final class DeliveryPatches {
         public static void exit() { onControllerUpdated(); }
     }
 
+    @Patch(className = "zombie.core.Core", methodName = "saveOptions")
+    @Uses({"present"})
+    public static class SaveOptions {
+        @Patch.OnEnter
+        public static void enter() { Quality.beforeSave(); }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { Quality.afterSave(); }
+    }
+
     @Patch(className = "zombie.input.ControllerStateCache", methodName = "swap")
     @Uses({"present"})
     public static class ControllerSwap {

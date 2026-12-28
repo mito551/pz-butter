@@ -19,6 +19,7 @@ final class VideoMemoryHint {
     private static final int FULL_READINGS = 6;
 
     static File file = Dirs.state("video-memory-hint.txt");
+    static java.util.function.BooleanSupplier compressed = () -> zombie.core.Core.getInstance().getOptionTextureCompression();
     private static long next = System.nanoTime() + EVERY_NS;
     private static int full;
     private static boolean done;
@@ -27,7 +28,7 @@ final class VideoMemoryHint {
     static void onSwapDone() {
         if (done || System.nanoTime() - next < 0) return;
         next = System.nanoTime() + EVERY_NS;
-        if (file.exists() || !GL.getCapabilities().GL_NVX_gpu_memory_info || zombie.core.Core.getInstance().getOptionTextureCompression()) { done = true; return; }
+        if (file.exists() || !GL.getCapabilities().GL_NVX_gpu_memory_info || compressed.getAsBoolean()) { done = true; return; }
         if (!full(GL11.glGetInteger(NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX), GL11.glGetInteger(NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX))) return;
         done = true;
         write("wanted");
@@ -42,7 +43,7 @@ final class VideoMemoryHint {
     /** For the main menu: true once, when the hint is due. */
     static boolean take() {
         try {
-            if (!guard.on || !file.exists() || !Files.readString(file.toPath()).equals("wanted")) return false;
+            if (!guard.on || !file.exists() || !Files.readString(file.toPath()).equals("wanted") || compressed.getAsBoolean()) return false;
             return write("shown");   // not written = asked again at every menu: rather not at all
         } catch (Throwable t) { guard.fail(t); return false; }
     }

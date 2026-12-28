@@ -82,6 +82,10 @@ final class ChunkIdleTest {
                 assert p.asked == before + 4 : kind;
             }
 
+            assert !ChunkIdle.hooked(List.of()) && ChunkIdle.hooked(List.of(new ModCompat.Target("zombie.iso.IsoChunk", "update", false, "other.jar", "enter", null))) : "steps aside for another mod's hook";
+            assert !ChunkIdle.idle(null) && ChunkIdle.guard.on : "a piece that cannot be read counts as one with work left";
+            ChunkIdle.guard.rearm();
+
             // against a plain model: pieces come, go, move and are used again
             Random r = new Random(11);
             for (int i = 0; i < 3_000; i++) {
