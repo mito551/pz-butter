@@ -12,6 +12,21 @@ final class DrawRecorderTest {
         threadsKeepApart();
         stateCarried();
         glCacheCarried();
+        oldFieldsAreNoDifference();
+    }
+
+    /** A GL command leaves the other fields as the slot's last use had them. */
+    static void oldFieldsAreNoDifference() {
+        var st = fresh();
+        draw(7, 42);
+        st.numSprites = 0;   // the next frame uses the same slots
+        int bad = DrawRecorder.check(st, new Runnable[] {() -> {
+            var s = DrawRecorder.state() == null ? REAL : DrawRecorder.state();
+            s.CheckSpriteSlots();
+            zombie.core.textures.TextureDraw.glDepthMask(s.sprite[s.numSprites], true);
+            s.numSprites++;
+        }});
+        assert bad == 0 : "a command in a slot that held a letter counts as different";
     }
 
     /** The GL state cache copy: a recording thread drops a value its copy holds, and the cache comes back from a snapshot. */

@@ -404,6 +404,12 @@ public final class VpPatches {
         public static void exit() { VpTelemetryGate.gpuFrameEnded(); }
     }
 
+    @Patch(className = "viewpoint.IsoUpkeep", methodName = "frame")
+    public static class IsoUpkeepFrame {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return VpIsoUpkeep.skip(System.nanoTime()); }
+    }
+
     /** Its end(span) needs no hook: it returns for the answer a skipped begin gives. */
     @Patch(className = "viewpoint.render.OwnerTimers", methodName = "begin")
     public static class OwnerTimersBegin {

@@ -17,8 +17,7 @@ local function width(menu)
     local last = options[n]
     local m = menu.pzbWidth
     if m and font == m.font then
-        local mn = m.n
-        if n == mn + 1 then
+        if n == m.n + 1 then
             local before = options[n - 1]
             if before == m.last and (not before or before.name == m.lastName) then
                 local w = getTextManager():MeasureStringX(font, last.name)
@@ -27,8 +26,6 @@ local function width(menu)
                 m.n, m.last, m.lastName = n, last, last.name
                 return max(menu.itemHgt + widest + m.arrow + 22, 100)
             end
-        elseif n == mn and last == m.last and (not last or last.name == m.lastName) then
-            return max(menu.itemHgt + m.widest + m.arrow + 22, 100)
         end
     end
     local tm = getTextManager()

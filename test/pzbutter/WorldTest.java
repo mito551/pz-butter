@@ -13,6 +13,7 @@ final class WorldTest {
         puddleVertexDepthSet();
         fogEditsPair();
         shaderEditsOffOrOtherFileUntouched();
+        coneReadsGone();
         shaderEditUnexpectedTextLeftStock();
         fragmentKeptUntilVertexIsOurs();
         gridGateRunsOnDirtyOrMove();
@@ -421,8 +422,26 @@ final class WorldTest {
         assert ShaderEdits.edit("media/shaders/puddles_common.frag.glsl", src).equals(src);
         assert ShaderEdits.edit("media/shaders/puddles_common.vert.glsl", PUD_VERT).equals(PUD_VERT);
         ShaderEdits.resetForTest(true, true);
+        assert ShaderEdits.edit("media/shaders/visibilityBlur.frag", src).equals(src) : "viewConeReads off";
         assert ShaderEdits.edit("media/shaders/water_hq.frag", src).equals(src);
         assert ShaderEdits.edit(null, src) == src;
+    }
+
+    /** The view cone's shader as the game ships it: the sum of 25 ones is written down, all else stays; another text stays as it is. */
+    static void coneReadsGone() throws Exception {
+        ShaderEdits.resetForTest(false, false);
+        ShaderEdits.cone.on = true;
+        try {
+            String loops = "    for (int y = -BLUR_RANGE; y <= BLUR_RANGE; y++)\n    {\n        for (int x = -BLUR_RANGE; x <= BLUR_RANGE; x++)\n        {\n"
+                + "            vec2 samUV = min((pixel + ivec2(x, y)) * pixelStep, maxUV);\n            vec4 sam = texture2D(tex, samUV, 0.0);\n"
+                + "            alpha += sam.a;\n        }\n    }\n";
+            String src = "void main()\n{\n    float alpha = 0.0;\n" + loops + "    alpha -= BLUR_SAMPLES * 0.5;\n}\n";
+            assert ShaderEdits.edit("media/shaders/visibilityBlur.frag", src).equals(src.replace(loops, "    alpha = BLUR_SAMPLES;\n")) : ShaderEdits.edit("media/shaders/visibilityBlur.frag", src);
+            String other = src.replace("sam.a", "sam.r");   // a blur that really reads the texture
+            assert ShaderEdits.edit("media/shaders/visibilityBlur.frag", other).equals(other);
+            java.nio.file.Path game = java.nio.file.Path.of(String.valueOf(System.getenv("PZ_GAME")), "media/shaders/visibilityBlur.frag");
+            if (java.nio.file.Files.exists(game)) assert !ShaderEdits.edit(game.toString(), java.nio.file.Files.readString(game)).contains("sam.a") : "the game's file changed";
+        } finally { ShaderEdits.cone.on = false; }
     }
 
     static void shaderEditUnexpectedTextLeftStock() {

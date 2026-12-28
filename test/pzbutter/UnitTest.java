@@ -25,6 +25,7 @@ final class UnitTest {
     }
 
     private static void devValuesWin() {
+        assert Settings.devOn("a,vboBatchKb=256,b=x=y").equals(java.util.Map.of("a", "true", "vboBatchKb", "256", "b", "x=y")) : Settings.devOn("a,vboBatchKb=256,b=x=y");
         Settings.load(SelfTest.writeRaw("enabled=true\ncutaway=false\n"));
         String num = Integer.toString(Keys.BY_NAME.get("bakeFrameBudget").max());
         try {

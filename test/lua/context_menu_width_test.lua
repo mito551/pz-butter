@@ -60,6 +60,8 @@ exact(a, add(a, string.rep("t", 60), 1), "added on top")
 exact(a, add(a, "x"), "added after that")
 a.options[#a.options].name = string.rep("r", 80)
 exact(a, add(a, "y"), "the last one renamed")
+a.options[3].name = string.rep("m", 120)
+exact(a, ISContextMenu.calcWidth(a), "one in the middle renamed")
 a.font = "big"
 exact(a, add(a, "z"), "another font")
 for i = 1, 20 do   -- a submenu filled in between

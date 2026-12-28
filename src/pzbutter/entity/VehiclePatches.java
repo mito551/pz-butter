@@ -14,7 +14,6 @@ public final class VehiclePatches {
     private VehiclePatches() {}
 
     public static void init() {
-        Features.run("VehicleFixes", VehicleFixes::init);
         Features.run("PhysicsStep", PhysicsStep::init);
     }
 

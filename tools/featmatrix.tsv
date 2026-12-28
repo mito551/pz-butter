@@ -70,6 +70,7 @@ rainTiles	perf	rainTiles=true		lighting, weather, rain, fog, puddles	S8	bare	San
 weatherMaskIdleSkip	perf	weatherMaskIdleSkip=true		lighting, weather, rain, fog, puddles	S8,S3	bare	Sandbox/pzb-test-bare	weatherMaskIdleSkip	clear sky case in S3	weather
 puddleEarlyZ	perf	puddleEarlyZ=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	puddleEarlyZ		weather
 fogEarlyZ	perf	fogEarlyZ=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	none	storm may bring no fog: check the scene's weather line	weather
+viewConeReads	perf	viewConeReads=true		view cone, night, indoors	S3	bare	Sandbox/pzb-test-bare	none	pixel-identical offline (2026-12-28)	weather
 puddleDepthFast	perf	puddleDepthFast=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	none	default on	weather
 treesInChunkTexture	perf	treesInChunkTexture=true treeBakeMaxChunksPerSec=8		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	treesInChunkTexture	sub-keys: treeBakeMaxChunksPerSec driveTreeCutaway; Plan 6 check; user visual verdict before a default (Plan 24 rule)	cutaway
 translucentTilesInChunkTexture	perf	translucentTilesInChunkTexture=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	translucentTilesInChunkTexture	sub-keys: glassTilesPerFrame translucentLightsPerFrame; Plan 6 check; user visual verdict before a default	bakes

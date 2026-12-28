@@ -8,17 +8,11 @@ package pzbutter;
 final class VehicleFixes {
     private VehicleFixes() {}
 
-    static final Guard gloveGuard = new Guard("gloveBoxFix");
-    static final Guard animGuard = new Guard("vehicleAnimIdleSkip");
+    static final Guard gloveGuard = Guard.auto("gloveBoxFix");
+    static final Guard animGuard = Guard.auto("vehicleAnimIdleSkip");
 
     /** Calls skipped since start (or the last resetForTest). */
     static volatile long gloveSkipped;
-
-    static void init() {
-        WorldExit.join("vehicleAnimIdleSkip", pzbutter.horde.Cars::clear).holds(pzbutter.horde.Cars::size);
-        gloveGuard.arm();
-        animGuard.arm();
-    }
 
     /** True iff the part exists but has no container: the only case stock would throw. Pure. */
     static boolean skipGloveBox(boolean partExists, boolean containerNull) {

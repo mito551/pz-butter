@@ -562,6 +562,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `weatherMaskIdleSkip` | speedup | `false` | its unit | with no clouds, fog or precipitation active (and none fading out), the weather mask is not drawn, and the squares behind it are only looked up again when the view moved by a square or something in it changed. |
 | `weatherFxAuto` | tradeoff | `false` | line | while frames are limited by the graphics card, rain, snow and fog effects are drawn at half the screen size and stretched back (softer edges); full size again after 3 calm seconds. Off by default: it changes the picture. |
 | `puddleEarlyZ` | speedup | `false` | its unit | puddles take their depth from the vertex, so hidden wet ground is rejected before the costly shader; the look is the same. |
+| `viewConeReads` | speedup | `false` | its unit | the darkening outside the view cone is drawn without 25 texture reads a pixel whose answer is always the same. |
 | `fogEarlyZ` | speedup | `false` | its unit | fog takes its depth from the vertex, so hidden fog is rejected before the costly shader; the look is the same. |
 | `treesInChunkTexture` | tradeoff | `false` | line | trees that are not fading or cut away are drawn into the chunk textures instead of every frame (the game's own tree bake, switched on). |
 | `driveTreeCutaway` | tradeoff | `true` | line | true is the game's rule (while driving every tree near the car turns see-through); false uses Build 42.20's rule while driving. |

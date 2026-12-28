@@ -17,6 +17,8 @@ import zombie.vehicles.VehicleWindow;
 public final class Cars {
     private Cars() {}
 
+    static { pzbutter.WorldExit.join("vehicleAnimIdleSkip", Cars::clear).holds(Cars::size); }
+
     static final int CALM = 20, REST = 30, ROOM = 4000;
 
     static final class C { BaseVehicle v; AnimationPlayer p; VehiclePart part; C more; long sig; int same, next, seen; }

@@ -248,10 +248,19 @@ public final class DrawRecorder {
      */
     public static int check(Object genericSpriteRenderState, Runnable[] units) {
         var st = (GenericSpriteRenderState) genericSpriteRenderState;
-        int start = st.numSprites;
+        int start = freshSlots(st);
         Object[] gl = Gl.snapshot();
         for (Runnable u : units) u.run();
         return compareRerun(st, start, units, gl);
+    }
+
+    /**
+     * Empties the free slots, so both runs write into new ones, and returns where they begin. A GL command sets only its own fields and leaves
+     * the rest from the slot's last use (a letter's corners and texture): 91 % of the draws "differed" by that alone (2026-12-28).
+     */
+    private static int freshSlots(GenericSpriteRenderState st) {
+        Arrays.fill(st.sprite, st.numSprites, st.sprite.length, null);
+        return st.numSprites;
     }
 
     /**
@@ -337,7 +346,7 @@ public final class DrawRecorder {
         if (!guard.on || inCheck || active()) return -1;
         try {
             floorGl = Gl.snapshot();
-            return zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState().numSprites;
+            return freshSlots(zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState());
         }
         catch (Throwable t) { guard.fail(t); return -1; }
     }

@@ -957,7 +957,8 @@ final class StreamTest {
     static void vehicleAnimPartsRest() throws Exception {
         long was = FrameClock.frameNo;
         SelfTest.load("enabled=true\ndefaultsRev=2\n");
-        VehicleFixes.init();
+        VehicleFixes.animGuard.arm();
+        assert VehicleFixes.animGuard.on : "on by default";
         try {
             var k = zombie.core.skinnedmodel.animation.AnimationPlayer.class.getDeclaredConstructor();
             k.setAccessible(true);

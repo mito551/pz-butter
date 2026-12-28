@@ -6,15 +6,23 @@ import java.util.regex.Pattern;
  * Plan 5a Task 6: puddle and fog early-Z. The stock shaders write gl_FragDepth, which switches the GPU's early depth test off for
  * every fragment. Here the depth comes from the vertex stage instead (the orthographic projection keeps w at 1), so hidden wet ground
  * and fog are rejected before the costly fragment shader. The text is edited in memory after the game's own file loader returns it.
+ *
+ * <p>viewConeReads: the shader that lays the view cone over the screen sums the alpha of 25 texels for every pixel. The texture has only a red channel
+ * (GL_R8, no swizzle anywhere in the game), so each answers 1 and the sum is always 25: the edge comes from the depth test alone. The sum is written
+ * down instead, and the compiler drops the reads with it.
  */
 public final class ShaderEdits {
     private ShaderEdits() {}
 
     public static final Guard puddle = new Guard("puddleEarlyZ");
     public static final Guard fog = new Guard("fogEarlyZ");
+    public static final Guard cone = new Guard("viewConeReads");
 
     private static final Pattern FRAG_DEPTH = Pattern.compile("[ \\t]*gl_FragDepth\\s*=[^;]*;[ \\t]*\\R?");
     private static final Pattern POSITION = Pattern.compile("gl_Position\\s*=[^;]*;");
+
+    /** The two loops around {@code sam = texture2D(tex, ...); alpha += sam.a;}. */
+    private static final Pattern CONE_SUM = Pattern.compile("for \\(int y = -BLUR_RANGE;[^{}]*\\{\\s*for \\(int x = -BLUR_RANGE;[^{}]*\\{[^{}]*\\balpha \\+= sam\\.a;\\s*\\}\\s*\\}");
 
     /** A group's vertex edit has run: its fragment edit may now drop the depth write (a vertex stage left stock would leave the depth wrong). */
     private static volatile boolean puddleVert, fogVert;
@@ -23,6 +31,7 @@ public final class ShaderEdits {
     static void init() {
         puddle.arm();
         fog.arm();
+        cone.arm();
     }
 
     static void resetForTest(boolean puddleOn, boolean fogOn) {
@@ -45,6 +54,10 @@ public final class ShaderEdits {
             if (fog.on) {
                 if (base.equals("fog.vert")) return vertex(source, "aDepth", base, "fogEarlyZ", false);
                 if (base.equals("fog.frag")) return fragment(source, base, "fogEarlyZ", false);
+            }
+            if (cone.on && base.equals("visibilityBlur.frag")) {
+                var m = CONE_SUM.matcher(source);
+                return m.find() ? m.replaceFirst("alpha = BLUR_SAMPLES;") : stock(source, base, "viewConeReads");
             }
             return source;
         } catch (Throwable t) {

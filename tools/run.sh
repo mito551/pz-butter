@@ -219,11 +219,16 @@ parse_props_string "enabled=true frameLog=true devAutoContinue=true devSceneQuit
 parse_props_string "$SCENE_PROPS"
 if [[ -n "$PROPS" ]]; then parse_props_string "$PROPS"; fi
 # C-199: since Plan 39 a role=part key follows its unit, a role=fix key is always on and a role=param line is dropped, so a line for any is ignored. A test that sets one
-# would run with the feature on and look like a result: stop here. Switch one off for a test with --jvm "-Dpzbutter.devOff=key1,key2".
+# would run with the feature on and look like a result: stop here. For a test: --jvm "-Dpzbutter.devOff=key1,key2" or "-Dpzbutter.devOn=key1,key2=value".
 for e in "${PROPS_ENTRIES[@]}"; do
     k="${e%%=*}"
     role=$(grep -F "r.key(\"$k\"," "$REPO_ROOT/src/pzbutter/Keys.java" | grep -oE 'role=(part|fix|param)\b' | head -1); role=${role#role=}
-    [[ -z "$role" ]] || die "--props $e is ignored: $k has role=$role (a part follows its unit, a fix is always on, a param line is dropped). For a test use --jvm \"-Dpzbutter.devOff=$k\" or \"-Dpzbutter.devOn=$k\""
+    [[ -z "$role" ]] || die "--props $e is ignored: $k has role=$role (a part follows its unit, a fix is always on, a param line is dropped). For a test use --jvm \"-Dpzbutter.devOff=$k\" or \"-Dpzbutter.devOn=$k=VALUE\""
+done
+# nothing reads -Dpzbutter.KEY=value: three rain runs measured the defaults that way (2026-12-28)
+for e in $JVM_EXTRA; do
+    [[ "$e" =~ ^-Dpzbutter\.([A-Za-z0-9]+)=(.*)$ ]] || continue
+    grep -qF "r.key(\"${BASH_REMATCH[1]}\"," "$REPO_ROOT/src/pzbutter/Keys.java" && die "--jvm $e has no effect. Use --jvm \"-Dpzbutter.devOn=${BASH_REMATCH[1]}=${BASH_REMATCH[2]}\" (several: comma between them)"
 done
 
 # a routes.txt line may carry a third field devTeleport=x,y,z (the route's own start square): added unless --props sets one,

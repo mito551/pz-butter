@@ -184,7 +184,7 @@ public final class WorldPatches {
         return m.contains("isLocalPlayer()") && m.contains("because") && m.contains("is null");
     }
 
-    /** ShaderUnit.preProcessShaderFile exit: the file's text, includes already inlined, goes through ShaderEdits (early-Z for puddles and fog). */
+    /** ShaderUnit.preProcessShaderFile exit: the file's text, includes already inlined, goes through ShaderEdits (early-Z for puddles and fog, the view cone without its reads). */
     @Patch(className = "zombie.core.opengl.ShaderUnit", methodName = "preProcessShaderFile")
     @Uses({"weather"})
     public static class ShaderSource {

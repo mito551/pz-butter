@@ -300,10 +300,14 @@ public final class Settings {
 
     /**
      * Keys whose value is set from outside the file; each answers this value, parts and params included (their file lines are dropped on load,
-     * so props cannot). A closed gate still wins. Dev runs fill it with -Dpzbutter.devOn=key1,key2 (each true).
+     * so props cannot). A closed gate still wins. Dev runs fill it with -Dpzbutter.devOn=key1,key2=value (true when no value is given).
      */
-    private static volatile java.util.Map<String, String> devValues = java.util.Arrays.stream(System.getProperty("pzbutter.devOn", "").split(","))
-        .collect(java.util.stream.Collectors.toMap(k -> k, k -> "true", (x, y) -> x));   // a repeated name is fine
+    private static volatile java.util.Map<String, String> devValues = devOn(System.getProperty("pzbutter.devOn", ""));
+
+    static java.util.Map<String, String> devOn(String list) {
+        return java.util.Arrays.stream(list.split(",")).map(e -> e.split("=", 2))
+            .collect(java.util.stream.Collectors.toMap(e -> e[0], e -> e.length > 1 ? e[1] : "true", (x, y) -> x));   // a repeated name is fine
+    }
 
     static void devValuesForTest(java.util.Map<String, String> values) { devValues = java.util.Map.copyOf(values); clearMemo(); }
 
