@@ -16,6 +16,14 @@ final class ZombieExposureTest {
         check(!ZombieExposure.clear(0.5, 0.5, 4.5, 0.5, pillar), "solid between");
         check(ZombieExposure.clear(0.5, 0.5, 2.5, 0.5, pillar), "solid target tile does not block");
         check(ZombieExposure.clear(0.5, 0.9, 4.5, 1.9, pillar), "line passes beside the pillar");
+        // looking east; on foot by day the game's cone is -0.2 (78 degrees to each side), in a car 0.8 (143)
+        check(ZombieExposure.inCone(1, 0, 5, 0, -0.2), "ahead");
+        check(ZombieExposure.inCone(1, 0, 1, 4, -0.2), "76 degrees to the side, on foot");
+        check(!ZombieExposure.inCone(1, 0, 0, 5, -0.2), "90 degrees to the side, on foot");
+        check(!ZombieExposure.inCone(1, 0, -5, 0, -0.2), "behind, on foot");
+        check(ZombieExposure.inCone(1, 0, -3, 4, 0.8), "127 degrees back, in a car");
+        check(!ZombieExposure.inCone(1, 0, -5, 0, 0.8), "straight behind the car");
+        check(ZombieExposure.inCone(1, 0, -5, 0, 1), "a full circle has no blind side");
         check(ZombieExposure.nearSeen(5, 5, (x, y) -> x == 6 && y == 6), "diagonal neighbour");
         check(!ZombieExposure.nearSeen(5, 5, (x, y) -> x == 5 && y == 5), "centre does not count");
         check(!ZombieExposure.nearSeen(5, 5, (x, y) -> x == 7), "two away");

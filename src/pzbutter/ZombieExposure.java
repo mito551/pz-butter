@@ -71,6 +71,11 @@ public final class ZombieExposure {
         return false;
     }
 
+    /** Inside the view cone: (dx, dy) leads from the player to the zombie, (lx, ly) is the look direction (length 1), cone the game's -1 to 1 (1 = all round). */
+    static boolean inCone(double lx, double ly, double dx, double dy, double cone) {
+        return lx * dx + ly * dy >= -cone * Math.sqrt(dx * dx + dy * dy);
+    }
+
     static boolean gate(boolean server, int dz, double distSq, double viewDist) {
         return !server && dz == 0 && distSq <= viewDist * viewDist;
     }
@@ -113,7 +118,28 @@ public final class ZombieExposure {
 
     private static final View view = new View();
 
-    static { WorldExit.join("zombieSight", () -> view.cell = null); }
+    private static final java.lang.invoke.VarHandle CONE = Game.staticField(zombie.iso.LightingJNI.class, "visionConeLerp", float.class);
+    private static final zombie.iso.Vector2 look = new zombie.iso.Vector2();
+    private static double cone;
+    private static long lookFrame;
+    private static IsoPlayer lookPlayer;
+
+    /** Look direction and cone as LightingJNI.updatePlayer hands them to the lighting, once per player and frame. */
+    private static boolean inCone(IsoPlayer p, double dx, double dy) {
+        if (CONE == null) return true;
+        long f = FrameClock.frameStartNs;
+        if (f == 0 || f != lookFrame || p != lookPlayer) {
+            p.getLookVector(look);
+            zombie.vehicles.BaseVehicle v = p.getVehicle();
+            if (v != null && !p.isAiming() && !p.isLookingWhileInVehicle() && v.isDriver(p) && v.getCurrentSpeedKmHour() < -1.0F) look.rotate((float) Math.PI);
+            cone = ((float) CONE.get() - 180.0) / 180.0;
+            lookFrame = f;
+            lookPlayer = p;
+        }
+        return inCone(look.x, look.y, dx, dy, cone);
+    }
+
+    static { WorldExit.join("zombieSight", () -> { view.cell = null; lookPlayer = null; }); }
 
     // ---- devVisCount (C-237): would a per-frame cache of the neighbour lookups hit? Counts only; the answers stay the game's. ----
 
@@ -168,7 +194,7 @@ public final class ZombieExposure {
         visCalls = visLookups = visRepeats = 0;
     }
 
-    /** Cheapest first: only a zombie beside a seen tile casts a ray. */
+    /** Cheapest first: only a zombie inside the view cone and beside a seen tile casts a ray. */
     static boolean exposed(IsoZombie z, IsoPlayer p) {
         if (!Threads.main()) return false;
         IsoGridSquare s = z.getCurrentSquare();
@@ -176,6 +202,7 @@ public final class ZombieExposure {
         double dx = z.getX() - p.getX(), dy = z.getY() - p.getY();
         int level = s.getZ();
         if (!gate(zombie.network.GameServer.server, level - (int) Math.floor(p.getZ()), dx * dx + dy * dy, GameTime.getInstance().getViewDist())) return false;
+        if (!inCone(p, dx, dy)) return false;
         view.cell = IsoWorld.instance.getCell();
         view.z = level;
         view.player = p.getPlayerNum();
