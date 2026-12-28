@@ -221,6 +221,7 @@ rightDoubleTap	ux	rightDoubleTap=true		user-facing change	S9	bare	Sandbox/pzb-te
 invTooltipCache	perf	invTooltipCache=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	tooltip hover: the S9 driver may not hover; check uiTiming	ui
 joinProgressBar	ux	joinProgressBar=true		multiplayer join	S9	bare	Sandbox/pzb-test-bare	none	needs a server; stop it mid-join and see the line	loadcache
 vpFloorBc	perf	vpFloorBc=true		Viewpoint floor textures	S6	bare	Sandbox/pzb-test-bare	none	Viewpoint: floors look right, VRAM down	gpu
+vpServerExtraFrames	perf	vpServerExtraFrames=true		Viewpoint on a server	S6	bare	Sandbox/pzb-test-bare	none	needs a server: frame rate, other players, zombies, driving	gpu
 arrivalCatchupBurst	perf	arrivalCatchupBurst=true		world entry, teleport	S4	bare	Sandbox/pzb-test-bare	none	load-in and teleport: time until nothing is hollow	streaming
 texCompressQualityGate	perf	texCompressQualityGate=true		texture upload	S6	bare	Sandbox/pzb-test-bare	none	with texCompress on: rejected count in the log	parsers
 preset	perf	preset=fps		several settings at once	S6	bare	Sandbox/pzb-test-bare	none	settings bundle; measure per part	ui
