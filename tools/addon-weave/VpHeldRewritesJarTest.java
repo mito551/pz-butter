@@ -16,19 +16,21 @@ final class VpHeldRewritesJarTest {
         for (String id : IDS) System.setProperty("pzbutter.vp." + id, "true");   // before the first class of ours loads
         var settings = java.io.File.createTempFile("pzb-vp", ".properties");
         settings.deleteOnExit();
-        Settings.load(settings);   // the defaults: modViewpoint is on
-        assert Settings.enabled && Settings.flag("modViewpoint");
+        java.nio.file.Files.writeString(settings.toPath(), "vpServerExtraFrames=true\n");   // an option, off by default
+        Settings.load(settings);   // the rest as by default: modViewpoint is on
+        assert Settings.enabled && Settings.flag("modViewpoint") && Settings.flag("vpServerExtraFrames");
         var inst = net.bytebuddy.agent.ByteBuddyAgent.install();
         var instrumentation = Class.forName("me.zed_0xff.zombie_buddy.Loader").getDeclaredField("g_instrumentation");
         instrumentation.setAccessible(true);
         instrumentation.set(null, inst);
         ClassLoader l = VpHeldRewritesJarTest.class.getClassLoader();
         var want = new TreeSet<String>();
-        for (var r : Rewrites.ALL) if (r.cls().startsWith("viewpoint/")) want.add(r.cls());
+        var rules = new TreeSet<String>();
+        for (var r : Rewrites.ALL) if (r.cls().startsWith("viewpoint/")) { want.add(r.cls()); rules.add(r.key() + "|" + r.cls()); }
         assert want.size() >= 20 && GlPops.MORE && VpGlShadow.gate.on : want;
         inst.addTransformer(new FastTransform(), true);
         for (String c : want) Class.forName(c.replace('/', '.'), false, l);
-        for (String c : want) assert FastTransform.applied.contains("modViewpoint|" + c) : c + " was left as it is: " + FastTransform.status;
+        for (String r : rules) assert FastTransform.applied.contains(r) : r + " was left as it is: " + FastTransform.status;
         PrintStream out = System.out, err = System.err;
         var buf = new ByteArrayOutputStream();
         PrintStream cap = new PrintStream(buf, true);
