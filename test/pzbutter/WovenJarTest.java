@@ -486,6 +486,18 @@ final class WovenJarTest {
             t.start(true, true);
             check(WovenJar.mode == WovenJar.Mode.FALLBACK && t.fallback("zombie/A")[0] == 5, "no list: the jar's own entries say what to replace");
         }
+        try (var t = new Tmp()) {   // the game's jar is on no class path here, and the first of the two starts closed before the launcher file was written again
+            t.save();
+            for (int start = 1; start <= 2; start++) {
+                WovenJar.reset();
+                t.installed.clear();
+                WovenJar.start(t.dir, t.jar.toString(), ":", false, Set.of(), t.installed::add);
+                byte[] back = t.fallback("zombie/A");
+                check(WovenJar.mode == WovenJar.Mode.FALLBACK && back != null && back[0] == 5, "start " + start + " with the key off: the game's bytes, not the patched ones again");
+            }
+            t.start(false, false);
+            try (var left = Files.list(t.dir)) { check(left.noneMatch(f -> f.getFileName().toString().startsWith("woven")), "off the class path everything of it goes"); }
+        }
         try (var t = new Tmp()) {   // the launcher still names a jar that is gone: the JVM skipped it
             t.start(true, true);
             check(WovenJar.mode != WovenJar.Mode.SERVE && WovenJar.mode != WovenJar.Mode.FALLBACK && t.installed.isEmpty(), "missing jar: " + WovenJar.mode);

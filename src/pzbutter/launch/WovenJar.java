@@ -56,6 +56,8 @@ public final class WovenJar {
     /** Serving (C-292): saved classes whose mod jar changed; they start as without the jar and are saved again at the first frame. */
     static volatile Set<String> recapture = Set.of();
     private static volatile Path jar, list, serving, failed;
+    /** The list of a jar that is no longer used but still on the class path: it alone says where the original classes are. */
+    private static volatile Path retired;
     /** Loaded before our preload: a fallback cannot reach these, so they are never saved. */
     private static volatile Set<String> early = Set.of();
     /** Serving: served classes that a patch outside the jar still has to be woven into. */
@@ -203,6 +205,7 @@ public final class WovenJar {
     private static void paths(Path dir, String jarName) {
         jar = dir.resolve(jarName);
         list = dir.resolve(listName(jarName));
+        retired = dir.resolve(listName(jarName) + ".retired");
         serving = dir.resolve("serving");
         failed = dir.resolve("failed");
     }
@@ -229,7 +232,7 @@ public final class WovenJar {
 
     /** Only for a jar that is not on this JVM's class path: the JVM opens it again by name ("error in finding JAR file"). */
     private static void discard() {
-        for (Path p : new Path[] {list, jar, jar.resolveSibling("woven-2.txt"), jar.resolveSibling("woven-2.jar"), jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR), jar.resolveSibling(LuaJitCache.JAR2)}) {   // a compiled-Lua cache from before C-261 lived here
+        for (Path p : new Path[] {list, jar, jar.resolveSibling("woven-2.txt"), jar.resolveSibling("woven-2.jar"), jar.resolveSibling("woven.txt.retired"), jar.resolveSibling("woven-2.txt.retired"), jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR), jar.resolveSibling(LuaJitCache.JAR2)}) {   // a compiled-Lua cache from before C-261 lived here
             try { Files.deleteIfExists(p); }
             catch (IOException io) { Log.say("wovenJar: " + p.getFileName() + " stays for now: " + io); }
         }
@@ -242,7 +245,7 @@ public final class WovenJar {
         String paths = classPath;
         Manifest m = null;
         try {
-            m = read(list);
+            m = read(Files.isRegularFile(list) ? list : retired);
             var jars = new LinkedHashSet<>(m.inputs().keySet());
             jars.addAll(m.modJars().keySet());
             jars.addAll(m.mergedJars().keySet());
@@ -250,6 +253,7 @@ public final class WovenJar {
             paths = withJars(classPath, separator, jars);
         } catch (Exception x) {
             Log.say("wovenJar: no list, mod classes keep the saved copy: " + x);
+            paths = withJars(classPath, separator, List.of(Path.of(System.getProperty("user.dir", "."), "projectzomboid.jar").toAbsolutePath()));
         }
         if (m != null && m.unified() && WovenManifest.sameJars(m)) {
             // Unified jar holds all stock game classes too; only hand back the woven/modified classes. After an update of the game or a
@@ -271,7 +275,9 @@ public final class WovenJar {
         originalPath = paths;
         handBack(inJar, fallbackOriginals, install);
         LuaJitCache.discard(jar.getParent());
-        try { Files.deleteIfExists(list); }   // never used again; the jar goes once a launch no longer names it
+        // Never used again, but a launch that ends before the first frame leaves the jar in the launcher file: the next one needs the list for
+        // the originals (without it every class was patched twice, 2026-12-28). Both go once a launch no longer names the jar.
+        try { if (Files.isRegularFile(list)) Files.move(list, retired, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
         catch (IOException io) { Log.say("wovenJar: " + io); }
         Log.say("wovenJar: not used, " + why + ". Normal start: " + inJar.size() + " classes get the game's bytes again");
     }
