@@ -276,6 +276,7 @@ final class GpuTest {
         final StringBuilder log = new StringBuilder();
         public void alloc(int type, long bytes, int usage) { log.append("A").append(bytes).append(' '); }
         public void sub(int type, java.nio.ByteBuffer d) { log.append("S").append(d.remaining()).append(' '); }
+        public void stock(int type, java.nio.ByteBuffer d, int usage) { log.append("G").append(d.remaining()).append(' '); }
     }
 
     static void sizeClassTable() {
@@ -331,6 +332,17 @@ final class GpuTest {
             assert GpuPatches.onBufferData(v, java.nio.ByteBuffer.allocateDirect(500));
             assert GpuPatches.onBufferData(v, java.nio.ByteBuffer.allocateDirect(200_000));
             assert f.log.toString().equals("S500 A262144 S200000 ") : f.log;
+            // after the lag guard: 500 batches the game's way, then the quicker way stays
+            for (boolean back : new boolean[] {false, true}) {
+                f.log.setLength(0);
+                UploadSizer.resetForTest(); UploadSizer.gl = f; UploadSizer.mode = UploadSizer.SUBDATA; UploadSizer.guard.on = true;
+                UploadSizer.tryStock(back ? 1e12 : 0);
+                for (int i = 0; i < UploadSizer.TRIAL; i++) assert GpuPatches.onBufferData(v, java.nio.ByteBuffer.allocateDirect(7));
+                assert f.log.toString().equals("G7 ".repeat(UploadSizer.TRIAL));
+                assert UploadSizer.guard.on != back;
+                f.log.setLength(0);
+                assert GpuPatches.onBufferData(v, java.nio.ByteBuffer.allocateDirect(500)) != back && f.log.toString().equals(back ? "" : "A65536 S500 ") : f.log;
+            }
             // a funcs that is not GLBufferObject15 leaves the upload to the game
             zombie.core.VBO.GLVertexBufferObject.funcs = null;
             assert !GpuPatches.onBufferData(v, java.nio.ByteBuffer.allocateDirect(10));

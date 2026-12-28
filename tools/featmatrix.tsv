@@ -202,6 +202,7 @@ translatorPlainText	perf	translatorPlainText=true		UI windows, Lua UI	S9	bare	Sa
 uiElementUpdateSkip	perf	uiElementUpdateSkip=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none		ui
 skinnedUniformSkip	perf	skinnedUniformSkip=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		characters
 uniformCache	perf	uniformCache=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		gpu
+uniformNames	perf	uniformNames=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		gpu
 texParamCache	perf	texParamCache=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		gpu
 chunkZExtentsFast	perf	chunkZExtentsFast=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	none	default on	bakes
 enumParseCache	perf	enumParseCache=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups

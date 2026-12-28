@@ -335,6 +335,7 @@ final class Rewrites {
         ALL.add(new R("visPolyAsync", "zombie/vispoly/VisibilityPolygon2", false, BakeRewrites::visJoin));
         ALL.add(new R("visPolyAsync", "zombie/vispoly/VisibilityPolygon2$Drawer", false, BakeRewrites::visWalk));
         ALL.add(new R("stencilMaskProgram", LightRewrites.CELL, false, BakeRewrites::stencilProgram));
+        ALL.add(new R("uniformNames", UniformNames.PROGRAM, false, UniformNames::rewrite));
         ALL.add(new R("weatherNoGlGet", "zombie/iso/weather/fx/WeatherParticleDrawer", false, BakeRewrites::weatherProgram));
         ALL.add(new R("depthMapFast", DepthDecode.TDT, false, DepthDecode::depthLoad));
         ALL.add(new R("nativeMemPlain", PlainMem.CLS, false, PlainMem::rewrite));

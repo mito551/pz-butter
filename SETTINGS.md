@@ -611,6 +611,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `lightingReadParallel` | speedup | `false` | its unit | the per-square light refresh of changed chunks runs on the frame workers, one chunk per task (needs frameThreads 2 or more and the signed preload start). |
 | `skinnedUniformSkip` | speedup | `false` | its unit | the skinned-model shader setters skip an upload whose value has not changed since the last one on that shader. |
 | `uniformCache` | speedup | `false` | its unit | a 1f or 1i uniform that already holds the same value on the program skips its upload; binding a program clears the memory. |
+| `uniformNames` | speedup | `false` | its unit | a shader's values are found by name without comparing the name's text, and the two matrices a shader already has are recognised in one comparison. |
 | `texParamCache` | speedup | `false` | its unit | texture filters and wrap modes are re-sent only when they change for that texture. |
 | `chunkZExtentsFast` | speedup | `true` | its unit | the chunk-map z-extents loop only visits the cells whose chunk lookup can answer, instead of all cells of the swap array, with the same result. |
 | `renderLastFast` | speedup | `false` | its unit | the last drawing step is skipped for zombies that have nothing to draw in it (no outline, no speech), and for other characters its walk over the inventory; off when another Java mod hooks that step. |
