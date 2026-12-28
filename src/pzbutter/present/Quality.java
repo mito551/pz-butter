@@ -41,7 +41,7 @@ public final class Quality {
         // a default Core and is overwritten. The journal is kept and applied when the world starts.
         pending = QualityJournal.readDirty(journal);
         Threads.onExit(Quality::onMainMenu, "PZ Butter quality restore");
-        Log.say("qualityGovernor on: target " + targetFps + " fps, " + (viewpoint ? "Viewpoint active, blood only" : "four vanilla options")
+        Log.say("qualityGovernor on: target " + targetFps + " fps, " + (viewpoint ? "Viewpoint active, blood only" : "four vanilla options and the lighting rate")
             + (pending != null ? ", a crash left the settings reduced; they come back when a world loads" : ""));
     }
 
@@ -108,6 +108,20 @@ public final class Quality {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    private static boolean lastFast;
+
+    private static QualityOptions.Values target(int tier, boolean fast) {
+        return QualityOptions.target(tracker.baseline(), tier, viewpoint, scaleBlood, 3, 2, fast);
+    }
+
+    /** Over 40 km/h: the picture moves too fast for light steps to be seen. */
+    private static boolean inFastCar() {
+        if (playerForTest != null) return false;
+        zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
+        zombie.vehicles.BaseVehicle v = p == null ? null : p.getVehicle();
+        return v != null && Math.abs(v.getCurrentSpeedKmHour()) > 40f;
+    }
+
     private static void everySecond(long now) {
         if (worldStartMs < 0 || !Governor.shouldRun(guard.on, gamePaused(), hasPlayer(), now - worldStartMs)) return;
         tracker.adopt(game);
@@ -116,13 +130,16 @@ public final class Quality {
         double budget = Governor.budgetMs(targetFps, DisplayPolicy.refreshHz, capFps());
         int tier = Governor.step(state, fs.p95Ms(), fs.p99Ms(), budget, now);
         if (tier > lastTier && !(PressureLadder.mayLower() && PressureLadder.mayDown("quality")) || tier < lastTier && !PressureLadder.mayUp("quality")) { state.tier = lastTier; return; }
-        if (tier == lastTier) return;
+        boolean fast = tier > 0 && inFastCar();
+        if (tier == lastTier && fast == lastFast) return;
+        lastFast = fast;
+        if (tier == lastTier) { tracker.apply(game, target(tier, fast)); return; }
         int was = lastTier;
         // Dirty and recorded before the options move: a throw between these lines must not leave lastTier saying 0
         // with the player's options already reduced, because onMainMenu only restores when lastTier > 0.
         journalDirty(tier > 0);
         lastTier = tier;
-        tracker.apply(game, QualityOptions.target(tracker.baseline(), tier, viewpoint, scaleBlood, 3, 2));
+        tracker.apply(game, target(tier, fast));
         viewpointTier(tier);
         Log.fmt("quality: tier %d -> %d (p95 %s ms, p99 %s ms, budget %s ms, bound %s)",
             was, tier, Fmt.f1(fs.p95Ms()), Fmt.f1(fs.p99Ms()), Fmt.f1(budget), boundName(FrameFeed.bound));
@@ -243,5 +260,7 @@ public final class Quality {
         public void skybox(int v) { core().setPerfSkybox(v); }
         public boolean reflections() { return core().getPerfReflections(); }
         public void reflections(boolean v) { core().setPerfReflections(v); }
+        public int lighting() { return LoadScreen.lightingFps(); }
+        public void lighting(int v) { LoadScreen.lightingFps(v); }   // not setLightingFPS: it prints a line each time
     }
 }

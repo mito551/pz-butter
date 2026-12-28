@@ -83,6 +83,14 @@ public final class LoadScreen {
 
     static boolean worldLit(int lit, int unlit, int gridWidth) { return unlit == 0 && gridWidth > 0 && lit * 4 >= gridWidth * gridWidth * 3; }
 
+    /** The player's lighting rate, also while the boost holds another one. */
+    static int lightingFps() { return savedLightingFps >= 0 ? savedLightingFps : zombie.core.PerformanceSettings.lightingFps; }
+
+    static void lightingFps(int v) {
+        if (savedLightingFps >= 0) savedLightingFps = v;
+        else zombie.core.PerformanceSettings.lightingFps = v;
+    }
+
     static void endBoost() {
         boostUntilNs = 0;
         if (savedLightingFps >= 0) { zombie.core.PerformanceSettings.lightingFps = savedLightingFps; savedLightingFps = -1; }

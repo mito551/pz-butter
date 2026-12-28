@@ -37,6 +37,7 @@ final class QualityJournal {
         p.setProperty("puddles", Integer.toString(v.puddles()));
         p.setProperty("skybox", Integer.toString(v.skybox()));
         p.setProperty("reflections", Boolean.toString(v.reflections()));
+        p.setProperty("lighting", Integer.toString(v.lighting()));
         try (java.io.OutputStream out = Files.newOutputStream(tmp.toPath())) {
             p.store(out, "PZ Butter quality baseline");
         }
@@ -56,7 +57,8 @@ final class QualityJournal {
                 Integer.parseInt(p.getProperty("blood").trim()),
                 Integer.parseInt(p.getProperty("puddles").trim()),
                 Integer.parseInt(p.getProperty("skybox").trim()),
-                Boolean.parseBoolean(p.getProperty("reflections")));
+                Boolean.parseBoolean(p.getProperty("reflections")),
+                Integer.parseInt(p.getProperty("lighting", "0").trim()));   // 0: a file from before 1.1, the rate stays
         } catch (Throwable t) { return null; }
     }
 }

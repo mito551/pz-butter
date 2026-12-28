@@ -86,3 +86,5 @@ chunkEdgeSlack 0 4
 soundStreamMb 0 1000
 serverWarmCells 0 64
 carFleeSoundEvery 1 8
+driveZoomKmh 0 120
+driveZoomCap 50 250
