@@ -28,7 +28,12 @@ final class VpImGuiTest {
 
     static ImGuiContext create() {
         if (hooks) VpImGui.beforeCreate();
-        return ImGui.createContext();
+        ImGuiContext before = ImGui.getCurrentContext(), made = ImGui.createContext();
+        boolean switched = before != null && before.ptr != 0 && before.ptr != made.ptr && ImGui.getCurrentContext().ptr == before.ptr;
+        if (switched) ImGui.setCurrentContext(made);
+        ImGui.getIO().setIniFilename(null);   // else every window leaves an imgui.ini in the working folder
+        if (switched) ImGui.setCurrentContext(before);
+        return made;
     }
 
     static void frame() {

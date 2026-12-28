@@ -229,6 +229,7 @@ public final class SceneDrive implements SceneDriver.Action {
     }
     private long spawnedMs = -1;
     private long speedN;
+    private long lastMs, watchedMs, movingMs;   // a standing car renders more frames, so its share is taken in time
     private double speedSum;
     private float speedMin = Float.MAX_VALUE, speedMax;
     private boolean goneReported;
@@ -293,6 +294,8 @@ public final class SceneDrive implements SceneDriver.Action {
             if (windowChecked) { // speed over the window after the 5 s start-up, for the scene's summary line
                 float v = driver.speed(vehicle);
                 speedN++; speedSum += v; speedMin = Math.min(speedMin, v); speedMax = Math.max(speedMax, v);
+                if (lastMs != 0) { watchedMs += nowMs - lastMs; if (v >= 3) movingMs += nowMs - lastMs; }
+                lastMs = nowMs;
             }
             // waypoint logic
             if (hasRoute && route != null && route.length > 0) {
@@ -361,6 +364,8 @@ public final class SceneDrive implements SceneDriver.Action {
     public void stop() {
         if (speedN > 0) Log.fmt("devScene drive: speed after 5 s: min %.1f mean %.1f max %.1f km/h over %d frames (target %d)",
             speedMin, speedSum / speedN, speedMax, speedN, targetKmh);
+        if (watchedMs > 0 && movingMs < watchedMs * 0.8)
+            Log.say("devScene drive: THE CAR STOOD for " + (100 - 100 * movingMs / watchedMs) + " % of the scene: not comparable with other drives");
         try { driver.holdForward(false); driver.holdLeft(false); driver.holdRight(false); driver.holdBack(false); }
         catch (Throwable t) { SceneDriver.guard.fail(t); }
         VirtualKeys.releaseAll();
