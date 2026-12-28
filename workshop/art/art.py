@@ -138,11 +138,11 @@ def pat(x, y):
             f'<path d="M-46-34L10-50L56-32L-2-16Z" fill="{YEL_HI}"/></g>')
 
 
-def drips(doc, spots, y, color=YEL, start=0):
+def drips(doc, spots, y, color=YEL):
     """Rounded runs (x, width, length) hanging from y that grow in, stay, and draw back at the end of the loop."""
     out = []
     for i, (x, w, h) in enumerate(spots):
-        up, down, s = f"transform:translateY(-{h + w}px)", "transform:translateY(0)", start + i * 3
+        up, down, s = f"transform:translateY(-{h + w}px)", "transform:translateY(0)", i * 3
         a = doc.anim({0: up, s: up, s + 30: down, 92: down, 100: up}, ease="ease-in-out")
         out.append(f'<svg x="{x - w:.1f}" y="{y}" width="{2 * w}" height="{h + w}" overflow="hidden"><g {a}>'
                    f'<path d="M{w / 2}-60H{w * 1.5}V{h}a{w / 2} {w / 2} 0 0 1-{w} 0Z" fill="{color}"/></g></svg>')
@@ -150,11 +150,12 @@ def drips(doc, spots, y, color=YEL, start=0):
 
 
 def knife():
-    """Butter knife, tip at the origin, handle up and to the right."""
-    return ('<g transform="rotate(-62)"><path d="M-4 0C-4-16 10-20 30-20H150V16H20C6 16-4 12-4 0Z" fill="#d7dbe3"/>'
-            '<path d="M-4 0C-4 12 6 16 20 16H150V6H16Q2 6-4 0Z" fill="#9aa1ae"/>'
-            '<path d="M150-12H168V10H150Z" fill="#7d828c"/><rect x="166" y="-18" width="128" height="34" rx="15" fill="#6a3d22"/>'
-            '<rect x="176" y="-13" width="106" height="8" rx="4" fill="#8c5733"/></g>')
+    """Butter knife, tip at the origin, handle along +x, the belly of the blade downwards."""
+    return ('<path d="M1-2C3-14 16-17 36-16H158V8H98C84 8 80 19 58 19C30 20 3 12 1-2Z" fill="#b3c3cc"/>'
+            '<path d="M1-2C3 12 30 20 58 19C80 19 84 8 98 8H158V4H95C82 5 76 14 57 14C32 15 8 9 1-2Z" fill="#d6dfe6"/>'
+            '<path d="M5 6C16 17 36 20 58 19C80 19 84 8 98 8H158" fill="none" stroke="#7f868d" stroke-width="2.5"/>'
+            '<path d="M158-16H249C267-16 267 8 249 8H158Z" fill="#274d70"/><path d="M158 1H261Q259 8 249 8H158Z" fill="#1f405d"/>'
+            '<circle cx="167" cy="-9" r="3.5" fill="#b3c3cc"/><circle cx="177" cy="0" r="3.5" fill="#b3c3cc"/>')
 
 
 # ---- lightning props -------------------------------------------------------------------------------------------
@@ -190,7 +191,7 @@ def crate(w, h, label):
 
 # ---- pieces ----------------------------------------------------------------------------------------------------
 def butter_header(_):
-    doc = Doc(W, 590, "Butter Smooth Frames. Does the bare minimum to give you the absolute maximum.")
+    doc = Doc(W, 590, "Butter Smooth Frames. Does the bare minimum to give you the absolute maximum.", 10.0)
     doc.add(f'<rect width="{W}" height="590" fill="{BG}"/>')
     b, _ = text("BUTTER", 0, 48, 236, YEL, fit=744)
     s, _ = text("SMOOTH FRAMES", 0, 48, 334, INK, fit=744)
@@ -202,24 +203,51 @@ def butter_header(_):
         hide, fall = "transform:translateY(0);opacity:0", "transform:translateY(44px);opacity:"
         a = doc.anim({0: hide, start: hide, start + 1: "transform:translateY(0);opacity:1", start + 6: fall + "1", start + 7: fall + "0", 100: fall + "0"}, ease="ease-in")
         doc.add(f'<g transform="translate(1024 126)"><path {a} opacity="0" d="M0-12C6-2 9 2 9 7a9 9 0 0 1-18 0C-9 2-6-2 0-12Z" fill="#e9b44c"/></g>')
-    doc.add(b, drips(doc, [(98, 26, 34), (356, 20, 24), (572, 24, 40)], 232, start=30), s, t1, t2, pat(170, 78))
-    # frame times: spikes, then the knife spreads butter over them
-    rnd, x, pts = random.Random(42), 48, []
-    while x < 1224:
-        pts.append((x, 532 - (rnd.uniform(56, 82) if len(pts) % 7 == 3 else rnd.uniform(0, 20))))
-        x += 14
-    pts.append((1224, 526))
-    doc.add(f'<path d="{poly(pts, False)}" fill="none" stroke="{MUTED}" stroke-width="4" stroke-linejoin="round"/>')
-    top = "".join(f"S{x + 58} {444 + (5 if i % 2 else -5)} {x + 98} {446 + (4 if i % 2 else -3)}" for i, x in enumerate(range(48, 1224, 98)))
-    none, full = "clip-path:inset(0 100% 0 0);opacity:", "clip-path:inset(0 0 0 0);opacity:"
-    wipe = doc.anim({0: none + "1", 36: none + "1", 74: full + "1", 94: full + "1", 99: full + "0", 100: none + "0"})
-    label, _ = text("SMOOTH", 46, 1204, 508, "#7a4d00", anchor="end")
-    doc.add(f'<g {wipe}><path d="M48 450{top}V536Q1224 546 1214 546H58Q48 546 48 536Z" fill="{YEL}"/>'
-            f'<path d="M48 528H1224V536Q1224 546 1214 546H58Q48 546 48 536Z" fill="{YEL_LO}"/>'
-            f'<path d="M80 466H420M450 466H510M700 464H960" stroke="{YEL_HI}" stroke-width="7" stroke-linecap="round"/>{label}</g>')
+    doc.add(b, s, t1, t2, pat(170, 78))
+    # frame times scroll like a monitor: spikes, until the knife spreads butter under them and they sink and smooth out.
+    # One connected line: each frame is its own path, blending smooth into spiky just ahead of the knife.
+    rnd = random.Random(42)
+    base = [rnd.uniform(0, 20) for _ in range(42)]           # one period of 588 px; a loop scrolls two
+    tall = [rnd.uniform(70, 82) for _ in range(6)]
+    n, ramp = round(doc.loop * FPS), 60
+    clamp = lambda v: min(1, max(0, v))
+
+    def frame(f):
+        t = 100 * f / n
+        knife_x = 48 - ramp + ramp * clamp((t - 18) / 4) + 1176 * clamp((t - 22) / 48)
+        back = clamp((t - 94) / 5)                           # the spikes grow back before the loop restarts
+        shift, pts = 1176 * f / n, []
+        for i in range(int(shift // 14), int(shift // 14) + 87):
+            x = 48 + 14 * i - shift
+            spiky = 475 - (tall[i % 42 // 7] if i % 7 == 3 else base[i % 42])
+            calm = 490 + 4 * math.sin(math.tau * 14 * i / 196)
+            w = max(back, clamp((x - knife_x) / ramp))
+            pts.append((x, calm + (spiky - calm) * w))
+        at = lambda x: next((x, ay + (by - ay) * (x - ax) / (bx - ax)) for (ax, ay), (bx, by) in zip(pts, pts[1:]) if ax <= x <= bx)
+        cut = lambda left, right: [at(left), *(q for q in pts if left < q[0] < right), at(right)]
+        front = min(1224, max(48, knife_x + ramp / 2))
+        under = cut(48, front) if front > 48 else [at(48)] * 2
+        butter = poly([(x, y + 6) for x, y in under] + [(front, 546), (48, 546)])
+        return poly(cut(48, 1224), False), butter, front, (1 - back) * (front > 48)
+
+    def play(css, rest):
+        """One keyframe per frame; rest is the finished picture."""
+        keys = {100 * f / n: css(*frame(f)) for f in range(n)}
+        return doc.anim({**keys, 100: keys[0]}, ease="step-end")
+
+    line, butter, _, _ = frame(int(n * .8))
+    melt = play(lambda l, b, k, o: f"opacity:{o:.2f}", 1)
+    spread = play(lambda l, b, k, o: f'd:path("{b}")', butter)
+    strip = play(lambda l, b, k, o: f'd:path("M48 538H{k:.1f}V546H48Z")', None)
+    shown = play(lambda l, b, k, o: f"clip-path:inset(0 {W - k:.1f}px 0 0) view-box", None)
+    trace = play(lambda l, b, k, o: f'd:path("{l}")', line)
+    label, _ = text("SMOOTH", 34, 1204, 540, "#7a4d00", anchor="end")
+    doc.add(f'<g {melt}><path {spread} d="{butter}" fill="{YEL}"/><path {strip} d="M48 538H1224V546H48Z" fill="{YEL_LO}"/>'
+            f'<g {shown}>{label}</g></g>',
+            f'<path {trace} d="{line}" fill="none" stroke="{INK2}" stroke-width="4" stroke-linejoin="round"/>')
     at = lambda px, o: f"transform:translateX({px}px);opacity:{o}"
-    slide = doc.anim({0: at(0, 0), 31: at(0, 0), 34: at(0, 1), 36: at(0, 1), 74: at(1176, 1), 79: at(1240, 0), 100: at(1240, 0)})
-    doc.add(f'<g transform="translate(48 512)"><g {slide} opacity="0">{knife()}</g></g>')
+    slide = doc.anim({0: at(0, 0), 18: at(0, 0), 22: at(0, 1), 70: at(1176, 1), 76: at(1240, 0), 100: at(1240, 0)})
+    doc.add(f'<g transform="translate(48 522)"><g {slide} opacity="0"><g transform="rotate(-28)">{knife()}</g></g></g>')
     return doc
 
 
@@ -353,20 +381,30 @@ def light_icon(_):
 UNDER = {("butter", "What mods does it patch?"):
          "The mods are split into two groups: those that require BSF because they are integrated tightly with it, "
          "and those that do not. The latter group can be enabled without BSF, and combined with other optimizers, "
-         "just for the mods that you want!"}
+         "just for the mods that you want!",
+         ("butter", "For mod authors"):
+         "If this mod patches your mod and you want it removed, or god forbid any of your code got in, tell me in "
+         "the comments and I will remove it. Happy to share any optimization code so you can use it yourself.",
+         ("butter", "Was AI used?"):
+         "Yes. I work as a software developer, and I find AI extremely helpful to write code but extremely dumb to "
+         "make decisions. So I'm telling it what to do and then I check its work :)"}
+BIG = {("butter", "For mod authors"): dict(size=42, lead=62)}     # said loud: bigger, bold, white
 
 
 def heading(mod, title):
     if (mod, title) in UNDER:                                # a heading with text is built like the other text boxes
-        return section(title, *cards([[(UNDER[mod, title], INK2, 0)]], bullets=False))
+        big = BIG.get((mod, title), {})
+        return section(title, *cards([[(UNDER[mod, title], INK if big else INK2, 1 if big else 0)]], bullets=False, **big))
     doc = Doc(W, 112, title, 2.88)
     t, w = text(title.upper(), 52, 136, 72, INK)
     doc.add(f'<rect width="{W}" height="112" fill="{BG}"/>', t)
     if mod == "butter":
+        doc = Doc(W, 105, title, 2.88)                        # 7 px less above the gear and the title
+        doc.add(f'<rect width="{W}" height="105" fill="{BG}"/>', '<g transform="translate(0 -7)">', t)
         a = doc.anim({0: "transform:rotate(0deg)", 100: "transform:rotate(60deg)"})
         doc.add(f'<g transform="translate(66 54) scale(.4)"><g {a}>{gear(24, 6, 0, YEL)}</g></g>',
                 f'<path d="M136 86H{136 + w:.0f}a5 5 0 0 1 0 10H136a5 5 0 0 1 0-10Z" fill="{YEL}"/>',
-                drips(doc, [(136 + w * .22, 12, 6), (136 + w * .7, 10, 4)], 92))
+                drips(doc, [(136 + w * .22, 12, 6), (136 + w * .7, 10, 4)], 92), "</g>")
     else:
         x1, n, rnd = 136 + w, max(8, int(w / 12)), random.Random(title)
         zig = [(136, 93)] + [(136 + w * i / n, 93 + rnd.uniform(-7, 7)) for i in range(1, n)] + [(x1, 93)]
@@ -379,9 +417,9 @@ def heading(mod, title):
 NEWLINE = None,
 
 
-def cards(points, bullets=True):
+def cards(points, bullets=True, size=31, lead=46):
     """One card per point, each a list of (words, colour, weight) parts and NEWLINE. Returns (svg parts, height of the picture)."""
-    size, lead, left, right, track = 31, 46, 110 if bullets else 70, W - 52, 1.8
+    left, right, track = 110 if bullets else 70, W - 52, 1.8
     space = text("n n", size, 0, 0, face="Barlow")[1] - text("nn", size, 0, 0, face="Barlow")[1]
     body, y = [], 150
     for point in points:
@@ -421,7 +459,7 @@ def covers(_):
 
 def section(heading_text, body, h):
     """The heading (turning gear and yellow rule) over its cards."""
-    pad = 40                                                 # keeps the gear away from the top edge
+    pad = 6                                                  # keeps the gear away from the top edge
     doc = Doc(W, h + pad, heading_text, 2.88)
     title, w = text(heading_text.upper(), 52, 136, 70, INK)
     spin = doc.anim({0: "transform:rotate(0deg)", 100: "transform:rotate(60deg)"})
@@ -476,12 +514,12 @@ GITHUB_MARK = "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.
 
 def source(_):
     """The link to the repository: the page wraps this picture in the URL."""
-    doc = Doc(W, 150, "Source code and full settings reference on GitHub")
+    doc = Doc(W, 224, "Source code and full settings reference on GitHub")   # 40 around the box, as at its sides
     title, _w = text("SOURCE CODE ON GITHUB", 46, 176, 72, INK)
     under, _w = text("github.com/mito551/pz-butter  \u00b7  full settings reference", 30, 178, 116, YEL, "BarlowMedium", track=1.8)
-    doc.add(f'<rect width="{W}" height="150" fill="{BG}"/>', f'<rect x="40" y="10" width="{W - 80}" height="130" rx="16" fill="{PANEL}" stroke="{LINE}" stroke-width="2"/>',
-            f'<g transform="translate(68 31) scale(3.7)"><path d="{GITHUB_MARK}" fill="#fff"/></g>', title, under,
-            f'<path d="M1170 52l28 23-28 23" fill="none" stroke="{YEL}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>')
+    doc.add(f'<rect width="{W}" height="224" fill="{BG}"/>', f'<rect x="40" y="40" width="{W - 80}" height="144" rx="16" fill="{PANEL}" stroke="{LINE}" stroke-width="2"/>',
+            '<g transform="translate(0 37)">', f'<g transform="translate(68 31) scale(3.7)"><path d="{GITHUB_MARK}" fill="#fff"/></g>', title, under,
+            f'<path d="M1170 52l28 23-28 23" fill="none" stroke="{YEL}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>', "</g>")
     return doc
 
 
@@ -576,7 +614,7 @@ def chart(out):
 
 HEADINGS = {
     "butter": ["What does it cover?", "How does it compare?", "What mods does it patch?", "Read this first", "Optional switches",
-               "Why bother?", "What's next?", "For mod authors", "How do I install it?"],
+               "Why bother?", "What's next?", "Was AI used?", "How do I install it?"],
     "light": ["What is it?", "What can you expect?", "How fast is it?", "How do you install it?", "How do you remove it?",
               "Found a problem?", "Was AI used?"],
 }
@@ -593,6 +631,7 @@ def pieces(mod):
         yield "about", about
         yield "why", why
         yield "source", source
+        yield "mod-authors", lambda _: heading(mod, "For mod authors")   # its own file name: heading-for-mod-authors is the older picture without the text
     for t in HEADINGS[mod]:
         slug = "".join(c if c.isalnum() else "-" for c in t.lower().replace("'", "")).strip("-")
         yield f"heading-{slug}", lambda _, t=t: heading(mod, t)
