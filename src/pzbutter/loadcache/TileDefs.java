@@ -8,7 +8,6 @@ import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -142,16 +141,22 @@ public final class TileDefs {
     }
 
     /** The walk of ZomboidFileSystem.loadModTileDefPropertyStrings and loadModTileDefs over the files collected at the start. */
-    private static void eachModFile(java.util.function.ObjIntConsumer<String> load) {
-        Set<Integer> seen = new HashSet<>();
+    private static void eachModFile(java.util.function.ObjIntConsumer<String> load) { eachModFile(load, s -> zombie.debug.DebugType.Mod.error(s)); }
+
+    static void eachModFile(java.util.function.ObjIntConsumer<String> load, java.util.function.Consumer<String> error) {
+        var seen = new java.util.HashMap<Integer, String>();
         for (ModFiles mf : modFiles) {
             try {
                 for (String[] f : mf.files()) {
                     int n = Integer.parseInt(f[1]);
-                    if (seen.contains(n)) { zombie.debug.DebugType.Mod.error("tiledef fileNumber " + n + " used by more than one mod"); continue; }
-                    if (f[0] == null) { zombie.debug.DebugType.Mod.error("tiledef file \"" + f[2] + "\" needed by " + mf.mod() + " not found"); continue; }
+                    String had = seen.get(n);
+                    if (had != null) {   // the game reports this too when both mods name the same file (Horse Mod and its Viewpoint patch), which is no conflict
+                        if (!had.equals(f[0])) error.accept("tiledef fileNumber " + n + " used by more than one mod");
+                        continue;
+                    }
+                    if (f[0] == null) { error.accept("tiledef file \"" + f[2] + "\" needed by " + mf.mod() + " not found"); continue; }
                     load.accept(f[0], n);
-                    seen.add(n);
+                    seen.put(n, f[0]);
                 }
             } catch (Throwable t) {
                 zombie.debug.DebugType.General.printException(t, zombie.debug.LogSeverity.Error);

@@ -134,6 +134,7 @@ public final class DeliveryPatches {
     }
 
     /** Input.updateGameThread entry (game thread). */
+    @Guarded(value = "FramePacer.inputGuard", check = true)
     public static void onControllerUpdate(zombie.core.input.Input in) {
         if (ControllerHandle.CACHE != null) onControllerUpdate((zombie.input.ControllerStateCache) ControllerHandle.CACHE.get(in));
     }
@@ -142,7 +143,6 @@ public final class DeliveryPatches {
      * keyboardFresh for the controller: the game reads the state first and swaps afterwards, so a step acts on the poll of the step before.
      * The swap moves to the front instead of being done twice: with two, a state polled in between would be dropped unread, and a short press with it.
      */
-    @Guarded(value = "FramePacer.inputGuard", check = true)
     static void onControllerUpdate(zombie.input.ControllerStateCache c) {
         if (!FramePacer.fresh || !c.getState().isCreated()) return;   // not created: the game only swaps, at once
         c.swap();

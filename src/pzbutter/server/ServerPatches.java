@@ -1,12 +1,10 @@
 package pzbutter;
 
-import java.util.ArrayList;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.inventory.InventoryItem;
 import zombie.inventory.ItemContainer;
-import zombie.iso.IsoCell;
 
 /**
  * Server tick log seams (Plan 15), inside the server's main loop (42.23: in GameServer.main, after startServer has returned; earlier: in startServer):
@@ -77,23 +75,6 @@ public final class ServerPatches {
     public static class SendGuard {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(ItemContainer c, InventoryItem item) { return ServerFixes.skipSend(c); }
-    }
-
-    /** Batch process-item adds in one pass; stock scans the whole list once per item. */
-    @Patch(className = "zombie.iso.IsoCell", methodName = "addToProcessItems", strictMatch = true)
-    @Uses({"server"})
-    public static class ProcessItems {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This IsoCell self, @Patch.Argument(0) ArrayList<InventoryItem> list) {
-            try {
-                if (!Settings.flag("processItemsMerge") || zombie.network.GameClient.client
-                    || list == null || !ServerFixes.batch(list.size())) return false;
-                ServerFixes.mergeProcessItems(self.getProcessItems(), list, self.getProcessItemsRemove());
-                return true;
-            } catch (Throwable t) {
-                return false;   // stock runs on any doubt
-            }
-        }
     }
 
     /** serverNioPool: the stock pool recycles only 2048-capacity packet readers; oversized packets

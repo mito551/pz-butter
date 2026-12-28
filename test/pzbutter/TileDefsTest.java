@@ -16,6 +16,22 @@ final class TileDefsTest {
         rewrites();
         inertCases();
         buildInstallSameSprites();
+        sameFileOfTwoMods();
+    }
+
+    /** Horse Mod and its Viewpoint patch both name HorseMod 2026: loaded once and no error; another file under a used number stays an error. */
+    static void sameFileOfTwoMods() {
+        var mods = TileDefs.modFiles;
+        try {
+            TileDefs.modFiles = List.of(
+                new TileDefs.ModFiles("Horse", List.<String[]>of(new String[] {"/m/horsemod.tiles", "2026", "HorseMod"})),
+                new TileDefs.ModFiles("HorsePatch3d", List.<String[]>of(new String[] {"/m/horsemod.tiles", "2026", "HorseMod"})),
+                new TileDefs.ModFiles("Other", List.<String[]>of(new String[] {"/m/other.tiles", "2026", "Other"}, new String[] {null, "300", "Gone"})));
+            List<String> loaded = new ArrayList<>(), errors = new ArrayList<>();
+            TileDefs.eachModFile((f, n) -> loaded.add(f + " " + n), errors::add);
+            assert loaded.equals(List.of("/m/horsemod.tiles 2026")) : loaded;
+            assert errors.equals(List.of("tiledef fileNumber 2026 used by more than one mod", "tiledef file \"Gone\" needed by Other not found")) : errors;
+        } finally { TileDefs.modFiles = mods; }
     }
 
     /** IsoWorld.init loads these files in this order with these numbers: a game update that changes them must fail here. */

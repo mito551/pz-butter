@@ -23,7 +23,6 @@ final class ServerTest {
         tickFlushOnStop();
         stageOnSlowTick();
         sendGuardSkipsOnlyBroken();
-        mergeSameAsStock();
         prewarmNames();
     }
 
@@ -88,38 +87,6 @@ final class ServerTest {
         assert ServerFixes.sendable(c);
         assert !ServerFixes.skipSend(c);
         assert ServerFixes.skipped() == 1;
-    }
-
-    private static void mergeSameAsStock() {
-        assert !ServerFixes.batch(127) && ServerFixes.batch(128);
-        List<String> base = new ArrayList<>();
-        for (int i = 0; i < 120; i++) base.add("old" + i);
-        List<String> add = new ArrayList<>();
-        for (int i = 0; i < 30; i++) add.add(base.get(i * 3));      // already present
-        for (int i = 0; i < 167; i++) add.add("new" + i);
-        for (int i = 0; i < 10; i++) add.add(base.get(100 + i));
-        add.add(50, null);
-        add.add(100, null);
-        add.add(150, null);
-
-        Set<String> remove = new LinkedHashSet<>();
-        for (int i = 0; i < 10; i++) remove.add(add.get(i * 7));
-        for (int i = 0; i < 5; i++) remove.add(base.get(i));
-
-        List<String> stockList = new ArrayList<>(base);
-        Set<String> stockRemove = new LinkedHashSet<>(remove);
-        for (String it : add) {
-            if (it == null) continue;
-            stockRemove.remove(it);
-            if (!stockList.contains(it)) stockList.add(it);
-        }
-
-        List<String> merged = new ArrayList<>(base);
-        Set<String> mergedRemove = new LinkedHashSet<>(remove);
-        ServerFixes.mergeLists(merged, add, mergedRemove);
-
-        assert merged.equals(stockList) : "order differs";
-        assert mergedRemove.equals(stockRemove) : "remove set differs";
     }
 
     private static void prewarmNames() {

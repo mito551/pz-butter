@@ -1,16 +1,13 @@
 package pzbutter;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 import zombie.characters.animals.AnimalDefinitions;
-import zombie.inventory.InventoryItem;
 import zombie.inventory.ItemContainer;
 
 /**
@@ -44,33 +41,7 @@ public final class ServerFixes {
 
     public static long skipped() { return skipped.get(); }
 
-    /** Batches below 128 items use stock's per-item pass; the one-pass merge pays off from here. */
-    public static boolean batch(int size) { return size >= 128; }
-
     public static void resetForTest() { skipped.set(0); }
-
-    /**
-     * Same list and order as stock's per-item pass: take each new item out of the remove set, add it
-     * when the list does not already hold it. One pass over the existing list instead of one contains
-     * per new item.
-     */
-    public static void mergeProcessItems(List<InventoryItem> list, Collection<InventoryItem> add,
-                                         Set<InventoryItem> remove) {
-        mergeLists(list, add, remove);
-    }
-
-    /** The merge itself, over any element type; package-private so tests need no game objects. */
-    static <T> void mergeLists(List<T> list, Collection<T> add, Set<T> remove) {
-        Set<T> fresh = Collections.newSetFromMap(new IdentityHashMap<>());
-        List<T> order = new ArrayList<>(add.size());
-        for (T it : add) {
-            if (it == null) continue;
-            remove.remove(it);
-            if (fresh.add(it)) order.add(it);
-        }
-        for (T it : list) fresh.remove(it);
-        for (T it : order) if (fresh.remove(it)) list.add(it);
-    }
 
     // ---- first-tick prewarm ----
 

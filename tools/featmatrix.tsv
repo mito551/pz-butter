@@ -158,7 +158,6 @@ handlerCensus	diag	handlerCensus=true		diagnostic / dev	S3	bare	Sandbox/pzb-test
 serverTickLog	diag	serverTickLog=true		diagnostic / dev	S12	bare	Sandbox/pzb-test-bare	none	smoke: ticks.out	
 serverLuaSample	diag	serverLuaSample=true		diagnostic / dev	S12	bare	Sandbox/pzb-test-bare	none	smoke	
 containerSendGuard	perf	containerSendGuard=true		server	S12	bare	Sandbox/pzb-test-bare	none	default on	fixes
-processItemsMerge	perf	processItemsMerge=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 serverPrewarm	perf	serverPrewarm=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 serverClassPrewarm	perf	serverClassPrewarm=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 serverCellSpread	perf	serverCellSpread=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
