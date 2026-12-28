@@ -44,9 +44,12 @@ local function runFor(m)
     return list
 end
 
+local _pcall = pcall
+local _tostring = tostring
+
 local function call(h, square)
-    local ok, err = pcall(h.fn, square)
-    if not ok and not h.failed then h.failed = true print("[PZButter] square handler error: " .. tostring(err)) end
+    local ok, err = _pcall(h.fn, square)
+    if not ok and not h.failed then h.failed = true print("[PZButter] square handler error: " .. _tostring(err)) end
 end
 
 -- Safety net (dev): with the file Zomboid/Lua/PZButter_squaresaudit.on, one skipped handler call in 1000 is made
@@ -96,7 +99,13 @@ local function onSquare(square)
         maskFn = fn
         local m = fn(square)
         if m == 0 and not S.wantAll then return end
-        dispatch(square, m)
+        local list = run[m] or runFor(m)
+        for i = 1, #list do
+            local h = list[i]
+            local ok, err = _pcall(h.fn, square)
+            if not ok and not h.failed then h.failed = true print("[PZButter] square handler error: " .. _tostring(err)) end
+        end
+        if audit then auditSkipped(square, list) end
     else
         dispatch(square, nil)
     end
@@ -111,10 +120,25 @@ local function onChunk(chunk)
     chunkFn = fn
     local n = fn(chunk, S.wantAll and -1 or S.wanted, pairsOut)
     if n == 0 then return end
-    for i = 1, n do
-        local j = 2 * i
+    local lim = n * 2
+    if audit then
+        for j = 2, lim, 2 do
+            local sq = pairsOut[j - 1]
+            if sq then dispatch(sq, pairsOut[j]) end
+        end
+        return
+    end
+    for j = 2, lim, 2 do
         local sq = pairsOut[j - 1]
-        if sq then dispatch(sq, pairsOut[j]) end
+        if sq then
+            local m = pairsOut[j]
+            local list = run[m] or runFor(m)
+            for k = 1, #list do
+                local h = list[k]
+                local ok, err = _pcall(h.fn, sq)
+                if not ok and not h.failed then h.failed = true print("[PZButter] square handler error: " .. _tostring(err)) end
+            end
+        end
     end
 end
 

@@ -13,15 +13,16 @@ end
 _G.PZBPingSettingsWrapped = true
 
 local orig = WorldPing.Settings.read
+local nowMs = WorldPing.nowMs
 local TTL = 1000
-local cached, cachedAt
+local cached
+local expireAt = -1e18
 
 local function readCached()
-    local now = WorldPing.nowMs()
-    if cached == nil or now - cachedAt >= TTL then
-        cached = orig()
-        cachedAt = now
-    end
+    local now = nowMs()
+    if now < expireAt then return cached end
+    cached = orig()
+    expireAt = now + TTL
     return cached
 end
 

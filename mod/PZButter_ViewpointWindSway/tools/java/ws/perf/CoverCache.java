@@ -25,13 +25,20 @@ public final class CoverCache {
     /** The storeys of cover over one column; the live one asks the game's cell. */
     public interface Probe { int storeys(int x, int y); }
 
-    private static final class Block { final byte[] v = new byte[64]; long at; Block() { java.util.Arrays.fill(v, (byte) -1); } }
+    private static final class Block {
+        final byte[] v = new byte[64];
+        long at;
+        int missing = 64;
+        Block() { java.util.Arrays.fill(v, (byte) -1); }
+    }
 
-    // Primitive open-addressed long -> Block table (zero Long boxing; block-hoisted lookups across 8-wide strips).
+    // Primitive open-addressed long -> Block table (zero Long boxing; block-hoisted lookups across 8-row strips).
     private static final long EMPTY = Long.MIN_VALUE;
     private static long[] bKeys = new long[512];
     private static Block[] bVals = new Block[512];
     private static int bSize;
+    /** Scratch strip of blocks for one 8-row chunk band (WIDTH=113 spans at most 16 blocks horizontally). */
+    private static final Block[] stripBlocks = new Block[16];
     static { java.util.Arrays.fill(bKeys, EMPTY); }
 
     public static volatile LongSupplier clockMs = () -> System.nanoTime() / 1_000_000;
@@ -68,6 +75,7 @@ public final class CoverCache {
                 Block b = bVals[s];
                 if (now - b.at > TTL_MS || now < b.at) {
                     java.util.Arrays.fill(b.v, (byte) -1);
+                    b.missing = 64;
                     b.at = now;
                 }
                 return b;
@@ -94,28 +102,55 @@ public final class CoverCache {
         long now = clockMs.getAsLong();
         if (bSize > MAX_BLOCKS) { java.util.Arrays.fill(bKeys, EMPTY); java.util.Arrays.fill(bVals, null); bSize = 0; }
         int r0 = Math.max(from, -SIDE), r1 = Math.min(to, SIDE);
+        if (r0 > r1) return;
+        int bx0 = x0 >> 3, bx1 = (x0 + WIDTH - 1) >> 3;
+        int nBlocks = bx1 - bx0 + 1;
+        int firstLx = x0 & 7;
+        int cachedBy = Integer.MIN_VALUE;
+        Block[] strip = stripBlocks;
+        long hAcc = 0, mAcc = 0;
         for (int row = r0; row <= r1; row++) {
             int y = y0 + SIDE + row;
-            int by = y >> 3, ly = (y & 7) << 3;
+            int by = y >> 3;
+            if (by != cachedBy) {
+                cachedBy = by;
+                long byLow = by & 0xffffffffL;
+                for (int bi = 0; bi < nBlocks; bi++) {
+                    strip[bi] = getOrCreate(((long) (bx0 + bi) << 32) ^ byLow, now);
+                }
+            }
+            int ly = (y & 7) << 3;
             int rowOff = (row + SIDE) * WIDTH;
             int col = 0;
-            while (col < WIDTH) {
-                int x = x0 + col;
-                int bx = x >> 3;
-                long key = ((long) bx << 32) ^ (by & 0xffffffffL);
-                Block b = getOrCreate(key, now);
+            for (int bi = 0; bi < nBlocks; bi++) {
+                Block b = strip[bi];
                 byte[] bv = b.v;
-                int lx = x & 7;
+                int lx = bi == 0 ? firstLx : 0;
                 int run = Math.min(8 - lx, WIDTH - col);
-                for (int k = 0; k < run; k++) {
-                    int idx = ly | (lx + k);
-                    int n = bv[idx];
-                    if (n < 0) { n = probe.storeys(x + k, y); bv[idx] = (byte) n; misses++; } else hits++;
-                    out[rowOff + col + k] = (byte) n;
+                if (b.missing == 0) {
+                    System.arraycopy(bv, ly | lx, out, rowOff + col, run);
+                    hAcc += run;
+                } else {
+                    int x = x0 + col;
+                    for (int k = 0; k < run; k++) {
+                        int idx = ly | (lx + k);
+                        int n = bv[idx];
+                        if (n < 0) {
+                            n = probe.storeys(x + k, y);
+                            bv[idx] = (byte) n;
+                            b.missing--;
+                            mAcc++;
+                        } else {
+                            hAcc++;
+                        }
+                        out[rowOff + col + k] = (byte) n;
+                    }
                 }
                 col += run;
             }
         }
+        hits += hAcc;
+        misses += mAcc;
     }
 
     // ---- the live side: the target's private state, reached through handles resolved once; a failure turns the item off ----

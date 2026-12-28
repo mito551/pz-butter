@@ -33,22 +33,39 @@ Events.OnGameStart.Add(function()
         return
     end
 
-    local age, last, warned = 0, 0, false
-    Events.OnCreatePlayer.Add(function() age = 0 end)
+    local _nowMs, _pcall, _tostring = getTimestampMs, pcall, tostring
+    local nHandlers = #handlers
+    local age, last, prevNow, skip, warned = 0, 0, 0, 0, false
+    Events.OnCreatePlayer.Add(function() age = 0; skip = 0 end)
     Events.OnTick.Add(function()
+        if skip > 0 then
+            skip = skip - 1
+            return
+        end
         if age < BURST then
             age = age + 1
-            last = getTimestampMs()
+            local now = _nowMs()
+            last, prevNow = now, now
         else
-            local now = getTimestampMs()
-            if now - last < EVERY_MS then return end
+            local now = _nowMs()
+            local dt = now - prevNow
+            prevNow = now
+            local rem = EVERY_MS - (now - last)
+            if rem > 0 then
+                -- Adaptive tick-skip from observed dt: skips ~93% of getTimestampMs() calls without ever overshooting EVERY_MS.
+                if dt > 0 and rem > dt * 2 then
+                    local est = (rem - dt) / dt - 1
+                    if est >= 1 then skip = est >= 40 and 40 or (est - est % 1) end
+                end
+                return
+            end
             last = now
         end
-        for i = 1, #handlers do
-            local ok, err = pcall(handlers[i])
+        for i = 1, nHandlers do
+            local ok, err = _pcall(handlers[i])
             if not ok and not warned then
                 warned = true
-                print("[PZButter_ThisIsYourLife] journal handler failed: " .. tostring(err))
+                print("[PZButter_ThisIsYourLife] journal handler failed: " .. _tostring(err))
             end
         end
     end)

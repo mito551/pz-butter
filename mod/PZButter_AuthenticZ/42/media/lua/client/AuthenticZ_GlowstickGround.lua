@@ -93,12 +93,20 @@ local function scanLua()
     end
 end
 
+local _getPlayer = getPlayer
+local left, idleHalf = SCAN_INTERVAL, false
+
 local function onTick()
-    tickCounter = tickCounter + 1
-    if tickCounter < (lightsActive() and SCAN_INTERVAL or SCAN_INTERVAL_IDLE) then return end
-    tickCounter = 0
+    left = left - 1
+    if left > 0 then return end
+    left = SCAN_INTERVAL
+    if not idleHalf and not lightsActive() then
+        idleHalf = true
+        return
+    end
+    idleHalf = false
     if AZ_Perf_scanGroundGlowsticks then
-        local player = getPlayer()
+        local player = _getPlayer()
         if player then AZ_Perf_scanGroundGlowsticks(player) end
     else
         scanLua()

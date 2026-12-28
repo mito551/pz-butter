@@ -26,16 +26,20 @@ public final class Draw {
     @LuaMethod(name = "xegCorners", global = true)
     public static boolean corners(Object j, double X, double Y, double w, double h, double len, double th,
                                   double r, double g, double b, double a) {
+        if (!(j instanceof UIElement ui)) return false;
         boolean started = false;
         try {
-            if (!(j instanceof UIElement)) return false;
-            UIElement ui = (UIElement) j;
-            double[][] rs = rects(X, Y, w, h, len, th);
             Double R = r, G = g, B = b, A = a;
-            for (double[] q : rs) {
-                started = true;
-                ui.DrawTextureScaledColor(null, q[0], q[1], q[2], q[3], R, G, B, A);
-            }
+            double xLen = X + w - len, xTh = X + w - th, yTh = Y + h - th, yLen = Y + h - len;
+            started = true;
+            ui.DrawTextureScaledColor(null, X, Y, len, th, R, G, B, A);
+            ui.DrawTextureScaledColor(null, X, Y, th, len, R, G, B, A);
+            ui.DrawTextureScaledColor(null, xLen, Y, len, th, R, G, B, A);
+            ui.DrawTextureScaledColor(null, xTh, Y, th, len, R, G, B, A);
+            ui.DrawTextureScaledColor(null, X, yTh, len, th, R, G, B, A);
+            ui.DrawTextureScaledColor(null, X, yLen, th, len, R, G, B, A);
+            ui.DrawTextureScaledColor(null, xLen, yTh, len, th, R, G, B, A);
+            ui.DrawTextureScaledColor(null, xTh, yLen, th, len, R, G, B, A);
             return true;
         } catch (Throwable t) {
             return started;

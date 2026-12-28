@@ -16,9 +16,11 @@ public final class WindSound {
     static final float STOP = 0.002f;
     static final float STEP = 0.005f;
     static final long RECHECK_MS = 500;
+    private static final long RECHECK_NS = RECHECK_MS * 1_000_000L;
     static final int SLOTS = 32;
 
-    public static volatile LongSupplier clockMs = () -> System.nanoTime() / 1_000_000L;
+    private static final LongSupplier DEFAULT_CLOCK = () -> System.nanoTime() / 1_000_000L;
+    public static volatile LongSupplier clockMs = DEFAULT_CLOCK;
 
     private static final String[] layerName = new String[SLOTS];
     private static final float[] layerVol = new float[SLOTS];
@@ -32,8 +34,12 @@ public final class WindSound {
     /** True when the original setLayer must be skipped. Records the call otherwise. */
     public static boolean skipLayer(int i, String name, float vol) {
         if (!gate.on || i < 0 || i >= SLOTS) return false;
-        long now = clockMs.getAsLong();
-        if (name != null && vol > STOP && name.equals(layerName[i]) && Math.abs(vol - layerVol[i]) < STEP && now - layerAt[i] < RECHECK_MS) return true;
+        LongSupplier clk = clockMs;
+        boolean def = clk == DEFAULT_CLOCK;
+        long now = def ? System.nanoTime() : clk.getAsLong();
+        long limit = def ? RECHECK_NS : RECHECK_MS;
+        String prev = layerName[i];
+        if (name != null && vol > STOP && (name == prev || name.equals(prev)) && Math.abs(vol - layerVol[i]) < STEP && now - layerAt[i] < limit) return true;
         layerName[i] = vol > STOP ? name : null;
         layerVol[i] = vol;
         layerAt[i] = now;
@@ -42,9 +48,13 @@ public final class WindSound {
 
     public static boolean skipTree(int i, String name, float x, float y, float z, float vol) {
         if (!gate.on || i < 0 || i >= SLOTS) return false;
-        long now = clockMs.getAsLong();
-        if (name != null && vol > STOP && name.equals(treeName[i]) && x == treeX[i] && y == treeY[i] && z == treeZ[i]
-            && Math.abs(vol - treeVol[i]) < STEP && now - treeAt[i] < RECHECK_MS) return true;
+        LongSupplier clk = clockMs;
+        boolean def = clk == DEFAULT_CLOCK;
+        long now = def ? System.nanoTime() : clk.getAsLong();
+        long limit = def ? RECHECK_NS : RECHECK_MS;
+        String prev = treeName[i];
+        if (name != null && vol > STOP && (name == prev || name.equals(prev)) && x == treeX[i] && y == treeY[i] && z == treeZ[i]
+            && Math.abs(vol - treeVol[i]) < STEP && now - treeAt[i] < limit) return true;
         treeName[i] = vol > STOP ? name : null;
         treeVol[i] = vol; treeX[i] = x; treeY[i] = y; treeZ[i] = z;
         treeAt[i] = now;

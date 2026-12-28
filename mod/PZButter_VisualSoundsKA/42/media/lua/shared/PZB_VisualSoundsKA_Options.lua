@@ -13,18 +13,24 @@ end
 _G.PZBVisualSoundsKAOptions = true
 
 local orig = SDIGetOption
+local nowMs = getTimestampMs
 local TTL = 1000
-local cache = {} -- [optionID] = { value, at }
+local vals, nils = {}, {} -- shared epoch table: 1 lookup per non-nil hit, zero sentinel compare
+local expireAt = -1e18
 
 local function readCached(optionID)
-    local e = cache[optionID]
-    local now = getTimestampMs()
-    if e == nil or now - e.at >= TTL then
-        local v = orig(optionID)
-        cache[optionID] = { value = v, at = now }
-        return v
+    local now = nowMs()
+    if now < expireAt then
+        local v = vals[optionID]
+        if v ~= nil then return v end
+        if nils[optionID] then return nil end
+    else
+        vals, nils = {}, {}
+        expireAt = now + TTL
     end
-    return e.value
+    local v = orig(optionID)
+    if v == nil then nils[optionID] = true else vals[optionID] = v end
+    return v
 end
 
 SDIGetOption = readCached

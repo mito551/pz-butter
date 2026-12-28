@@ -18,44 +18,97 @@ Events.OnGameStart.Add(function()
         return
     end
 
-    local tick, passes, had, texts, list = 0, 0, {}, nil, nil
-
-    local function has(def)
-        local kind = MoodleType[def.mt]
-        if not kind then return false end
-        for i = 0, getNumActivePlayers() - 1 do
-            local p = getSpecificPlayer(i)
-            if p and p:getMoodles():getMoodleLevel(kind) > 0 then return true end
-        end
-        return false
-    end
+    local _MoodleType, _Translator = MoodleType, Translator
+    local _numPlayers, _player = getNumActivePlayers, getSpecificPlayer
+    local _ligada, _pcall = smbQOLLigada, pcall
+    local tick, passes, had, nowTbl, outTbl, texts, list = 0, 0, {}, {}, {}, nil, nil
+    local kinds, listN = {}, 0
+    local pMoodles = {}
 
     -- the moodles whose text can differ from the last pass; nil: all of them
     local function pick(all)
-        local on = smbQOLLigada("MoodleNumbers")
-        local map = Translator.BY_NAME and Translator.BY_NAME:get("Moodles")
-        local full = passes % FULL == 0 or all ~= list or map ~= texts
-        passes = on and passes + 1 or 0   -- switched off it takes its texts back: a full pass once it is on again
+        local on = _ligada("MoodleNumbers")
+        local byName = _Translator.BY_NAME
+        local map = byName and byName:get("Moodles")
+        local sameList = (all == list)
+        local full = (passes % FULL == 0) or (not sameList) or (map ~= texts)
+        passes = on and (passes + 1) or 0   -- switched off it takes its texts back: a full pass once it is on again
         texts = map
-        list = all
-        local now, out = {}, {}
-        for _, def in ipairs(all) do
-            now[def] = has(def)
-            if now[def] or had[def] then out[#out + 1] = def end
+        if not sameList then
+            list = all
+            listN = #all
+            for i = 1, listN do kinds[i] = _MoodleType[all[i].mt] end
+            for i = listN + 1, #kinds do kinds[i] = nil end
         end
-        had = now
-        return not full and out or nil
+        -- Hoist player Moodles objects once per pass instead of per moodle.
+        local np = _numPlayers()
+        local pm = 0
+        for i = 0, np - 1 do
+            local p = _player(i)
+            if p then
+                local m = p:getMoodles()
+                if m then pm = pm + 1; pMoodles[pm] = m end
+            end
+        end
+        for k in pairs(nowTbl) do nowTbl[k] = nil end
+        local outN = 0
+        if pm == 1 then
+            local m0 = pMoodles[1]
+            for i = 1, listN do
+                local def = all[i]
+                local kind = kinds[i]
+                local active = kind ~= nil and m0:getMoodleLevel(kind) > 0
+                if active then
+                    nowTbl[def] = true
+                    outN = outN + 1
+                    outTbl[outN] = def
+                elseif had[def] then
+                    outN = outN + 1
+                    outTbl[outN] = def
+                end
+            end
+        elseif pm > 1 then
+            for i = 1, listN do
+                local def = all[i]
+                local kind = kinds[i]
+                local active = false
+                if kind ~= nil then
+                    for j = 1, pm do
+                        if pMoodles[j]:getMoodleLevel(kind) > 0 then active = true break end
+                    end
+                end
+                if active then
+                    nowTbl[def] = true
+                    outN = outN + 1
+                    outTbl[outN] = def
+                elseif had[def] then
+                    outN = outN + 1
+                    outTbl[outN] = def
+                end
+            end
+        else
+            for i = 1, listN do
+                local def = all[i]
+                if had[def] then
+                    outN = outN + 1
+                    outTbl[outN] = def
+                end
+            end
+        end
+        for i = outN + 1, #outTbl do outTbl[i] = nil end
+        had, nowTbl = nowTbl, had
+        return not full and outTbl or nil
     end
 
-    Events.OnTick.Add(function(...)
+    Events.OnTick.Add(function(t)
         tick = tick + 1
-        if tick < EVERY then return stock(...) end
+        if tick < EVERY then return stock(t) end
         tick = 0
         local all = SMBQOLExplainMoodles
-        local ok, few = pcall(pick, all)
+        local ok, few = _pcall(pick, all)
         if not ok then few, passes = nil, 0 end
         SMBQOLExplainMoodles = few or all
-        local ran, err = pcall(stock, ...)
+        local ran, err = _pcall(stock, t)
         SMBQOLExplainMoodles = all
         if not ran then error(err, 0) end
     end)

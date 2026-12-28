@@ -1,6 +1,7 @@
 if not (PZButter and PZButter.smooth and PZButter.smooth.horsemod) then return end
 -- PZ Butter patch for The Horse Mod (modopt-24 3.16). The target's functions still do the work.
 local function say(text) print("[PZButter_HorseMod] " .. text) end
+local _getCell, _getNumActivePlayers, _getSpecificPlayer, _min = getCell, getNumActivePlayers, getSpecificPlayer, math.min
 
 -- retrieveNewHorses looks at one eighth of the cell's animals per tick. Here a whole pass (eight calls) is made when
 -- the number of animals changed, and otherwise about once every 60 ticks.
@@ -18,17 +19,22 @@ if M and type(M.retrieveNewHorses) == "function" then
             look = look - 1
             if look > 0 then return end
             look = SLICES
-            local size = getCell():getAnimals():size()
+            local size = _getCell():getAnimals():size()
             wait = wait - SLICES
             if size == seen and wait > 0 then return end
             seen, wait = size, EVERY
-            for _ = 1, math.min(SLICES, size) do retrieve() end
+            local lim = size < SLICES and size or SLICES
+            for _ = 1, lim do retrieve() end
         end
         say("horse search on change on")
     end
 else
     say("horse search off (retrieveNewHorses not found)")
 end
+
+-- Shared mount probe (one check per tick for both rider attack gate and sound/stamina pacing).
+local sharedMounted = false
+local sharedMountTracked = false
 
 -- PlayerDamage looks at every zombie update for a zombie attacking a rider. In single player, with PZ Butter's
 -- handler census, it is on that event only while a local player is mounted: otherwise no zombie update enters Lua.
@@ -43,16 +49,26 @@ Events.OnGameStart.Add(function()
     C.finish()
     local fn, why = C.routeByFile("OnZombieUpdate", "media/lua/client/HorseMod/player/PlayerDamage.lua")
     if not fn then off("handler not found: " .. tostring(why)) return end
+    local getMount = Mounts.getMount
+    local onZombie = Events.OnZombieUpdate
     local on = false
+    sharedMountTracked = true
     local function look()
         local mounted = false
-        for i = 0, getNumActivePlayers() - 1 do
-            local player = getSpecificPlayer(i)
-            if player and Mounts.getMount(player) then mounted = true end
+        local n = _getNumActivePlayers()
+        if n == 1 then
+            local p = _getSpecificPlayer(0)
+            mounted = p ~= nil and getMount(p) ~= nil
+        else
+            for i = 0, n - 1 do
+                local player = _getSpecificPlayer(i)
+                if player and getMount(player) then mounted = true break end
+            end
         end
+        sharedMounted = mounted
         if mounted == on then return end
         on = mounted
-        if on then Events.OnZombieUpdate.Add(fn) else Events.OnZombieUpdate.Remove(fn) end
+        if on then onZombie.Add(fn) else onZombie.Remove(fn) end
     end
     look()
     Events.OnTick.Add(look)
@@ -70,11 +86,19 @@ Events.OnGameStart.Add(function()
     if M.pzbPace then return end
     M.pzbPace = true
     local STEP = 0.0499   -- three ticks at 60 a second
+    local _isClient = isClient
+    local getMount = Mounts.getMount
     local function riding()
-        if isClient() then return true end
-        for i = 0, getNumActivePlayers() - 1 do
-            local player = getSpecificPlayer(i)
-            if player and Mounts.getMount(player) then return true end
+        if _isClient() then return true end
+        if sharedMountTracked then return sharedMounted end
+        local n = _getNumActivePlayers()
+        if n == 1 then
+            local p = _getSpecificPlayer(0)
+            return p ~= nil and getMount(p) ~= nil
+        end
+        for i = 0, n - 1 do
+            local player = _getSpecificPlayer(i)
+            if player and getMount(player) then return true end
         end
         return false
     end

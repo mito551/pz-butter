@@ -1,7 +1,12 @@
 -- FILE: AuthenticZ_Glowstick.lua
 
 local lightByPlayer = {}
+local activeCountByPlayer = {}
 local updateCountByPlayer = {}
+local intervalByPlayer = {}
+local _isServer = isServer()
+local _getCell = getCell
+local _floor = math.floor
 
 local ACTIVE_UPDATE_INTERVAL = 3
 local INACTIVE_UPDATE_INTERVAL = 10
@@ -63,17 +68,24 @@ local function removeLight(player, positionKey)
 
     if state.light then
         state.light:setActive(false)
-        getCell():removeLamppost(state.light)
+        _getCell():removeLamppost(state.light)
     end
 
     lights[positionKey] = nil
+    local c = (activeCountByPlayer[player] or 1) - 1
+    if c <= 0 then
+        activeCountByPlayer[player] = 0
+        intervalByPlayer[player] = INACTIVE_UPDATE_INTERVAL
+    else
+        activeCountByPlayer[player] = c
+    end
 end
 
 
 -- Create/update light only when something actually changed
 local function updateLight(player, item, positionKey)
     -- Lights are client-side rendering; a dedicated server has nothing to light.
-    if isServer() then
+    if _isServer then
         return
     end
 
@@ -84,9 +96,9 @@ local function updateLight(player, item, positionKey)
         return
     end
 
-    local x = math.floor(player:getX())
-    local y = math.floor(player:getY())
-    local z = math.floor(player:getZ())
+    local x = _floor(player:getX())
+    local y = _floor(player:getY())
+    local z = _floor(player:getZ())
 
     local lights = getPlayerLights(player)
     local state = lights[positionKey]
@@ -120,7 +132,7 @@ local function updateLight(player, item, positionKey)
     )
 
     light:setActive(true)
-    getCell():addLamppost(light)
+    _getCell():addLamppost(light)
 
 
     lights[positionKey] = {
@@ -131,6 +143,8 @@ local function updateLight(player, item, positionKey)
         y = y,
         z = z
     }
+    activeCountByPlayer[player] = (activeCountByPlayer[player] or 0) + 1
+    intervalByPlayer[player] = ACTIVE_UPDATE_INTERVAL
 end
 
 -- Replace depleted glowstick
@@ -224,117 +238,77 @@ local function processGlowstick(
 end
 
 -- Carried glowstick update
+local seenKeys, seenItems = {}, {}
+-- 1-player countdown fast path: avoids 2 per-tick Kahlua HashMap lookups in single-player / client sessions.
+local lastP, lastLeft = nil, 0
 local function glowstickUpdate(player)
-    if not player then
-        return
+    if player == lastP and player ~= nil then
+        lastLeft = lastLeft - 1
+        if lastLeft > 0 then return end
+        lastLeft = intervalByPlayer[player] or INACTIVE_UPDATE_INTERVAL
+    else
+        if not player then return end
+        if lastP == nil then
+            lastP = player
+            lastLeft = (intervalByPlayer[player] or INACTIVE_UPDATE_INTERVAL) - 1
+            if lastLeft > 0 then return end
+            lastLeft = intervalByPlayer[player] or INACTIVE_UPDATE_INTERVAL
+        else
+            local updateInterval = intervalByPlayer[player] or INACTIVE_UPDATE_INTERVAL
+            local updateCount = (updateCountByPlayer[player] or 0) + 1
+            if updateCount < updateInterval then
+                updateCountByPlayer[player] = updateCount
+                return
+            end
+            updateCountByPlayer[player] = 0
+        end
     end
 
-
-    -- Players already carrying an active light update more often.
-    local updateInterval =
-        hasActiveLights(player)
-        and ACTIVE_UPDATE_INTERVAL
-        or INACTIVE_UPDATE_INTERVAL
-
-
-    local updateCount =
-        (updateCountByPlayer[player] or 0) + 1
-
-
-    if updateCount < updateInterval then
-        updateCountByPlayer[player] = updateCount
-        return
+    local anySeen = false
+    local pItem = player:getPrimaryHandItem()
+    if pItem and workingGlowSticksData[pItem:getType()] then
+        anySeen = true
+        processGlowstick(player, pItem, "PRIMARY", seenKeys, seenItems)
     end
 
+    local sItem = player:getSecondaryHandItem()
+    if sItem and workingGlowSticksData[sItem:getType()] then
+        anySeen = true
+        processGlowstick(player, sItem, "SECONDARY", seenKeys, seenItems)
+    end
 
-    updateCountByPlayer[player] = 0
-
-
-    local seenKeys = {}
-    local seenItems = {}
-
-
-    -- Primary hand.
-    processGlowstick(
-        player,
-        player:getPrimaryHandItem(),
-        "PRIMARY",
-        seenKeys,
-        seenItems
-    )
-
-
-    -- Secondary hand.
-    processGlowstick(
-        player,
-        player:getSecondaryHandItem(),
-        "SECONDARY",
-        seenKeys,
-        seenItems
-    )
-
-
-    -- Attached / hotbar items.
-    local attached =
-        player:getAttachedItems()
-
-
+    local attached = player:getAttachedItems()
     if attached then
         for i = 0, attached:size() - 1 do
-            local item =
-                attached:getItemByIndex(i)
-
-
-            -- AZ_Perf: skip non-glowsticks before building the key string
-            -- (processGlowstick ignores them anyway).
+            local item = attached:getItemByIndex(i)
             if item and workingGlowSticksData[item:getType()] then
-                local location =
-                    attached:getLocation(item)
-
-
-                local positionKey =
-                    "ATTACHED:"
-                    .. tostring(
-                        location
-                        or item:getAttachedSlot()
-                    )
-
-
-                processGlowstick(
-                    player,
-                    item,
-                    positionKey,
-                    seenKeys,
-                    seenItems
-                )
+                anySeen = true
+                local location = attached:getLocation(item)
+                local positionKey = "ATTACHED:" .. tostring(location or item:getAttachedSlot())
+                processGlowstick(player, item, positionKey, seenKeys, seenItems)
             end
         end
     end
 
-
-    -- Remove lights belonging to items that are no longer equipped.
-    local lights =
-        lightByPlayer[player]
-
-
-    if lights then
-        local staleKeys = {}
-
-
+    local lights = lightByPlayer[player]
+    if lights and (activeCountByPlayer[player] or 0) > 0 then
+        local staleKeys
         for positionKey, _ in pairs(lights) do
-            if not seenKeys[positionKey] then
-                staleKeys[#staleKeys + 1] =
-                    positionKey
+            if not anySeen or not seenKeys[positionKey] then
+                if not staleKeys then staleKeys = {} end
+                staleKeys[#staleKeys + 1] = positionKey
             end
         end
-
-
-        for _, positionKey in ipairs(staleKeys) do
-            removeLight(
-                player,
-                positionKey
-            )
+        if staleKeys then
+            for i = 1, #staleKeys do
+                removeLight(player, staleKeys[i])
+            end
         end
+    end
+
+    if anySeen then
+        for k in pairs(seenKeys) do seenKeys[k] = nil end
+        for k in pairs(seenItems) do seenItems[k] = nil end
     end
 end
 
@@ -349,8 +323,11 @@ local function clearPlayerState(player)
         end
     end
 
+    if player == lastP then lastP, lastLeft = nil, 0 end
     lightByPlayer[player] = nil
+    activeCountByPlayer[player] = nil
     updateCountByPlayer[player] = nil
+    intervalByPlayer[player] = nil
 end
 
 Events.OnPlayerDeath.Add(clearPlayerState)
