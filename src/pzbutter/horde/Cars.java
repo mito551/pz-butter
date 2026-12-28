@@ -16,21 +16,30 @@ import zombie.vehicles.VehicleWindow;
 public final class Cars {
     private Cars() {}
 
-    static final int CALM = 20, REST = 30;
+    static final int CALM = 20, REST = 30, ROOM = 4000;
 
     static final class C { BaseVehicle v; VehiclePart part; C more; long sig; int same, next, seen; }
 
     static final IdentityHashMap<AnimationPlayer, C> map = new IdentityHashMap<>(); static int born;
+    /** Players the memory holds before it drops the ones no longer updated. */
+    private static int room = ROOM;
+
+    /** Why the game's body ran: something plays, an input changed, or the part was not updated for some ticks; and the runs left out. */
+    private static final java.util.concurrent.atomic.LongAdder PLAYS = pzbutter.Work.counter("carPartPlays"), CHANGED = pzbutter.Work.counter("carPartChanged"),
+        GAP = pzbutter.Work.counter("carPartGap"), CALMED = pzbutter.Work.counter("carPartCalm");
 
     public static void init() { pzbutter.WorldExit.join("hordeCars", Cars::clear).holds(map::size); }
 
-    static void clear() { map.clear(); }
+    static void clear() { map.clear(); room = ROOM; }
 
     static C find(BaseVehicle v, AnimationPlayer p, VehiclePart part) {
         C h = map.get(p);
         if (h != null && h.v != v) h = null;   // a player from the spare pool came to another vehicle
         for (C c = h; c != null; c = c.more) if (c.part == part) return c;
-        if (h == null && map.size() > 4000) map.clear();
+        if (h == null && map.size() >= room) {   // 60 modded cars have more parts than that: the live ones must stay
+            map.values().removeIf(x -> HordeCore.frame - x.seen > REST);
+            room = Math.max(ROOM, 2 * map.size());
+        }
         C c = new C(); c.v = v; c.part = part; c.seen = HordeCore.frame; c.next = h != null ? h.next : born++ % REST;
         if (h != null) { c.more = h.more; h.more = c; } else map.put(p, c);
         return c;
@@ -41,12 +50,12 @@ public final class Cars {
         if (p == null || !p.isReady()) return Boolean.FALSE;
         try {
             C c = find(v, p, part);
-            if (HordeCore.frame - c.seen > 2) c.same = 0;
+            if (HordeCore.frame - c.seen > 2) { c.same = 0; GAP.increment(); }
             c.seen = HordeCore.frame;
             long s = sig(p, part);
-            if (s != c.sig || s == 0) { c.sig = s; c.same = 0; }
+            if (s != c.sig || s == 0) { (s == 0 ? PLAYS : CHANGED).increment(); c.sig = s; c.same = 0; }
             else if (c.same < CALM) c.same++;
-            else if ((HordeCore.frame + c.next) % REST != 0) return Boolean.TRUE;   // the rare run's turn waits
+            else if ((HordeCore.frame + c.next) % REST != 0) { CALMED.increment(); return Boolean.TRUE; }   // the rare run's turn waits
         } catch (Throwable t) { Events.guard.fail(t); return Boolean.FALSE; }
         return Boolean.FALSE;   // the game's body runs (this is the run itself)
     }

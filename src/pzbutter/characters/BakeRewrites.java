@@ -37,6 +37,18 @@ final class BakeRewrites {
     private static final ClassDesc ZR = ClassDesc.of("pzbutter.ZoomRetain"), LEVELS = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderLevels"),
         CHUNK = ClassDesc.of("zombie.iso.IsoChunk"), MGR = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderChunkManager");
 
+    /** checkNewlyOnScreenChunks: the chunk's IsOnScreen goes through OffScreenIdle.onScreen, and the loop over a chunk off screen starts at OffScreenIdle.firstLevel. */
+    static byte[] offScreenIdle(byte[] cf, ClassLoader loader) {
+        ClassDesc self = ClassDesc.of("pzbutter.OffScreenIdle");
+        return Edit.in(cf, loader, CELL, "checkNewlyOnScreenChunks(I)Z",
+            Edit.at(1, Edit.call("zombie/iso/IsoChunk", "IsOnScreen", "(Z)Z"), (cb, _, _) -> cb.iload(1).invokestatic(self, "onScreen",
+                MethodTypeDesc.of(ConstantDescs.CD_boolean, CHUNK, ConstantDescs.CD_boolean, ConstantDescs.CD_int))),
+            Edit.at(4, Edit.field(Opcode.GETFIELD, "zombie/iso/IsoChunk", "minLevel"), (cb, e, n) -> {
+                if (n == 0) cb.iload(1).invokestatic(self, "firstLevel", MethodTypeDesc.of(ConstantDescs.CD_int, CHUNK, ConstantDescs.CD_int));
+                else cb.with(e);
+            }));
+    }
+
     private static boolean call(java.lang.classfile.CodeElement e, String owner, String name) {
         return e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString(name) && i.owner().asInternalName().equals(owner);
     }
@@ -113,6 +125,18 @@ final class BakeRewrites {
         };
         byte[] out = on(cf, loader, CELL, "renderOneLevel_Translucent", "(ILzombie/iso/IsoChunk;I)V", ct);
         return out != null && clear[0] == 1 && sort[0] == 1 ? out : null;
+    }
+
+    /** translucentOrderCache, isForceRenderSquare: false at once for a square not above the character, before the hidden buildings are searched. */
+    static byte[] groundNotForced(byte[] cf, ClassLoader loader) {
+        return Edit.in(cf, loader, "zombie/iso/fboRenderChunk/FBORenderCutaways", "isForceRenderSquare(ILzombie/iso/IsoGridSquare;)Z", Edit.start(cb -> {
+            ClassDesc cam = ClassDesc.of("zombie.iso.IsoCamera"), fs = ClassDesc.of("zombie.iso.IsoCamera$FrameState");
+            java.lang.classfile.Label above = cb.newLabel();
+            cb.aload(2).getfield(ClassDesc.of("zombie.iso.IsoGridSquare"), "z", ConstantDescs.CD_int);
+            cb.getstatic(cam, "frameState", fs).getfield(fs, "camCharacterZ", ConstantDescs.CD_float);
+            cb.invokestatic(ClassDesc.of("zombie.core.math.PZMath"), "fastfloor", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_float));
+            cb.if_icmpgt(above).iconst_0().ireturn().labelBinding(above);
+        }));
     }
 
     /**

@@ -1,4 +1,4 @@
--- contextMenuWidthCache (E2): same widths as the stock formula, one measurement per distinct text, off on any difference.
+-- contextMenuWidthCache (E2): same widths as the stock formula, one measurement per added option, off on any difference.
 local root = arg[0]:match("^(.*)/test/lua/[^/]+$") or "."
 
 local measures = 0
@@ -37,12 +37,39 @@ for _, n in ipairs({ 0, 1, 20, 80 }) do
     end
 end
 
--- after warmup one measurement per distinct text
+-- a menu filled option by option: one measurement each (and the arrow once)
 fresh(); M.checkFirst, M.checkEvery = 0, 1e9
-local m = menu(40)
+local function add(menu, name, at)
+    table.insert(menu.options, at or #menu.options + 1, { name = name })
+    return ISContextMenu.calcWidth(menu)
+end
+local function exact(menu, got, why) assert(got == stock(menu), why .. ": " .. got .. ", not " .. stock(menu)) end
+local a, b = menu(0), menu(0, "big")
 measures = 0
-for _ = 1, 10 do ISContextMenu.calcWidth(m) end
-assert(measures == 41, "40 names and the arrow, once: " .. measures)
+for i = 1, 300 do add(a, "option " .. string.rep("x", i % 13) .. i) end
+assert(measures == 301, "300 options and the arrow: " .. measures)
+exact(a, ISContextMenu.calcWidth(a), "filled")
+
+-- every other change
+exact(a, add(a, string.rep("w", 90)), "a wide one")
+table.remove(a.options)
+exact(a, ISContextMenu.calcWidth(a), "the wide one removed")
+table.remove(a.options)
+exact(a, add(a, "short"), "one removed, another added")
+exact(a, add(a, string.rep("t", 60), 1), "added on top")
+exact(a, add(a, "x"), "added after that")
+a.options[#a.options].name = string.rep("r", 80)
+exact(a, add(a, "y"), "the last one renamed")
+a.font = "big"
+exact(a, add(a, "z"), "another font")
+for i = 1, 20 do   -- a submenu filled in between
+    exact(a, add(a, "a" .. string.rep("q", i * 5)), "menu a")
+    exact(b, add(b, "b" .. string.rep("p", 40 - i)), "menu b")
+end
+a.options = {}
+exact(a, ISContextMenu.calcWidth(a), "cleared")
+exact(a, add(a, "first"), "filled again")
+local m = menu(40)
 
 -- self check: the first 50 calls and every 64th
 fresh(); M.checkFirst, M.checkEvery = 50, 64

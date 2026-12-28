@@ -38,6 +38,7 @@ key devLuaOpCensus
 key devLugliSide
 key devOcclusionCountCheck
 key devPairMemoCheck
+key devOffScreenCheck
 key devPhysicsStepLog
 key devPostupdateCheck
 key devRagdollGateCheck

@@ -152,11 +152,13 @@ public final class WorldPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("s") boolean s) {
             s = onGridSkip();
+            if (!s) ClimbTop.open();
             return s;
         }
 
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("s") boolean s) {
+            ClimbTop.close();
             if (s) { ret = false; onGridScanSkipped(self); }   // skipped scan: the debounce stays as it is
             else onGridScanExit(self);
         }
@@ -324,6 +326,17 @@ public final class WorldPatches {
     public static class WeatherMask {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return onMaskEnter(); }
+    }
+
+    /** WeatherFxMask.scanForTiles entry: true when the scan would write nothing. */
+    @Guarded(value = "maskGuard", orElse = "false", check = true)
+    public static boolean onMaskScan() { return !Weather.scanDue(); }
+
+    @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "scanForTiles")
+    @Uses({"weather"})
+    public static class WeatherMaskScan {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return onMaskScan(); }
     }
 
     // Plan 26 (rainTiles)

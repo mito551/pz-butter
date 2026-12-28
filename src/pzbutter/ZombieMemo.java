@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { lookupCheck = Settings.flag("devLookupMemoCheck"); lookupBad = lookupChecked = 0; ragdollBad = ragdollChecked = 0; isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); condGuard.arm(); edgeGuard.arm(); }
+    static void init() { lookupCheck = Settings.flag("devLookupMemoCheck"); lookupBad = lookupChecked = 0; ragdollBad = ragdollChecked = 0; isLocalGuard.arm(); paramGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); condGuard.arm(); edgeGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -46,29 +46,58 @@ public final class ZombieMemo {
 
     // ---- renderLastFast (B15) ----
 
-    static final Guard renderGuard = new Guard("renderLastFast");
+    static final Guard renderGuard = Guard.auto("renderLastFast");
     private static volatile Boolean renderSafe;
 
     private static final String[] UPDATERS = {"zombie/inventory/types/HandWeapon", "zombie/inventory/types/WeaponPart", "zombie/inventory/types/Radio",
         "zombie/inventory/types/DrainableComboItem"};
+    private static final String[] SKIPPED_SUPERS = {"zombie/characters/IsoGameCharacter", "zombie/iso/IsoMovingObject"};
 
-    /** Decided once: the inventory walk in IsoGameCharacter.renderlast may be skipped (the vanilla updaters draw nothing, and no Java mod could add one). */
+    /** Decided once: a character's items draw nothing after it (the vanilla updaters do not, and no Java mod hooks them or renderlast itself). */
     public static boolean renderLastSafe() {
         Boolean b = renderSafe;
         if (b == null) {
             boolean ok;
-            try { ok = renderDecide(ZbAccess.modSet(), ZombieMemo::renderlastEmpty); } catch (Throwable t) { ok = false; }
+            try {
+                ok = renderDecide(ModCompat.scanned() ? ModCompat.theirs() : null, ZbAccess.modSet(), ZombieMemo::renderlastEmpty);
+            } catch (Throwable t) { ok = false; }
             renderSafe = b = ok;
-            Log.say("renderLastFast: " + (ok ? "on" : "off (an updater item may draw, or a Java mod is active)"));
+            Log.say("renderLastFast: " + (ok ? "on" : "off (an updater item may draw, or a Java mod hooks renderlast)"));
         }
         return b;
     }
 
-    /** Safe when every ZombieBuddy mod is PZ Butter's own (or ZombieBuddy) and every vanilla updater's renderlast is empty. A null mod set is unsafe. */
-    static boolean renderDecide(java.util.Set<String> mods, java.util.function.Predicate<String> bodyEmpty) {
-        if (mods == null) return false;
-        for (String m : mods) if (!m.startsWith("PZButter") && !m.equalsIgnoreCase("ZombieBuddy")) return false;
+    /**
+     * Safe when every vanilla updater's renderlast is empty and no other mod hooks it, or the super methods a skipped zombie does not
+     * reach. Without a scan of the other mods (null) every ZombieBuddy mod must be PZ Butter's own; a null mod set is then unsafe.
+     */
+    static boolean renderDecide(java.util.List<ModCompat.Target> theirs, java.util.Set<String> mods, java.util.function.Predicate<String> bodyEmpty) {
+        if (theirs == null) {
+            if (mods == null) return false;
+            for (String m : mods) if (!m.startsWith("PZButter") && !m.equalsIgnoreCase("ZombieBuddy")) return false;
+        } else {
+            for (String c : SKIPPED_SUPERS) if (ModCompat.hooks(theirs, c.replace('/', '.'), "renderlast")) return false;
+            for (String c : UPDATERS) if (ModCompat.hooks(theirs, c.replace('/', '.'), "renderlast")) return false;
+        }
         for (String c : UPDATERS) if (!bodyEmpty.test(c)) return false;
+        return true;
+    }
+
+    /**
+     * IsoZombie.renderlast has nothing to draw: no outline to take back, no speech, no debug drawing (its options exist only in debug
+     * mode); the name above the head belongs to players. The place on the screen it would store is stored here.
+     */
+    @Guarded(value = "renderGuard", orElse = "false", check = true)
+    public static boolean nothingLast(Object self) {
+        zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) self;
+        if (zombie.core.Core.debug || z.getChatElement().getHasChatToDisplay()
+            || z.isOutlineHighlight(zombie.iso.IsoCamera.frameState.playerIndex) || !renderLastSafe()) return false;
+        var def = z.def;
+        if (z.sx == 0f && def != null) {
+            float x = z.getX() + def.offX, y = z.getY() + def.offY, h = z.getZ() + def.offZ;
+            z.sx = zombie.iso.IsoUtils.XToScreen(x, y, h, 0) - (z.offsetX - 8f);
+            z.sy = zombie.iso.IsoUtils.YToScreen(x, y, h, 0) - (z.offsetY - 60f);
+        }
         return true;
     }
 

@@ -1,5 +1,6 @@
 package pzbutter;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 final class ZombieMemoTest {
@@ -14,6 +15,7 @@ final class ZombieMemoTest {
         renderLastUnsafeWithJavaMod();
         renderLastReflectFailUnsafe();
         renderLastRewrite();
+        renderLastSkip();
         paramGetMatchesComputeIfAbsent();
         paramMemoRewrites();
         ragdollLiveCounts();
@@ -132,18 +134,65 @@ final class ZombieMemoTest {
     static void renderLastSafeVanilla() {
         for (String c : new String[] {"zombie/inventory/types/HandWeapon", "zombie/inventory/types/WeaponPart", "zombie/inventory/types/Radio", "zombie/inventory/types/DrainableComboItem"})
             assert ZombieMemo.renderlastEmpty(c) : c + " renderlast is not just a return";
-        assert ZombieMemo.renderDecide(java.util.Set.of("PZButter", "PZButter_Foo", "ZombieBuddy"), ZombieMemo::renderlastEmpty);
+        assert ZombieMemo.renderDecide(null, java.util.Set.of("PZButter", "PZButter_Foo", "ZombieBuddy"), ZombieMemo::renderlastEmpty);
+        assert ZombieMemo.renderDecide(List.of(), null, ZombieMemo::renderlastEmpty) : "other mods scanned, none hooks it";
         assert !ZombieMemo.renderlastEmpty("zombie/characters/IsoGameCharacter") : "a non-empty renderlast is not empty";
     }
 
     static void renderLastUnsafeWithJavaMod() {
-        assert !ZombieMemo.renderDecide(java.util.Set.of("PZButter", "SomeJavaMod"), c -> true);
+        assert !ZombieMemo.renderDecide(null, java.util.Set.of("PZButter", "SomeJavaMod"), c -> true) : "not scanned: any other mod is a no";
+        for (String c : new String[] {"zombie.inventory.types.Radio", "zombie.characters.IsoGameCharacter", "zombie.iso.IsoMovingObject"})
+            assert !ZombieMemo.renderDecide(List.of(new ModCompat.Target(c, "renderlast", false, "x")), java.util.Set.of(), k -> true) : c;
+        assert ZombieMemo.renderDecide(List.of(new ModCompat.Target("zombie.characters.IsoZombie", "update", true, "x")), java.util.Set.of(), k -> true);
     }
 
     static void renderLastReflectFailUnsafe() {
-        assert !ZombieMemo.renderDecide(null, c -> true) : "unreadable mod set";
-        assert !ZombieMemo.renderDecide(java.util.Set.of("PZButter"), c -> false) : "a non-empty updater";
+        assert !ZombieMemo.renderDecide(null, null, c -> true) : "unreadable mod set";
+        assert !ZombieMemo.renderDecide(List.of(), java.util.Set.of("PZButter"), c -> false) : "a non-empty updater";
         assert !ZombieMemo.renderlastEmpty("no/such/Class") : "reflection failure";
+    }
+
+    /** Each reason alone lets the game's method run; without all of them it is skipped and leaves the same position behind. */
+    static void renderLastSkip() throws Exception {
+        var z = (zombie.characters.IsoZombie) ModScanTest.unsafe().allocateInstance(zombie.characters.IsoZombie.class);
+        var chat = ModScanTest.unsafe().allocateInstance(zombie.chat.ChatElement.class);
+        Game.poke(zombie.characters.IsoGameCharacter.class, "chatElement", z, chat);
+        Game.poke(ZombieMemo.class, "renderSafe", null, true);
+        ZombieMemo.renderGuard.on = true;
+        assert ZombieMemo.nothingLast(z) : "nothing to draw";
+
+        Game.poke(zombie.chat.ChatElement.class, "hasChatToDisplay", chat, true);
+        assert !ZombieMemo.nothingLast(z) : "speech";
+        Game.poke(zombie.chat.ChatElement.class, "hasChatToDisplay", chat, false);
+        Game.poke(zombie.iso.IsoObject.class, "isOutlineHighlight", z, (byte) 1);
+        assert !ZombieMemo.nothingLast(z) : "an outline";
+        Game.poke(zombie.iso.IsoObject.class, "isOutlineHighlight", z, (byte) 0);
+        zombie.core.Core.debug = true;
+        assert !ZombieMemo.nothingLast(z) : "debug mode";
+        zombie.core.Core.debug = false;
+        Game.poke(ZombieMemo.class, "renderSafe", null, false);
+        assert !ZombieMemo.nothingLast(z) : "an item may draw";
+        Game.poke(ZombieMemo.class, "renderSafe", null, true);
+        ZombieMemo.renderGuard.on = false;
+        assert !ZombieMemo.nothingLast(z) : "off";
+        ZombieMemo.renderGuard.on = true;
+
+        // the position: the game's own method on a second zombie
+        var w = (zombie.characters.IsoZombie) ModScanTest.unsafe().allocateInstance(zombie.characters.IsoZombie.class);
+        Game.poke(zombie.characters.IsoGameCharacter.class, "chatElement", w, chat);
+        for (var o : new zombie.characters.IsoZombie[] {z, w}) {
+            o.def = new zombie.iso.sprite.IsoSpriteInstance();
+            o.def.offX = 0.25f; o.def.offZ = 0.5f;
+            o.offsetX = 32f; o.offsetY = 96f;
+            Game.poke(zombie.iso.IsoMovingObject.class, "x", o, 10801.4f); Game.poke(zombie.iso.IsoMovingObject.class, "y", o, 9402.7f); Game.poke(zombie.iso.IsoMovingObject.class, "z", o, 1f);
+        }
+        assert ZombieMemo.nothingLast(z);
+        w.renderlast();
+        assert z.sx != 0f && z.sx == w.sx && z.sy == w.sy : z.sx + " " + z.sy + ", stock " + w.sx + " " + w.sy;
+        z.sx = 5f;
+        assert ZombieMemo.nothingLast(z) && z.sx == 5f : "a known position stays";
+        Game.poke(ZombieMemo.class, "renderSafe", null, (Object) null);
+        ZombieMemo.renderGuard.on = false;
     }
 
     static void renderLastRewrite() {

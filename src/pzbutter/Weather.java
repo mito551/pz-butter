@@ -13,6 +13,7 @@ import zombie.iso.IsoChunkLevel;
 import zombie.iso.IsoWorld;
 import zombie.iso.objects.RainManager;
 import zombie.iso.weather.fx.IsoWeatherFX;
+import zombie.iso.weather.fx.WeatherFxMask;
 
 /**
  * Plan 5a weather checks (Task 5): rainSplashesFast and weatherMaskIdleSkip. The holders in WorldPatches call the
@@ -34,6 +35,7 @@ final class Weather {
         if (WorldPatches.maskGuard.on) {
             Main.classPresent("zombie.iso.weather.fx.WeatherFxMask");
             fxInstance = Game.staticField(IsoWeatherFX.class, "instance", IsoWeatherFX.class);
+            bindMask();
         }
         RainTiles.init();
         RainInstanced.init();
@@ -140,6 +142,42 @@ final class Weather {
         if (fx == null) return false;
         boolean clouds = fx.hasCloudsToRender();
         boolean fog = PerformanceSettings.fogQuality == 2 && fx.hasFogToRender();
-        return maskIdle(clouds, fog, Core.getInstance().getOptionRenderPrecipitation(), fx.hasPrecipitationToRender());
+        return maskSkip(maskIdle(clouds, fog, Core.getInstance().getOptionRenderPrecipitation(), fx.hasPrecipitationToRender()), IsoCamera.frameState.playerIndex);
+    }
+
+    /** One bit per player: a scan fell due while the mask was not drawn. */
+    private static int owed;
+
+    /**
+     * initMask empties the mask when it asks for a scan (another square, a door). If that scan is skipped with the rest, the mask stays empty
+     * until the next step, also when rain starts meanwhile. So the first frame with weather asks for it again.
+     */
+    static boolean maskSkip(boolean idle, int player) {
+        if (idle) {
+            if (scanDue()) owed |= 1 << player;
+        } else if ((owed >> player & 1) != 0) {
+            owed &= ~(1 << player);
+            WeatherFxMask.forceMaskUpdate(player);
+        }
+        return idle;
+    }
+
+    // null when missing: the scan then always runs, as in the game
+    private static VarHandle maskOf, maskPlayer, maskDue;
+
+    static void bindMask() {
+        maskOf = Game.staticField(WeatherFxMask.class, "playerMasks", WeatherFxMask.PlayerFxMask[].class);
+        maskPlayer = Game.staticField(WeatherFxMask.class, "curPlayerIndex", int.class);
+        maskDue = Game.field(WeatherFxMask.PlayerFxMask.class, "requiresUpdate", boolean.class);
+    }
+
+    /**
+     * Whether WeatherFxMask.scanForTiles has anything to do: it hands every square on screen to addMaskLocation, which returns at once unless
+     * the mask is due. The scan also stores the bounds of the view, but checkVisibleSquares marks the mask as due in every frame in which
+     * those differ from the stored ones, so without a mark they are the same.
+     */
+    static boolean scanDue() {
+        if (maskOf == null || maskPlayer == null || maskDue == null) return true;
+        return (boolean) maskDue.get(((WeatherFxMask.PlayerFxMask[]) maskOf.get())[(int) maskPlayer.get()]);
     }
 }

@@ -47,7 +47,7 @@ final class ModCompat {
     }
 
     /** The classes whose nested classes are PZ Butter's holders. */
-    static final Class<?>[] OUTERS = {XmlDirect.class, VehicleBatch.class, PhysicsEarly.class, WorldGenVeins.class, ShadowBatch.class, ItemTexCache.class, JobBracket.class, VboMerge.class, LosColumns.class, PendingSaves.class, RecalcOnce.class, FlatPair.class, LootOdds.class, GrassTrailGuard.class, BigSounds.class, DepthPages.class, ZoneLists.class, EntityTagRepair.class, RegionNullGuard.class, BikeLamp.class, PoolReturnGuard.class, LogBuffer.class, VehicleAskOnce.class, ApplianceIdle.class, TileValues.class, MapCells.class, RecipeItems.class, AnimReload.class, WornSlot.class, SaveNoPause.class, ChunkEdge.class, AnimRecorderIdle.class, ChatShowing.class, LootDefer.class, ChunkLeave.class, LuaChecksumSkip.class, VboRunCensus.class, SmPatchesModels.class, VpPatches.class, XegPatches.class, ShelfPatches.class, KjewPatches.class, CaseFs.class, VpRawget.class, VpLightNeighbour.class, VpMeshBudget.class, AtmPatches.class, VhPatches.class, VppPatches.class, PrPatches.class, Patches.class, DeliveryPatches.class, LuaPatches.class, CorePatches.class, ScriptPatches.class, EnumPatches.class, UiPatches.class, MapPatches.class,
+    static final Class<?>[] OUTERS = {AnimalFleeSound.class, ClimbTop.class, OffScreenIdle.class, XmlDirect.class, VehicleBatch.class, PhysicsEarly.class, WorldGenVeins.class, ShadowBatch.class, ItemTexCache.class, JobBracket.class, VboMerge.class, LosColumns.class, PendingSaves.class, RecalcOnce.class, FlatPair.class, LootOdds.class, GrassTrailGuard.class, BigSounds.class, DepthPages.class, ZoneLists.class, EntityTagRepair.class, RegionNullGuard.class, BikeLamp.class, PoolReturnGuard.class, LogBuffer.class, VehicleAskOnce.class, ApplianceIdle.class, TileValues.class, MapCells.class, RecipeItems.class, AnimReload.class, WornSlot.class, SaveNoPause.class, ChunkEdge.class, AnimRecorderIdle.class, ChatShowing.class, LootDefer.class, ChunkLeave.class, LuaChecksumSkip.class, VboRunCensus.class, SmPatchesModels.class, VpPatches.class, XegPatches.class, ShelfPatches.class, KjewPatches.class, CaseFs.class, VpRawget.class, VpLightNeighbour.class, VpMeshBudget.class, AtmPatches.class, VhPatches.class, VppPatches.class, PrPatches.class, Patches.class, DeliveryPatches.class, LuaPatches.class, CorePatches.class, ScriptPatches.class, EnumPatches.class, UiPatches.class, MapPatches.class,
         TexPatches.class,
         CharacterTexPatches.class,
         SoundPatches.class, WorldPatches.class, ChunkPatches.class, LogPatches.class, ZombiePatches.class, GpuPatches.class, CensusPatches.class,
@@ -494,6 +494,10 @@ final class ModCompat {
     /** The other mods' targets modCompat found at init; empty with modCompat=off. */
     static List<Target> theirs() { return theirsMemo; }
 
+    /** Whether {@link #theirs} was looked up: not with modCompat=off. */
+    static boolean scanned() { return scanned; }
+    private static volatile boolean scanned;
+
     /** Whether another mod hooks this method. */
     static boolean hooks(List<Target> theirs, String cls, String method) {
         if (theirs == null) return false;
@@ -523,6 +527,7 @@ final class ModCompat {
                 catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
             }
             theirsMemo = List.copyOf(theirs);
+            scanned = true;
             Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
             reportRewrites(m, Rewrites.ALL, theirs, System.out::println);
             reportGlPops(m, glPops, System.out::println);

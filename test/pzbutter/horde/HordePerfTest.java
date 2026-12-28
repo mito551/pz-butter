@@ -23,6 +23,35 @@ public final class HordePerfTest {
         guardTrips();
         swapsResolve();
         calmPanels();
+        carPartsStayKnown();
+    }
+
+    /** hordeCars: more parts than the first 4000 places keep their memory; only players no longer updated are dropped. */
+    static void carPartsStayKnown() throws Exception {
+        var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) f.get(null);
+        var car = (zombie.vehicles.BaseVehicle) unsafe.allocateInstance(zombie.vehicles.BaseVehicle.class);
+        var players = new zombie.core.skinnedmodel.animation.AnimationPlayer[7000];
+        for (int i = 0; i < players.length; i++)
+            players[i] = (zombie.core.skinnedmodel.animation.AnimationPlayer) unsafe.allocateInstance(zombie.core.skinnedmodel.animation.AnimationPlayer.class);
+        int was = HordeCore.frame;
+        Cars.clear();
+        try {
+            var known = new Cars.C[players.length];
+            for (int i = 0; i < players.length; i++) known[i] = Cars.find(car, players[i], null);
+            for (int i = 0; i < players.length; i++) assert Cars.find(car, players[i], null) == known[i] : "forgotten: " + i;
+
+            HordeCore.frame += 1000;   // the first 6000 drove off
+            for (int i = 6000; i < players.length; i++) Cars.find(car, players[i], null).seen = HordeCore.frame;
+            for (int i = 0; i < 2000; i++)
+                Cars.find(car, (zombie.core.skinnedmodel.animation.AnimationPlayer) unsafe.allocateInstance(zombie.core.skinnedmodel.animation.AnimationPlayer.class), null);
+            assert Cars.map.size() <= 4000 : "the old ones are dropped: " + Cars.map.size();
+            assert Cars.find(car, players[6500], null) == known[6500] : "a live one stays";
+        } finally {
+            Cars.clear();
+            HordeCore.frame = was;
+        }
     }
 
     /** hordePanelsCalm: a picture that stays the same is kept longer, in two steps; without the setting always 66 ms. */

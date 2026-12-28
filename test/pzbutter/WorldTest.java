@@ -4,7 +4,7 @@ package pzbutter;
 final class WorldTest {
     private WorldTest() {}
 
-    static void run() {
+    static void run() throws Exception {
         occlusionIgnoresLightingOnlyDirt();
         stampOnlyNewCounter();
         switchMemoExpires();
@@ -42,6 +42,8 @@ final class WorldTest {
         splashActiveAdvancesAndResets();
         splashResetOnStop();
         maskIdleOnlyWithoutWeather();
+        maskScanOnlyWhenDue();
+        maskScanShape();
         // Plan 26 (rainTiles)
         rainGridMatchesStockMath();
         rainInstancedMatchesCopies();
@@ -640,6 +642,53 @@ final class WorldTest {
         assert !Weather.maskIdle(false, false, 0, true);
         assert !Weather.maskIdle(true, false, 3, false);
         assert !Weather.maskIdle(false, true, 3, false);
+    }
+
+    /** The squares behind the mask are looked up only while the game marks the mask as due; a mark that comes without weather is not lost. */
+    static void maskScanOnlyWhenDue() throws Exception {
+        var masks = (zombie.iso.weather.fx.WeatherFxMask.PlayerFxMask[]) Game.peek(zombie.iso.weather.fx.WeatherFxMask.class, "playerMasks", null);
+        int player = (int) Game.peek(zombie.iso.weather.fx.WeatherFxMask.class, "curPlayerIndex", null);
+        var was = masks[player];
+        var mask = new zombie.iso.weather.fx.WeatherFxMask.PlayerFxMask();
+        boolean on = WorldPatches.maskGuard.on;
+        try {
+            masks[player] = mask;
+            WorldPatches.maskGuard.on = true;
+            assert !WorldPatches.onMaskScan() : "nothing bound: the scan runs";
+            Weather.bindMask();
+            assert WorldPatches.onMaskScan() : "not due: skipped";
+            Game.poke(mask.getClass(), "requiresUpdate", mask, true);
+            assert !WorldPatches.onMaskScan() : "due: runs";
+
+            var here = ModScanTest.unsafe().allocateInstance(zombie.iso.IsoGridSquare.class);
+            Game.poke(mask.getClass(), "plrSquare", mask, here);
+            assert Weather.maskSkip(true, player) : "no weather: not drawn, a door just emptied the mask";
+            Game.poke(mask.getClass(), "requiresUpdate", mask, false);
+            assert Weather.maskSkip(true, player);
+            assert Game.peek(mask.getClass(), "plrSquare", mask) == here : "no weather yet: nothing to ask for";
+            assert !Weather.maskSkip(false, player) : "rain starts";
+            assert Game.peek(mask.getClass(), "plrSquare", mask) == null : "the next initMask fills the mask again";
+            Game.poke(mask.getClass(), "plrSquare", mask, here);
+            assert !Weather.maskSkip(false, player);
+            assert Game.peek(mask.getClass(), "plrSquare", mask) == here : "asked for once";
+        } finally { masks[player] = was; WorldPatches.maskGuard.on = on; }
+    }
+
+    /** What scanDue relies on: addMaskLocation asks requiresUpdate before it writes, and scanForTiles itself writes the view's bounds only. */
+    static void maskScanShape() {
+        var m = java.lang.classfile.ClassFile.of().parse(FastTest.bytes("zombie/iso/weather/fx/WeatherFxMask.class"));
+        boolean asked = false;
+        for (var e : m.methods().stream().filter(x -> x.methodName().equalsString("addMaskLocation")).findFirst().get().code().get()) {
+            if (!(e instanceof java.lang.classfile.instruction.FieldInstruction f)) { assert asked || !(e instanceof java.lang.classfile.instruction.InvokeInstruction) : "a call before the check: " + e; continue; }
+            if (f.name().equalsString("requiresUpdate")) { asked = true; break; }
+            assert f.opcode() == java.lang.classfile.Opcode.GETSTATIC : "a write before the check: " + f;
+        }
+        assert asked;
+        var written = new java.util.TreeSet<String>();
+        for (var e : m.methods().stream().filter(x -> x.methodName().equalsString("scanForTiles")).findFirst().get().code().get())
+            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && (f.opcode() == java.lang.classfile.Opcode.PUTSTATIC || f.opcode() == java.lang.classfile.Opcode.PUTFIELD))
+                written.add(f.name().stringValue());
+        assert written.equals(java.util.Set.of("rasterizeChunkMap", "rasterizeZ")) : written;
     }
 
     // doorToggleNpeGuard: only the isLocalPlayer() on null player NPE matches (message carries the woven local name)

@@ -364,6 +364,13 @@ public final class ZombiePatches {
         }
     }
 
+    @Patch(className = "zombie.characters.IsoZombie", methodName = "renderlast")
+    @Uses({"renderLastFast"})
+    public static class RenderLast {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) { return ZombieMemo.nothingLast(self); }
+    }
+
     /** The floor's objects are drawn: add the zombies above the stairs. Off with the same guard. */
     @Guarded(value = "sightGuard", check = true)
     public static void onStairsDraw(int playerIndex) {

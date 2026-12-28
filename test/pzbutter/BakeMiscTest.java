@@ -5,7 +5,27 @@ import java.util.HashMap;
 final class BakeMiscTest {
     private BakeMiscTest() {}
 
-    static void run() {
+    /** A square at or under the character's level is never forced: answered without the per-player data; one above goes on into the game's code. */
+    private static void groundNotForced() throws Exception {
+        byte[] b = BakeRewrites.groundNotForced(FastTest.bytes("zombie/iso/fboRenderChunk/FBORenderCutaways.class"), BakeMiscTest.class.getClassLoader());
+        ZombieMemoTest.verified(b);
+        Class<?> c = new ClassLoader(BakeMiscTest.class.getClassLoader()) { Class<?> define() { return defineClass(null, b, 0, b.length); } }.define();
+        Object cutaways = ModScanTest.unsafe().allocateInstance(c);
+        var square = (zombie.iso.IsoGridSquare) ModScanTest.unsafe().allocateInstance(zombie.iso.IsoGridSquare.class);
+        var ask = c.getMethod("isForceRenderSquare", int.class, zombie.iso.IsoGridSquare.class);
+        var camera = zombie.iso.IsoCamera.frameState;
+        float was = camera.camCharacterZ;
+        try {
+            camera.camCharacterZ = 1.6f;
+            for (int z = -2; z <= 1; z++) { square.z = z; assert ask.invoke(cutaways, 0, square).equals(false) : "level " + z; }
+            square.z = 2;
+            try { ask.invoke(cutaways, 0, square); assert false : "the level above has to reach the game's code"; }
+            catch (java.lang.reflect.InvocationTargetException e) { assert e.getCause() instanceof NullPointerException : e.getCause(); }
+        } finally { camera.camCharacterZ = was; }
+    }
+
+    static void run() throws Exception {
+        groundNotForced();
         topUpFirstShortSizeOnly();
         topUpCappedPerFrame();
         topUpZeroOff();
