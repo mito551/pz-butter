@@ -2,7 +2,7 @@
 
 Back to the [README](README.md).
 
-The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once at game start. The master switch `enabled` is on by default. Each feature has its own default, chosen from measured gain and risk; each key in the file is described there, and every setting is listed below. At every start the file is brought up to date: new keys appear with their comments, your values are kept (a value for a setting without its own line moves into `overrides`), and lines for settings the mod no longer has are dropped. The first such update saves the old file as `PZButter.properties.bak`.
+The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once at game start. If you start the game with `-cachedir=`, it is in that folder instead, together with the mod's caches and logs; settings you already had in `~/Zomboid` are copied over once. The master switch `enabled` is on by default. Each feature has its own default, chosen from measured gain and risk; each key in the file is described there, and every setting is listed below. At every start the file is brought up to date: new keys appear with their comments, your values are kept (a value for a setting without its own line moves into `overrides`), and lines for settings the mod no longer has are dropped. The first such update saves the old file as `PZButter.properties.bak`.
 
 > [!CAUTION]
 > **Read before using `wovenJar` or `aotUnsigned` (both off by default).**

@@ -350,7 +350,7 @@ public final class VpModelCache {
       if (zombie.ZomboidFileSystem.instance != null) dir = zombie.ZomboidFileSystem.instance.getCacheDir();
     } catch (Throwable ignored) {
     }
-    if (dir == null || dir.isEmpty()) dir = System.getProperty("user.home", ".") + "/Zomboid";
+    if (dir == null || dir.isEmpty()) dir = Dirs.zomboid().getPath();
     return Path.of(dir, "pzbutter", "vp-model-cache", "v1");
   }
 

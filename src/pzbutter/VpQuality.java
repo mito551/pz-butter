@@ -133,7 +133,7 @@ public final class VpQuality {
     private static File journalFile() {
         String dir;
         try { dir = zombie.ZomboidFileSystem.instance.getCacheDir(); }
-        catch (Throwable t) { dir = System.getProperty("user.home") + File.separator + "Zomboid"; }
+        catch (Throwable t) { dir = Dirs.zomboid().getPath(); }
         return new File(new File(dir, "pzbutter"), "vp-quality-baseline.properties");
     }
 }

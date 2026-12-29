@@ -69,7 +69,7 @@ public final class Settings {
         BOOLEAN_DEFAULTS = java.util.Collections.unmodifiableMap(dflt);
     }
 
-    public static void load() { load(Dirs.settings()); }
+    public static void load() { Dirs.takeAlong(Dirs.home(), Dirs.zomboid()); load(Dirs.settings()); }
 
     /** The settings file in use, or null. */
     static File file() { return file; }

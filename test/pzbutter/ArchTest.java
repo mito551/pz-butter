@@ -49,6 +49,37 @@ public final class ArchTest {
         check(Dirs.out("").getPath().endsWith("Zomboid/pzbutter"), "out dir");
     }
 
+    /** C-560: the game's -cachedir= moves our files too, and the settings made before that come along once. */
+    static void cacheDirFollowed() throws Exception {
+        var abs = new java.io.File("rel").getAbsoluteFile();
+        check(Dirs.cacheDir(java.util.List.of("-debug", "-cachedir=/games/my zomboid ")).getPath().equals("/games/my zomboid"), "custom folder");
+        check(Dirs.cacheDir(java.util.List.of("-cachedir=/a", "-cachedir=rel")).equals(abs), "the last one counts, from the working folder");
+        check(Dirs.cacheDir(java.util.List.of("-Dx=-cachedir=/a", "-cachedir=", "cachedir=/b")) == null, "none given");
+        check(Dirs.split("\"C:\\Program Files\\PZ\\ProjectZomboid64.exe\"  -debug \"-cachedir=D:\\my games\\pz\"\t-x").equals(java.util.List.of(
+            "C:\\Program Files\\PZ\\ProjectZomboid64.exe", "-debug", "-cachedir=D:\\my games\\pz", "-x")), "quotes round the argument");
+        check(Dirs.split("pz.exe -cachedir=\"D:\\my games\\pz\"").equals(java.util.List.of("pz.exe", "-cachedir=D:\\my games\\pz")), "quotes round the folder");
+
+        var base = java.nio.file.Files.createTempDirectory("pzbdirs");
+        var from = base.resolve("home/Zomboid"); var to = base.resolve("my zomboid");
+        java.nio.file.Files.createDirectories(from);
+        java.nio.file.Files.writeString(from.resolve("PZButter.properties"), "enabled=false\n");
+        capture(() -> Dirs.takeAlong(from.toFile(), to.toFile()));
+        check(java.nio.file.Files.readString(to.resolve("PZButter.properties")).equals("enabled=false\n"), "settings come along");
+        java.nio.file.Files.writeString(to.resolve("PZButter.properties"), "enabled=true\n");
+        check(capture(() -> Dirs.takeAlong(from.toFile(), to.toFile())).isEmpty(), "only once");
+        check(java.nio.file.Files.readString(to.resolve("PZButter.properties")).equals("enabled=true\n"), "newer settings stay");
+        check(capture(() -> Dirs.takeAlong(from.toFile(), from.toFile())).isEmpty(), "same folder: nothing to do");
+
+        var started = new ProcessBuilder(System.getProperty("java.home") + "/bin/java", "-Xmx64m", "-Duser.home=" + base.resolve("home"),
+            "-cp", System.getProperty("java.class.path"), "pzbutter.ArchTest$Where", "-debug", "-cachedir=" + to).redirectErrorStream(true).start();
+        String said = new String(started.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        check(said.contains("at " + to.resolve("PZButter.properties")), "a process started with -cachedir=: " + said);
+    }
+
+    static final class Where {
+        public static void main(String[] args) { System.out.println("at " + Dirs.settings()); }
+    }
+
     static void appendWrites() throws Exception {
         java.nio.file.Path d = java.nio.file.Files.createTempDirectory("pzbapp");
         java.io.File f = new java.io.File(new java.io.File(d.toFile(), "sub"), "x.out");
@@ -660,6 +691,7 @@ public final class ArchTest {
         fmtIgnoresDefaultLocale();
         appendWrites();
         dirsPaths();
+        cacheDirFollowed();
         logSay();
         logLine();
         logFmtIgnoresDefaultLocale();

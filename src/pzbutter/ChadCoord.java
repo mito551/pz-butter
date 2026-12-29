@@ -140,7 +140,7 @@ final class ChadCoord {
     static boolean chadOnNow(Row r) {
         if (!present()) return false;
         if ("off".equalsIgnoreCase(System.getProperty("chad." + r.prop()))) return false;
-        return !Files.exists(Dirs.zomboid().toPath().resolve(r.offFile()));
+        return !Files.exists(Dirs.home().toPath().resolve(r.offFile()));
     }
 
     static Side side(Row r, Map<String, Side> override) {

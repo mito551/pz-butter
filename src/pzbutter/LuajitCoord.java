@@ -251,7 +251,7 @@ public final class LuajitCoord {
             if (!coordOn()) { Log.say("luajitCoord: off"); return; }
             forceYield();
             boolean off = "off".equals(Settings.mode("luajitMode"));
-            Path props = Dirs.zomboid().toPath().resolve("pz-luajit.properties");
+            Path props = Dirs.home().toPath().resolve("pz-luajit.properties");
             String was = Files.isRegularFile(props) ? Files.readString(props, StandardCharsets.UTF_8) : "";
             String now = killSwitch(was, off);
             if (!now.equals(was)) Files.writeString(props, now, StandardCharsets.UTF_8);
