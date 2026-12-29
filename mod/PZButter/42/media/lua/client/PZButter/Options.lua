@@ -31,7 +31,7 @@ local TEXT = {
 	gcForced = { "Force memory cleanups", "Asks Java for a full memory cleanup at the main menu, after a world loads and when memory is short. Each one can freeze the game for a moment." },
 	-- start and loading
 	debugDumpSkip = { "Skip the game's debug lists", "The game no longer writes AllRecipes.txt and WorldDictionaryReadable.lua, so starting and saving get a little shorter. Leave this off if you make mods and read those files." },
-	wovenJar = { "Cache patched game code", "WARNING: before you remove this mod or ZombieBuddy, turn this off and start the game once. Otherwise the game will not start until Steam has verified the game files. It saves the game's code as the mods change it, so later starts load it from one file. While it is used, the game reports its files as unverified. Needs jvmJson. The gain differed between our tests." },
+	wovenJar = { "Cache patched game code", "WARNING: before you remove ZombieBuddy, turn this off and start the game once. Otherwise the game will not start until Steam has verified the game files. It saves the game's code as the mods change it, so later starts load it from one file. While it is used, the game reports its files as unverified. Needs jvmJson. The gain differed between our tests." },
 	luaLoadPrefilter = { "Skip map scripts with nothing to do", "When a map square loads, a mod's script that did nothing on such a square before is not called for it. 1 in 64 is called anyway as a check. If a mod misses something on new map pieces, turn this off." },
 	modClassReadAhead = { "Load Java mods' code early", "Right after the start a background thread loads the code of your Java mods, so the game does not stop for it while you play. No gain measured so far." },
 	animFolderMissing = { "Skip missing animation folders", "Animation folders a mod does not have are skipped, and so is the error each of them wrote to the log. In an older test loading took a little longer with it." },
@@ -117,7 +117,7 @@ end
 local opts = PZAPI.ModOptions:create("PZButter", "Butter Smooth Frames")
 -- first on the page, large and red (user, 2026-11-28); the text panel reads these tags
 opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING wovenJar OR aotUnsigned <LINE> "
-	.. "1. Before you remove PZ Butter or ZombieBuddy with wovenJar on, turn wovenJar off and start the game once. "
+	.. "1. Before you remove ZombieBuddy with wovenJar on, turn wovenJar off and start the game once. "
 	.. "Otherwise the game will not start. If that happens, let Steam verify the game files; deleting woven.jar is not always enough. <LINE> "
 	.. "2. With either of them the game starts from a copy without its signature and reports its jar as unverified. "
 	.. "To run the game's own jar again, for example to join a server that wants it, turn both off and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")

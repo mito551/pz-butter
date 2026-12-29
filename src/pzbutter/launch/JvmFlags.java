@@ -370,6 +370,13 @@ final class JvmFlags {
         return out.append(sep).append(stamp).toString();
     }
 
+    /** C-521: the saved jar stays on the class path after an unsubscribe; this agent in the game folder takes it off again. */
+    private static void addGuard(List<String> flags, AotPaths aot) {
+        if (aot.installed().length < 2) return;   // our own jar is not known
+        try { flags.add(WovenGuard.install(aot.installed()[0].toAbsolutePath().getParent(), aot.installed()[1], aot.dir().toAbsolutePath().getParent())); }
+        catch (Throwable t) { Log.say("wovenJar: no guard, turn wovenJar off before removing PZ Butter: " + t); }
+    }
+
     /**
      * wovenJar without the AOT cache: only the class path changes (the unsigned game copy or unified jar, the Lua cache,
      * and non-merged mod jars), no AOT flag. An undo-only edit when there is no usable jar yet: that launch saves one.
@@ -391,6 +398,7 @@ final class JvmFlags {
             List<String> flags = new ArrayList<>();
             flags.add("-Djava.class.path=" + cp);
             if (WovenManifest.hasBakedLuajit(woven)) flags.add("-Dpzluajit.stockJar=" + game.toAbsolutePath());
+            addGuard(flags, aot);
             return new JvmJson.Edit("aot", flags, a -> aotFlag(a) || a.startsWith("-Djava.class.path=") || a.startsWith("-Dpzluajit.stockJar="));
         } catch (Throwable ex) {
             Log.say("wovenJar: launcher left alone: " + ex);
@@ -463,10 +471,12 @@ final class JvmFlags {
             // not while recording: the JVM then parses that jar's 3 MB of signatures (about 5 s) and could not open its log in a deleted folder anyway
             JvmJson.Edit edit = aotEdit(next, cache, (woven == null || !twoStep) && Settings.flag("aotNoIndy"),   // one-step assembly has no JDK 25 lambda workaround and no trial start
                      next == Aot.USE ? withGame(cp, aot.installed()[0]) : cp, twoStep);
-            if (woven != null && WovenManifest.hasBakedLuajit(woven) && !edit.add().isEmpty()) {
-                List<String> withStock = new ArrayList<>(edit.add());
-                withStock.add("-Dpzluajit.stockJar=" + aot.installed()[0].toAbsolutePath());
-                return new JvmJson.Edit(edit.marker(), withStock, a -> edit.playerHas().test(a) || a.startsWith("-Dpzluajit.stockJar="));
+            if (woven != null && !edit.add().isEmpty()) {
+                List<String> more = new ArrayList<>(edit.add());
+                boolean baked = WovenManifest.hasBakedLuajit(woven);
+                if (baked) more.add("-Dpzluajit.stockJar=" + aot.installed()[0].toAbsolutePath());
+                addGuard(more, aot);
+                return new JvmJson.Edit(edit.marker(), more, a -> edit.playerHas().test(a) || baked && a.startsWith("-Dpzluajit.stockJar="));
             }
             return edit;
         } catch (Throwable ex) {
