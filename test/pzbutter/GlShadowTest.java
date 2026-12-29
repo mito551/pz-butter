@@ -25,8 +25,36 @@ final class GlShadowTest {
         }
     }
 
+    /** C-554: the driver answers a texture binding for the active unit only; a read of another unit must ask with that unit active. */
+    static void readsAnotherUnit() {
+        boolean wasOn = GlCounts.guard.on;
+        GlShadow.Driver saved = GlShadow.driver;
+        int[] active = {TEX0}, bound = {378, 1660, 311};
+        GlShadow.driver = new GlShadow.Driver() {
+            public int integer(int pname) { return pname == 0x84E0 ? active[0] : bound[active[0] - TEX0]; }
+            public void viewport(int[] out) {}
+            public void activeTexture(int unitEnum) { active[0] = unitEnum; GlShadow.activeTexture(unitEnum); }   // the hook sees our call too
+        };
+        try {
+            GlCounts.guard.on = true;
+            GlShadow.resetForTest();
+            GlShadow.activeTexture(TEX0);
+            assert GlShadow.readTexture2d(1) == 1660 && active[0] == TEX0 : "unknown unit: its own binding, the active unit put back";
+            GlShadow.resetForTest();
+            GlShadow.activeTexture(TEX0 + 2); GlShadow.texture(TEX_2D, 311);
+            GlShadow.activeTexture(TEX0);
+            GlShadow.check = true;
+            assert GlShadow.readTexture2d(2) == 311 && GlShadow.disagreements == 0 && active[0] == TEX0 : "the check compares the same unit";
+        } finally {
+            GlShadow.driver = saved;
+            GlShadow.resetForTest();
+            GlCounts.guard.on = wasOn;
+        }
+    }
+
     static void run() {
         popInvalidates();
+        readsAnotherUnit();
         boolean wasOn = GlCounts.guard.on;
         GlShadow.Driver saved = GlShadow.driver;
         int[] asked = {0};
@@ -37,6 +65,7 @@ final class GlShadowTest {
                 return switch (pname) { case 0x8B8D -> state[0]; case 0x84E0 -> state[1]; case 0x8894 -> state[2]; case 0x8CA6 -> state[3]; case 0x8CAA -> state[4]; case 0x8069 -> state[5]; default -> -1; };
             }
             public void viewport(int[] out) { asked[0]++; out[0] = 0; out[1] = 0; out[2] = 800; out[3] = 600; }
+            public void activeTexture(int unitEnum) { state[1] = unitEnum; GlShadow.activeTexture(unitEnum); }
         };
         try {
             GlCounts.guard.on = true;

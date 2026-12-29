@@ -11,6 +11,7 @@ final class JvmJsonTest {
 
     static void run() throws Exception {
         jsonAddsToEveryVmArgs();
+        jsonGuardRunsFirst();
         jsonKeepsPlayerFlag();
         jsonUndoRemovesOnlyOwn();
         jsonHeapOnlyWhenAbsent();
@@ -95,6 +96,19 @@ final class JvmJsonTest {
         String player = BASE.replace("\"-XX:+UseZGC\"", "\"-XX:-UseTypeSpeculation\"");
         String out = JvmJson.apply(player, List.of(JIT));
         assert count(out, "\"-XX:+Foo\"") == 1 : "second array only: " + out;   // the first array has the player's flag
+    }
+
+    /** C-521: ZombieBuddy dies on the saved jar's classes once the mod is gone, so the guard's agent must run before every other one. */
+    static void jsonGuardRunsFirst() {
+        String json = "{\n\t\"vmArgs\": [\n\t\t\"-javaagent:ZombieBuddy.jar\",\n\t\t\"-Xss2m\"\n\t]\n}\n";
+        JvmJson.Edit aot = new JvmJson.Edit("aot", List.of("-Djava.class.path=w.jar", "-javaagent:pzbutter-guard.jar=m|c"), a -> false);
+        String out = JvmJson.apply(json, List.of(aot));
+        assert out.indexOf("pzbutter-guard.jar=") < out.indexOf("ZombieBuddy.jar") : "the guard runs before ZombieBuddy: " + out;
+        assert JvmJson.apply(out, List.of(aot)).equals(out) : "idempotent";
+        assert JvmJson.apply(out, List.of(new JvmJson.Edit("aot", List.of(), a -> false))).equals(json) : "undo: back to the original";
+        String old = json.replace("\"-Xss2m\"", "\"-Xss2m\",\n\t\t\"-javaagent:pzbutter-guard.jar=m|c\",\n\t\t\"-Dpzbutter.aot=-javaagent:pzbutter-guard.jar=m|c\"");
+        String moved = JvmJson.apply(old, List.of(aot));
+        assert moved.indexOf("pzbutter-guard.jar=") < moved.indexOf("ZombieBuddy.jar") : "an install that listed it last moves it to the front: " + moved;
     }
 
     static void jsonUndoRemovesOnlyOwn() {

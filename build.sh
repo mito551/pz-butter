@@ -3,7 +3,7 @@
 # --quick skips every test and check (compile, guard weave, jar, sign): for trying a change, not for committing it.
 # --dev ships the full jar (developer and harness code included, the tests' own tree); without it the jar is the lean user build:
 # tools/devsplit.py strips what tools/dev-manifest.txt names, the stripped tree is compiled and guard-woven again, and that is what ships (C-346).
-# The tests run on the tree that ships; --both (GitHub, every push) tests the full tree as well.
+# The tests run on the tree that ships, as on GitHub; --dev tests the full tree (run it before a push), --both tests the two.
 set -euo pipefail
 QUICK=0 INSTALL=0 DEV=0 BOTH=0
 for a in "$@"; do
