@@ -23,6 +23,10 @@ final class DepthSpritesTest {
         ClassLoader l = ClassLoader.getSystemClassLoader();
         byte[] out = DepthSprites.rewrite(FastTest.bytes(DepthSprites.OWNER + ".class"), l);
         check(out != null && FastTransform.verifyError(out, l) == null, "TileDepthTextureManager verifies");
+        long direct = java.lang.classfile.ClassFile.of().parse(out).methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream())
+            .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("initSprites") && i.type().equalsString("()V")
+                && i.opcode() != java.lang.classfile.Opcode.INVOKESTATIC && !i.owner().asInternalName().equals("zombie/tileDepth/TileDepthTextures")).count();
+        check(direct == 0, "both walks over the sprites are retried, direct calls left: " + direct);   // C-550
         check(DepthSprites.rewrite(out, l) == null, "twice");
         check(DepthSprites.rewrite(FastTest.bytes(LoaderWait.WORLD + ".class"), l) == null, "only its own class");
     }
