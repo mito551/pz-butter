@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Hands-On Interactions swings the backpack round with this clip. From 0.19 to 0.42 s it turns the right upper arm by up to 160 degrees, so the
+	elbow points forward and the forearm back. This node plays the same clip in its place (priority) and leaves the right arm out: it hangs as
+	before and takes the bag once it is in front. The other bones are the game's default list for an action.
+-->
+<animNode>
+	<m_Name>PZB_HO_Bag_Backpack_Intro</m_Name>
+	<m_ConditionPriority>1</m_ConditionPriority>
+	<m_AnimName>Bob_HO_Bag_Backpack_Intro</m_AnimName>
+	<m_Looped>false</m_Looped>
+	<m_BlendTime>0.25</m_BlendTime>
+	<m_SpeedScale>1.0</m_SpeedScale>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_Conditions>
+		<m_Name>PerformingAction</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>HOBag</m_Value>
+	</m_Conditions>
+	<m_Conditions>
+		<m_Name>HOBagKind</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>Backpack</m_Value>
+	</m_Conditions>
+	<m_Conditions>
+		<m_Name>HOBagPhase</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>Intro</m_Value>
+	</m_Conditions>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_Spine1</boneName>
+		<weight>0.5</weight>
+		<includeDescendants>false</includeDescendants>
+	</m_SubStateBoneWeights>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_Neck</boneName>
+		<weight>1.0</weight>
+		<includeDescendants>false</includeDescendants>
+	</m_SubStateBoneWeights>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_Head</boneName>
+		<weight>1.0</weight>
+	</m_SubStateBoneWeights>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_L_Clavicle</boneName>
+		<weight>1.0</weight>
+	</m_SubStateBoneWeights>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_BackPack</boneName>
+		<weight>1.0</weight>
+	</m_SubStateBoneWeights>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_Prop1</boneName>
+		<weight>1.0</weight>
+	</m_SubStateBoneWeights>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_Prop2</boneName>
+		<weight>1.0</weight>
+	</m_SubStateBoneWeights>
+</animNode>
