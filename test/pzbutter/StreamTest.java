@@ -121,7 +121,8 @@ final class StreamTest {
         assert !BorderBits.same(copy, walled, BorderBits.Shadows.make(j, walled)) : "another object at the same place";
         assert !BorderBits.same(copy, walled, null) : "gone";
         live.propertiesDirty = true;
-        assert !BorderBits.same(copy, walled, live) : "due a recalculation";
+        // C-551: the game leaves this flag on for every square of a loaded or waiting chunk; refusing it refused every pair
+        assert BorderBits.same(copy, walled, live) : "flagged for recalculation, values as copied";
         live.propertiesDirty = false;
         live.hasTypes = 4;
         assert !BorderBits.same(copy, walled, live) : "stair bits changed";

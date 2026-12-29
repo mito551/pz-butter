@@ -29,7 +29,8 @@ import zombie.iso.IsoGridSquare;
  * (42.22: 58 methods walked from the three calculations; no object list is among their reads). The worker builds stand-in squares
  * from the copies and runs the game's own calculations on them, with a lookup that knows only the pair's box (up to 2x2x2); a pair
  * whose calculation asks for anything else gets no result. At the join (IsoChunk.RecalcAllWithNeighbour) a result is used only when
- * every square of the box is still the same object, is not waiting for a property recalculation, and its values equal the copy.
+ * every square of the box is still the same object and its values equal the copy. The game's propertiesDirty flag says nothing here:
+ * the loader thread sets it on every square of a waiting chunk, and a loaded chunk keeps it on after recalculating (C-551).
  * Otherwise the game computes the pair. A box with a stair or slope square never gets a result: their helpers read neighbour links,
  * which the join rebuilds.
  *
@@ -118,11 +119,11 @@ public final class BorderBits {
         j.floor[i] = floorOf(q);
     }
 
-    /** Game thread: the square now at slot i is the copied one, is not due a recalculation, and reads as copied. */
+    /** Game thread: the square now at slot i is the copied one and reads as copied. */
     static boolean same(Job j, int i, IsoGridSquare q) {
         if (q != j.real[i]) return false;
         if (q == null) return true;
-        return !q.propertiesDirty && q.hasTypes == j.types[i] && (long) H.FLAGS1.get(q.getProperties()) == j.flags1[i]
+        return q.hasTypes == j.types[i] && (long) H.FLAGS1.get(q.getProperties()) == j.flags1[i]
                 && (long) H.FLAGS2.get(q.getProperties()) == j.flags2[i] && surfaceOf(q) == j.surface[i] && floorOf(q) == j.floor[i];
     }
 
