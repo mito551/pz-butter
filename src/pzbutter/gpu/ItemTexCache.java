@@ -133,6 +133,7 @@ public final class ItemTexCache {
     }
 
     /** True when the texture is kept here, so nobody may return it to the pool: the next picture would be painted over it. */
+    @pzbutter.Guarded("guard")   // asked from an advice
     public static boolean isOwned(Texture t) { return t != null && own.contains(t); }
 
     private static boolean usable(Texture t) {
