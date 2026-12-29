@@ -12,6 +12,7 @@ final class LuajitCoordTest {
         killSwitchRoundTrip();
         inactiveSkipsNothing();
         switchesDoNotUnguard();
+        serverStandsBackAndKeepsLuajitOn();
         wovenPlanLeavesShadowedOutOnlyWithLuajit();
         shadowIndexMatch();
         agentArgParsing();
@@ -47,6 +48,24 @@ final class LuajitCoordTest {
         check(LuajitCoord.killSwitch("enabled=false\n", false).equals("enabled=false\n"), "a player's own enabled=false stays");
         check(LuajitCoord.killSwitch("", false).isEmpty(), "no file, nothing written");
         check(LuajitCoord.killSwitch("a=1\r\n" + LuajitCoord.MARK + "\r\nenabled=false\r\n", false).equals("a=1\n"), "CRLF file");
+    }
+
+    /** C-549: a server runs pz-luajit too. Its mode must read "auto" there: read as "off", PZ Butter would write pz-luajit's off switch. */
+    static void serverStandsBackAndKeepsLuajitOn() throws Exception {
+        String was = System.getProperty("pzluajit.active");
+        try {
+            System.setProperty("pzluajit.active", "1");
+            Side.forTest(true, false);
+            SelfTest.load("enabled=true\noverrides=+luaPrecompile\n");
+            check(Settings.flag("luajitCoord") && LuajitCoord.yields(), "a server stands back for pz-luajit");
+            check("auto".equals(Settings.mode("luajitMode")), "a server leaves pz-luajit on: " + Settings.mode("luajitMode"));
+            LuajitCoord.premain();
+            check(!Settings.flag("luaPrecompile"), "a Lua key switched on by hand yields on a server too");
+        } finally {
+            Side.resetForTest();
+            if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
+            SelfTest.load("enabled=true\n");
+        }
     }
 
     /** 12-16: modsFeatures=false switched the guard off, hordeTab read a field pz-luajit's table lacks, and its verifier halted the game. */

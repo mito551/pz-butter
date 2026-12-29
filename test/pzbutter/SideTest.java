@@ -12,6 +12,7 @@ final class SideTest {
         clientKeyOffOnServer();
         serverKeyOffOnClient();
         bothKeyEverywhere();
+        serverStartIsBundledToo();
         noLoadInsideTransformer();
         startedByTheGamesLauncher();
         Side.resetForTest();
@@ -79,6 +80,14 @@ final class SideTest {
         // A client key is readable in single player too.
         Side.forTest(false, false);
         assert Side.allowed("texCompress");
+    }
+
+    /** C-549: a server loads the same Java mods and script files; hooking them one by one was 110 of its 150 s start. */
+    private static void serverStartIsBundledToo() {
+        Side.forTest(true, false);
+        for (String k : new String[] {"zbPatchBatch", "zbRetransformBatch", "scriptHeaderFast", "xmlShareFast"}) assert Side.allowed(k) : k;
+        SelfTest.load("enabled=true\n");
+        assert Settings.flag("zbPatchBatch") && Settings.flag("zbRetransformBatch") : "on by default on a server";
     }
 
     private static String capture(Runnable r) {
