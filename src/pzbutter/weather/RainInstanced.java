@@ -29,16 +29,22 @@ final class RainInstanced {
 
     // ---- pure parts ----
 
-    /** Writes the 4 vertices of the particle packed at pos (x1..y4, r, g, b, a) with the texture's uv rectangle; 32 floats. */
+    /** Writes the 4 vertices of the particle packed at pos (x1..y4, r, g, b, a) with the texture's uv rectangle; 32 floats, zero allocations. */
     static void quad(ByteBuffer b, int pos, float xs, float ys, float xe, float ye, float[] out, int o) {
         float r = b.getFloat(pos + 32), g = b.getFloat(pos + 36), bl = b.getFloat(pos + 40), a = b.getFloat(pos + 44);
-        float[] u = {xs, xe, xe, xs}, v = {ys, ys, ye, ye};
-        for (int k = 0; k < 4; k++) {
-            int i = o + k * FLOATS;
-            out[i] = b.getFloat(pos + 8 * k); out[i + 1] = b.getFloat(pos + 8 * k + 4);
-            out[i + 2] = u[k]; out[i + 3] = v[k];
-            out[i + 4] = r; out[i + 5] = g; out[i + 6] = bl; out[i + 7] = a;
-        }
+        out[o]      = b.getFloat(pos);      out[o + 1]  = b.getFloat(pos + 4);  out[o + 2]  = xs; out[o + 3]  = ys; out[o + 4]  = r; out[o + 5]  = g; out[o + 6]  = bl; out[o + 7]  = a;
+        out[o + 8]  = b.getFloat(pos + 8);  out[o + 9]  = b.getFloat(pos + 12); out[o + 10] = xe; out[o + 11] = ys; out[o + 12] = r; out[o + 13] = g; out[o + 14] = bl; out[o + 15] = a;
+        out[o + 16] = b.getFloat(pos + 16); out[o + 17] = b.getFloat(pos + 20); out[o + 18] = xe; out[o + 19] = ye; out[o + 20] = r; out[o + 21] = g; out[o + 22] = bl; out[o + 23] = a;
+        out[o + 24] = b.getFloat(pos + 24); out[o + 25] = b.getFloat(pos + 28); out[o + 26] = xs; out[o + 27] = ye; out[o + 28] = r; out[o + 29] = g; out[o + 30] = bl; out[o + 31] = a;
+    }
+
+    /** Packs one particle directly into the direct FloatBuffer (zero float[] intermediate copy, zero heap allocations). */
+    static void quadToBuf(ByteBuffer b, int pos, float xs, float ys, float xe, float ye, FloatBuffer out, int o) {
+        float r = b.getFloat(pos + 32), g = b.getFloat(pos + 36), bl = b.getFloat(pos + 40), a = b.getFloat(pos + 44);
+        out.put(o,      b.getFloat(pos));      out.put(o + 1,  b.getFloat(pos + 4));  out.put(o + 2,  xs); out.put(o + 3,  ys); out.put(o + 4,  r); out.put(o + 5,  g); out.put(o + 6,  bl); out.put(o + 7,  a);
+        out.put(o + 8,  b.getFloat(pos + 8));  out.put(o + 9,  b.getFloat(pos + 12)); out.put(o + 10, xe); out.put(o + 11, ys); out.put(o + 12, r); out.put(o + 13, g); out.put(o + 14, bl); out.put(o + 15, a);
+        out.put(o + 16, b.getFloat(pos + 16)); out.put(o + 17, b.getFloat(pos + 20)); out.put(o + 18, xe); out.put(o + 19, ye); out.put(o + 20, r); out.put(o + 21, g); out.put(o + 22, bl); out.put(o + 23, a);
+        out.put(o + 24, b.getFloat(pos + 24)); out.put(o + 25, b.getFloat(pos + 28)); out.put(o + 26, xs); out.put(o + 27, ye); out.put(o + 28, r); out.put(o + 29, g); out.put(o + 30, bl); out.put(o + 31, a);
     }
 
     /** The origin of instance id: the grid's cells run from index -1 to n-1 on each axis, as stage 1's expansion does. Writes {x, y}. */
@@ -85,11 +91,13 @@ final class RainInstanced {
 
     private static boolean tried;
     private static int prog, vao, vbo, ibo, locMvp, locCell, locCellH, locTex, idxQuads;
-    private static VarHandle texturesH;
+    private static final class H {
+        static final VarHandle TEXTURES = Game.field(zombie.iso.weather.fx.WeatherParticleDrawer.class, "textures", ArrayList.class);
+    }
     private static final float[] mvp = new float[16];
     private static final org.joml.Matrix4f tmpMv = new org.joml.Matrix4f(), tmpPr = new org.joml.Matrix4f();
     private static FloatBuffer vbuf;
-    private static float[] verts = new float[0];
+    private static int pendingQuads;
 
     private record Batch(zombie.core.textures.Texture tex, int firstQuad, int quads) {}
     private static final ArrayList<Batch> batches = new ArrayList<>();
@@ -102,8 +110,7 @@ final class RainInstanced {
         guard.arm();
         if (!guard.on) return;
         if (!RainTiles.guard.on) { guard.on = false; Log.say("rainTilesInstanced off: it needs rainTiles"); return; }
-        texturesH = Game.field(zombie.iso.weather.fx.WeatherParticleDrawer.class, "textures", ArrayList.class);
-        if (texturesH == null) { guard.on = false; Log.say("rainTilesInstanced off: the drawer's texture list was not found"); }
+        if (H.TEXTURES == null) { guard.on = false; Log.say("rainTilesInstanced off: the drawer's texture list was not found"); }
     }
 
     private static int shader(int type, String src) {
@@ -130,6 +137,19 @@ final class RainInstanced {
         vao = GL30.glGenVertexArrays();
         vbo = GL15.glGenBuffers();
         ibo = GL15.glGenBuffers();
+        // Configure dedicated VAO layout once at init (instead of re-enabling/pointing 3 attribs + EBO every frame).
+        int prevVao = GL11.glGetInteger(0x85B5), prevArr = GlShadow.readArrayBuffer();
+        GL30.glBindVertexArray(vao);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
+        GL20.glEnableVertexAttribArray(0);
+        GL20.glEnableVertexAttribArray(1);
+        GL20.glEnableVertexAttribArray(2);
+        GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, VERT_BYTES, 0L);
+        GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, VERT_BYTES, 8L);
+        GL20.glVertexAttribPointer(2, 4, GL11.GL_FLOAT, false, VERT_BYTES, 16L);
+        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ibo);
+        GL30.glBindVertexArray(prevVao);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, prevArr);
     }
 
     /**
@@ -142,11 +162,12 @@ final class RainInstanced {
             if (!tried) { tried = true; build(); }
             ByteBuffer b = (ByteBuffer) RainTiles.drawerBuffer.get(drawer);
             var lists = (gnu.trove.list.array.TIntArrayList[]) RainTiles.drawerLists.get(drawer);
-            @SuppressWarnings("unchecked") ArrayList<zombie.core.textures.Texture> texs = (ArrayList<zombie.core.textures.Texture>) texturesH.get(drawer);
+            @SuppressWarnings("unchecked") ArrayList<zombie.core.textures.Texture> texs = (ArrayList<zombie.core.textures.Texture>) H.TEXTURES.get(drawer);
             int total = 0;
             for (var l : lists) total += l.size();
             if (total == 0 || b.limit() == 0) return false;
-            if (verts.length < total * 4 * FLOATS) verts = new float[total * 4 * FLOATS];
+            int need = total * 4 * FLOATS;
+            if (vbuf == null || vbuf.capacity() < need) vbuf = BufferUtils.createFloatBuffer(Math.max(need, 2 * (vbuf == null ? 0 : vbuf.capacity())));
             batches.clear();
             int q = 0;
             for (int i = 0; i < lists.length && i < texs.size(); i++) {
@@ -154,12 +175,14 @@ final class RainInstanced {
                 int n = l.size();
                 if (n == 0) continue;
                 var t = texs.get(i);
-                for (int j = 0; j < n; j++) quad(b, l.get(j), t.getXStart(), t.getYStart(), t.getXEnd(), t.getYEnd(), verts, (q + j) * 4 * FLOATS);
+                float xs = t.getXStart(), ys = t.getYStart(), xe = t.getXEnd(), ye = t.getYEnd();
+                for (int j = 0; j < n; j++) quadToBuf(b, l.getQuick(j), xs, ys, xe, ye, vbuf, (q + j) * 4 * FLOATS);
                 batches.add(new Batch(t, q, n));
                 q += n;
             }
             if (q != total) { batches.clear(); return false; }          // a list without a texture: stock draws it
             for (var l : lists) l.resetQuick();
+            pendingQuads = q;
             pendingDrawer = drawer;
             pendingCells = c;
             return true;
@@ -179,25 +202,17 @@ final class RainInstanced {
         RainTiles.Cells c = pendingCells;
         pendingCells = null;
         int prevProg = GlShadow.readProgram(), prevVao = GL11.glGetInteger(0x85B5), prevArr = GlShadow.readArrayBuffer(),
-            prevTex = GlShadow.readTexture2dActive(), lastTex = zombie.core.textures.Texture.lastTextureID;
-        boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+            prevActive = GlShadow.readActiveTexture(), prevTex0 = GlShadow.readTexture2d(0), lastTex = zombie.core.textures.Texture.lastTextureID;
+        boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), blend = GL11.glIsEnabled(GL11.GL_BLEND);
         try {
-            int quads = 0;
-            for (var bt : batches) quads += bt.quads;
+            int quads = pendingQuads;
             int need = quads * 4 * FLOATS;
-            if (vbuf == null || vbuf.capacity() < need) vbuf = BufferUtils.createFloatBuffer(Math.max(need, 2 * (vbuf == null ? 0 : vbuf.capacity())));
-            vbuf.clear();
-            vbuf.put(verts, 0, need).flip();
+            vbuf.position(0).limit(need);
+            if (!checked) while (GL11.glGetError() != 0) {}   // drain pre-existing GL errors before frame-1 check
             GL30.glBindVertexArray(vao);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vbuf, GL15.GL_STREAM_DRAW);
-            GL20.glEnableVertexAttribArray(0);
-            GL20.glEnableVertexAttribArray(1);
-            GL20.glEnableVertexAttribArray(2);
-            GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, VERT_BYTES, 0L);
-            GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, VERT_BYTES, 8L);
-            GL20.glVertexAttribPointer(2, 4, GL11.GL_FLOAT, false, VERT_BYTES, 16L);
-            GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ibo);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) need * 4L, GL15.GL_STREAM_DRAW);
+            GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0L, vbuf);
             if (idxQuads < quads) {
                 int cap = Math.max(quads, 2 * idxQuads);
                 IntBuffer ix = BufferUtils.createIntBuffer(cap * 6);
@@ -212,10 +227,13 @@ final class RainInstanced {
             GL20.glUniform4i(locCell, c.nx() + 1, c.startX(), c.startY(), c.w());
             GL20.glUniform1i(locCellH, c.h());
             GL20.glUniform1i(locTex, 0);
+            org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             int inst = instances(c.nx(), c.ny());
-            for (var bt : batches) {
+            for (int i = 0, m = batches.size(); i < m; i++) {
+                Batch bt = batches.get(i);
                 bt.tex.getTextureId().bind();
                 GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, bt.quads * 6, GL11.GL_UNSIGNED_INT, (long) bt.firstQuad * 6 * 4, inst);
             }
@@ -233,11 +251,14 @@ final class RainInstanced {
                 GL20.glUseProgram(prevProg);
                 GL30.glBindVertexArray(prevVao);
                 GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, prevArr);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
+                org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex0);
+                if (prevActive != org.lwjgl.opengl.GL13.GL_TEXTURE0) org.lwjgl.opengl.GL13.glActiveTexture(prevActive);
                 if (depth) GL11.glEnable(GL11.GL_DEPTH_TEST);
+                if (!blend) GL11.glDisable(GL11.GL_BLEND);
                 zombie.core.textures.Texture.lastTextureID = lastTex;
                 zombie.core.ShaderHelper.forgetCurrentlyBound();
-                GlShadow.invalidate();
+                zombie.core.opengl.GLStateRenderThread.restore();
             } catch (Throwable ignored) { }
             batches.clear();
         }

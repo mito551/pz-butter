@@ -123,7 +123,7 @@ public final class SmartRelease {
             hasTime = true;
             drainHeld(t);
         }
-        if (old == null || old == st.result) return;   // the first composite; or it failed, or the pool lent the same texture again
+        if (old == null || old == st.result || ItemTexCache.isOwned(old)) return;   // first composite, failed, same texture, or owned by ItemTexCache
         if (pooled.test(old)) { skipped++; return; }
         if (instancedOn.getAsBoolean()) { enqueueHeld(old, hasTime ? t : now.getAsLong()); return; }
         release.accept(old);

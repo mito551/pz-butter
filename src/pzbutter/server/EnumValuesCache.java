@@ -20,15 +20,24 @@ public final class EnumValuesCache {
     private EnumValuesCache() {}
 
     static final String ANTI = "zombie/network/anticheats/AntiCheat", SERVER = "zombie/network/GameServer";
-    private static final ConcurrentHashMap<Class<?>, Object[]> CACHE = new ConcurrentHashMap<>();
+    private static final ClassValue<Object[]> CACHE = new ClassValue<>() {
+        @Override protected Object[] computeValue(Class<?> type) { return type.getEnumConstants(); }
+    };
+    private static volatile Class<?> lastType;
+    private static volatile Object[] lastVals;
     /** GameServer is rewritten on the raw key (Rewrites.R.enabled), so the side, forced-off and group switches are honoured here. */
     public static final Guard guard = Guard.auto("enumValuesCache");
 
     /** Public: the rewritten classes call it and cast to their own enum array. Guard off: a fresh copy, as values() gives. */
     public static Object[] of(Class<?> type) {
         if (!guard.on) return type.getEnumConstants();
+        if (type == lastType) {
+            Object[] v = lastVals;
+            if (v != null) return v;
+        }
         Object[] v = CACHE.get(type);
-        if (v == null) CACHE.put(type, v = (Object[]) type.getEnumConstants().clone());
+        lastVals = v;
+        lastType = type;
         return v;
     }
 

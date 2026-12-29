@@ -10,28 +10,41 @@ public final class ApplianceIdle {
 
     public static final Guard guard = Guard.auto("applianceIdle");
 
-    private record Fields(VarHandle active, VarHandle sound, VarHandle last) {
-        static Fields of(Class<?> c) { return new Fields(Game.field(c, "activated", boolean.class), Game.field(c, "soundInstance", long.class), Game.field(c, "lastUpdate", float.class)); }
-        boolean idle(Object o) { return ApplianceIdle.idle((boolean) active.get(o), (long) sound.get(o), (float) last.get(o)); }
+    /** static final VarHandles let HotSpot C2 constant-fold field loads into single memory instructions. */
+    private static final class DryerH {
+        static final VarHandle ACTIVE = Game.field(zombie.iso.objects.ClothingDryerLogic.class, "activated", boolean.class);
+        static final VarHandle SOUND = Game.field(zombie.iso.objects.ClothingDryerLogic.class, "soundInstance", long.class);
+        static final VarHandle LAST = Game.field(zombie.iso.objects.ClothingDryerLogic.class, "lastUpdate", float.class);
     }
-    private static Fields dryer, washer;
-    private static VarHandle heat;
+
+    private static final class WasherH {
+        static final VarHandle ACTIVE = Game.field(zombie.iso.objects.ClothingWasherLogic.class, "activated", boolean.class);
+        static final VarHandle SOUND = Game.field(zombie.iso.objects.ClothingWasherLogic.class, "soundInstance", long.class);
+        static final VarHandle LAST = Game.field(zombie.iso.objects.ClothingWasherLogic.class, "lastUpdate", float.class);
+    }
+
+    private static final class StoveH {
+        static final VarHandle HEAT = Game.field(zombie.iso.objects.IsoStove.class, "currentTemperature", float.class);
+    }
 
     /** Off, silent, and its last update already closed. */
     static boolean idle(boolean active, long sound, float lastUpdate) { return !active && sound == -1 && lastUpdate == -1f; }
 
     @Guarded(value = "guard", orElse = "false", check = true)
-    public static boolean dryer(Object o) { if (dryer == null) dryer = Fields.of(zombie.iso.objects.ClothingDryerLogic.class); return dryer.idle(o); }
+    public static boolean dryer(Object o) {
+        return !(boolean) DryerH.ACTIVE.get(o) && (long) DryerH.SOUND.get(o) == -1L && (float) DryerH.LAST.get(o) == -1f;
+    }
 
     @Guarded(value = "guard", orElse = "false", check = true)
-    public static boolean washer(Object o) { if (washer == null) washer = Fields.of(zombie.iso.objects.ClothingWasherLogic.class); return washer.idle(o); }
+    public static boolean washer(Object o) {
+        return !(boolean) WasherH.ACTIVE.get(o) && (long) WasherH.SOUND.get(o) == -1L && (float) WasherH.LAST.get(o) == -1f;
+    }
 
     /** A cold, silent stove that is off: only its light is looked after, by the same call the update ends with. */
     @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean stove(Object o) {
         var s = (zombie.iso.objects.IsoStove) o;
-        if (heat == null) heat = Game.field(zombie.iso.objects.IsoStove.class, "currentTemperature", float.class);
-        if (s.Activated() || s.emitter != null || zombie.network.GameClient.client || (float) heat.get(s) != 0f) return false;
+        if (s.Activated() || s.emitter != null || zombie.network.GameClient.client || (float) StoveH.HEAT.get(s) != 0f) return false;
         s.checkLightSourceActive();
         return true;
     }

@@ -43,37 +43,39 @@ public final class EdgeBits {
     static final List<String> CLASSES = List.of(OBJECTS + "IsoDoor", OBJECTS + "IsoThumpable", OBJECTS + "IsoWindow",
         OBJECTS + "IsoWindowFrame", SQUARE);
 
-    private static final AtomicLong epoch = new AtomicLong(1);
+    private static long epoch = 1;
     private static boolean keep, check;
-    private static Boolean ready;
+    private static byte readyState;   // 0 = unknown, 1 = ready, -1 = missing hook
     static long compared, differed;
 
     static void init() {
         check = Settings.flag("devEdgeBitsCheck");
         keep = check || Settings.flag("separateEdgeBits");
+        readyState = 0;
     }
 
-    /** Called by the rewritten game classes, on any thread. */
-    public static void changed() { epoch.getAndIncrement(); }
+    /** Called by the rewritten game classes. Main thread only in-game: off-thread streaming/RecalcPool chunks are not in the live world yet and must not cause LOCK XADD contention or wipe the live cache. */
+    public static void changed() {
+        if (FrameClock.mainThread == null || Thread.currentThread() == FrameClock.mainThread) epoch++;
+    }
 
-    static long epoch() { return epoch.get(); }
+    static long epoch() { return epoch; }
 
     /** True when answers may be kept across frames: asked for, and every writer class got its hooks. Game thread. */
     static boolean keeping() {
         if (!keep) return false;
-        Boolean r = ready;
-        if (r == null) {
-            boolean ok = true;
-            try {
-                for (String c : CLASSES) {
-                    Class.forName(c.replace('/', '.'), false, EdgeBits.class.getClassLoader());   // loaded, so its rewrite has run
-                    ok &= FastTransform.applied.contains("separateEdgeBits|" + c);
-                }
-            } catch (Throwable t) { ok = false; }
-            if (!ok) Log.say("separateEdgeBits: a writer's hooks did not apply; answers are kept for one frame only");
-            ready = r = ok;
-        }
-        return r;
+        byte r = readyState;
+        if (r != 0) return r > 0;
+        boolean ok = true;
+        try {
+            for (String c : CLASSES) {
+                Class.forName(c.replace('/', '.'), false, EdgeBits.class.getClassLoader());   // loaded, so its rewrite has run
+                ok &= FastTransform.applied.contains("separateEdgeBits|" + c);
+            }
+        } catch (Throwable t) { ok = false; }
+        if (!ok) Log.say("separateEdgeBits: a writer's hooks did not apply; answers are kept for one frame only");
+        readyState = (byte) (ok ? 1 : -1);
+        return ok;
     }
 
     static boolean checking() { return check; }

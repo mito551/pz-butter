@@ -26,14 +26,18 @@ public final class TranslatorFast {
     private TranslatorFast() {}
 
     public static final Guard guard = Guard.auto("translatorFast");
-    private static final ConcurrentHashMap<String, Boolean> dirs = new ConcurrentHashMap<>();
+    private static final java.util.Set<String> MISSING = java.util.Set.of();
+    private static final ConcurrentHashMap<String, java.util.Set<String>> dirs = new ConcurrentHashMap<>();
     static final java.util.concurrent.atomic.AtomicInteger probes = new java.util.concurrent.atomic.AtomicInteger();   // several threads read translations
+    private static volatile boolean mediaCopied;
 
-    static { WorldExit.join("translatorFast", dirs::clear).holds(dirs::size); }
+    static { WorldExit.join("translatorFast", TranslatorFast::resetState).holds(dirs::size); }
 
-    /** A new load starts: forget which folders exist. */
+    private static void resetState() { dirs.clear(); mediaCopied = false; }
+
+    /** A new load starts: forget which folders exist and allow one Recorded_Media_EN copy. */
     @Guarded("guard")
-    public static void reset() { dirs.clear(); }
+    public static void reset() { resetState(); }
 
     /** formatFixer entry: the string itself when the format pattern would not change it, else null (stock runs). */
     @Guarded(value = "guard", orElse = "null", check = true)
@@ -43,85 +47,161 @@ public final class TranslatorFast {
     /** True when the string has nothing for the format pattern to change. */
     public static boolean unchanged(String s) { return s != null && s.indexOf('%') < 0; }
 
+    /** Directory listing cached once per (root, language): 1 readdir instead of ~30 per-category stat() syscalls. */
+    private static java.util.Set<String> dirFiles(String root, Object language) {
+        String key = root + "|" + language;
+        java.util.Set<String> set = dirs.get(key);
+        if (set != null) return set;
+        File dir = new File(root + "/media/lua/shared/Translate/" + language);
+        probes.incrementAndGet();
+        String[] list = dir.list();
+        if (list == null) {
+            dirs.put(key, MISSING);
+            return MISSING;
+        }
+        java.util.HashSet<String> found = new java.util.HashSet<>(Math.max(16, list.length * 2));
+        for (String fn : list) if (fn.endsWith(".json")) found.add(fn);
+        dirs.put(key, found);
+        return found;
+    }
+
     /** True when root has no Translate folder for the language: its file cannot exist. */
     public static boolean noFolder(String root, Object language) {
         if (root == null) return false;
-        String key = root + "|" + language;
-        Boolean has = dirs.get(key);
-        if (has == null) { has = new File(root + "/media/lua/shared/Translate/" + language).isDirectory(); dirs.put(key, has); probes.incrementAndGet(); }
-        if (!has) WORK.increment();
-        return !has;
+        boolean absent = dirFiles(root, language) == MISSING;
+        if (absent) WORK.increment();
+        return absent;
     }
+
+    /** Reusable scratch state for flat JSON parsing (no int[] alloc, reusable StringBuilder). */
+    private static final class Scratch {
+        final StringBuilder sb = new StringBuilder(128);
+        int pos;
+    }
+    private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 
     /**
      * The file's object as stock's toMap builds it (same map classes, same insertion order, so the same iteration order), or
      * null for anything but one object of distinct string keys and string values written in plain JSON.
      */
     public static Map<String, String> parseFlat(String s) {
-        Map<String, String> read = new HashMap<>();
-        int[] at = {0};
-        if (!next(s, at, '{')) return null;
-        if (!next(s, at, '}')) {
-            do {
-                String k = string(s, at);
-                if (k == null || !next(s, at, ':')) return null;
-                String v = string(s, at);
-                if (v == null || read.put(k, v) != null) return null;
-            } while (next(s, at, ','));
-            if (!next(s, at, '}')) return null;
-        }
-        if (skip(s, at[0]) != s.length()) return null;
+        Map<String, String> read = parseIntoFresh(s);
+        if (read == null) return null;
         Map<String, String> out = new HashMap<>();
         for (Map.Entry<String, String> e : read.entrySet()) out.put(e.getKey(), e.getValue());
         return out;
     }
 
-    private static int skip(String s, int i) {
-        while (i < s.length() && " \t\r\n".indexOf(s.charAt(i)) >= 0) i++;
-        return i;
+    /** Parses a flat JSON object directly into a single HashMap (no duplicate-check side table, no second-map copy). */
+    private static Map<String, String> parseIntoFresh(String s) {
+        Scratch sc = SCRATCH.get();
+        int len = s.length();
+        sc.pos = 0;
+        if (!next(s, len, sc, '{')) return null;
+        Map<String, String> read = new HashMap<>();
+        if (!next(s, len, sc, '}')) {
+            do {
+                String k = string(s, len, sc);
+                if (k == null || !next(s, len, sc, ':')) return null;
+                String v = string(s, len, sc);
+                if (v == null || read.put(k, v) != null) return null;
+            } while (next(s, len, sc, ','));
+            if (!next(s, len, sc, '}')) return null;
+        }
+        if (skip(s, len, sc.pos) != len) return null;
+        return read;
     }
 
-    private static boolean next(String s, int[] at, char c) {
-        int i = skip(s, at[0]);
-        if (i >= s.length() || s.charAt(i) != c) return false;
-        at[0] = i + 1;
+    /**
+     * Fast path for fill() when the target map is empty (base game files, >85% of all entries): parses and fixes directly
+     * into target in ONE HashMap pass (0 intermediate maps, 0 merge pass). On any syntax error or duplicate key, clears target
+     * back to empty and returns false so stock handles it identically.
+     */
+    private static boolean parseDirectEmpty(String s, Map<String, String> into, Function<String, String> fixer) {
+        Scratch sc = SCRATCH.get();
+        int len = s.length();
+        sc.pos = 0;
+        if (!next(s, len, sc, '{')) return false;
+        if (!next(s, len, sc, '}')) {
+            do {
+                String k = string(s, len, sc);
+                if (k == null || !next(s, len, sc, ':')) { into.clear(); return false; }
+                String v = string(s, len, sc);
+                if (v == null) { into.clear(); return false; }
+                String fixed = unchanged(v) ? v : fixer.apply(v);
+                if (into.put(k, fixed) != null) { into.clear(); return false; }
+            } while (next(s, len, sc, ','));
+            if (!next(s, len, sc, '}')) { into.clear(); return false; }
+        }
+        if (skip(s, len, sc.pos) != len) { into.clear(); return false; }
         return true;
     }
 
-    private static String string(String s, int[] at) {
-        if (!next(s, at, '"')) return null;
+    private static int skip(String s, int len, int i) {
+        while (i < len) {
+            char c = s.charAt(i);
+            if (c != ' ' && c != '\t' && c != '\r' && c != '\n') break;
+            i++;
+        }
+        return i;
+    }
+
+    private static boolean next(String s, int len, Scratch sc, char c) {
+        int i = skip(s, len, sc.pos);
+        if (i >= len || s.charAt(i) != c) return false;
+        sc.pos = i + 1;
+        return true;
+    }
+
+    private static String string(String s, int len, Scratch sc) {
+        if (!next(s, len, sc, '"')) return null;
         StringBuilder b = null;
-        int from = at[0];
-        for (int i = from; i < s.length(); i++) {
+        int from = sc.pos;
+        for (int i = from; i < len; i++) {
             char c = s.charAt(i);
             if (c == '"') {
-                at[0] = i + 1;
+                sc.pos = i + 1;
                 return b == null ? s.substring(from, i) : b.append(s, from, i).toString();
             }
             if (c < ' ' && c != '\t') return null;
             if (c != '\\') continue;
-            if (b == null) b = new StringBuilder();
+            if (b == null) { b = sc.sb; b.setLength(0); }
             b.append(s, from, i);
-            if (++i >= s.length()) return null;
+            if (++i >= len) return null;
             char e = s.charAt(i);
-            if (e == 'u') {
-                if (i + 4 >= s.length()) return null;
-                int code = 0;
-                for (int n = 1; n <= 4; n++) {
-                    int d = Character.digit(s.charAt(i + n), 16);
-                    if (d < 0 || s.charAt(i + n) > 'f') return null;
-                    code = code * 16 + d;
+            switch (e) {
+                case 'b' -> b.append('\b');
+                case 't' -> b.append('\t');
+                case 'n' -> b.append('\n');
+                case 'f' -> b.append('\f');
+                case 'r' -> b.append('\r');
+                case '"' -> b.append('"');
+                case '\\' -> b.append('\\');
+                case '/' -> b.append('/');
+                case 'u' -> {
+                    if (i + 4 >= len) return null;
+                    int code = 0;
+                    for (int n = 1; n <= 4; n++) {
+                        char hc = s.charAt(i + n);
+                        int d = hexDigit(hc);
+                        if (d < 0) return null;
+                        code = (code << 4) | d;
+                    }
+                    b.append((char) code);
+                    i += 4;
                 }
-                b.append((char) code);
-                i += 4;
-            } else {
-                int k = "btnfr\"\\/".indexOf(e);
-                if (k < 0) return null;
-                b.append("\b\t\n\f\r\"\\/".charAt(k));
+                default -> { return null; }
             }
             from = i + 1;
         }
         return null;
+    }
+
+    private static int hexDigit(char c) {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
     }
 
     /** Stock's rule for one file's entries: an empty value never replaces one already there. */
@@ -132,20 +212,31 @@ public final class TranslatorFast {
     /** True when the file was handled (merged, or absent); false leaves it to stock. */
     public static boolean fill(String root, String name, Map<String, String> map, Object language, Function<String, String> fixer) throws IOException {
         if (Core.IS_DEV) return false;   // stock validates the base files and prints what it finds
-        File file = new File(root + "/media/lua/shared/Translate/" + language + "/" + name + ".json");
-        if (!file.exists()) return true;
+        String fileName = name + ".json";
+        if (root != null) {
+            java.util.Set<String> present = dirFiles(root, language);
+            if (present == MISSING || !present.contains(fileName)) return true;
+        }
+        File file = new File(root + "/media/lua/shared/Translate/" + language + "/" + fileName);
         String content;
         try { content = Files.readString(file.toPath()); } catch (IOException e) { return false; }   // stock reports it
-        Map<String, String> read = parseFlat(content);
-        if (read == null) return false;
-        merge(read, map, fixer);
+        if (map.isEmpty()) {
+            if (!parseDirectEmpty(content, map, fixer)) return false;
+        } else {
+            Map<String, String> read = parseIntoFresh(content);
+            if (read == null) return false;
+            for (Map.Entry<String, String> e : read.entrySet()) {
+                String k = e.getKey(), v = e.getValue();
+                if (!v.isEmpty() || !map.containsKey(k)) map.put(k, unchanged(v) ? v : fixer.apply(v));
+            }
+        }
         WORK.increment();
         return true;
     }
 
     private static volatile Map<String, String> media, mediaEn;
 
-    /** True when the call would re-read, for the EN fallback map, what the language's own map already holds. */
+    /** True when the call would re-read, for the EN fallback map, what the language's own map already holds. Runs copy once per loadFiles(). */
     @SuppressWarnings("unchecked")
     public static boolean copyMedia(Map<String, String> target, Object language) throws ReflectiveOperationException {
         if (mediaEn == null) {
@@ -156,7 +247,10 @@ public final class TranslatorFast {
             mediaEn = (Map<String, String>) en.get(null);
         }
         if (target != mediaEn || language != Translator.getDefaultLanguage() || Translator.getLanguage() != language) return false;
-        merge(media, mediaEn, Function.identity());   // already through formatFixer
+        if (!mediaCopied) {
+            merge(media, mediaEn, Function.identity());   // already through formatFixer
+            mediaCopied = true;
+        }
         WORK.increment();
         return true;
     }

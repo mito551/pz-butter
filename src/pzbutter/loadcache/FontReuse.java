@@ -18,7 +18,9 @@ public final class FontReuse {
     static int skipped, loaded;
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("fontReuse");
 
-    static { WorldExit.join("fontReuse", () -> have = false); }
+    private static final class H {
+        static final java.lang.invoke.VarHandle ACTIVE = Game.field(zombie.ZomboidFileSystem.class, "activeFileMap", Map.class);
+    }
 
     /** What a font load depends on, compared with equals (no hash can collide): the language, the two options and every active "media/fonts/" entry with where it comes from. */
     static Object signature(String lang, boolean dyslexic, int size, Map<String, String> active) {
@@ -30,7 +32,8 @@ public final class FontReuse {
     @SuppressWarnings("unchecked")
     private static Object now() {
         var core = zombie.core.Core.getInstance();
-        var active = (Map<String, String>) Game.peek(zombie.ZomboidFileSystem.class, "activeFileMap", zombie.ZomboidFileSystem.instance);
+        var active = (Map<String, String>) (H.ACTIVE != null ? H.ACTIVE.get(zombie.ZomboidFileSystem.instance)
+            : Game.peek(zombie.ZomboidFileSystem.class, "activeFileMap", zombie.ZomboidFileSystem.instance));
         return signature(zombie.core.Translator.getLanguage().name(), core.getOptionEnableDyslexicFont(), core.getOptionFontSizeReal(), active);
     }
 
@@ -44,10 +47,13 @@ public final class FontReuse {
         } catch (Throwable t) { guard.fail(t); return false; }
     }
 
-    /** TextManager.Init exit of a run that loaded fonts: remembers what they were made from (a run that threw forgets). */
+    /**
+     * TextManager.Init exit of a run that loaded fonts: remembers what they were made from (a run that threw forgets).
+     * Records even before Guard.armAll() runs during loadMods() (C-552), so initFonts() #1 is captured and #2 can skip!
+     */
     public static void loadedNow(boolean failed) {
         if (failed) { have = false; return; }
-        if (!guard.on) return;
+        if (!guard.on && !Settings.flag("fontReuse")) return;
         try { last = now(); have = true; loaded++; } catch (Throwable t) { guard.fail(t); have = false; }
     }
 }

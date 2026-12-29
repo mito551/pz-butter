@@ -8,14 +8,13 @@ import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
-import java.util.IdentityHashMap;
 import java.util.List;
 
 /**
  * lightCheckFast (audit R-12, light half): LightingJNI.checkLights prunes its list of lights known to the lighting library with
  * {@code lights.contains(x)} on the synchronized lamppost Stack, once per known light: N x M scans each taking the stack lock. The
- * Stack is not changed by that loop, so the answer comes from an identity set of it, built on the first question of a call
- * (IsoLightSource has no equals, so contains is identity).
+ * Stack is not changed by that loop, and rarely changes between frames, so the identity set is reused across calls while
+ * {@code AbstractList.modCount} and list size are unchanged (zero allocations / zero rehashing on steady ticks).
  */
 @On(Threads.Kind.ANY)
 public final class LightCheckFast {
@@ -23,33 +22,39 @@ public final class LightCheckFast {
 
     static final String CLS = "zombie/iso/LightingJNI";
     public static final Guard guard = Guard.auto("lightCheckFast");
-    /** Immutable per-call snapshot: lock-free reads in has() eliminate per-check synchronized overhead. */
+    /** Immutable snapshot: lock-free reads in has() eliminate per-check synchronized overhead. */
     private static final class Snap {
-        final Object[] arr;
+        final Object[] arr;      // hash table (or raw elements when linear)
+        final Object[] raw;      // exact ordered snapshot for zero-alloc unchanged verification across checkLights calls
         final int len, mask;
         final boolean linear, hasNull;
-        Snap(Object[] arr, int len, int mask, boolean linear, boolean hasNull) {
-            this.arr = arr; this.len = len; this.mask = mask; this.linear = linear; this.hasNull = hasNull;
+        final List<?> list;
+        Snap(Object[] arr, Object[] raw, int len, int mask, boolean linear, boolean hasNull, List<?> list) {
+            this.arr = arr; this.raw = raw; this.len = len; this.mask = mask; this.linear = linear; this.hasNull = hasNull;
+            this.list = list;
         }
     }
-    private static final Snap EMPTY = new Snap(new Object[0], 0, 0, true, false);
-    private static volatile Snap cur;
+    private static volatile Snap cur, active;
+    private static Object[] checkBuf = new Object[64];   // reused inside synchronized(list) to avoid per-element Vector.get locks
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("lightCheckFast");
 
-    static { WorldExit.join("lightCheckFast", LightCheckFast::reset); }   // the set holds lights, each holding its chunk
+    static { WorldExit.join("lightCheckFast", LightCheckFast::clear); }   // the set holds lights, each holding its chunk
 
-    /** Start of checkLights: the set of the last call is stale. */
+    private static void clear() { cur = null; active = null; }
+
+    /** Start of checkLights: clear active ref so the first has() verifies cur without throwing away its hash table. */
     public static void reset() {
-        cur = null;
+        active = null;
     }
 
     private static Snap build(List<?> list) {
         Object[] arr = list.toArray();
         int n = arr.length;
-        if (n == 0) { cur = EMPTY; return EMPTY; }
+        if (n == 0) { Snap s = new Snap(arr, arr, 0, 0, true, false, list); cur = s; active = s; return s; }
         if (n <= 8) {
-            Snap s = new Snap(arr, n, 0, true, false);
+            Snap s = new Snap(arr, arr, n, 0, true, false, list);
             cur = s;
+            active = s;
             return s;
         }
         int cap = Integer.highestOneBit(Math.max(16, n * 2) - 1) << 1;
@@ -64,19 +69,39 @@ public final class LightCheckFast {
             while (t[slot] != null && t[slot] != x) slot = (slot + 1) & m;
             t[slot] = x;
         }
-        Snap s = new Snap(t, n, m, false, hasNull);
+        Snap s = new Snap(t, arr, n, m, false, hasNull, list);
         cur = s;
+        active = s;
         return s;
+    }
+
+    private static boolean sameElements(List<?> list, Object[] prev, int n) {
+        Object[] buf = checkBuf;
+        if (buf.length < n) checkBuf = buf = new Object[Math.max(n, buf.length * 2)];
+        synchronized (list) {
+            if (list.size() != n) return false;
+            if (n == 0) return true;
+            buf = list.toArray(buf);
+        }
+        for (int i = 0; i < n; i++) if (buf[i] != prev[i]) return false;
+        return true;
+    }
+
+    private static Snap ensure(List<?> list) {
+        WORK.increment();
+        Snap s = cur;
+        if (s != null && s.list == list && sameElements(list, s.raw, s.len)) {
+            active = s;
+            return s;
+        }
+        return build(list);
     }
 
     /** {@code list.contains(o)} for a list this call does not change. */
     public static boolean has(List<?> list, Object o) {
         if (!guard.on) return list.contains(o);
-        Snap s = cur;
-        if (s == null) {
-            WORK.increment();
-            s = build(list);
-        }
+        Snap s = active;
+        if (s == null || s.list != list) s = ensure(list);
         if (s.linear) {
             Object[] a = s.arr;
             for (int i = 0, n = s.len; i < n; i++) if (a[i] == o) return true;

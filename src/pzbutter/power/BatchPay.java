@@ -20,6 +20,26 @@ public final class BatchPay {
         final double[] ns = new double[2];   // 0 = game thread alone, 1 = workers; 0.0 = not timed yet
         int way = 1, calls;
 
+        /** Packed decision for FrameBatch: bit 0 = use workers, bit 1 = measure with nanoTime(). Skips nanoTime() on ~97% of steady-state calls. */
+        int decide() {
+            int c = calls;
+            if (c < PROBE * 2) return (way & 1) | 2;   // warm baseline samples right away
+            int mod = c % EVERY;
+            if (mod < PROBE) return ((1 - way) & 1) | 2;        // probe the other way
+            if (mod < PROBE * 2) return (way & 1) | 2;          // refresh active way right after probe
+            calls = c + 1;                                      // untimed fast path: advance immediately
+            return way & 1;
+        }
+
+        /** Called only when decide() had bit 1 set and the batch actually ran (avoids dropping probes when pool was busy). */
+        void finishTimed(boolean workers, long nanos, int n) {
+            int c = calls++;
+            int w = workers ? 1 : 0;
+            double per = (double) nanos / n;
+            ns[w] = ns[w] == 0 ? per : ns[w] + (Math.min(per, 2 * ns[w]) - ns[w]) / 8;
+            if (w != way && c >= EVERY && (c % EVERY) == PROBE - 1 && ns[w] < ns[way] * MARGIN) way = w;
+        }
+
         boolean workers() {
             int c = calls++ % EVERY;
             return (c < PROBE && calls > EVERY ? 1 - way : way) == 1;
@@ -34,13 +54,17 @@ public final class BatchPay {
         }
     }
 
+    static Pay[] table() {
+        Pay[] p = new Pay[16];
+        for (int i = 0; i < p.length; i++) p[i] = new Pay();
+        return p;
+    }
+
     private static final ClassValue<Pay[]> KINDS = new ClassValue<>() {
-        @Override protected Pay[] computeValue(Class<?> kind) {
-            Pay[] p = new Pay[16];
-            for (int i = 0; i < p.length; i++) p[i] = new Pay();
-            return p;
-        }
+        @Override protected Pay[] computeValue(Class<?> kind) { return table(); }
     };
 
-    static Pay of(IntConsumer task, int n) { return KINDS.get(task.getClass())[Math.min(15, 31 - Integer.numberOfLeadingZeros(Math.max(1, n)))]; }
+    static int bucket(int n) { return Math.min(15, 31 - Integer.numberOfLeadingZeros(Math.max(1, n))); }
+
+    static Pay of(IntConsumer task, int n) { return KINDS.get(task.getClass())[bucket(n)]; }
 }

@@ -27,16 +27,19 @@ public final class XmlShare {
     private static final ConcurrentHashMap<Class<?>, JAXBContext> contexts = new ConcurrentHashMap<>();
     static final java.util.concurrent.atomic.AtomicInteger created = new java.util.concurrent.atomic.AtomicInteger();   // loader threads build in parallel
 
-    static { WorldExit.join("xmlShareFast", contexts::clear).holds(contexts::size); }
-
     private static final java.util.concurrent.atomic.LongAdder WORK = Work.counter("xmlShareFast");
 
-    /** JAXBContext.newInstance(types) answered once per single class; several classes build as stock. */
+    /** JAXBContext.newInstance(types) answered once per single class (computeIfAbsent avoids cold-boot stampedes across loader threads). */
     public static JAXBContext context(Class<?>[] types) throws JAXBException {
         if (types.length != 1 || !guard.on) return JAXBContext.newInstance(types);
         JAXBContext c = contexts.get(types[0]);
-        if (c != null) WORK.increment();
-        if (c == null) { c = JAXBContext.newInstance(types); created.incrementAndGet(); JAXBContext old = contexts.putIfAbsent(types[0], c); if (old != null) c = old; }
+        if (c != null) { WORK.increment(); return c; }
+        JAXBException[] err = new JAXBException[1];
+        c = contexts.computeIfAbsent(types[0], k -> {
+            try { created.incrementAndGet(); return JAXBContext.newInstance(k); }
+            catch (JAXBException e) { err[0] = e; return null; }
+        });
+        if (err[0] != null) throw err[0];
         return c;
     }
 
@@ -50,7 +53,11 @@ public final class XmlShare {
 
     /** newXmlReader entry: this thread's reader when it has one, else null (the game builds it, {@link #keep} stores it). */
     @Guarded(value = "guard", orElse = "null", check = true)
-    public static XMLReader reader() { return readers.get(); }
+    public static XMLReader reader() {
+        XMLReader r = readers.get();
+        if (r != null) WORK.increment();
+        return r;
+    }
 
     @Guarded(value = "guard", check = true)
     public static void keep(XMLReader r) { if (r != null) readers.set(r); }

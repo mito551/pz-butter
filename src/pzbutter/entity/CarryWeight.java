@@ -18,19 +18,36 @@ public final class CarryWeight {
     static final long KEEP_NS = 200_000_000L;
 
     record Sum(java.lang.ref.WeakReference<ItemContainer> of, int items, long at, float weight) {}
-    private static final Sum[] sums = new Sum[64];
+
+    /** Parallel arrays avoid allocating a Sum record and a new WeakReference on every 200 ms refresh. */
+    @SuppressWarnings("unchecked")
+    private static final java.lang.ref.WeakReference<ItemContainer>[] REFS = new java.lang.ref.WeakReference[64];
+    private static final int[] ITEMS = new int[64];
+    private static final long[] AT = new long[64];
+    private static final float[] WEIGHT = new float[64];
 
     static boolean fresh(Sum s, Object container, int items, long now) { return s != null && s.items == items && now - s.at < KEEP_NS && s.of.refersTo((ItemContainer) container); }
 
     /** In place of getCapacityWeight(). Public: the rewritten classes call it. */
     public static float of(ItemContainer c) {
         if (!guard.on) return c.getCapacityWeight();
-        int slot = System.identityHashCode(c) & sums.length - 1, items = c.getItems().size();
-        long now = System.nanoTime();
-        Sum s = sums[slot];
-        if (fresh(s, c, items, now)) return s.weight;
+        int slot = System.identityHashCode(c) & (REFS.length - 1), items = c.getItems().size();
+        long now = FrameClock.frameStartNs;
+        if (now == 0L) now = System.nanoTime();
+        java.lang.ref.WeakReference<ItemContainer> ref = REFS[slot];
+        if (ref != null && ref.refersTo(c)) {
+            if (ITEMS[slot] == items && now - AT[slot] < KEEP_NS) return WEIGHT[slot];
+            float w = c.getCapacityWeight();
+            ITEMS[slot] = items;
+            AT[slot] = now;
+            WEIGHT[slot] = w;
+            return w;
+        }
         float w = c.getCapacityWeight();
-        sums[slot] = new Sum(new java.lang.ref.WeakReference<>(c), items, now, w);
+        REFS[slot] = new java.lang.ref.WeakReference<>(c);
+        ITEMS[slot] = items;
+        AT[slot] = now;
+        WEIGHT[slot] = w;
         return w;
     }
 

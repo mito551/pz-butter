@@ -115,8 +115,10 @@ public final class UiPatches {
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Local("s") boolean s, @Patch.Thrown Throwable thrown) {
-            if (!s) FontReuse.loadedNow(thrown != null);
-            onFontsLoaded();
+            if (!s) {
+                FontReuse.loadedNow(thrown != null);
+                onFontsLoaded();
+            }
         }
     }
 

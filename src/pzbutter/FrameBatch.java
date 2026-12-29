@@ -205,6 +205,8 @@ public final class FrameBatch {
      */
     static final class Phase<C> {
         private final ThreadLocal<C> ctx;
+        /** Per-Phase BatchPay table so ActionBatch/PostBatch/SepBatch do not collide on Phase's single lambda class. */
+        private final BatchPay.Pay[] pays = BatchPay.table();
         Phase(java.util.function.Supplier<C> make) { ctx = ThreadLocal.withInitial(make); }
 
         /** This thread's context. */
@@ -212,7 +214,8 @@ public final class FrameBatch {
 
         /** {@code item.accept(ctx, i)} once for each i in [0, n), in chunks of {@code chunk} per pool task; first Throwable rethrown as {@link #run}. */
         void runChunked(int n, int chunk, java.util.function.ObjIntConsumer<C> item) {
-            run((n + chunk - 1) / chunk, t -> {
+            int tasks = (n + chunk - 1) / chunk;
+            runWithPay(tasks, BatchPay.guard.on ? pays[BatchPay.bucket(tasks)] : null, t -> {
                 C c = ctx.get();
                 for (int i = t * chunk, to = Math.min(n, i + chunk); i < to; i++) item.accept(c, i);
             });
@@ -232,16 +235,24 @@ public final class FrameBatch {
     }
 
     public static void run(int n, IntConsumer task) {
+        runWithPay(n, BatchPay.guard.on ? BatchPay.of(task, n) : null, task);
+    }
+
+    private static void runWithPay(int n, BatchPay.Pay pay, IntConsumer task) {
         reclaim();
         Thread[] p = pool;
         if (n < 2 || p == null) { inline(n, task); return; }
-        BatchPay.Pay pay = BatchPay.guard.on ? BatchPay.of(task, n) : null;   // frameThreadsAuto
         if (pay == null) { runWide(n, p, task); return; }
-        boolean workers = pay.workers();
+        int d = pay.decide();
+        boolean workers = (d & 1) != 0;
+        if ((d & 2) == 0) {   // ~97% steady-state fast path: zero System.nanoTime() syscalls
+            if (workers) runWide(n, p, task); else inline(n, task);
+            return;
+        }
         long t0 = System.nanoTime();
-        if (workers) { if (!runWide(n, p, task)) return; }   // the pool was busy: no measurement
+        if (workers) { if (!runWide(n, p, task)) return; }   // pool busy: don't record or drop probe
         else inline(n, task);
-        pay.took(workers, System.nanoTime() - t0, n);
+        pay.finishTimed(workers, System.nanoTime() - t0, n);
     }
 
     /** On the workers and this thread; false when the pool was busy and it ran here alone. */
