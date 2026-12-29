@@ -126,11 +126,12 @@ public final class GlShadow {
     private static final int P_PROGRAM = 0x8B8D, P_ACTIVE = 0x84E0, P_ARRAY = 0x8894, P_DRAW = 0x8CA6, P_READ = 0x8CAA, P_TEX2D = 0x8069, P_VIEWPORT = 0x0BA2;
 
     /** The driver's side of a readback; tests swap it. */
-    interface Driver { int integer(int pname); void viewport(int[] out4); }
+    interface Driver { int integer(int pname); void viewport(int[] out4); void activeTexture(int unitEnum); }
 
     static Driver driver = new Driver() {
         public int integer(int pname) { return org.lwjgl.opengl.GL11.glGetInteger(pname); }
         public void viewport(int[] out4) { org.lwjgl.opengl.GL11.glGetIntegerv(P_VIEWPORT, out4); }
+        public void activeTexture(int unitEnum) { org.lwjgl.opengl.GL13.glActiveTexture(unitEnum); }
     };
 
     /** devGlStateCheck: every read also asks the driver; the first 10 disagreements are logged. */
@@ -179,10 +180,15 @@ public final class GlShadow {
 
     static int readReadFbo() { int v = answer(fbo[1], P_READ, "readFbo"); if (feeding() && fbo[1] == UNKNOWN) fbo[1] = v; return v; }
 
-    /** The 2D binding of unit u; the driver answers for the active unit, so a miss on another unit is a driver call for that unit's turn: callers read it with u active. */
+    /** The 2D binding of unit u. The driver answers for the active unit only, so asking it (a miss, or the check) switches to u and back (C-554). */
     static int readTexture2d(int u) {
-        int v = answer(texture2d(u), P_TEX2D, "texture2d");
+        int known = texture2d(u);
+        if (feeding() && known != UNKNOWN && !check) return known;
+        int active = readActiveTexture(), want = TEXTURE0 + u;
+        if (active != want) driver.activeTexture(want);
+        int v = answer(known, P_TEX2D, "texture2d");
         if (feeding() && u >= 0 && u < UNITS && unit == u && texRead[u] == UNKNOWN) texRead[u] = v;
+        if (active != want) driver.activeTexture(active);
         return v;
     }
 

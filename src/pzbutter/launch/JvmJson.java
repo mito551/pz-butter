@@ -183,7 +183,10 @@ final class JvmJson {
             List<String> added = new ArrayList<>();
             for (String a2 : e.add()) if (!val.contains(a2)) added.add(a2);   // an equal item of the player's stays theirs: not added, not listed, never undone
             if (added.isEmpty()) continue;
-            for (String a2 : added) { val.add(a2); raw.add(quote(a2)); }
+            for (String a2 : added) {
+                int at = a2.startsWith("-javaagent:" + WovenGuard.JAR) ? 0 : val.size();   // before any agent that needs the saved jar's classes (C-521)
+                val.add(at, a2); raw.add(at, quote(a2));
+            }
             String mk = e.markerPrefix() + String.join(",", added.stream().map(JvmJson::shortKey).toList());
             val.add(mk); raw.add(quote(mk));
             changed = true;
