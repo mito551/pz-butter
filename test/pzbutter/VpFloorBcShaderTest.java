@@ -8,6 +8,7 @@ final class VpFloorBcShaderTest {
     private VpFloorBcShaderTest() {}
 
     static void run() throws Exception {
+        assert VpFloorBc.layer(3) == 3 && VpFloorBc.layer(35) == 3 : "Viewpoint reads number 35 from layer 3";
         Path f = Files.createTempFile("floorbc", ".comp");
         try {
             Files.writeString(f, VpFloorBc.SOURCE);

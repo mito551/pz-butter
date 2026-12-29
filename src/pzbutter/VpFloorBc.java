@@ -126,7 +126,7 @@ public final class VpFloorBc {
       compressedTexSubImage3D, glGenTextures, glGenBuffers, glBindTexture, glTexParameteri, glTexParameterf, glGetFloat,
       glCreateShader, glShaderSource, glCompileShader, glGetShaderi, glCreateProgram, glAttachShader, glLinkProgram,
       glDeleteShader, glGetProgrami, glUseProgram, glGetUniformLocation, glUniform2i, glBindBuffer, glBufferData,
-      glBindBufferBase, glGetInteger;
+      glBindBufferBase, glGetInteger, glGetIntegeri;
 
   private static int program, outBuf, sizeLoc;
   private static long outCap;
@@ -182,6 +182,7 @@ public final class VpFloorBc {
     glUniform2i = pl.unreflect(gl20.getMethod("glUniform2i", int.class, int.class, int.class));
     glBindBuffer = pl.unreflect(gl15.getMethod("glBindBuffer", int.class, int.class));
     glBufferData = pl.unreflect(gl15.getMethod("glBufferData", int.class, long.class, int.class));
+    glGetIntegeri = pl.unreflect(gl30.getMethod("glGetIntegeri", int.class, int.class));
     glBindBufferBase = pl.unreflect(gl30.getMethod("glBindBufferBase", int.class, int.class, int.class));
     bound = true;
   }
@@ -248,7 +249,12 @@ public final class VpFloorBc {
     }
   }
 
-  /** copy replacement: encode the bake's mips as BC3 blocks into layer index % 32. */
+  /** Viewpoint counts 32 numbers per array, also when an array has fewer layers (then it leaves numbers out). */
+  static int layer(int index) {
+    return index % 32;
+  }
+
+  /** copy replacement: encode the bake's mips as BC3 blocks into the layer of this number. */
   public static boolean onCopy(int arrayTex, int srcTex, Object s, int index) {
     if (!gate.on) return false;
     try {
@@ -256,10 +262,10 @@ public final class VpFloorBc {
       int size = (int) sizeVH.get(s), mips = (int) mipsVH.get(s);
       if (!eligible(size, size, (boolean) surfacesVH.get(s), 1) || (boolean) surfacesVH.get(s)) return false;
       if (!initEncoder()) return false;
-      int perArray = (int) perArrayVH.get(s);
-      int layer = index % (perArray > 0 ? perArray : 32);
+      int layer = layer(index);
       int prevProgram = GlShadow.readProgram();
       int prevArray = (int) glGetInteger.invoke(GL_TEXTURE_BINDING_2D_ARRAY);
+      int prevStorage = (int) glGetIntegeri.invoke(0x90D3, 0); // GL_SHADER_STORAGE_BUFFER_BINDING
       try {
         glBindTexture.invoke(GL_TEXTURE_2D_ARRAY, arrayTex);
         for (int m = 0; m < mips; m++) {
@@ -288,6 +294,8 @@ public final class VpFloorBc {
         try {
           glUseProgram.invoke(prevProgram);
           glBindTexture.invoke(GL_TEXTURE_2D_ARRAY, prevArray);
+          glBindBufferBase.invoke(GL_SHADER_STORAGE_BUFFER, 0, prevStorage);
+          glBindImageTexture.invoke(2, 0, 0, false, 0, GL_READ_ONLY, GL_RGBA8);
         } catch (Throwable ignored) {
         }
       }
