@@ -45,7 +45,7 @@ public final class BorderBits {
     static final String SQUARE = "zombie/iso/IsoGridSquare", CHUNK = "zombie/iso/IsoChunk";
     /** The grid: the chunk's 8x8 and one square around it. */
     static final int SIDE = 10, PLANE = SIDE * SIDE;
-    private static final int KNOWN = 0x40, MAX_JOBS = 8, AHEAD = 2;
+    private static final int KNOWN = 0x40, MAX_JOBS = 32, AHEAD = 6;
 
     /** One chunk's copies and results. The game thread fills the inputs, the worker the results; done publishes them. */
     static final class Job {
@@ -56,7 +56,7 @@ public final class BorderBits {
         final boolean[] floor;
         final byte[] bits;                 // per square and direction: a to b collide/path/sight, b to a the same, KNOWN
         final byte[] state;                // join window: 0 not compared yet, 1 equals its copy, 2 does not
-        volatile boolean done;
+        volatile boolean done, cancelled;
 
         Job(int ox, int oy, int z0, int levels) {
             this.ox = ox; this.oy = oy; this.z0 = z0; this.levels = levels;
@@ -200,13 +200,19 @@ public final class BorderBits {
 
     /** Worker: every pair from a square on the chunk's edge to a square outside the chunk. */
     static void compute(Job j) throws InstantiationException {
+        if (j.cancelled) return;
         int n = PLANE * j.levels;
         IsoGridSquare[] s = new IsoGridSquare[n];
-        for (int i = 0; i < n; i++) if (j.real[i] != null) s[i] = Shadows.make(j, i);
+        for (int i = 0; i < n; i++) {
+            if (j.cancelled) return;
+            if (j.real[i] != null) s[i] = Shadows.make(j, i);
+        }
         boolean[] uneven = new boolean[n];
         for (int i = 0; i < n; i++) if (s[i] != null) uneven[i] = s[i].HasStairs() || s[i].hasSlopedSurface();
         Box box = new Box(j, s);
+        int[] at = new int[3];   // reused across all pairs (zero per-pair int[3] allocs)
         for (int i = 0; i < n; i++) {
+            if (j.cancelled) return;
             IsoGridSquare a = s[i];
             int gx = i % SIDE, gy = i / SIDE % SIDE;
             if (a == null || !inChunk(gx, gy) || (gx != 1 && gx != SIDE - 2 && gy != 1 && gy != SIDE - 2)) continue;
@@ -214,7 +220,7 @@ public final class BorderBits {
                 int dx = d % 3 - 1, dy = d / 3 % 3 - 1, dz = d / 9 - 1;
                 if (inChunk(gx + dx, gy + dy)) continue;   // the join only pairs edge squares with the neighbouring chunks'
                 int k = j.index(a.x + dx, a.y + dy, a.z + dz);
-                if (k < 0 || s[k] == null || unevenBox(j, uneven, a, s[k])) continue;
+                if (k < 0 || s[k] == null || unevenBox(j, uneven, a, s[k], at)) continue;
                 IsoGridSquare b = s[k];
                 box.ax = a.x; box.ay = a.y; box.az = a.z; box.bx = b.x; box.by = b.y; box.bz = b.z;
                 box.strayed = false;
@@ -227,11 +233,10 @@ public final class BorderBits {
                 if (!box.strayed) j.bits[i * 27 + d] = (byte) (KNOWN | pack(a, b, d) | pack(b, a, 26 - d) << 3);
             }
         }
-        j.done = true;
+        if (!j.cancelled) j.done = true;
     }
 
-    private static boolean unevenBox(Job j, boolean[] uneven, IsoGridSquare a, IsoGridSquare b) {
-        int[] at = new int[3];
+    private static boolean unevenBox(Job j, boolean[] uneven, IsoGridSquare a, IsoGridSquare b, int[] at) {
         for (int k = 0; k < 10; k++) {
             if (!pairSquare(k, a.x, a.y, a.z, b.x, b.y, b.z, at)) continue;
             int i = j.index(at[0], at[1], at[2]);
@@ -281,13 +286,25 @@ public final class BorderBits {
             if (!Threads.main() || !ready() || ChunkSlack.QUEUE == null || zombie.iso.IsoWorld.instance == null) return;
             var cell = zombie.iso.IsoWorld.instance.currentCell;
             if (cell == null) return;
-            Iterator<?> waiting = ((java.util.concurrent.ConcurrentLinkedQueue<?>) ChunkSlack.QUEUE.get(zombie.iso.IsoChunk.loadGridSquare)).iterator();
+            var queue = (java.util.concurrent.ConcurrentLinkedQueue<?>) ChunkSlack.QUEUE.get(zombie.iso.IsoChunk.loadGridSquare);
+            // Evict only stale chunks that left the queue (never wipe live/ready jobs waiting to join - C-551).
+            if (jobs.size() >= MAX_JOBS) {
+                var liveSet = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+                for (Object q : queue) liveSet.add(q);
+                var it = jobs.entrySet().iterator();
+                while (it.hasNext()) {
+                    var en = it.next();
+                    if (!liveSet.contains(en.getKey())) { en.getValue().cancelled = true; it.remove(); }
+                }
+            }
+            Iterator<?> waiting = queue.iterator();
             for (int seen = 0; seen < AHEAD && waiting.hasNext(); seen++) {
                 if (!(waiting.next() instanceof zombie.iso.IsoChunk c) || c.squares == null) continue;
                 Job old = jobs.get(c);
                 if (old != null && old.ox == c.wx * 8 - 1 && old.oy == c.wy * 8 - 1) continue;
-                if (jobs.size() >= MAX_JOBS) jobs.clear();   // chunks that never joined
-                Job j = new Job(c.wx * 8 - 1, c.wy * 8 - 1, c.getMinLevel() - 1, c.getMaxLevel() - c.getMinLevel() + 3);
+                if (old != null) old.cancelled = true;
+                if (jobs.size() >= MAX_JOBS) break;   // queue full of live jobs; wait for joins instead of wiping ready ones
+                Job j = new Job(c.wx * 8 - 1, c.wy * 8 - 1, c.getMinLevel() - 2, c.getMaxLevel() - c.getMinLevel() + 5);
                 for (int i = 0; i < j.real.length; i++)
                     if (copied(i % SIDE, i / SIDE % SIDE)) read(j, i, live(c, cell, j, i));
                 jobs.put(c, j);
@@ -366,6 +383,11 @@ public final class BorderBits {
             int dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
             if (i < 0 || k < 0 || Math.abs(dx) > 1 || Math.abs(dy) > 1 || Math.abs(dz) > 1) return false;
             int d = direction(dx, dy, dz), bits = j.bits[i * 27 + d];
+            if ((bits & KNOWN) == 0) {
+                // Reverse direction lookup in case the first calculation in RecalcAllWithNeighbour is (outside, inside).
+                int rev = j.bits[k * 27 + (26 - d)];
+                if ((rev & KNOWN) != 0) bits = KNOWN | ((rev >>> 3) & 7) | ((rev & 7) << 3);
+            }
             if ((bits & KNOWN) == 0 || j.real[i] != a || j.real[k] != b || !boxSame(j, a, b)) { computedByGame++; return false; }
             if (check.on) { pending = bits; return false; }
             a.collideMatrix = IsoGridSquare.setMatrixBit(a.collideMatrix, 1 + dx, 1 + dy, 1 + dz, (bits & 1) != 0);

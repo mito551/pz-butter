@@ -164,14 +164,15 @@ public final class MapPatches {
     @Uses({"worldMapFilterReuse"})
     public static class Filter {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("reused") boolean reused) {
-            reused = MapFilterReuse.reuse(self);
+        public static boolean enter(@Patch.This Object self, @Patch.Local("reused") boolean reused, @Patch.Local("k") long k) {
+            k = MapFilterReuse.keySafe(self);
+            reused = MapFilterReuse.reuseWithKey(self, k);
             return reused;
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object self, @Patch.Local("reused") boolean reused) {
-            if (!reused) MapFilterReuse.sorted(self);
+        public static void exit(@Patch.This Object self, @Patch.Local("reused") boolean reused, @Patch.Local("k") long k) {
+            if (!reused) MapFilterReuse.sorted(self, k);
         }
     }
 

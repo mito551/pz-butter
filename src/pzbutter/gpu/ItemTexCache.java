@@ -12,10 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.LongAdder;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import zombie.core.SpriteRenderer;
-import zombie.core.opengl.GLStateRenderThread;
 import zombie.core.textures.SmartTexture;
 import zombie.core.textures.Texture;
 import zombie.core.textures.TextureCombiner;
@@ -37,11 +33,79 @@ public final class ItemTexCache {
     private static final LongAdder WORK = Work.counter("itemTexKept");
 
     // render thread only
-    private static final LinkedHashMap<List<Object>, Texture> kept = new LinkedHashMap<>(64, 0.75f, true);
+    private static final LinkedHashMap<Key, Texture> kept = new LinkedHashMap<>(64, 0.75f, true);
     private static final java.util.Set<Texture> own = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private static final Key PROBE = new Key(16, 32);
     private static volatile boolean drop;
 
     static { WorldExit.join("itemTexKept", () -> drop = true).holds(kept::size); }
+
+    /** Zero-allocation lookup key on hits; snapshot() copies compactly only on cache misses. */
+    static final class Key {
+        Object[] refs;
+        int[] ints;
+        int nRefs, nInts, hash;
+
+        Key(int capRefs, int capInts) { this.refs = new Object[capRefs]; this.ints = new int[capInts]; }
+
+        private Key(Object[] refs, int[] ints, int hash) {
+            this.refs = refs; this.ints = ints; this.nRefs = refs.length; this.nInts = ints.length; this.hash = hash;
+        }
+
+        boolean fill(ArrayList<TextureCombinerCommand> commands) {
+            int sz = commands.size();
+            if (sz == 0) return false;
+            int r = 0, n = 0, h = sz;
+            for (int i = 0; i < sz; i++) {
+                TextureCombinerCommand c = commands.get(i);
+                if (!usable(c.tex) || c.mask != null && !usable(c.mask)) return false;
+                int pCount = c.shaderParams == null ? 0 : c.shaderParams.size();
+                if (r + 3 + pCount > refs.length) refs = java.util.Arrays.copyOf(refs, Math.max(refs.length * 2, r + 3 + pCount));
+                if (n + 9 + pCount > ints.length) ints = java.util.Arrays.copyOf(ints, Math.max(ints.length * 2, n + 9 + pCount));
+                refs[r++] = c.tex;
+                refs[r++] = c.mask;
+                refs[r++] = c.shader;
+                h = h * 31 + System.identityHashCode(c.tex);
+                h = h * 31 + System.identityHashCode(c.mask);
+                h = h * 31 + System.identityHashCode(c.shader);
+                ints[n++] = c.x; ints[n++] = c.y; ints[n++] = c.w; ints[n++] = c.h;
+                ints[n++] = c.blendSrc; ints[n++] = c.blendDest; ints[n++] = c.blendSrcA; ints[n++] = c.blendDestA;
+                ints[n++] = pCount;
+                h = (((((((((h * 31 + c.x) * 31 + c.y) * 31 + c.w) * 31 + c.h) * 31 + c.blendSrc) * 31 + c.blendDest) * 31 + c.blendSrcA) * 31 + c.blendDestA) * 31 + pCount);
+                for (int j = 0; j < pCount; j++) {
+                    var p = c.shaderParams.get(j);
+                    if (p.min != p.max) return false;
+                    refs[r++] = p.name;
+                    int bits = Float.floatToIntBits(p.min);
+                    ints[n++] = bits;
+                    h = (h * 31 + (p.name == null ? 0 : p.name.hashCode())) * 31 + bits;
+                }
+            }
+            nRefs = r;
+            nInts = n;
+            hash = h;
+            return true;
+        }
+
+        Key snapshot() { return new Key(java.util.Arrays.copyOf(refs, nRefs), java.util.Arrays.copyOf(ints, nInts), hash); }
+
+        void clearRefs() { java.util.Arrays.fill(refs, 0, nRefs, null); nRefs = 0; nInts = 0; }
+
+        @Override public int hashCode() { return hash; }
+
+        @Override public boolean equals(Object o) {
+            if (o == this) return true;
+            if (!(o instanceof Key k) || hash != k.hash || nRefs != k.nRefs || nInts != k.nInts) return false;
+            int[] ai = ints, bi = k.ints;
+            for (int i = 0, m = nInts; i < m; i++) if (ai[i] != bi[i]) return false;
+            Object[] ar = refs, br = k.refs;
+            for (int i = 0, m = nRefs; i < m; i++) {
+                Object a = ar[i], b = br[i];
+                if (a != b && !(a instanceof String && a.equals(b))) return false;
+            }
+            return true;
+        }
+    }
 
     /** By identity: a texture has no equals of its own, and must not get one. */
     private record Same(Object o) {
@@ -49,7 +113,7 @@ public final class ItemTexCache {
         @Override public int hashCode() { return System.identityHashCode(o); }
     }
 
-    /** Everything the combined texture depends on, or null: not to be kept. */
+    /** Everything the combined texture depends on, or null: not to be kept. Kept for tests. */
     static List<Object> ingredients(ArrayList<TextureCombinerCommand> commands) {
         if (commands.isEmpty()) return null;
         List<Object> key = new ArrayList<>(commands.size() * 14);
@@ -68,6 +132,9 @@ public final class ItemTexCache {
         return key;
     }
 
+    /** True when the texture is owned by ItemTexCache (so SmartRelease must not return it to the pool). */
+    public static boolean isOwned(Texture t) { return t != null && own.contains(t); }
+
     private static boolean usable(Texture t) {
         var id = t == null || t.isDestroyed() ? null : t.getTextureId();
         return id != null && t.isReady() && !(boolean) H.DEFERRED.get((zombie.asset.Asset) t) && id.isReady() && !(boolean) H.DEFERRED.get((zombie.asset.Asset) id);   // a deferred one says it is ready before its picture is there
@@ -80,27 +147,29 @@ public final class ItemTexCache {
     /** In place of smartTexture.calculate(). Public (both): the rewritten class calls them. */
     public static void calculate(SmartTexture s) {
         if (!guard.on && !drop) { s.calculate(); return; }
-        List<Object> key = null;
+        boolean keepable = false;
         try {
             Threads.assertRender("itemTexKept calculate");
             if (drop) { drop = false; clear(); }
-            key = guard.on ? ingredients(s.commands) : null;
-            Texture t = key == null ? null : kept.get(key);
+            keepable = guard.on && PROBE.fill(s.commands);
+            Texture t = keepable ? kept.get(PROBE) : null;
             if (t != null && !t.isDestroyed()) {
+                PROBE.clearRefs();
                 s.result = t;
                 H.WIDTH.set((Texture) s, t.getWidth());
                 H.HEIGHT.set((Texture) s, t.getHeight());
                 H.DIRTY.set(s, false);
-                afterCombine();
                 WORK.increment();
                 return;
             }
-        } catch (Throwable t) { guard.fail(t); key = null; }
+        } catch (Throwable t) { guard.fail(t); keepable = false; }
+        Key snap = keepable ? PROBE.snapshot() : null;
+        PROBE.clearRefs();
         s.calculate();
-        if (key != null && s.result != null && s.getWidth() > 0) keep(key, s.result);
+        if (snap != null && s.result != null && s.getWidth() > 0) keep(snap, s.result);
     }
 
-    private static void keep(List<Object> key, Texture t) {
+    private static void keep(Key key, Texture t) {
         try {
             Texture old = kept.put(key, t);
             own.add(t);
@@ -115,18 +184,6 @@ public final class ItemTexCache {
         for (Texture t : kept.values()) giveBack(t);
         kept.clear();
         own.clear();
-    }
-
-    /** What TextureCombiner.combine leaves behind for the caller. */
-    private static void afterCombine() {
-        GL11.glBlendFunc(770, 771);
-        GL13.glActiveTexture(33985);
-        GL11.glDisable(3553);
-        GL13.glActiveTexture(33984);
-        Texture.lastTextureID = 0;
-        GL11.glBindTexture(3553, 0);
-        SpriteRenderer.ringBuffer.restoreBoundTextures = true;
-        GLStateRenderThread.restore();
     }
 
     /** In place of TextureCombiner.instance.releaseTexture(result) after the item was drawn. */

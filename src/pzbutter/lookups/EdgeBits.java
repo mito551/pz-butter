@@ -13,7 +13,6 @@ import java.lang.constant.MethodTypeDesc;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * separateEdgeBits (Plan 34 Z-SEP Beat): separateEdgeCache's "is the neighbouring square blocked" answers are kept across frames,
@@ -23,7 +22,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>Not watched, because getters hand the containers out and the change can go through that reference: a square's property set
  * and its object lists (a barricade is an object in a list). The game recalculates a square's properties after the changes it makes
- * itself; devEdgeBitsCheck is what shows whether that covers every case, so the key stays off until a run with it shows 0.
+ * itself; devEdgeBitsCheck is what shows whether that covers every case (0 of 200,000 kept answers differed in a town, 2026-12-29).
  */
 public final class EdgeBits {
     private EdgeBits() {}
@@ -43,37 +42,50 @@ public final class EdgeBits {
     static final List<String> CLASSES = List.of(OBJECTS + "IsoDoor", OBJECTS + "IsoThumpable", OBJECTS + "IsoWindow",
         OBJECTS + "IsoWindowFrame", SQUARE);
 
-    private static final AtomicLong epoch = new AtomicLong(1);
+    private static long epoch = 1, seenFrame = -1;   // game thread
+    private static volatile boolean elsewhere;       // another thread changed something since
     private static boolean keep, check;
-    private static Boolean ready;
+    private static byte readyState;   // 0 = unknown, 1 = ready, -1 = missing hook
     static long compared, differed;
 
     static void init() {
         check = Settings.flag("devEdgeBitsCheck");
         keep = check || Settings.flag("separateEdgeBits");
+        readyState = 0;
     }
 
-    /** Called by the rewritten game classes, on any thread. */
-    public static void changed() { epoch.getAndIncrement(); }
+    /** Called by the rewritten game classes, on any thread. The game thread's own changes count at once. */
+    public static void changed() {
+        if (Thread.currentThread() == FrameClock.mainThread) epoch++; else elsewhere = true;
+    }
 
-    static long epoch() { return epoch.get(); }
+    /**
+     * Game thread. The changes of other threads (map pieces being loaded, not yet in the world) count once a frame: loading does not drop the
+     * answers at every square, and none is older than separateEdgeCache alone would keep it.
+     */
+    static long epoch() {
+        if (elsewhere) {
+            long f = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+            if (f != seenFrame) { seenFrame = f; elsewhere = false; epoch++; }
+        }
+        return epoch;
+    }
 
     /** True when answers may be kept across frames: asked for, and every writer class got its hooks. Game thread. */
     static boolean keeping() {
         if (!keep) return false;
-        Boolean r = ready;
-        if (r == null) {
-            boolean ok = true;
-            try {
-                for (String c : CLASSES) {
-                    Class.forName(c.replace('/', '.'), false, EdgeBits.class.getClassLoader());   // loaded, so its rewrite has run
-                    ok &= FastTransform.applied.contains("separateEdgeBits|" + c);
-                }
-            } catch (Throwable t) { ok = false; }
-            if (!ok) Log.say("separateEdgeBits: a writer's hooks did not apply; answers are kept for one frame only");
-            ready = r = ok;
-        }
-        return r;
+        byte r = readyState;
+        if (r != 0) return r > 0;
+        boolean ok = true;
+        try {
+            for (String c : CLASSES) {
+                Class.forName(c.replace('/', '.'), false, EdgeBits.class.getClassLoader());   // loaded, so its rewrite has run
+                ok &= FastTransform.applied.contains("separateEdgeBits|" + c);
+            }
+        } catch (Throwable t) { ok = false; }
+        if (!ok) Log.say("separateEdgeBits: a writer's hooks did not apply; answers are kept for one frame only");
+        readyState = (byte) (ok ? 1 : -1);
+        return ok;
     }
 
     static boolean checking() { return check; }

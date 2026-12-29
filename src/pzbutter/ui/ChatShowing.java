@@ -20,6 +20,8 @@ public final class ChatShowing {
     static volatile boolean counted;
     private static final AtomicInteger SHOWING = new AtomicInteger();
 
+    static { WorldExit.join("vehicleChatSkip", () -> SHOWING.set(0)); }
+
     /** Just before an element's flag is written. Public: the rewritten classes call it. */
     public static void note(Object chat, boolean next) { note(((zombie.chat.ChatElement) chat).getHasChatToDisplay(), next); }
 

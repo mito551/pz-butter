@@ -41,7 +41,7 @@ public final class FogPass {
     /**
      * Rectangle number i of the drawer's buffer as four vertices: position (2), depth (1), rectangleInfo (4: the corner and size truncated to whole
      * numbers, as the stock sets it), and the two per-rectangle values the stock puts in screenInfo.w and cameraInfo.w (2). Vertex order is the stock's:
-     * (x0,y0), (x1,y0), (x1,y1), (x0,y1) with the depths d0..d3.
+     * (x0,y0), (x1,y0), (x1,y1), (x0,y1) with the depths d0..d3. Unrolled: zero float[4] allocations.
      */
     static void pack(ByteBuffer rb, int i, float[] out, int at) {
         int b = i * RECORD_BYTES;
@@ -49,12 +49,23 @@ public final class FogPass {
         float d0 = rb.getFloat(b + 32), d1 = rb.getFloat(b + 36), d2 = rb.getFloat(b + 40), d3 = rb.getFloat(b + 44);
         float cameraW = rb.getFloat(b + 48), layerAlpha = rb.getFloat(b + 52);
         float rx = (float) (int) x0, ry = (float) (int) y0, rw = (float) (int) (x1 - x0), rh = (float) (int) (y1 - y0);
-        float[] xs = {x0, x1, x1, x0}, ys = {y0, y0, y1, y1}, ds = {d0, d1, d2, d3};
-        for (int v = 0; v < 4; v++, at += VERTEX_FLOATS) {
-            out[at] = xs[v]; out[at + 1] = ys[v]; out[at + 2] = ds[v];
-            out[at + 3] = rx; out[at + 4] = ry; out[at + 5] = rw; out[at + 6] = rh;
-            out[at + 7] = layerAlpha; out[at + 8] = cameraW;
-        }
+        out[at]      = x0; out[at + 1]  = y0; out[at + 2]  = d0; out[at + 3]  = rx; out[at + 4]  = ry; out[at + 5]  = rw; out[at + 6]  = rh; out[at + 7]  = layerAlpha; out[at + 8]  = cameraW;
+        out[at + 9]  = x1; out[at + 10] = y0; out[at + 11] = d1; out[at + 12] = rx; out[at + 13] = ry; out[at + 14] = rw; out[at + 15] = rh; out[at + 16] = layerAlpha; out[at + 17] = cameraW;
+        out[at + 18] = x1; out[at + 19] = y1; out[at + 20] = d2; out[at + 21] = rx; out[at + 22] = ry; out[at + 23] = rw; out[at + 24] = rh; out[at + 25] = layerAlpha; out[at + 26] = cameraW;
+        out[at + 27] = x0; out[at + 28] = y1; out[at + 29] = d3; out[at + 30] = rx; out[at + 31] = ry; out[at + 32] = rw; out[at + 33] = rh; out[at + 34] = layerAlpha; out[at + 35] = cameraW;
+    }
+
+    /** Packs rectangle i directly into a direct FloatBuffer (zero intermediate float[] copy, zero allocations). */
+    static void packToBuf(ByteBuffer rb, int i, FloatBuffer out, int at) {
+        int b = i * RECORD_BYTES;
+        float x0 = rb.getFloat(b), y0 = rb.getFloat(b + 4), x1 = rb.getFloat(b + 8), y1 = rb.getFloat(b + 12);
+        float d0 = rb.getFloat(b + 32), d1 = rb.getFloat(b + 36), d2 = rb.getFloat(b + 40), d3 = rb.getFloat(b + 44);
+        float cameraW = rb.getFloat(b + 48), layerAlpha = rb.getFloat(b + 52);
+        float rx = (float) (int) x0, ry = (float) (int) y0, rw = (float) (int) (x1 - x0), rh = (float) (int) (y1 - y0);
+        out.put(at,      x0); out.put(at + 1,  y0); out.put(at + 2,  d0); out.put(at + 3,  rx); out.put(at + 4,  ry); out.put(at + 5,  rw); out.put(at + 6,  rh); out.put(at + 7,  layerAlpha); out.put(at + 8,  cameraW);
+        out.put(at + 9,  x1); out.put(at + 10, y0); out.put(at + 11, d1); out.put(at + 12, rx); out.put(at + 13, ry); out.put(at + 14, rw); out.put(at + 15, rh); out.put(at + 16, layerAlpha); out.put(at + 17, cameraW);
+        out.put(at + 18, x1); out.put(at + 19, y1); out.put(at + 20, d2); out.put(at + 21, rx); out.put(at + 22, ry); out.put(at + 23, rw); out.put(at + 24, rh); out.put(at + 25, layerAlpha); out.put(at + 26, cameraW);
+        out.put(at + 27, x0); out.put(at + 28, y1); out.put(at + 29, d3); out.put(at + 30, rx); out.put(at + 31, ry); out.put(at + 32, rw); out.put(at + 33, rh); out.put(at + 34, layerAlpha); out.put(at + 35, cameraW);
     }
 
     static boolean latched() { return broken; }
@@ -78,34 +89,38 @@ public final class FogPass {
         broken = true;
     }
 
-    // ---- the drawer's fields ----
+    // ---- the drawer's fields (static final VarHandles so C2 constant-folds all 24 loads) ----
 
-    private static VarHandle F_BUF, F_SCREEN1, F_SCREEN2, F_SCREEN3, F_TEX1, F_TEX2, F_TEX3, F_TEX4, F_WORLD1, F_WORLD2, F_WORLD3, F_WORLD4,
-        F_SCALE1, F_SCALE2, F_COLOR1, F_COLOR2, F_COLOR3, F_PARAM1, F_PARAM2, F_PARAM3, F_PARAM4, F_CAM1, F_CAM2, F_CAM3;
-    private static boolean bound, boundOk;
-
-    private static VarHandle h(MethodHandles.Lookup lk, Class<?> c, String n, Class<?> t) throws ReflectiveOperationException { return lk.findVarHandle(c, n, t); }
-
-    private static boolean bind() {
-        if (bound) return boundOk;
-        bound = true;
-        try {
-            var c = zombie.iso.weather.fog.ImprovedFogDrawer.class;
-            var lk = Game.lookup(c);
-            F_BUF = h(lk, c, "rectangleBuffer", ByteBuffer.class);
-            Class<?> f = float.class;
-            F_SCREEN1 = h(lk, c, "screenInfo1", f); F_SCREEN2 = h(lk, c, "screenInfo2", f); F_SCREEN3 = h(lk, c, "screenInfo3", f);
-            F_TEX1 = h(lk, c, "textureInfo1", f); F_TEX2 = h(lk, c, "textureInfo2", f); F_TEX3 = h(lk, c, "textureInfo3", f); F_TEX4 = h(lk, c, "textureInfo4", f);
-            F_WORLD1 = h(lk, c, "worldOffset1", f); F_WORLD2 = h(lk, c, "worldOffset2", f); F_WORLD3 = h(lk, c, "worldOffset3", f); F_WORLD4 = h(lk, c, "worldOffset4", f);
-            F_SCALE1 = h(lk, c, "scalingInfo1", f); F_SCALE2 = h(lk, c, "scalingInfo2", f);
-            F_COLOR1 = h(lk, c, "colorInfo1", f); F_COLOR2 = h(lk, c, "colorInfo2", f); F_COLOR3 = h(lk, c, "colorInfo3", f);
-            F_PARAM1 = h(lk, c, "paramInfo1", f); F_PARAM2 = h(lk, c, "paramInfo2", f); F_PARAM3 = h(lk, c, "paramInfo3", f); F_PARAM4 = h(lk, c, "paramInfo4", f);
-            F_CAM1 = h(lk, c, "cameraInfo1", f); F_CAM2 = h(lk, c, "cameraInfo2", f); F_CAM3 = h(lk, c, "cameraInfo3", f);
-            boundOk = true;
-        } catch (Throwable t) {
-            fail("drawer fields: " + t);
+    private static final class H {
+        static final boolean OK;
+        static final VarHandle BUF, SCREEN1, SCREEN2, SCREEN3, TEX1, TEX2, TEX3, TEX4, WORLD1, WORLD2, WORLD3, WORLD4,
+            SCALE1, SCALE2, COLOR1, COLOR2, COLOR3, PARAM1, PARAM2, PARAM3, PARAM4, CAM1, CAM2, CAM3;
+        static {
+            VarHandle buf = null, s1 = null, s2 = null, s3 = null, t1 = null, t2 = null, t3 = null, t4 = null,
+                w1 = null, w2 = null, w3 = null, w4 = null, sc1 = null, sc2 = null, c1 = null, c2 = null, c3 = null,
+                p1 = null, p2 = null, p3 = null, p4 = null, cm1 = null, cm2 = null, cm3 = null;
+            boolean ok = false;
+            try {
+                var c = zombie.iso.weather.fog.ImprovedFogDrawer.class;
+                var lk = Game.lookup(c);
+                buf = lk.findVarHandle(c, "rectangleBuffer", ByteBuffer.class);
+                Class<?> f = float.class;
+                s1 = lk.findVarHandle(c, "screenInfo1", f); s2 = lk.findVarHandle(c, "screenInfo2", f); s3 = lk.findVarHandle(c, "screenInfo3", f);
+                t1 = lk.findVarHandle(c, "textureInfo1", f); t2 = lk.findVarHandle(c, "textureInfo2", f); t3 = lk.findVarHandle(c, "textureInfo3", f); t4 = lk.findVarHandle(c, "textureInfo4", f);
+                w1 = lk.findVarHandle(c, "worldOffset1", f); w2 = lk.findVarHandle(c, "worldOffset2", f); w3 = lk.findVarHandle(c, "worldOffset3", f); w4 = lk.findVarHandle(c, "worldOffset4", f);
+                sc1 = lk.findVarHandle(c, "scalingInfo1", f); sc2 = lk.findVarHandle(c, "scalingInfo2", f);
+                c1 = lk.findVarHandle(c, "colorInfo1", f); c2 = lk.findVarHandle(c, "colorInfo2", f); c3 = lk.findVarHandle(c, "colorInfo3", f);
+                p1 = lk.findVarHandle(c, "paramInfo1", f); p2 = lk.findVarHandle(c, "paramInfo2", f); p3 = lk.findVarHandle(c, "paramInfo3", f); p4 = lk.findVarHandle(c, "paramInfo4", f);
+                cm1 = lk.findVarHandle(c, "cameraInfo1", f); cm2 = lk.findVarHandle(c, "cameraInfo2", f); cm3 = lk.findVarHandle(c, "cameraInfo3", f);
+                ok = true;
+            } catch (Throwable t) {
+                fail("drawer fields: " + t);
+            }
+            BUF = buf; SCREEN1 = s1; SCREEN2 = s2; SCREEN3 = s3; TEX1 = t1; TEX2 = t2; TEX3 = t3; TEX4 = t4;
+            WORLD1 = w1; WORLD2 = w2; WORLD3 = w3; WORLD4 = w4; SCALE1 = sc1; SCALE2 = sc2;
+            COLOR1 = c1; COLOR2 = c2; COLOR3 = c3; PARAM1 = p1; PARAM2 = p2; PARAM3 = p3; PARAM4 = p4;
+            CAM1 = cm1; CAM2 = cm2; CAM3 = cm3; OK = ok;
         }
-        return boundOk;
     }
 
     // ---- hook (render thread) ----
@@ -114,8 +129,8 @@ public final class FogPass {
     public static boolean render(zombie.iso.weather.fog.ImprovedFogDrawer d) {
         if (!on || broken) return false;
         try {
-            if (!GameCompat.fboRenderChunk() || !bind()) return false;
-            ByteBuffer rb = (ByteBuffer) F_BUF.get(d);
+            if (!GameCompat.fboRenderChunk() || !H.OK) return false;
+            ByteBuffer rb = (ByteBuffer) H.BUF.get(d);
             if (rb.position() != 0 || rb.limit() < RECORD_BYTES) return false;
             var noise = zombie.iso.weather.fog.ImprovedFog.getNoiseTexture();
             if (noise == null || noise.getTextureId() == null) return false;
@@ -127,19 +142,21 @@ public final class FogPass {
         }
     }
 
-    private static float f(VarHandle h, Object d) { return (float) h.get(d); }
-
     /** The render thread's side. */
     static final class Gl {
         private static int fogProg, reduceProg, compProg, fogFbo, copyFbo, reducedFbo, fogTex, copyTex, reducedTex, vbo, ebo;
+        // Cached uniform locations resolved once at program link (zero HashMap/boxing/lambda per frame).
+        private static int lRedDepth, lRedInvScale, lRedFullSize;
+        private static int lFogMvp, lFogNoise, lFogScreen, lFogTex, lFogScale, lFogColor, lFogWorld, lFogParam, lFogCam, lFogInvScale, lFogOrigin;
+        private static int lCmpFog, lCmpScene, lCmpRed, lCmpFull, lCmpOrigin, lCmpFogSize, lCmpReduce;
         private static int fullW, fullH, fogW, fogH, depthInternal;
         private static boolean depthStencil;
         private static int sceneDepth, sceneColor, builtDepth, builtColor, mergeFbo;   // fogDepthInPlace: 0 = the copy
         private static boolean refusalSaid;
         private static int frames;
-        private static float[] verts = new float[0];
         private static FloatBuffer vbuf;
         private static IntBuffer ibuf;
+        private static boolean vaoConfigured;
 
         static void cleanState() {
             try {
@@ -172,7 +189,7 @@ public final class FogPass {
             int prevVao = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_VERTEX_ARRAY_BINDING);
             int prevArray = GlShadow.readArrayBuffer();
             int prevActive = GlShadow.readActiveTexture();
-            for (int u = 0; u < 3; u++) { org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + u); prevTex[u] = GlShadow.readTexture2d(org.lwjgl.opengl.GL13.GL_TEXTURE0 + u - 0x84C0); }
+            for (int u = 0; u < 3; u++) prevTex[u] = GlShadow.readTexture2d(u);
             boolean wasBlend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND), wasDepth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
             boolean wasMask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
             int wasFunc = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
@@ -192,7 +209,7 @@ public final class FogPass {
                     // the scene depth, copied
                     org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, src);
                     org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, copyFbo);
-                    org.lwjgl.opengl.GL11.glGetError();
+                    if (frames < 10) org.lwjgl.opengl.GL11.glGetError();   // only drain error during warm-up frames
                     org.lwjgl.opengl.GL30.glBlitFramebuffer(vp[0], vp[1], vp[0] + w, vp[1] + h, 0, 0, w, h, org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, org.lwjgl.opengl.GL11.GL_NEAREST);
                     if (frames < 10 && org.lwjgl.opengl.GL11.glGetError() != 0) { fail("depth blit refused"); restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor); return false; }
                 }
@@ -209,17 +226,14 @@ public final class FogPass {
                     use(reduceProg);
                     org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
                     org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, depthSource);
-                    org.lwjgl.opengl.GL20.glUniform1i(loc(reduceProg, "uDepth"), 0);
-                    org.lwjgl.opengl.GL20.glUniform2f(loc(reduceProg, "uInvScale"), (float) w / sw, (float) h / sh);
-                    org.lwjgl.opengl.GL20.glUniform2i(loc(reduceProg, "uFullSize"), w, h);
+                    org.lwjgl.opengl.GL20.glUniform1i(lRedDepth, 0);
+                    org.lwjgl.opengl.GL20.glUniform2f(lRedInvScale, (float) w / sw, (float) h / sh);
+                    org.lwjgl.opengl.GL20.glUniform2i(lRedFullSize, w, h);
                     org.lwjgl.opengl.GL11.glDrawArrays(org.lwjgl.opengl.GL11.GL_TRIANGLES, 0, 3);
                 }
 
-                // the rectangles, once
-                int vertexFloats = VERTEX_FLOATS;
-                if (verts.length < n * 4 * vertexFloats) verts = new float[n * 4 * vertexFloats * 2];
-                for (int i = 0; i < n; i++) pack(rb, i, verts, i * 4 * vertexFloats);
-                upload(n);
+                // the rectangles, packed straight into direct FloatBuffer (zero float[] intermediate copy)
+                upload(rb, n);
                 org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, fogFbo);
                 org.lwjgl.opengl.GL11.glViewport(0, 0, sw, sh);
                 org.lwjgl.opengl.GL11.glClearColor(0f, 0f, 0f, 0f);
@@ -232,35 +246,22 @@ public final class FogPass {
                 use(fogProg);
                 zombie.core.Core.getInstance().projectionMatrixStack.peek().mul(zombie.core.Core.getInstance().modelViewMatrixStack.peek(), mvp);
                 mvp.get(mvpBuf);   // absolute: the buffer's position does not move
-                org.lwjgl.opengl.GL20.glUniformMatrix4fv(loc(fogProg, "ModelViewProjection"), false, mvpBuf);
+                org.lwjgl.opengl.GL20.glUniformMatrix4fv(lFogMvp, false, mvpBuf);
                 org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
                 org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, noiseId);
-                org.lwjgl.opengl.GL20.glUniform1i(loc(fogProg, "NoiseTexture"), 0);
-                org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "screenInfo"), f(F_SCREEN1, d), f(F_SCREEN2, d), f(F_SCREEN3, d), 0f);
-                org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "textureInfo"), f(F_TEX1, d), f(F_TEX2, d), f(F_TEX3, d), f(F_TEX4, d));
-                org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "scalingInfo"), f(F_SCALE1, d), f(F_SCALE2, d), 0f, 0f);
-                org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "colorInfo"), f(F_COLOR1, d), f(F_COLOR2, d), f(F_COLOR3, d), 0f);
-                org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "worldOffset"), f(F_WORLD1, d), f(F_WORLD2, d), f(F_WORLD3, d), f(F_WORLD4, d));
-                org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "paramInfo"), f(F_PARAM1, d), f(F_PARAM2, d), f(F_PARAM3, d), f(F_PARAM4, d));
-                org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "cameraInfo"), f(F_CAM1, d), f(F_CAM2, d), f(F_CAM3, d), 0f);
-                org.lwjgl.opengl.GL20.glUniform2f(loc(fogProg, "uInvScale"), (float) w / sw, (float) h / sh);
-                org.lwjgl.opengl.GL20.glUniform2f(loc(fogProg, "uOrigin"), (float) vp[0], (float) vp[1]);
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, vbo);
-                int stride = vertexFloats * 4;
-                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(0);
-                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(1);
-                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(2);
-                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(3);
-                org.lwjgl.opengl.GL20.glVertexAttribPointer(0, 2, 5126, false, stride, 0L);
-                org.lwjgl.opengl.GL20.glVertexAttribPointer(1, 1, 5126, false, stride, 8L);
-                org.lwjgl.opengl.GL20.glVertexAttribPointer(2, 4, 5126, false, stride, 12L);
-                org.lwjgl.opengl.GL20.glVertexAttribPointer(3, 2, 5126, false, stride, 28L);
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER, ebo);
+                org.lwjgl.opengl.GL20.glUniform1i(lFogNoise, 0);
+                org.lwjgl.opengl.GL20.glUniform4f(lFogScreen, (float) H.SCREEN1.get(d), (float) H.SCREEN2.get(d), (float) H.SCREEN3.get(d), 0f);
+                org.lwjgl.opengl.GL20.glUniform4f(lFogTex, (float) H.TEX1.get(d), (float) H.TEX2.get(d), (float) H.TEX3.get(d), (float) H.TEX4.get(d));
+                org.lwjgl.opengl.GL20.glUniform4f(lFogScale, (float) H.SCALE1.get(d), (float) H.SCALE2.get(d), 0f, 0f);
+                org.lwjgl.opengl.GL20.glUniform4f(lFogColor, (float) H.COLOR1.get(d), (float) H.COLOR2.get(d), (float) H.COLOR3.get(d), 0f);
+                org.lwjgl.opengl.GL20.glUniform4f(lFogWorld, (float) H.WORLD1.get(d), (float) H.WORLD2.get(d), (float) H.WORLD3.get(d), (float) H.WORLD4.get(d));
+                org.lwjgl.opengl.GL20.glUniform4f(lFogParam, (float) H.PARAM1.get(d), (float) H.PARAM2.get(d), (float) H.PARAM3.get(d), (float) H.PARAM4.get(d));
+                org.lwjgl.opengl.GL20.glUniform4f(lFogCam, (float) H.CAM1.get(d), (float) H.CAM2.get(d), (float) H.CAM3.get(d), 0f);
+                org.lwjgl.opengl.GL20.glUniform2f(lFogInvScale, (float) w / sw, (float) h / sh);
+                org.lwjgl.opengl.GL20.glUniform2f(lFogOrigin, (float) vp[0], (float) vp[1]);
+                org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP);   // a depth past the ends is held there, as the stock's gl_FragDepth is, not cut off
                 org.lwjgl.opengl.GL11.glDrawElements(4, n * 6, 5125, 0L);
-                org.lwjgl.opengl.GL20.glDisableVertexAttribArray(0);
-                org.lwjgl.opengl.GL20.glDisableVertexAttribArray(1);
-                org.lwjgl.opengl.GL20.glDisableVertexAttribArray(2);
-                org.lwjgl.opengl.GL20.glDisableVertexAttribArray(3);
+                org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP);
 
                 // the buffer over the scene, once
                 org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, sceneDepth != 0 ? mergeFbo : src);
@@ -275,18 +276,19 @@ public final class FogPass {
                 org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, depthSource);
                 org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE2);
                 org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, reduce ? reducedTex : depthSource);
-                org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uFog"), 0);
-                org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uSceneDepth"), 1);
-                org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uReduced"), 2);
-                org.lwjgl.opengl.GL20.glUniform2i(loc(compProg, "uFullSize"), w, h);
-                org.lwjgl.opengl.GL20.glUniform2i(loc(compProg, "uOrigin"), vp[0], vp[1]);
-                org.lwjgl.opengl.GL20.glUniform2i(loc(compProg, "uFogSize"), sw, sh);
-                org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uReduce"), reduce ? 1 : 0);
+                org.lwjgl.opengl.GL20.glUniform1i(lCmpFog, 0);
+                org.lwjgl.opengl.GL20.glUniform1i(lCmpScene, 1);
+                org.lwjgl.opengl.GL20.glUniform1i(lCmpRed, 2);
+                org.lwjgl.opengl.GL20.glUniform2i(lCmpFull, w, h);
+                org.lwjgl.opengl.GL20.glUniform2i(lCmpOrigin, vp[0], vp[1]);
+                org.lwjgl.opengl.GL20.glUniform2i(lCmpFogSize, sw, sh);
+                org.lwjgl.opengl.GL20.glUniform1i(lCmpReduce, reduce ? 1 : 0);
                 org.lwjgl.opengl.GL11.glDrawArrays(org.lwjgl.opengl.GL11.GL_TRIANGLES, 0, 3);
                 if (frames < 10 && org.lwjgl.opengl.GL11.glGetError() != 0) { fail("GL error in the pass"); }   // latched; this frame's fog is already composited, so the stock drawer must not draw it again
             } catch (Throwable t) {
                 fail(t.toString());
                 restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor);
+                zombie.core.opengl.GLStateRenderThread.restore();
                 return false;
             }
             restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor);
@@ -320,14 +322,10 @@ public final class FogPass {
 
         private static void use(int prog) { zombie.core.ShaderHelper.glUseProgramObjectARB(prog); }
 
-        private static final java.util.HashMap<Long, Integer> LOCS = new java.util.HashMap<>();
-        private static int loc(int prog, String name) {
-            return LOCS.computeIfAbsent(((long) prog << 32) ^ name.hashCode(), k -> org.lwjgl.opengl.GL20.glGetUniformLocation(prog, name));
-        }
-
-        private static void upload(int n) {
-            if (vbuf == null || vbuf.capacity() < n * 4 * VERTEX_FLOATS) {
-                vbuf = org.lwjgl.BufferUtils.createFloatBuffer(Math.max(1024, n * 4 * VERTEX_FLOATS * 2));
+        private static void upload(ByteBuffer rb, int n) {
+            int need = n * 4 * VERTEX_FLOATS;
+            if (vbuf == null || vbuf.capacity() < need) {
+                vbuf = org.lwjgl.BufferUtils.createFloatBuffer(Math.max(1024, need * 2));
                 int rects = vbuf.capacity() / (4 * VERTEX_FLOATS);
                 ibuf = org.lwjgl.BufferUtils.createIntBuffer(rects * 6);
                 for (int q = 0, v = 0; q < rects; q++, v += 4) ibuf.put(v).put(v + 1).put(v + 2).put(v).put(v + 2).put(v + 3);
@@ -337,10 +335,25 @@ public final class FogPass {
                 org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER, ibuf, org.lwjgl.opengl.GL15.GL_STATIC_DRAW);
             }
             if (vbo == 0) vbo = org.lwjgl.opengl.GL15.glGenBuffers();
-            vbuf.clear();
-            vbuf.put(verts, 0, n * 4 * VERTEX_FLOATS).flip();
+            vbuf.clear();   // the last frame left its size as the limit, and put(index, x) checks it
+            for (int i = 0; i < n; i++) packToBuf(rb, i, vbuf, i * 4 * VERTEX_FLOATS);
+            vbuf.position(0).limit(need);
             org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, vbo);
-            org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, vbuf, org.lwjgl.opengl.GL15.GL_STREAM_DRAW);
+            if (!vaoConfigured) {
+                int stride = VERTEX_FLOATS * 4;
+                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(0);
+                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(1);
+                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(2);
+                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(3);
+                org.lwjgl.opengl.GL20.glVertexAttribPointer(0, 2, 5126, false, stride, 0L);
+                org.lwjgl.opengl.GL20.glVertexAttribPointer(1, 1, 5126, false, stride, 8L);
+                org.lwjgl.opengl.GL20.glVertexAttribPointer(2, 4, 5126, false, stride, 12L);
+                org.lwjgl.opengl.GL20.glVertexAttribPointer(3, 2, 5126, false, stride, 28L);
+                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER, ebo);
+                vaoConfigured = true;
+            }
+            org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, (long) vbuf.capacity() * 4L, org.lwjgl.opengl.GL15.GL_STREAM_DRAW);
+            org.lwjgl.opengl.GL15.glBufferSubData(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, 0L, vbuf);
         }
 
         // ---- resources ----
@@ -352,6 +365,27 @@ public final class FogPass {
                 reduceProg = program(FogShaders.FULL_VERT, FogShaders.REDUCE_FRAG);
                 compProg = program(FogShaders.FULL_VERT, FogShaders.COMPOSITE_FRAG);
                 if (fogProg == 0 || reduceProg == 0 || compProg == 0) return false;
+                lRedDepth = org.lwjgl.opengl.GL20.glGetUniformLocation(reduceProg, "uDepth");
+                lRedInvScale = org.lwjgl.opengl.GL20.glGetUniformLocation(reduceProg, "uInvScale");
+                lRedFullSize = org.lwjgl.opengl.GL20.glGetUniformLocation(reduceProg, "uFullSize");
+                lFogMvp = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "ModelViewProjection");
+                lFogNoise = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "NoiseTexture");
+                lFogScreen = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "screenInfo");
+                lFogTex = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "textureInfo");
+                lFogScale = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "scalingInfo");
+                lFogColor = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "colorInfo");
+                lFogWorld = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "worldOffset");
+                lFogParam = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "paramInfo");
+                lFogCam = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "cameraInfo");
+                lFogInvScale = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "uInvScale");
+                lFogOrigin = org.lwjgl.opengl.GL20.glGetUniformLocation(fogProg, "uOrigin");
+                lCmpFog = org.lwjgl.opengl.GL20.glGetUniformLocation(compProg, "uFog");
+                lCmpScene = org.lwjgl.opengl.GL20.glGetUniformLocation(compProg, "uSceneDepth");
+                lCmpRed = org.lwjgl.opengl.GL20.glGetUniformLocation(compProg, "uReduced");
+                lCmpFull = org.lwjgl.opengl.GL20.glGetUniformLocation(compProg, "uFullSize");
+                lCmpOrigin = org.lwjgl.opengl.GL20.glGetUniformLocation(compProg, "uOrigin");
+                lCmpFogSize = org.lwjgl.opengl.GL20.glGetUniformLocation(compProg, "uFogSize");
+                lCmpReduce = org.lwjgl.opengl.GL20.glGetUniformLocation(compProg, "uReduce");
             }
             if (w == fullW && h == fullH && sw == fogW && sh == fogH && fogFbo != 0 && builtDepth == sceneDepth && builtColor == sceneColor
                     && (reducedFbo != 0 || !reduce)) return true;

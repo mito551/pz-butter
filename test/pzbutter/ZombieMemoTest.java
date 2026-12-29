@@ -862,9 +862,18 @@ final class ZombieMemoTest {
             assert EdgeBits.rewrite(tr, loader) == null : "already rewritten: " + c;
         }
         assert EdgeBits.rewrite(FastTest.bytes("zombie/characters/IsoZombie.class"), loader) == null;
-        long before = EdgeBits.epoch();
-        EdgeBits.changed();
-        assert EdgeBits.epoch() != before;
+        Thread wasMain = FrameClock.mainThread;
+        try {
+            FrameClock.mainThread = Thread.currentThread();
+            long before = EdgeBits.epoch();
+            EdgeBits.changed();
+            assert EdgeBits.epoch() == before + 1 : "the game thread's change counts at once";
+            FrameClock.mainThread = null;   // as if another thread made the change
+            EdgeBits.changed();
+            assert EdgeBits.epoch() == before + 2 : "another thread's change is seen by the next frame";
+            EdgeBits.changed();
+            assert EdgeBits.epoch() == before + 2 : "at most one step a frame for the other threads";
+        } finally { FrameClock.mainThread = wasMain; }
         var url = loader.getResource("zombie/iso/IsoGridSquare.class").toString();
         String jar = java.net.URLDecoder.decode(url.substring("jar:file:".length(), url.indexOf('!')), java.nio.charset.StandardCharsets.UTF_8);
         try (var zip = new java.util.zip.ZipFile(jar)) {

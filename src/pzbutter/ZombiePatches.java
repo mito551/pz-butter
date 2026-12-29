@@ -939,7 +939,7 @@ public final class ZombiePatches {
             boolean keep = EdgeBits.keeping();
             long stamp = keep ? EdgeBits.epoch() : zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
             ZombieMemo.Edges e = ZombieMemo.EDGES;
-            int i = ZombieMemo.edgeSlot(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
+            int i = ZombieMemo.edgeSlot(a.x, a.y, a.z, b.x, b.y, b.z);
             boolean hit = e.stamp[i] == stamp && e.a[i] == a && e.b[i] == b;
             if (hit && !(keep && EdgeBits.checking())) return e.blocked[i];
             boolean r = a.isBlockedTo(b);

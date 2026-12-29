@@ -15,12 +15,11 @@ final class FogShaders {
         layout (location = 2) in vec4 aRect;
         layout (location = 3) in vec2 aExtra;
         uniform mat4 ModelViewProjection;
-        out float vDepth;
         flat out vec4 vRect;
         flat out vec2 vExtra;
         void main(void) {
-            gl_Position = ModelViewProjection * vec4(aPosition, 0.0, 1.0);
-            vDepth = aDepth;
+            vec4 pos = ModelViewProjection * vec4(aPosition, 0.0, 1.0);
+            gl_Position = vec4(pos.xy, (aDepth * 2.0 - 1.0) * pos.w, pos.w);
             vRect = aRect;
             vExtra = aExtra;
         }
@@ -38,7 +37,6 @@ final class FogShaders {
         uniform vec4 cameraInfo;
         uniform vec2 uInvScale;
         uniform vec2 uOrigin;
-        in float vDepth;
         flat in vec4 vRect;
         flat in vec2 vExtra;
         out vec4 fragColor;
@@ -123,7 +121,6 @@ final class FogShaders {
             vec2 fcoord = vec2(fc.x / (screenInfo.x / zoom), 1.0 - fc.y / (screenInfo.y / zoom));
             float layerAlpha = vExtra.x;
             float borderAlpha = alphaBorders(coord, fcoord);
-            gl_FragDepth = vDepth;
             if (textureInfo.x >= 1.0) {
                 float alp = clamp(textureInfo.z * alpha * borderAlpha * layerAlpha, 0.0, 1.0);
                 fragColor = vec4(1.0, 1.0, 0.0, alp);

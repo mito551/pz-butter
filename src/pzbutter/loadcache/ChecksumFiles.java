@@ -20,7 +20,9 @@ public final class ChecksumFiles {
 
     private record Kept(long size, long time, byte[] bytes) {}
     private static final ConcurrentHashMap<Path, Kept> kept = new ConcurrentHashMap<>();
-    static long reused;
+    static volatile long reused;
+
+    static { WorldExit.join("checksumReadOnce", kept::clear).holds(kept::size); }
 
     /** In place of Files.readAllBytes. The game strips line ends inside the array it gets, so every answer is a copy. Public: the rewritten class calls it. */
     public static byte[] read(Path p) throws IOException {

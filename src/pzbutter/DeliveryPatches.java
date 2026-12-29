@@ -247,6 +247,7 @@ public final class DeliveryPatches {
     public static void onAcquire(Object state) {
         if (state != null) FramePacer.renderIdle(false);   // null: still waiting for a frame, so still idle
         if (state == null) { parkIdle(); return; }
+        FramePacer.wakeShown();   // render thread just popped ready slot: wake frameStartGate immediately
         if (GpuTimer.renderMode) GpuTimer.renderBegin(System.nanoTime());
         issue();
         DisplayPolicy.onAcquireGotState();

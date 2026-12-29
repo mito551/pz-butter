@@ -40,12 +40,25 @@ public final class LosColumns {
     private static final long[] cacheKey = new long[SLOTS];
     private static int gen = 1;
 
+    static { WorldExit.join("serverLosFast", LosColumns::clear); }
+
+    private static void clear() {
+        lastXY = Long.MIN_VALUE;
+        lastSquares = EMPTY_SQ;
+        lastSpan = 0;
+        lastCx = Integer.MIN_VALUE;
+        Arrays.fill(cache, null);
+        Arrays.fill(cacheGen, 0);
+        gen = 1;
+    }
+
     /** calcLOS starts. Public (both): the rewritten class calls them. */
     public static void begin() {
         lastXY = Long.MIN_VALUE;
         lastSquares = EMPTY_SQ;
         lastSpan = 0;
         lastCx = Integer.MIN_VALUE;
+        Arrays.fill(cache, null);   // drops strong refs to unloaded chunks between LOS passes (~80 ns vs 147k squares)
         if (++gen == 0) { Arrays.fill(cacheGen, 0); gen = 1; }
         WORK.increment();
     }

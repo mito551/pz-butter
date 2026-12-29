@@ -19,25 +19,63 @@ public final class TileValues {
 
     static final String CLS = "zombie/iso/IsoWorld";
     static final int MIN = 16;   // shorter lists are searched as before
-    private static final ThreadLocal<IdentityHashMap<Object, HashSet<Object>>> sets = ThreadLocal.withInitial(IdentityHashMap::new);
+
+    private static final class Entry {
+        final HashSet<Object> set;
+        int size;   // tracked list.size(), not set.size(), so duplicate elements never trigger per-call rebuilds
+        Entry(ArrayList<?> l) { this.set = new HashSet<>(Math.max(32, l.size() * 2)); this.set.addAll(l); this.size = l.size(); }
+    }
+
+    private static final class Cache {
+        Object lastList;
+        Entry lastEntry;
+        IdentityHashMap<Object, Entry> map;
+
+        Entry getOrBuild(ArrayList<?> l) {
+            int n = l.size();
+            if (lastList == l) {
+                Entry e = lastEntry;
+                if (e.size != n) { e = new Entry(l); lastEntry = e; if (map != null) map.put(l, e); }
+                return e;
+            }
+            if (map == null) {
+                Entry e = new Entry(l);
+                if (lastList != null) { map = new IdentityHashMap<>(); map.put(lastList, lastEntry); map.put(l, e); }
+                lastList = l;
+                lastEntry = e;
+                return e;
+            }
+            Entry e = map.get(l);
+            if (e == null || e.size != n) map.put(l, e = new Entry(l));
+            lastList = l;
+            lastEntry = e;
+            return e;
+        }
+
+        void noteAdd(ArrayList<?> l, Object v) {
+            if (lastList == l) { lastEntry.set.add(v); lastEntry.size++; return; }
+            if (map == null) return;
+            Entry e = map.get(l);
+            if (e != null) { e.set.add(v); e.size++; }
+        }
+    }
+
+    private static final ThreadLocal<Cache> caches = ThreadLocal.withInitial(Cache::new);
 
     /** Public: the rewritten class calls both. */
     public static boolean contains(ArrayList<?> l, Object v) {
         if (!guard.on || l.size() < MIN) return l.contains(v);
-        IdentityHashMap<Object, HashSet<Object>> m = sets.get();
-        HashSet<Object> s = m.get(l);
-        if (s == null || s.size() != l.size()) m.put(l, s = new HashSet<>(l));   // changed elsewhere, or first seen
-        return s.contains(v);
+        return caches.get().getOrBuild(l).set.contains(v);
     }
 
     @SuppressWarnings("unchecked")
     public static boolean add(ArrayList<?> l, Object v) {
         boolean r = ((ArrayList<Object>) l).add(v);
-        if (guard.on) { HashSet<Object> s = sets.get().get(l); if (s != null) s.add(v); }
+        if (guard.on && l.size() > MIN) caches.get().noteAdd(l, v);
         return r;
     }
 
-    public static void done() { sets.remove(); }
+    public static void done() { caches.remove(); }
 
     /** The contains test of a value and the add right behind it. */
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {

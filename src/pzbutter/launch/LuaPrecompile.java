@@ -20,6 +20,7 @@ public final class LuaPrecompile {
     private static final long H1_INIT = 0xcbf29ce484222325L ^ (0x9E3779B97F4A7C15L * 0x9E3779B97F4A7C15L);
     private static final long H2_INIT = 0xcbf29ce484222325L ^ (0xC2B2AE3D27D4EB4FL * 0x9E3779B97F4A7C15L);
     private static final ThreadLocal<char[]> READ_SCRATCH = ThreadLocal.withInitial(() -> new char[16384]);
+    private static final ThreadLocal<byte[]> BYTE_SCRATCH = ThreadLocal.withInitial(() -> new byte[32768]);
 
     /** Chunk name, length and two 64-bit hashes over the characters (single-pass FNV-1a, exact match with CacheDir.hash64). */
     static String preKey(String name, char[] text, int len) {
@@ -29,9 +30,60 @@ public final class LuaPrecompile {
             h1 = (h1 ^ c) * 0x100000001b3L;
             h2 = (h2 ^ c) * 0x100000001b3L;
         }
+        return finishKey(name, len, h1, h2);
+    }
+
+    private static String finishKey(String name, int len, long h1, long h2) {
         h1 ^= h1 >>> 32; h1 *= 0x9E3779B97F4A7C15L; h1 ^= h1 >>> 29;
         h2 ^= h2 >>> 32; h2 *= 0x9E3779B97F4A7C15L; h2 ^= h2 >>> 29;
         return name + '\u0001' + len + '\u0001' + h1 + '\u0001' + h2;
+    }
+
+    /**
+     * Reads a Lua file into thread-local buffers and computes preKey in a single fused ASCII pass
+     * (zero InputStreamReader/StreamDecoder/String allocations on >99% of Lua files; UTF-8 fallback if any byte < 0).
+     */
+    static String readFileAndKey(java.io.File f, char[][] outChars, int[] outLen) throws java.io.IOException {
+        byte[] b = BYTE_SCRATCH.get();
+        int n = 0;
+        try (var in = new java.io.FileInputStream(f)) {
+            for (int r; (r = in.read(b, n, b.length - n)) >= 0; ) {
+                n += r;
+                if (n == b.length) {
+                    b = java.util.Arrays.copyOf(b, b.length * 2);
+                    if (b.length <= (1 << 20)) BYTE_SCRATCH.set(b);
+                }
+            }
+        }
+        char[] c = READ_SCRATCH.get();
+        if (c.length < n) {
+            c = new char[Math.max(n, c.length * 2)];
+            if (c.length <= (1 << 20)) READ_SCRATCH.set(c);
+        }
+        long h1 = H1_INIT, h2 = H2_INIT;
+        int i = 0;
+        for (; i < n; i++) {
+            int v = b[i];
+            if (v < 0) break;
+            c[i] = (char) v;
+            h1 = (h1 ^ v) * 0x100000001b3L;
+            h2 = (h2 ^ v) * 0x100000001b3L;
+        }
+        if (i == n) {
+            outChars[0] = c;
+            outLen[0] = n;
+            return finishKey(f.getName(), n, h1, h2);
+        }
+        String decoded = new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8);
+        int dl = decoded.length();
+        if (c.length < dl) {
+            c = new char[Math.max(dl, c.length * 2)];
+            if (c.length <= (1 << 20)) READ_SCRATCH.set(c);
+        }
+        decoded.getChars(0, dl, c, 0);
+        outChars[0] = c;
+        outLen[0] = dl;
+        return preKey(f.getName(), c, dl);
     }
 
     /** Compiles the characters as the game does: the first character read, the rest streamed into LexState.compile. */
@@ -55,25 +107,41 @@ public final class LuaPrecompile {
 
     /** Submits one compile job per file (the pool is max(1, cores - 2) daemon threads, one priority below normal). */
     static void precompileFiles(java.util.List<java.io.File> files) {
+        java.util.concurrent.ExecutorService pool;
         synchronized (PRE) {
             if (prePool == null) {
                 int n = Math.max(1, Runtime.getRuntime().availableProcessors() - 2);
                 prePool = Threads.daemonPool(n, "PZButter-lua-precompile", Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
             }
+            pool = prePool;
         }
         for (java.io.File f : files) {
-            var task = new java.util.concurrent.FutureTask<se.krka.kahlua.vm.Prototype>(() -> {
-                char[] text = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).toCharArray();
-                String name = f.getName();
-                String key = preKey(name, text, text.length);
-                PRE_KEYS.put(f, key);
-                se.krka.kahlua.vm.Prototype baked = LuaBundle.Index.loadAndBind(key, null, LuaJit.guard.on);
-                if (baked != null) return baked;
-                se.krka.kahlua.vm.Prototype p = preCompile(text, text.length, name, null, null);   // the origin of the real load is stamped on when it is used
-                if (p != null && LuaBake.wanted()) LuaBake.recordFile(key, p);
-                return p;
-            });
-            preSubmit(f, task);
+            pool.execute(() -> precompileOne(f));
+        }
+    }
+
+    /** Reads directly into thread-local byte[]/char[] in a fused ASCII+hash pass and publishes the Future BEFORE compiling so main joins in-flight compiles. */
+    private static void precompileOne(java.io.File f) {
+        String key = null;
+        java.util.concurrent.CompletableFuture<se.krka.kahlua.vm.Prototype> cf = null;
+        try {
+            char[][] chars = new char[1][];
+            int[] len = new int[1];
+            key = readFileAndKey(f, chars, len);
+            String name = f.getName();
+            cf = new java.util.concurrent.CompletableFuture<>();
+            if (PRE.putIfAbsent(key, cf) != null) return;   // already queued or compiled
+            se.krka.kahlua.vm.Prototype baked = LuaBundle.Index.loadAndBind(key, null, LuaJit.guard.on);
+            se.krka.kahlua.vm.Prototype p = baked != null ? baked : preCompile(chars[0], len[0], name, null, null);
+            if (p != null) {
+                if (baked == null && LuaBake.wanted()) LuaBake.recordFile(key, p);
+                cf.complete(p);
+            } else {
+                PRE.remove(key, cf);
+                cf.complete(null);
+            }
+        } catch (Throwable t) {
+            if (key != null && cf != null) { PRE.remove(key, cf); cf.complete(null); }   // a file that does not compile is left to the game
         }
     }
 
@@ -87,7 +155,7 @@ public final class LuaPrecompile {
                 String k = PRE_KEYS.remove(f);
                 if (k != null && p != null) PRE.put(k, java.util.concurrent.CompletableFuture.completedFuture(p));
             } catch (Throwable t) {
-                PRE_KEYS.remove(f);   // a file that does not compile is left to the game: it reports the error itself
+                PRE_KEYS.remove(f);
             }
         });
     }
@@ -169,7 +237,7 @@ public final class LuaPrecompile {
 
     static boolean statsScheduled;
 
-    /** One line with the precompile and clip-cache counters, 90 s after the boot work started. */
+    /** One line with the precompile and clip-cache counters, 90 s after the boot work started. What is unused by then stays: a world load takes the lua/server files later. */
     static synchronized void logStatsLater() {
         if (statsScheduled) return;
         statsScheduled = true;

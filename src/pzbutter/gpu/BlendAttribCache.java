@@ -19,12 +19,20 @@ public final class BlendAttribCache {
     public static final Guard guard = new Guard("blendAttribCache");
     private static final LongAdder WORK = Work.counter("blendAttribCache");
     private static final WeakHashMap<Object, int[]> SLOTS = new WeakHashMap<>();
-    private static VarHandle ELEMENTS;
+    // Render-thread identity cache: avoids WeakHashMap ReferenceQueue polling + hashing on every skinned draw (~3-5 formats exist).
+    private static Object lastFmt;
+    private static int lastW, lastI;
+    private static final Object[] RING_FMT = new Object[8];
+    private static final int[] RING_W = new int[8], RING_I = new int[8];
+    private static int ringCount;
+
+    private static final class H {
+        static final VarHandle ELEMENTS = Game.field(VertexBufferObject.VertexFormat.class, "elements", VertexBufferObject.VertexElement[].class);
+    }
 
     @Guarded("guard")
     public static void init() {
-        ELEMENTS = Game.field(VertexBufferObject.VertexFormat.class, "elements", VertexBufferObject.VertexElement[].class);
-        if (ELEMENTS != null) guard.arm();
+        if (H.ELEMENTS != null) guard.arm();
     }
 
     /** {blend weight index, blend index index}, -1 when absent: what PZArrayUtil.indexOf gives. */
@@ -37,14 +45,36 @@ public final class BlendAttribCache {
         return r;
     }
 
+    private static int[] lookupSlow(Object format) {
+        for (int i = 0, n = ringCount; i < n; i++) {
+            if (RING_FMT[i] == format) {
+                lastFmt = format; lastW = RING_W[i]; lastI = RING_I[i];
+                return null;
+            }
+        }
+        int[] s = SLOTS.get(format);
+        if (s == null) SLOTS.put(format, s = slots((VertexBufferObject.VertexElement[]) H.ELEMENTS.get(format)));
+        if (ringCount < RING_FMT.length) {
+            int idx = ringCount++;
+            RING_FMT[idx] = format; RING_W[idx] = s[0]; RING_I[idx] = s[1];
+        }
+        lastFmt = format; lastW = s[0]; lastI = s[1];
+        return s;
+    }
+
     /** True: the attributes were disabled here and the game method is skipped. */
     @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean finish(Object format, Object shader, boolean blendWeights) {
         if (!blendWeights || shader == null) return false;   // the game method does nothing then
-        int[] s = SLOTS.get(format);
-        if (s == null) SLOTS.put(format, s = slots((VertexBufferObject.VertexElement[]) ELEMENTS.get(format)));
-        GL20.glDisableVertexAttribArray(s[0]);
-        GL20.glDisableVertexAttribArray(s[1]);
+        int w, idx;
+        if (format == lastFmt) {
+            w = lastW; idx = lastI;
+        } else {
+            lookupSlow(format);
+            w = lastW; idx = lastI;
+        }
+        GL20.glDisableVertexAttribArray(w);
+        GL20.glDisableVertexAttribArray(idx);
         WORK.increment();
         return true;
     }

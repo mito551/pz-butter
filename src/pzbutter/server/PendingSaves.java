@@ -1,15 +1,18 @@
 package pzbutter;
 
-import java.util.concurrent.ConcurrentHashMap;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodType;
+import java.util.Arrays;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.concurrent.locks.StampedLock;
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.iso.IsoChunk;
 
 /**
  * pendingSaveIndex: before the server reads a chunk's file it looks through the whole queue of chunks still to be saved, under that
- * queue's lock, for each of a cell's 64 chunks. This counts the queued saves per chunk; a chunk without one is not looked for. The
- * count goes up before the save is queued and down only when the game releases the finished save, so it is never too low: a chunk that is
- * counted is looked for as the game does. A save that failed stays counted, which costs a look and nothing else.
+ * queue's lock, for each of a cell's 64 chunks. This counts the queued saves per chunk in a primitive open-addressed table with an
+ * O(1) empty fast path and optimistic lock-free reads; a chunk without one is not looked for. The count goes up before the save is
+ * queued and down only when the game releases the finished save, so it is never too low.
  */
 @On(Threads.Kind.ANY)
 public final class PendingSaves {
@@ -17,30 +20,142 @@ public final class PendingSaves {
 
     public static final Guard guard = Guard.auto("pendingSaveIndex");
     private static final LongAdder WORK = Work.counter("pendingSaveIndex");
-    private static final ConcurrentHashMap<Long, Integer> queued = new ConcurrentHashMap<>();
+
+    private static final int INIT = 256;
+    private static final StampedLock LOCK = new StampedLock();
+    private static long[] keys = new long[INIT];
+    private static int[] counts = new int[INIT];
+    private static int mask = INIT - 1;
+    private static volatile int used;   // chunks in the table; written under the lock
+
+    static { WorldExit.join("pendingSaveIndex", PendingSaves::reset); }
 
     private static long key(int wx, int wy) { return (long) wx << 32 | wy & 0xFFFFFFFFL; }
+    private static int mix(long k) { return (int) (k * 0x9E3779B97F4A7C15L >>> 32); }
 
-    static void add(int wx, int wy) { queued.merge(key(wx, wy), 1, Integer::sum); }
-
-    static void done(int wx, int wy) { queued.computeIfPresent(key(wx, wy), (k, n) -> n > 1 ? n - 1 : null); }
-
-    /** Nothing is queued for this chunk. */
-    static boolean none(int wx, int wy) { return !queued.containsKey(key(wx, wy)); }
-
-    static void reset() { queued.clear(); }
-
-    private static final ConcurrentHashMap<Class<?>, java.lang.invoke.MethodHandle[]> places = new ConcurrentHashMap<>();
-
-    private static int place(Object task, int which) throws Throwable {
-        java.lang.invoke.MethodHandle[] h = places.computeIfAbsent(task.getClass(), c -> new java.lang.invoke.MethodHandle[] {
-            Game.method(c, "wx", java.lang.invoke.MethodType.methodType(int.class)).asType(java.lang.invoke.MethodType.methodType(int.class, Object.class)),
-            Game.method(c, "wy", java.lang.invoke.MethodType.methodType(int.class)).asType(java.lang.invoke.MethodType.methodType(int.class, Object.class))});
-        return (int) h[which].invokeExact(task);
+    static void add(int wx, int wy) {
+        long k = key(wx, wy);
+        long st = LOCK.writeLock();
+        try {
+            if (used >= (keys.length >> 1)) grow();
+            long[] ks = keys;
+            int[] cs = counts;
+            int m = mask, s = mix(k) & m;
+            while (cs[s] != 0 && ks[s] != k) s = (s + 1) & m;
+            if (cs[s] == 0) { ks[s] = k; cs[s] = 1; used++; }
+            else cs[s]++;
+        } finally { LOCK.unlockWrite(st); }
     }
 
+    static void done(int wx, int wy) {
+        long k = key(wx, wy);
+        long st = LOCK.writeLock();
+        try {
+            long[] ks = keys;
+            int[] cs = counts;
+            int m = mask, s = mix(k) & m;
+            while (cs[s] != 0) {
+                if (ks[s] == k) {
+                    if (--cs[s] == 0) deleteAt(s);
+                    break;
+                }
+                s = (s + 1) & m;
+            }
+        } finally { LOCK.unlockWrite(st); }
+    }
+
+    private static void deleteAt(int slot) {
+        long[] ks = keys;
+        int[] cs = counts;
+        int m = mask, hole = slot, next = (hole + 1) & m;
+        while (cs[next] != 0) {
+            int home = mix(ks[next]) & m;
+            if (((next - home) & m) >= ((next - hole) & m)) {
+                ks[hole] = ks[next];
+                cs[hole] = cs[next];
+                hole = next;
+            }
+            next = (next + 1) & m;
+        }
+        cs[hole] = 0;
+        used--;
+    }
+
+    private static void grow() {
+        long[] oldK = keys;
+        int[] oldC = counts;
+        int ncap = oldK.length << 1, nm = ncap - 1;
+        long[] nk = new long[ncap];
+        int[] nc = new int[ncap];
+        for (int i = 0; i < oldK.length; i++) {
+            int c = oldC[i];
+            if (c == 0) continue;
+            long k = oldK[i];
+            int s = mix(k) & nm;
+            while (nc[s] != 0) s = (s + 1) & nm;
+            nk[s] = k;
+            nc[s] = c;
+        }
+        keys = nk;
+        counts = nc;
+        mask = nm;
+    }
+
+    /** Nothing is queued for this chunk. Zero-allocation empty fast path + lock-free optimistic read. */
+    static boolean none(int wx, int wy) {
+        if (used == 0) return true;   // add() has returned, so has counted, before the game queues the save
+        long k = key(wx, wy);
+        long st = LOCK.tryOptimisticRead();
+        if (st != 0L) {
+            long[] ks = keys;
+            int[] cs = counts;
+            int m = ks.length - 1;
+            if (cs.length == ks.length) {
+                boolean found = false;
+                int s = mix(k) & m, probes = 0;
+                while (probes++ <= m) {
+                    int c = cs[s];
+                    if (c == 0) break;
+                    if (ks[s] == k) { found = true; break; }
+                    s = (s + 1) & m;
+                }
+                if (LOCK.validate(st)) return !found;
+            }
+        }
+        long rs = LOCK.readLock();
+        try {
+            long[] ks = keys;
+            int[] cs = counts;
+            int m = mask, s = mix(k) & m;
+            while (cs[s] != 0) {
+                if (ks[s] == k) return false;
+                s = (s + 1) & m;
+            }
+            return true;
+        } finally { LOCK.unlockRead(rs); }
+    }
+
+    static void reset() {
+        long st = LOCK.writeLock();
+        try {
+            Arrays.fill(counts, 0);
+            used = 0;
+        } finally { LOCK.unlockWrite(st); }
+    }
+
+    private static final ClassValue<MethodHandle[]> PLACES = new ClassValue<>() {
+        @Override protected MethodHandle[] computeValue(Class<?> c) {
+            MethodType t = MethodType.methodType(int.class);
+            MethodType obj = MethodType.methodType(int.class, Object.class);
+            return new MethodHandle[] { Game.method(c, "wx", t).asType(obj), Game.method(c, "wy", t).asType(obj) };
+        }
+    };
+
     static void released(Object task) {
-        if (guard.on) try { done(place(task, 0), place(task, 1)); } catch (Throwable t) { guard.fail(t); }
+        if (guard.on) try {
+            MethodHandle[] h = PLACES.get(task.getClass());
+            done((int) h[0].invokeExact(task), (int) h[1].invokeExact(task));
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     private static final String THREAD = "zombie.network.ServerChunkLoader$SaveChunkThread";

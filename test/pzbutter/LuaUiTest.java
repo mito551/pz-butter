@@ -197,9 +197,9 @@ final class LuaUiTest {
         Settings.load(f);
         SelfTest.load(DeliveryTest.readAll(f).replace("enabled=false", "enabled=true"));
         for (String k : new String[] {"luaInternConstants", "luaSkipEmpty", "uiTickStagger", "textWidthCache",
-                                      "uiLuaFast", "mapStreetMemo", "mapStreetCache", "mapVisitedFast"})
+                                      "uiLuaFast", "mapStreetMemo", "mapStreetCache", "mapVisitedFast", "worldMapFilterReuse"})
             assert Settings.flag(k) : k;
-        assert !Settings.flag("luaTiming") && !Settings.flag("worldMapFilterReuse");
+        assert !Settings.flag("luaTiming");
         // worldMapFilterReuse: only the same view, and never past the age limit
         assert MapFilterReuse.fresh(7, 0, 7, 99_000_000L);
         assert !MapFilterReuse.fresh(7, 0, 8, 1L) && !MapFilterReuse.fresh(7, 0, 7, 100_000_000L);

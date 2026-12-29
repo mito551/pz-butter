@@ -66,7 +66,7 @@ public final class DownloadSendTest {
                 var c = newer.chunks.get(j);
                 int first = fast ? DownloadDedupe.first(i, c) : i - 1;
                 if (first < i - 1) skipped++;
-                for (int k = first; k >= 0; k--) {
+                for (int k = first; k >= 0; k = fast ? DownloadDedupe.step(k) : k - 1) {
                     var older = waiting.get(k).chunks;
                     for (int n = 0; n < older.size(); n++) if (older.get(n).wx == c.wx && older.get(n).wy == c.wy) { dropped.add(older.remove(n).requestNumber); break; }
                 }

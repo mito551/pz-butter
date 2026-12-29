@@ -44,18 +44,18 @@ public final class JobBracket {
     };
     static Passes passes = GAME;
 
-    private static boolean active;          // this update shares passes
+    private static boolean active, hasFrame;          // this update shares passes; hasFrame guards exception cleanup
     private static Object open;             // the chunk whose pass is still open
-    private static int w, h, player, fw, fh, fplayer;
-    private static float zoom, fzoom;
+    private static int w, h, player, openW, openH, openPlayer, fw, fh, fplayer;
+    private static float zoom, openZoom, fzoom;
 
     /** update() starts. */
     @Guarded("guard")
-    public static void enter() { active = false; open = null; if (guard.on) { Threads.assertMain("chunkJobsOnce update"); active = true; } }
+    public static void enter() { active = false; hasFrame = false; open = null; if (guard.on) { Threads.assertMain("chunkJobsOnce update"); active = true; } }
 
     /** update() ends, also by an exception: the last pass is closed. */
     @Guarded("guard")
-    public static void exit() { if (active) Threads.assertMain("chunkJobsOnce update"); active = false; close(); }
+    public static void exit() { if (active) Threads.assertMain("chunkJobsOnce update"); active = false; close(); hasFrame = false; }
 
     private static void close() {
         Object c = open;
@@ -63,7 +63,7 @@ public final class JobBracket {
         open = null;
         passes.end(c);
         passes.leaveFrame();
-        passes.frame(fw, fh, fzoom, fplayer);
+        if (hasFrame) passes.frame(fw, fh, fzoom, fplayer);
     }
 
     // In place of the calls in update(), receivers first. Public: the rewritten classes call them.
@@ -80,12 +80,13 @@ public final class JobBracket {
 
     static void beginAny(Object chunk, boolean clear) {
         if (!active) { passes.begin(chunk, clear); return; }
-        if (open == chunk && !clear) { WORK.increment(); return; }
+        if (open == chunk && !clear && w == openW && h == openH && zoom == openZoom && player == openPlayer) { WORK.increment(); return; }
         close();
         passes.leaveFrame();
         passes.flippedFrame(w, h, zoom, player);
         passes.begin(chunk, clear);
         open = chunk;
+        openW = w; openH = h; openZoom = zoom; openPlayer = player;
     }
 
     public static void end(FBORenderChunk chunk) { endAny(chunk); }
@@ -94,7 +95,7 @@ public final class JobBracket {
 
     public static void startFrame(SpriteRenderer r, int width, int height, float z, int p) {
         if (!active) { passes.frame(width, height, z, p); return; }
-        fw = width; fh = height; fzoom = z; fplayer = p;
+        fw = width; fh = height; fzoom = z; fplayer = p; hasFrame = true;
     }
 
     private static final String SPRITES = "zombie/core/SpriteRenderer", CHUNK = "zombie/iso/fboRenderChunk/FBORenderChunk", SIZE = "(IIFI)V";
