@@ -575,6 +575,17 @@ final class WovenJarTest {
                 check(entries.contains(unsigned.toString()) && entries.indexOf("projectzomboid.jar") != 1, "its classes sit beside the unsigned copy: " + cp);
             }
             check(!launcherClassPath("aotCache=true", t.dir.resolve("aot"), game).contains("unsigned"), "aotCache alone stays on the game's own jar");
+            // C-521: wherever the launcher names the saved jar, the guard runs with it, with and without the start cache
+            Path own = t.dir.resolve("mods/PZButter/42/media/java/common/PZButter.jar");
+            Files.createDirectories(own.getParent());
+            Files.writeString(own, "x");
+            for (String keys : List.of("aotCache=true\nwovenJar=true", "aotCache=false\nwovenJar=true", "aotCache=true")) {
+                Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\n" + keys + "\n"));
+                boolean guarded = JvmFlags.all("{\"classpath\": [\".\", \"projectzomboid.jar\"], \"vmArgs\": []}", true, new JvmFlags.AotPaths(t.dir.resolve("aot"), game, own))
+                    .stream().anyMatch(e -> e.add().stream().anyMatch(a -> a.startsWith("-javaagent:pzbutter-guard.jar=")));
+                check(guarded == keys.contains("wovenJar"), "the guard comes with the saved jar and only with it: " + keys.replace('\n', ' '));
+            }
+            check(Files.isRegularFile(game.resolveSibling("pzbutter-guard.jar")), "the guard sits in the game folder");
             Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\naotCache=true\nwovenJar=true\n"));
             var linked = JvmFlags.all("{\"classpath\": [\".\", \"projectzomboid.jar\"], \"vmArgs\": []}", true, new JvmFlags.AotPaths(t.dir.resolve("aot"), game));
             check(linked.stream().noneMatch(e -> e.add().contains("-XX:-AOTClassLinking")), "the saved jar's cache is linked");
