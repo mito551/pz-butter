@@ -24,7 +24,7 @@ public final class VpGapBuilds {
     static final long MIN_GAP_NS = 3_000_000L, STALE_NS = 200_000_000L, SAY_NS = 30_000_000_000L;
 
     // the game thread only
-    private static boolean serving;
+    static boolean serving;
     private static long gap;                    // the wait Viewpoint asked for first after the last update; 0: it asked for none
     private static long at;                     // how far into the last update the queue came up
     private static int held, player;            // levels in the held queue

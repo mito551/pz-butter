@@ -709,12 +709,22 @@ public final class VpPatches {
     public static class GapHold {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) long deadline, @Patch.Argument(1) int player) {
+            try { VpFirstMeshes.update(); } catch (Throwable t) { VpFirstMeshes.gate.fail(t); }   // one patch per method
             try { return VpGapBuilds.hold(deadline, player); } catch (Throwable t) { VpGapBuilds.gate.fail(t); return false; }
         }
 
         @Patch.OnExit(onThrowable = Throwable.class)
         public static void exit() {
             try { VpGapBuilds.afterBuild(); } catch (Throwable t) { VpGapBuilds.gate.fail(t); }
+        }
+    }
+
+    /** VpFirstMeshes (held): a chunk level that shows nothing yet is built before refreshes. */
+    @Patch(className = "viewpoint.world.ChunkBuilds", methodName = "queue")
+    public static class FirstMeshes {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object level, @Patch.Argument(value = 4, readOnly = false) float priority) {
+            try { priority = VpFirstMeshes.order(level, priority); } catch (Throwable t) { VpFirstMeshes.gate.fail(t); }
         }
     }
 
