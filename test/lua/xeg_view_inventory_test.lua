@@ -75,6 +75,32 @@ page = getPlayerInventory
 mouseX = 50; XEG.dock.getIsVisible = function() error("boom") end
 assert(not pcall(run, 1000) and getPlayerInventory == page, "restored after an error")
 
+-- XEG's docking layout: XEG.dock has no size, every panel is a frame of its own (XEG_Docking.lua, DK.wrap)
+local docking = true
+local function frame(screen, x)
+    local f = window(true, x)
+    f.pd, f.isMouseOver = { screen = screen }, function() return mouseX >= x and mouseX <= x + 100 end
+    return f
+end
+load(); dofile(PATCH); dofile(VIA_FILE)
+XEG.dock = window(true, 0)
+XEG.dock.getWidth, XEG.dock.getHeight = function() return 0 end, function() return 0 end
+local frames = { inv_inventory = frame("inventory", 0), inv_equipment = frame("inventory", 200), inv_vicinity = frame("inventory", 400), cr_list = frame("crafting", 600) }
+XEG.Docking = { active = function() return docking end, frames = frames,
+    inventoryFrame = function() return not frames.inv_inventory.hidden and frames.inv_inventory or nil end }
+xegOpen = true
+for _, c in ipairs({ { 50, 1, "the inventory panel" }, { 250, 1, "the equipment panel" }, { 450, 0, "the loot panel" }, { 650, 0, "another screen's panel" }, { 900, 0, "no panel" } }) do
+    mouseX = 900; run(600); started = 0
+    mouseX = c[1]; run(1000)
+    assert(started == c[2], "docking layout, mouse over " .. c[3] .. ": started " .. started)
+end
+frames.inv_inventory.hidden = true; mouseX = 900; run(600); started = 0; mouseX = 50; run(1000)
+assert(started == 0, "docking layout, inventory panel closed")
+frames.inv_inventory.hidden = nil
+docking = false; XEG.dock = window(true, 0); run(1000)
+assert(started == 1, "the other layouts as before")
+XEG.Docking = nil
+
 -- the mod is not in the list: nothing is touched
 load(); viaOn = false
 local add = Events.OnTick.Add
