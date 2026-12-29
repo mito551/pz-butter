@@ -274,7 +274,7 @@ final class LuaZombieTest {
         byte[] out = LuaRewrites.tableWrites(stock, cl);
         assert out != null && ZombieMemoTest.verified(out) : "the rewrite applies and verifies";
         assert LuaRewrites.tableWrites(out, cl) == null : "a class already rewritten is left alone";
-        Class<?> c = new UiWritesTest.Loader(out).loadClass("se.krka.kahlua.j2se.KahluaTableImpl");
+        Class<?> c = new LuaIndexTest.Loader(out).loadClass("se.krka.kahlua.j2se.KahluaTableImpl");
         Object t = c.getConstructor(java.util.Map.class).newInstance(new java.util.HashMap<>());
         long w = LuaZombie.tableWrites;
         c.getMethod("rawset", Object.class, Object.class).invoke(t, "a", 1.0);

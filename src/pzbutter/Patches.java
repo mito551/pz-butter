@@ -2,7 +2,7 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
-@Uses({"luaEngine", "logs", "luaBudget", "luaBoundary", "luaTiming", "present", "bakes", "lighting", "cutaway", "sound", "ui", "uiTiming", "uiCensus", "uiRetainCheck", "entityTiming", "spikeContext", "spikeThresholdMs", "spikeContextWindowMs", "hitchSampler", "stallProbe", "qualityGovernor", "slackWork", "lootDefer"})
+@Uses({"luaEngine", "logs", "luaBudget", "luaBoundary", "luaTiming", "present", "bakes", "lighting", "cutaway", "sound", "ui", "uiTiming", "uiCensus", "entityTiming", "spikeContext", "spikeThresholdMs", "spikeContextWindowMs", "hitchSampler", "stallProbe", "qualityGovernor", "slackWork", "lootDefer"})
 @On(Threads.Kind.ANY)
 public final class Patches {
     private Patches() {}
@@ -25,7 +25,7 @@ public final class Patches {
 
     @Patch(className = "zombie.GameWindow", methodName = "frameStep")
     @On(Threads.Kind.MAIN)
-    @Uses({"arrivalCatchupBurst", "luaEngine", "luaBudget", "ui", "uiRetainCheck", "spikeContext", "lootDefer", "animatorParallel", "chunkPreRead", "corePlacement", "devAutoContinue", "devBakeRecordCheck", "devIsometric", "devMark", "devRagdollGateCheck", "devScene", "devStates", "devViewpoint", "devWovenCheck", "devZoom", "entityUpdatePipeline", "frameThreads", "ghostChunk", "glCounters", "hostMemGovernor", "modClassReadAhead", "modMegapack", "spikeSpans", "stallCapture", "telemetryLevel", "wovenJarMods"})   // the end-of-frame steps bring their own keys (HolderKeys.frameEnd)
+    @Uses({"arrivalCatchupBurst", "luaEngine", "luaBudget", "ui", "spikeContext", "lootDefer", "animatorParallel", "chunkPreRead", "corePlacement", "devAutoContinue", "devBakeRecordCheck", "devIsometric", "devMark", "devRagdollGateCheck", "devScene", "devStates", "devViewpoint", "devWovenCheck", "devZoom", "entityUpdatePipeline", "frameThreads", "ghostChunk", "glCounters", "hostMemGovernor", "modClassReadAhead", "modMegapack", "spikeSpans", "stallCapture", "telemetryLevel", "wovenJarMods"})   // the end-of-frame steps bring their own keys (HolderKeys.frameEnd)
     public static class Frame {
         @Patch.OnEnter
         public static void enter() {

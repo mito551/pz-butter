@@ -319,14 +319,13 @@ public final class LuaZombie {
         st[1] = effect ? 0 : 1;
     }
 
-    /** What the handler's reads depend on, as one number: the zombie's square, state and target, its health, and its mod-data table's writes. */
+    /** What the handler's reads depend on, as one number: the zombie's square, state and target, its health, and the count of table writes. */
     static long fingerprint(zombie.characters.IsoZombie z) {
         long h = System.identityHashCode(z.getCurrentSquare());
         h = h * 31 + System.identityHashCode(z.getCurrentState());
         h = h * 31 + System.identityHashCode(z.getTarget());
         h = h * 31 + Float.floatToIntBits(z.getHealth());
-        int w = UiWrites.snapshot(z.getModData());
-        return h * 31 + (w >= 0 ? w : tableWrites);   // no per-table count: any write anywhere moves it (fewer skips, never a wrong one)
+        return h * 31 + tableWrites;   // any table write anywhere moves it: fewer skips, never a wrong one
     }
 
     /** At world exit: the applied line, once the key was on. */

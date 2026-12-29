@@ -7,7 +7,7 @@ import java.util.Properties;
 import java.util.TreeMap;
 
 /**
- * The overrides line of PZButter.properties: "+id" (true), "-id" (false) or "id=value", separated by whitespace (a value may hold commas: uiRetainExclude=A,B).
+ * The overrides line of PZButter.properties: "+id" (true), "-id" (false) or "id=value", separated by whitespace (a value may hold commas: key=A,B).
  * The last token for an id wins. Unknown ids (add-on ids such as vp.fboRelease) are ordinary tokens.
  */
 final class Overrides {

@@ -19,9 +19,6 @@ luaAdvise	diag	luaAdvise=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	no
 luaBoundary	diag	luaBoundary=true	telemetryLevel=deep	diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke	
 uiTiming	diag	uiTiming=true		diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	smoke: ui.out; also used in both arms of S9	
 uiCensus	diag	uiCensus=true	uiTiming=true	diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	smoke	
-uiRetained	perf	uiRetained=true	uiVerify=true	UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	uiRetained	sub-keys: uiVerify uiRetainedMods uiRetainExclude; Plan 3c check owed (Task 4a)	ui
-uiRetainedChildren	perf	uiRetainedChildren=true	uiRetained=true uiVerify=true	UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	uiRetainedChildren	Plan 3c	ui
-uiRetainCheck	diag	uiRetainCheck=true uiRetainedChildren=true uiTiming=true		diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	shadow check: zero mismatches (Task 4a)	
 luaInternConstants	perf	luaInternConstants=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	default on	luaengine
 luaWorkerGate	perf	luaWorkerGate=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaWorkerGate	enabler for worker features; Plan 7 check (Task 4a)	luaengine
 luaFileWriteThrottle	ux	luaFileWriteThrottle=true		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	changes when mod files reach disk; needs a probe Lua mod (Task 4a); subjective gap	logs
@@ -323,7 +320,7 @@ power	perf	power=true		unit	S3,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: core
 present	perf	present=true		unit	S3,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: gpuWaitAfterSwap qualityMayLower pressureLadder frameBudgetShared zoomRetain reflexBoostAdaptive vblankLockFrame borderlessBypass burstGovernor	
 sound	perf	sound=true		unit	S6,S8	bare	Sandbox/pzb-test-bare	none	sub-keys: emitterLazyPosition emitterParamSkip fmodAsync	
 streaming	perf	streaming=true		unit	S4,S5	bare	Sandbox/pzb-test-bare	none	sub-keys: sqliteWal regionWorkerFast regionJobLeakFix chunkDispatch hotsaveWarmup hotsaveFlagIntervalSec hotsaveStaged hotsaveSlack nearVehicleGrid vehicleCull chunkMapFast chunkGridWidth chunkGridFollowView chunkHandoffSlackWork chunkHandoffSlackMaxWait chunkHandoffForceAnyFrame squareFlagsHelper chunkSaveBulkWrite centerFirstLoad handoffLinkDefer handoffPairMemo handoffBorderBits	
-ui	perf	ui=true		unit	S9	bare	Sandbox/pzb-test-bare	none	sub-keys: uiWriteCounter uiRetainHandles uiQuietEpoch uiOpaqueBackoff uiRetainedChildCheapUs uiRetainedChildLearned uiDepsKeyIndex uiAnimate uiSlack uiSlackBudget uiMoveReplay	
+ui	perf	ui=true		unit	S9	bare	Sandbox/pzb-test-bare	none	unit row	
 visibility	perf	visibility=true		unit	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: animalLosFast zombieSpotFast visPolyAsync occlusionCountParallel playerLosParallel zombieSight	
 weather	perf	weather=true		unit	S8	bare	Sandbox/pzb-test-bare	none	sub-keys: weatherFxAuto weatherNoGlGet puddleCache puddleCacheFrames puddleVbo fogPass rainTilesInstanced fogDepthInPlace fogMaskCache fogMaskFrames	
 mod:PZButter_CompanionDogs	mod			mod optimization	GAP:override patch, no run row yet	CompanionDogs,PZButter_CompanionDogs	Sandbox/pzb-test-bare	none		

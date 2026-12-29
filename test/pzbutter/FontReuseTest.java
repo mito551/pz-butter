@@ -20,6 +20,9 @@ public final class FontReuseTest {
         c.put("media/fonts/FR/g.fnt", "/mod/g.fnt");
         assert !FontReuse.signature("EN", false, 1, c).equals(base) : "a mod added one font";
         assert !FontReuse.signature("FR", false, 1, a).equals(base) && !FontReuse.signature("EN", true, 1, a).equals(base) && !FontReuse.signature("EN", false, 2, a).equals(base);
+        // C-552: the log names what differs
+        assert FontReuse.differs(base, FontReuse.signature("EN", false, 1, b)).equals("font files [media/fonts/EN/f3.fnt]") : FontReuse.differs(base, FontReuse.signature("EN", false, 1, b));
+        assert FontReuse.differs(base, FontReuse.signature("FR", false, 2, a)).equals("language EN -> FR, font size 1 -> 2") : FontReuse.differs(base, FontReuse.signature("FR", false, 2, a));
         FontReuse.guard.on = false;
         assert !FontReuse.unchanged() : "guard off: always load";
         System.out.println("FontReuseTest ok");

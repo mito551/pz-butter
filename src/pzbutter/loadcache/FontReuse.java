@@ -3,10 +3,13 @@ package pzbutter;
 import java.util.Map;
 
 /**
- * fontReuse (audit B-09): GameWindow.init runs initFonts twice, the second time after the mods are loaded, and each run destroys
- * and loads every font file (about 50 .fnt and .png). What TextManager.Init loads depends on the language, the dyslexic-font and
- * font-size options and on which "media/fonts/" files exist where (a mod may add or replace one); the second run is skipped when
- * all of that is the same as at the end of the last run that finished.
+ * fontReuse (audit B-09): initFonts destroys and loads every font file (about 50 .fnt and .png). What TextManager.Init loads depends on
+ * the language, the dyslexic-font and font-size options and on which "media/fonts/" files exist where (a mod may add or replace one); a
+ * run is skipped when all of that is the same as at the end of the last run that finished.
+ *
+ * <p>This saves nothing at a normal start (C-552). The game runs initFonts twice there, but the first run is over before any Java mod is
+ * patched in, so the second is the first one seen. It must not be skipped either: in the first run three fonts fail to load their
+ * picture, and only the second gets them. A later run (Core.ResetLua after a changed mod list) can be skipped.
  */
 @On(Threads.Kind.ANY)
 public final class FontReuse {
@@ -27,6 +30,23 @@ public final class FontReuse {
         return java.util.Arrays.asList(lang, dyslexic, size, fonts);
     }
 
+    /** Which parts of two signatures differ, for the log; of the font files the first three names. */
+    static String differs(Object was, Object is) {
+        var a = (java.util.List<?>) was;
+        var b = (java.util.List<?>) is;
+        var out = new java.util.StringJoiner(", ");
+        String[] plain = {"language", "dyslexic font", "font size"};
+        for (int i = 0; i < plain.length; i++) if (!a.get(i).equals(b.get(i))) out.add(plain[i] + " " + a.get(i) + " -> " + b.get(i));
+        Map<?, ?> x = (Map<?, ?>) a.get(3), y = (Map<?, ?>) b.get(3);
+        if (!x.equals(y)) {
+            var names = new java.util.TreeSet<String>();
+            for (Object k : x.keySet()) if (!java.util.Objects.equals(x.get(k), y.get(k))) names.add((String) k);
+            for (Object k : y.keySet()) if (!x.containsKey(k)) names.add((String) k);
+            out.add("font files " + names.stream().limit(3).toList());
+        }
+        return out.toString();
+    }
+
     @SuppressWarnings("unchecked")
     private static Object now() {
         var core = zombie.core.Core.getInstance();
@@ -38,7 +58,8 @@ public final class FontReuse {
     public static boolean unchanged() {
         if (!guard.on || !have) return false;
         try {
-            if (!now().equals(last)) return false;
+            Object is = now();
+            if (!is.equals(last)) { Log.say("fontReuse: fonts loaded again, changed: " + differs(last, is)); return false; }
             skipped++; WORK.increment();
             return true;
         } catch (Throwable t) { guard.fail(t); return false; }

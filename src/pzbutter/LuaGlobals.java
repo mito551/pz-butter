@@ -79,8 +79,8 @@ public final class LuaGlobals {
         install(env, wanted());
     }
 
-    /** On, and not while UiRetain or UiCensus record the Lua-to-Java calls (they hook the invoker, which a Getter skips). */
-    static boolean wanted() { return guard.on && !Settings.flag("uiRetained") && !Settings.flag("uiCensus"); }
+    /** On, and not while UiCensus records the Lua-to-Java calls (it hooks the invoker, which a Getter skips). */
+    static boolean wanted() { return guard.on && !Settings.flag("uiCensus"); }
 
     /**
      * Replaces each listed global, and each listed static method of an exposed class table, with a {@link Getter}, only while it is

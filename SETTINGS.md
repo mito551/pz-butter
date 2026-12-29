@@ -108,12 +108,9 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `luaMinuteSpread` | `false` | the mods' handlers that run every game minute or every ten run one after another over the next frames, 1.5 ms a frame, instead of all in one. They run in the same order, and before the game saves. |
 | `hordePerf` | `true` | with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling. |
 | `hordePanelsCalm` | `false` | with hordePanels, a window whose picture has not changed for a while is redrawn five times a second instead of fifteen; a change in it can show up to 0.2 s late, and from then on it is redrawn as often as before. The window under the mouse, key presses and clicks are not affected. |
-| `hordePanels` | `true` | with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. Replaces uiRetained. |
+| `hordePanels` | `true` | with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. |
 | `ui` | `true` | unit switch for UI, map included. false: every part of this unit acts as in the unmodded game. |
-| `uiRetained` | `false` | alias of hordePanels (the crowd engine's retained HUD panels). Set true to arm hordePanels instead of its default. Was: a window that read nothing new since its last frame is drawn from its recorded draw list. |
 | `invTooltipCache` | `false` | the inventory tooltip's measure pass is answered from a 250 ms cache; the draw pass stays live. Off: no gain measured. |
-| `uiSlack` | `false` | with a frame cap (slackWork), hover- and motion-driven window redraws are done only while their cost fits the time left before the cap; a held back window redraws once 1/60 s has passed. |
-| `uiSlackBudget` | `room` | room \| ema. With uiSlack: room (default) gives hover redraws the plain time left before the frame cap; ema gives them the cap budget less the smoothed game step and UI overhead (uncapped: a fifth of the smoothed game step less the overhead), and none until a step was timed. |
 | `hordeTab` | `true` | with hordePerf, the game's own UI frame throttle runs with the crowd engine's budget. |
 | `lighting` | `true` | unit switch for Lighting. false: every part of this unit acts as in the unmodded game. |
 | `bakes` | `true` | unit switch for Chunk textures & bakes. false: every part of this unit acts as in the unmodded game. |
@@ -224,7 +221,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `vehicleSendMs` | `150` | Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly. |
 | `playerDbBatch` | `false` | playerDbBatch (server): the players saved in one pass share one database commit instead of one disk sync each. A failed save still only undoes that player; a server crash during the pass loses the whole pass. |
 | `modHookSafety` | `false` | a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched. |
-| `modProfile` | `custom` | custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false. |
+| `modProfile` | `custom` | custom uses modCompat as written; performance = modCompat report; compatibility = modCompat auto. |
 | `preset` | `off` | fills a few settings still at their default for a weak PC (low), in between (balanced) or for frame rate (fps); auto picks low or balanced from memory and processor threads. What you set yourself stays. |
 | `modCompat` | `report` | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
 | `luajitMode` | `auto` | whether pz-luajit runs (auto and on: it runs; off: PZ Butter switches it off from the next launch through Zomboid/pz-luajit.properties, and PZ Butter's own Lua engine runs instead). Shown only while pz-luajit is installed. |
@@ -304,7 +301,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `softHeapAdaptive` | tradeoff | `false` | its unit | moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time. |
 | `hostMemGovernor` | speedup | `true` | its unit | reads Linux/Proton /proc/meminfo and memory PSI every 500 ms; when host available RAM tightens, trims off-heap texture decode caps and direct buffer slabs without calling System.gc(). |
 | `gcForced` | tradeoff | `false` | line | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
-| `metaZoneShare` | speedup | `false` | overrides | parts of the world map with the same zones (forest, town, road) share one list instead of keeping a copy each; about 35 MB less memory on the game's own map. |
+| `metaZoneShare` | speedup | `true` | overrides | parts of the world map with the same zones (forest, town, road) share one list instead of keeping a copy each; about 35 MB less memory on the game's own map. |
 | `nativeMemTrim` | speedup | `false` | overrides | nativeMemTrim (Linux): memory the game has freed outside the Java heap goes back to the system at the main menu and after a world load. |
 
 ### Game start and world load (switch: `bootFeatures`)
@@ -320,11 +317,11 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `scriptParserParallel` | speedup | `false` | its unit | with scriptParserFast, a few threads read the script files and strip and tokenize them ahead of the game's loading loop; a result is used only for text equal to what the game read. |
 | `demandPrio` | speedup | `true` | its unit | the engine queues every texture at priority 7 and inserts on a strict greater-than, so a menu request lands behind the whole boot backlog; at the menu band 7 becomes 9 (demand) and bulk slices mark it 3; other bands untouched. |
 | `vehicleWarm` | speedup | `true` | its unit | warms car textures at the menu a few cars at a time (32 scripts per 100 ms), so loading the world does not decode them behind the loading bar. It steps aside when the texture budget fills, when a menu click is waiting, and in the first seconds of the menu; cars it did not reach load the old way during the world load. |
-| `tileDepthCache` | speedup | `false` | overrides | the depth pictures of the map tiles are kept unpacked on disk (about 8 MB in Zomboid/pzbutter/cache/tiledepth) after the first start, which saves about seven seconds of processor time at every later one. |
+| `tileDepthCache` | speedup | `true` | overrides | the depth pictures of the map tiles are kept unpacked on disk (about 8 MB in Zomboid/pzbutter/cache/tiledepth) after the first start, which saves about seven seconds of processor time at every later one. |
 | `metaGridBounds` | speedup | `false` | overrides | while the world map loads, the 8 loader threads skip every cell outside the area the map folders cover instead of looking up a header name for each of the 250,000 cells of the widened grid; the same cells load. |
 | `basementsFast` | speedup | `false` | overrides | basement placement at world load checks each building against an index instead of the whole building list, the basement file is read and written through a buffer, and each streamed-in chunk checks only the basements that overlap it instead of all of them; same basements appear. |
 | `missingFileFast` | speedup | `false` | overrides | the boot reads optional files (fileGuidTable.xml, clothing decals, hair, beard and voice styles) once per mod and most mods have none, so hundreds of file-not-found errors were thrown and dropped; a missing file now raises the same error without the stack trace. |
-| `fontReuse` | speedup | `false` | overrides | the game loads all its fonts a second time after the mods are loaded; that second load is skipped when the language, the font options and the font files (including any a mod adds or replaces) are the same as in the first, so the fonts load once. |
+| `fontReuse` | speedup | `false` | overrides | when the Lua state is reloaded after a changed mod list, the fonts already loaded are kept if the language, the font options and the font files are the same. Nothing changes at a normal start. |
 | `checksumReadOnce` | speedup | `false` | overrides | checksumReadOnce (server): files read for the mod check are kept in memory until the server is up, so later passes do not read them again. |
 | `debugDumpSkip` | tradeoff | `false` | line | outside debug mode the game no longer writes its two text listings (AllRecipes.txt at boot, WorldDictionaryReadable.lua at world load and save); nothing reads them back, so they just stop updating; boot and saving are a little shorter. |
 | `worldGenAttachFast` | speedup | `true` | overrides | while generating new map areas the floor materials around each square are collected with a plain loop instead of temporary streams; the same edge tiles are placed. |
@@ -488,24 +485,13 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `luaIndexCache` | speedup | `false` | its unit | a method call on an instance that is not in the instance's own table walks the __index chain through the class tables; the answer is kept on the instance's metatable and reused until a table in the chain changes. A write to a class table flushes only the entries of that key (1,024 buckets), setmetatable in a constructor flushes nothing, and a function __index, debug mode or any foreign object keeps the stock walk. Needs the table rewrite. Off by default. |
 | `hordePerf` | tradeoff | `true` | line | with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling. |
 | `hordePanelsCalm` | tradeoff | `false` | line | with hordePanels, a window whose picture has not changed for a while is redrawn five times a second instead of fifteen; a change in it can show up to 0.2 s late, and from then on it is redrawn as often as before. The window under the mouse, key presses and clicks are not affected. |
-| `hordePanels` | tradeoff | `true` | line | with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. Replaces uiRetained. |
+| `hordePanels` | tradeoff | `true` | line | with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. |
 
 ### Windows and menus (switch: `uiFeatures`)
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
 | `ui` | tradeoff | `true` | line | unit switch for UI, map included. false: every part of this unit acts as in the unmodded game. |
-| `uiRetained` | tradeoff | `false` | line | alias of hordePanels (the crowd engine's retained HUD panels). Set true to arm hordePanels instead of its default. Was: a window that read nothing new since its last frame is drawn from its recorded draw list. |
-| `uiWriteCounter` | speedup | `false` | overrides | Lua tables count their value-changing writes (a field added to KahluaTableImpl, needs a restart); with uiRetained, a retained window's replay check skips re-reading the tables whose count has not changed. Off by default. |
-| `uiRetainHandles` | speedup | `false` | its unit | with uiRetained, a retained window's recorded Java getters are called again through a MethodHandle built once per method instead of Method.invoke (same answers, same failure handling). Off by default. |
-| `uiQuietEpoch` | speedup | `false` | overrides | with uiWriteCounter and uiRetained, every value-changing write to a table a retained window read moves one global counter, and a window whose reads were all verified at the current count is not verified again until it moves. Off by default. |
-| `uiOpaqueBackoff` | speedup | `false` | its unit | with uiRetained, a window whose render has side effects (it writes tables, reads the clock or draws from Java) is not recorded again for 1, 2, 4 ... 60 frames after each such render, instead of every frame. Off by default. |
-| `uiRetainedChildren` | speedup | `false` | overrides | panels inside a redrawn window are reused when nothing they read changed (works with uiRetained or uiRetainCheck). |
-| `uiRetainedChildCheapUs` | speedup | `2` | fixed | with uiRetainedChildren, a nested element whose drawing averages under this many microseconds is drawn every time instead of recorded and checked (0 = record every one; up to 1000). |
-| `uiRetainedChildLearned` | speedup | `false` | its unit | with uiRetainedChildren, once checking a nested element's record has been timed, the element is recorded only if drawing it takes longer than checking it, in place of the fixed uiRetainedChildCheapUs limit. |
-| `uiVerify` | speedup | `true` | its unit | uiRetained checks everything a window read before reusing it; uiRetained needs it. |
-| `uiRetainedMods` | speedup | `true` | overrides | windows from mods are reused too (false: only the game's own windows). With modProfile=custom. |
-| `uiRetainExclude` | speedup | `ObjectTooltip,ISToolTip,ISToolTipInv` | fixed | windows that are always drawn live (Java class name or Lua Type), comma separated. |
 | `queryCache` | speedup | `true` | its unit | the texture-compression capability question is answered once instead of one blocking render-thread trip per ask (the options screen asks several times per open), and an unchanged display-mode request is skipped the same way. |
 | `worldMapFilterReuse` | speedup | `false` | overrides | while the world map's visible cells, zoom, style and data are unchanged, the sorting of map features into style layers is reused from the previous frame, and redone at least ten times a second. |
 | `mapVisitedPartial` | speedup | `false` | overrides | when new parts of the map are uncovered, only the changed rows of the map's fog texture are uploaded to the graphics card instead of the whole texture. |
@@ -522,11 +508,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `uiElementUpdateSkip` | speedup | `false` | its unit | an invisible UI element with no children runs no update tick of its own or of Lua (its children still update). |
 | `invTooltipCache` | tradeoff | `false` | line | the inventory tooltip's measure pass is answered from a 250 ms cache; the draw pass stays live. Off: no gain measured. |
 | `contextMenuWidthCache` | speedup | `true` | overrides | building a right-click menu measures only the option just added instead of all of them again; the width is checked against the game's own and the stock way comes back on any difference. |
-| `uiDepsKeyIndex` | speedup | `false` | its unit | with uiRetained, a window's read record keeps each table key once and finds repeats through a per-table index (from 4 keys); the same picture decisions, a shorter list to re-read. |
-| `uiAnimate` | speedup | `false` | its unit | with uiRetained, a window whose last redraw differed from the one before (under 100 ms ago) is redrawn every frame without checking its record, until one redraw comes out the same. |
-| `uiSlack` | tradeoff | `false` | line | with a frame cap (slackWork), hover- and motion-driven window redraws are done only while their cost fits the time left before the cap; a held back window redraws once 1/60 s has passed. |
-| `uiSlackBudget` | tradeoff | `room` | line | room \| ema. With uiSlack: room (default) gives hover redraws the plain time left before the frame cap; ema gives them the cap budget less the smoothed game step and UI overhead (uncapped: a fifth of the smoothed game step less the overhead), and none until a step was timed. |
-| `uiMoveReplay` | speedup | `false` | its unit | with uiRetained, a dragged window (and, with uiRetainedChildren, each panel inside it) that learned its picture is the same wherever it sits is drawn from its record shifted by the move instead of redrawn. |
 | `hordeTab` | tradeoff | `true` | line | with hordePerf, the game's own UI frame throttle runs with the crowd engine's budget. |
 
 ### Rendering (switch: `renderFeatures`)
@@ -944,7 +925,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 |---|---|---|---|---|
 | `chunkDispatch` | tradeoff | `false` | its unit | fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded. |
 | `modHookSafety` | tradeoff | `false` | line | a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched. |
-| `modProfile` | tradeoff | `custom` | line | custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false. |
+| `modProfile` | tradeoff | `custom` | line | custom uses modCompat as written; performance = modCompat report; compatibility = modCompat auto. |
 | `preset` | tradeoff | `off` | line | fills a few settings still at their default for a weak PC (low), in between (balanced) or for frame rate (fps); auto picks low or balanced from memory and processor threads. What you set yourself stays. |
 | `modCompat` | tradeoff | `report` | line | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
 | `windSwayAutoTreeDetail` | speedup | `true` | its unit | auto-tune WindSway tree detail from PZ Butter's GPU timer (PZButter_WindSway WS-2). |
@@ -1005,7 +986,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `luaBoundary` | diag | `false` | overrides | diagnostic at telemetryLevel=deep. Counts every Java method called from Lua, and how often the same one is called twice in a frame, once a minute. Off by default. |
 | `uiTiming` | diag | `false` | overrides | once a minute, the UI's time per frame and the 15 slowest windows go to the console and ui.out (diagnostic). |
 | `uiCensus` | diag | `false` | overrides | diagnostic; with uiTiming on, also counts what each UI window reads per frame and how often it read the same values twice in a row. |
-| `uiRetainCheck` | diag | `false` | overrides | diagnostic; never reuses a window, but compares each draw list it would have reused with the live one and logs differences. |
 | `entityTiming` | diag | `false` | overrides | diagnostic; once a minute, the time per frame of the zombie update phases goes to the console (and entity.out with frameLog). |
 | `spikeContext` | diag | `false` | overrides | diagnostic for the frame log. Each frame over spikeThresholdMs is classified by what the player was doing and appended to Zomboid/pzbutter/spikes.out; once a minute the counts go to the console. |
 | `spikeThresholdMs` | diag | `50` | overrides | with spikeContext, a frame longer than this many ms is a spike (default 50). |

@@ -95,7 +95,7 @@ final class LuaGateTest {
         scanReadsEveryReplacingForm();
         nameMatchesZbRules();
         conflictOnlyWhenOneReplaces();
-        profileSetsTheTwoKeys();
+        profileSetsItsKey();
         forcedOffAnswersStock();
         forcedOffStockTrueKeys();
         otherJarsNeverThrows();
@@ -121,7 +121,6 @@ final class LuaGateTest {
         SelfTest.load(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n"));
         for (String k : new String[] {"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "quietLog", "errorBoxOff", "fboChunkMisc", "lightVisionOnce", "idleBakeBoost", "zombieFovAwareness", "characterTexturePaths", "characterMaskLookup", "modelPathCache", "animTransformPool", "indexedHotLoops", "modReadAhead", "modFloorPackCompress", "windowPump", "serverNioPool"}) assert !Settings.flag(k) : k;
         assert Settings.text("modProfile").equals("custom") && Settings.text("modCompat").equals("report");
-        assert Settings.flag("uiRetainedMods");
     }
 
     static void settingsTemplateHasPlan7Keys() {
@@ -1259,7 +1258,7 @@ final class LuaGateTest {
         assert replaces.apply(LuaPatches.Call.class);                               // OnEnter(skipOn = true)
         assert replaces.apply(DeliveryPatches.RightDelay.class);                    // Return(readOnly = false), no skipOn
         assert !replaces.apply(DeliveryPatches.Step.class);                         // OnEnter only
-        assert !replaces.apply(LuaPatches.Rawset.class);                            // Argument and This with the default readOnly
+        assert !replaces.apply(LuaPatches.Rawget.class);                            // Argument and This with the default readOnly
         assert !replaces.apply(DeliveryPatches.Acquire.class);                      // Return with the default readOnly
         assert replaces.apply(ThisRw.class) && replaces.apply(AllArgsRw.class);     // This / AllArguments with readOnly = false
         assert !replaces.apply(ThisRo.class) && !replaces.apply(AllArgsRo.class);
@@ -1296,15 +1295,15 @@ final class LuaGateTest {
         assert c[0].equals("LuaPatches.Call") && c[1].equals("a.B.m") && c[2].equals("x.jar");
     }
 
-    static void profileSetsTheTwoKeys() {
-        SelfTest.load("enabled=true\nmodProfile=compatibility\nmodCompat=report\nuiRetainedMods=true\n");
-        assert Settings.mode("modCompat").equals("auto") && !Settings.flag("uiRetainedMods");
-        SelfTest.load("enabled=true\nmodProfile=performance\nmodCompat=off\nuiRetainedMods=false\n");
-        assert Settings.mode("modCompat").equals("report") && Settings.flag("uiRetainedMods");
-        SelfTest.load("enabled=true\nmodProfile=custom\nmodCompat=auto\nuiRetainedMods=false\n");
-        assert Settings.mode("modCompat").equals("auto") && !Settings.flag("uiRetainedMods");
+    static void profileSetsItsKey() {
+        SelfTest.load("enabled=true\nmodProfile=compatibility\nmodCompat=report\n");
+        assert Settings.mode("modCompat").equals("auto");
+        SelfTest.load("enabled=true\nmodProfile=performance\nmodCompat=off\n");
+        assert Settings.mode("modCompat").equals("report");
+        SelfTest.load("enabled=true\nmodProfile=custom\nmodCompat=auto\n");
+        assert Settings.mode("modCompat").equals("auto");
         SelfTest.load("enabled=true\nmodProfile=Performance\n");                // case and spaces do not matter, a missing line is the profile's
-        assert Settings.mode("modCompat").equals("report") && Settings.flag("uiRetainedMods");
+        assert Settings.mode("modCompat").equals("report");
         SelfTest.load("enabled=true\nmodProfile=nonsense\nmodCompat=report\n");   // an unknown profile is custom
         assert Settings.mode("modCompat").equals("report");
         SelfTest.load("enabled=true\nmodCompat=bogus\n");

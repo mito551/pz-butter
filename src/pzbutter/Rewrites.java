@@ -178,7 +178,6 @@ final class Rewrites {
         ALL.add(new R("renderLastFast", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::renderLast));
         ALL.add(new R("worldSoundFast", ZombieRewrites.WSM, false, ZombieRewrites::soundClamp));
         ALL.add(new R("puddleEarlyZ", EarlyZ.UNIT, false, EarlyZ::compileHook));   // also fogEarlyZ (enabled())
-        ALL.add(new R("uiWriteCounter", LuaRewrites.TABLE, true, LuaRewrites::writeCounter));
         ALL.add(new R("luaIndexCache", LuaRewrites.TABLE, true, LuaRewrites::indexMarks));
         ALL.add(new R("luaZombieReadSkip", LuaRewrites.TABLE, false, LuaRewrites::tableWrites));
         ALL.add(new R("zombieSpawnSpread", ZombieSpawn.ZPM, false, ZombieSpawn::rewrite));

@@ -90,23 +90,21 @@ public final class LuaPatches {
         }
     }
 
-    /** rawget's answer: a table read counts for the open UI element (uiCensus, uiRetained). */
+    /** rawget's answer: a table read counts for the open UI element (uiCensus). */
     public static void onRawgetAnswer(Object table, Object key, Object value) {
-        if (UiRetain.noting) { try { UiRetain.noteRead(table, key, value); } catch (Throwable t) { UiRetain.fail(t); } }
         if (!UiCensus.active()) return;
         try { UiCensus.noteRead(key, value); } catch (Throwable t) { UiCensus.guard.fail(t); }
     }
 
     /** KahluaTableImpl.iterator entry: iterating a table makes the open UI element live (uiCensus). */
     public static void onIterate() {
-        if (UiRetain.noting) { try { UiRetain.noteVolatile(); } catch (Throwable t) { UiRetain.fail(t); } }
         if (!UiCensus.active()) return;
         try { UiCensus.noteIterate(); } catch (Throwable t) { UiCensus.guard.fail(t); }
     }
 
     /** rawget(Object) only: strictMatch keeps the advice off rawget(int), where it would bind a boxed key (OWN 7.4). */
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawget", strictMatch = true)
-    @Uses({"luaEngine", "uiCensus", "ui", "uiRetainCheck"})
+    @Uses({"luaEngine", "uiCensus", "ui"})
     @On(Threads.Kind.MAIN)
     public static class Rawget {
         @Patch.OnExit(suppress = Throwable.class)
@@ -115,24 +113,8 @@ public final class LuaPatches {
         }
     }
 
-    /** KahluaTableImpl.rawset entry (rawset(int, Object) ends here too): a write by the open UI window (uiRetained). */
-    public static void onRawset(Object table, Object key, Object value) {
-        if (!UiRetain.noting) return;
-        try { UiRetain.noteWrite(table, key, value); } catch (Throwable t) { UiRetain.fail(t); }
-    }
-
-    @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawset")
-    @Uses({"ui", "uiRetainCheck"})
-    @On(Threads.Kind.MAIN)
-    public static class Rawset {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Argument(1) Object value) {
-            onRawset(self, key, value);
-        }
-    }
-
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "iterator")
-    @Uses({"uiCensus", "ui", "uiRetainCheck"})
+    @Uses({"uiCensus", "ui"})
     @On(Threads.Kind.MAIN)
     public static class Iterate {
         @Patch.OnEnter
@@ -707,7 +689,7 @@ public final class LuaPatches {
 
     /** Unified MethodCaller.call adapter: runs UI/census/boundary observation (on main thread) before optional MethodHandle dispatch. */
     @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")
-    @Uses({"luaEngine", "uiCensus", "ui", "uiRetainCheck", "luaBoundary", "luaBudget"})
+    @Uses({"luaEngine", "uiCensus", "ui", "luaBoundary", "luaBudget"})
     public static class CallInvoker {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This se.krka.kahlua.integration.expose.caller.MethodCaller mc, @Patch.Argument(0) Object self,

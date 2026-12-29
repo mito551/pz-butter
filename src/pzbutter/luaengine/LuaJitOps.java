@@ -119,7 +119,7 @@ final class LuaJitOps {
     /** Fast table lookup bypassing KahluaThread.tableget + KahluaTableImpl double-lookup when safe. */
     private static Object fastGet(KahluaThread t, Object tbl, Object key) {
         if (tbl instanceof se.krka.kahlua.j2se.KahluaTableImpl kt && key != null && kt.getRewriteTable() == null
-                && !UiRetain.noting && !UiCensus.active()) {
+                && !UiCensus.active()) {
             Object v = kt.delegate.get(key);
             if (v != null) return v;
             KahluaTable mt = kt.getMetatable();
@@ -150,7 +150,7 @@ final class LuaJitOps {
     /** Fast table store bypassing KahluaThread.tableSet loop when table has no metatable. */
     private static void fastSet(KahluaThread t, Object tbl, Object key, Object v) {
         if (tbl instanceof se.krka.kahlua.j2se.KahluaTableImpl kt && key != null && kt.getRewriteTable() == null
-                && kt.getMetatable() == null && !UiRetain.noting) {
+                && kt.getMetatable() == null) {
             kt.rawset(key, v);
             return;
         }

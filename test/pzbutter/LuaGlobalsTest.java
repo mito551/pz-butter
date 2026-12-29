@@ -28,7 +28,7 @@ final class LuaGlobalsTest {
         offIsStock();
         laterAssignmentWins();
         installTwiceKeepsStock();
-        wantedYieldsToUiRetain();
+        wantedYieldsToUiCensus();
         readFailureFallsBackToStock();
     }
 
@@ -157,15 +157,12 @@ final class LuaGlobalsTest {
         assert first.toString().equals(stock.toString()) : "the Getter prints like the stock function";
     }
 
-    /** UiRetain and UiCensus record each Lua-to-Java call through the invoker: with either on, the Getters stay out of the way. */
-    static void wantedYieldsToUiRetain() {
+    /** UiCensus records each Lua-to-Java call through the invoker: with it on, the Getters stay out of the way. */
+    static void wantedYieldsToUiCensus() {
         try {
             SelfTest.load("enabled=true\nluaFastGlobals=true\n");
             LuaGlobals.guard.arm();
             assert LuaGlobals.wanted() : "key on, no ui recording: wanted";
-            SelfTest.load("enabled=true\nluaFastGlobals=true\nuiRetained=true\n");
-            LuaGlobals.guard.arm();
-            assert !LuaGlobals.wanted() : "uiRetained on: not wanted";
             SelfTest.load("enabled=true\nluaFastGlobals=true\nuiCensus=true\n");
             LuaGlobals.guard.arm();
             assert !LuaGlobals.wanted() : "uiCensus on: not wanted";

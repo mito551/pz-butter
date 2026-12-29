@@ -206,14 +206,14 @@ public final class LuaFastCallTest {
             int before = hits;
             fast.run("local s = 0; for i = 1, 200 do s = s + P.add(i, 2) end; return s");
             assert hits == before : "off is stock";
-            // a window or a zombie handler that notes what Lua reads sees every call: its hook sits on the game's own path
+            // a diagnostic or a zombie handler that notes what Lua reads sees every call: its hook sits on the game's own path
             LuaFastCall.guard.on = true;
-            boolean noting = UiRetain.noting;
+            boolean noting = LuaBoundary.guard.on;
             try {
-                UiRetain.noting = true;
+                LuaBoundary.guard.on = true;
                 fast.run("local s = 0; for i = 1, 200 do s = s + P.add(i, 2) end; return s");
                 assert hits == before : "watched calls go the long way: " + (hits - before);
-            } finally { UiRetain.noting = noting; }
+            } finally { LuaBoundary.guard.on = noting; }
             fast.run("local s = 0; for i = 1, 200 do s = s + P.add(i, 2) end; return s");
             assert hits > before : "and the short way again afterwards";
         } finally { LuaFastCall.guard.on = was; LuaFastCall.reset(); }

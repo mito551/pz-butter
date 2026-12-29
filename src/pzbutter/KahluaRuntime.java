@@ -34,7 +34,7 @@ import se.krka.kahlua.vm.Prototype;
 public final class KahluaRuntime {
     private KahluaRuntime() {}
 
-    // ---- single VarHandle bindings for Kahlua internals (shared by LuaFastCall, UiRetain, UiCensus, LuaPatches) ----
+    // ---- single VarHandle bindings for Kahlua internals (shared by LuaFastCall, UiCensus, LuaPatches) ----
 
     private static final class Handles {
         static final VarHandle MC_METHOD = Game.field(MethodCaller.class, "method", Method.class);
@@ -59,7 +59,6 @@ public final class KahluaRuntime {
     static Method method(MethodCaller mc) { return Handles.MC_METHOD == null ? null : (Method) Handles.MC_METHOD.get(mc); }
     static Object owner(MethodCaller mc) { return Handles.MC_OWNER == null ? null : Handles.MC_OWNER.get(mc); }
     static boolean hasSelf(MethodCaller mc) { return Handles.MC_HAS_SELF == null || (boolean) Handles.MC_HAS_SELF.get(mc); }
-    static boolean hasCallerHandles() { return Handles.MC_METHOD != null && Handles.MC_OWNER != null && Handles.MC_HAS_SELF != null; }
 
     static String methodName(Object caller) {
         Method m = method((MethodCaller) caller);

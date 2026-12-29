@@ -35,6 +35,22 @@ final class LuaIndexTest {
         assert java.util.Objects.equals(got, want) : why + ": stock " + want + " cached " + got;
     }
 
+    /** A class loader that defines the rewritten KahluaTableImpl; everything else comes from the class path. */
+    static final class Loader extends ClassLoader {
+        final byte[] bytes;
+        Loader(byte[] b) { super(LuaIndexTest.class.getClassLoader()); bytes = b; }
+        @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.equals("se.krka.kahlua.j2se.KahluaTableImpl")) {
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> c = findLoadedClass(name);
+                    if (c == null) c = defineClass(name, bytes, 0, bytes.length);
+                    return c;
+                }
+            }
+            return super.loadClass(name, resolve);
+        }
+    }
+
     static void run() throws Exception {
         byte[] stock;
         try (InputStream in = ClassLoader.getSystemResourceAsStream("se/krka/kahlua/j2se/KahluaTableImpl.class")) {
@@ -44,7 +60,7 @@ final class LuaIndexTest {
         byte[] out = LuaRewrites.indexMarks(stock, LuaIndexTest.class.getClassLoader());
         assert out != null : "the rewrite applies to the game's KahluaTableImpl";
         assert LuaRewrites.indexMarks(out, LuaIndexTest.class.getClassLoader()) == null : "a class that has the field is left alone";
-        c = new UiWritesTest.Loader(out).loadClass("se.krka.kahlua.j2se.KahluaTableImpl");
+        c = new Loader(out).loadClass("se.krka.kahlua.j2se.KahluaTableImpl");
         Class<?> kt = Class.forName("se.krka.kahlua.vm.KahluaTable");
         rawset = c.getMethod("rawset", Object.class, Object.class);
         rawget = c.getMethod("rawget", Object.class);

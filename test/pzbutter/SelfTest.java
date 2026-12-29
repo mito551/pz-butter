@@ -198,20 +198,20 @@ public final class SelfTest {
 
     // Settings parses the same bytes once and memoises each key; a different file, forcedOff and the page's write must show through
     static void settingsCache() {
-        File f = write("enabled=true\nuiRetained=true\nbakeFrameBudget=5\nzoomEase=0.1,0.2,0.3,0.4\n");
+        File f = write("enabled=true\nuiCensus=true\nbakeFrameBudget=5\nzoomEase=0.1,0.2,0.3,0.4\n");
         Settings.load(f);
-        assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 5;
+        assert Settings.flag("uiCensus") && Settings.num("bakeFrameBudget") == 5;
         Settings.load(f);   // same bytes: same answers
-        assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 5;
-        Settings.force(java.util.List.of("uiRetained"));   // ModCompat changes forcedOff after a load
-        assert !Settings.flag("uiRetained");
+        assert Settings.flag("uiCensus") && Settings.num("bakeFrameBudget") == 5;
+        Settings.force(java.util.List.of("uiCensus"));   // ModCompat changes forcedOff after a load
+        assert !Settings.flag("uiCensus");
         Settings.load(f);   // a load clears forcedOff; the same bytes still give the value
-        assert Settings.flag("uiRetained");
-        try (FileWriter w = new FileWriter(f)) { w.write("enabled=true\nuiRetained=false\nbakeFrameBudget=99\n"); }
+        assert Settings.flag("uiCensus");
+        try (FileWriter w = new FileWriter(f)) { w.write("enabled=true\nuiCensus=false\nbakeFrameBudget=99\n"); }
         catch (IOException e) { throw new RuntimeException(e); }
-        Settings.devValuesForTest(java.util.Map.of("uiRetained", "false", "bakeFrameBudget", "99"));
+        Settings.devValuesForTest(java.util.Map.of("uiCensus", "false", "bakeFrameBudget", "99"));
         Settings.load(f);   // other bytes: parsed again
-        assert !Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 99;
+        assert !Settings.flag("uiCensus") && Settings.num("bakeFrameBudget") == 99;
         load("enabled=true\n");
         assert Settings.num("bakeFrameBudget") == 8 && Settings.text("zoomEase").equals("0.25,0.1,0.25,1.0");
     }

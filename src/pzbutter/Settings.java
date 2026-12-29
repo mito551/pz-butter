@@ -375,7 +375,6 @@ public final class Settings {
         "hordeSched", java.util.List.of("entityUpdateParallel", "entityUpdatePipeline", "schedulerClassifyParallel", "playerLosParallel"),
         "hordeAnim", java.util.List.of("animBonesParallel", "animBatchAsync", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen", "lazyPose", "skinTransformsPrecompute"),
         "hordeRender", java.util.List.of("atlasBatch", "atlasBatchFlush", "hordeBatch"),
-        "hordePanels", java.util.List.of("uiRetained", "uiRetainHandles"),
         "hordeBlood", java.util.List.of("bloodRebakeCoalesceMs"));
 
     /** A horde module's gate: the master switch, then the module key — unless the player set that key's old pz-butter key explicitly, which then governs (an explicit horde key always wins). */
@@ -410,7 +409,7 @@ public final class Settings {
     }
 
     /**
-     * The value for a key: the one modProfile sets (performance, compatibility) for the two keys it owns, else the file's;
+     * The value for a key: the one modProfile sets (performance, compatibility) for the key it owns, else the file's;
      * null when missing.
      */
     static String raw(String key) {

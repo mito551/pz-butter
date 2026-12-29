@@ -60,7 +60,6 @@ texCompressDiskCacheMb 64 65536
 textureBufferMb -1 2048
 textureCap 0 8192
 treeBakeMaxChunksPerSec 0 1000
-uiRetainedChildCheapUs 0 1000
 vboBatchKb 0 1792
 vboSizeClassMinKb 4 4096
 vehicleSendMs 16 150

@@ -53,7 +53,6 @@ local TEXT = {
 	fastDebugLua = { "Faster scripts in debug mode", "Only when the game runs with -debug: scripts run much faster. The pause and step buttons do nothing until you set a breakpoint." },
 	luaMinuteSpread = { "Spread the mods' every-minute work", "What mods do every game minute, or every ten, runs over the next frames instead of all in one. Same order, a few frames later." },
 	-- windows
-	uiRetained = { "Reuse unchanged windows", "A window in which nothing changed since the last frame is drawn from its saved drawing steps instead of being worked out again." },
 	invTooltipCache = { "Measure item tooltips less often", "The size of an item's tooltip is worked out at most four times a second. No gain measured." },
 	-- picture
 	weatherFxAuto = { "Half-size weather when the GPU is busy", "While the graphics card is the limit, rain, snow and fog are drawn at half size and stretched, with softer edges. Full size again after 3 calm seconds." },
