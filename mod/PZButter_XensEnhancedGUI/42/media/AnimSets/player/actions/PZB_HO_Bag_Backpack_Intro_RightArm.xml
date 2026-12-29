@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The right arm while the backpack comes round (see PZB_HO_Bag_Backpack_Intro.xml): it goes from wherever it is straight into the pose
+	Hands-On Interactions holds afterwards. 0.8 s brings the hand to the bag as the bag gets there (0.9 s).
+-->
+<animNode>
+	<m_Name>PZB_HO_Bag_Backpack_Intro_RightArm</m_Name>
+	<m_ConditionPriority>1</m_ConditionPriority>
+	<m_AnimName>Bob_HO_Bag_Backpack_Loop</m_AnimName>
+	<m_Looped>true</m_Looped>
+	<m_BlendTime>0.8</m_BlendTime>
+	<m_BlendOutTime>0.25</m_BlendOutTime>
+	<m_SpeedScale>1.0</m_SpeedScale>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_Conditions>
+		<m_Name>PerformingAction</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>HOBag</m_Value>
+	</m_Conditions>
+	<m_Conditions>
+		<m_Name>HOBagKind</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>Backpack</m_Value>
+	</m_Conditions>
+	<m_Conditions>
+		<m_Name>HOBagPhase</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>Intro</m_Value>
+	</m_Conditions>
+	<m_SubStateBoneWeights>
+		<boneName>Bip01_R_Clavicle</boneName>
+		<weight>1.0</weight>
+	</m_SubStateBoneWeights>
+</animNode>

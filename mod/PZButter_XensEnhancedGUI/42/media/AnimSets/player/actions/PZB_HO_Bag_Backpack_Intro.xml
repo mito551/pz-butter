@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 	Hands-On Interactions swings the backpack round with this clip. From 0.19 to 0.42 s it turns the right upper arm by up to 160 degrees, so the
-	elbow points forward and the forearm back. This node plays the same clip in its place (priority) and leaves the right arm out: it hangs as
-	before and takes the bag once it is in front. The other bones are the game's default list for an action.
+	elbow points forward and the forearm back. This node plays the same clip in its place (priority) without the right arm, which comes from
+	PZB_HO_Bag_Backpack_Intro_RightArm.xml. The other bones are the game's default list for an action.
 -->
 <animNode>
 	<m_Name>PZB_HO_Bag_Backpack_Intro</m_Name>
