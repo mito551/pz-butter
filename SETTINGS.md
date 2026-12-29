@@ -359,8 +359,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `characterTexturePaths` | speedup | `false` | its unit | the smart-texture overlay entry points build their mask path strings once per body part, not once per call. |
 | `modelPathCache` | speedup | `false` | its unit | AnimatedModel/PopTemplateManager processModelFileName answers each normalised model path from a cache keyed by the input string. |
 | `animTransformPool` | speedup | `false` | its unit | Matrix4f objects used for model and skin transform sizing come from a pool with an explicit owner, so a released transform is not allocated again. |
-| `recipeItemLists` | speedup | `false` | overrides | while recipes load, the lists of all fluid containers and all drainable items are made once instead of once per recipe line. |
-| `mapCollisionFast` | speedup | `false` | overrides | while a world loads, the map folder that holds an area's zombie density is remembered for the neighbouring chunks. |
+| `recipeItemLists` | speedup | `true` | overrides | while recipes load, the lists of all fluid containers and all drainable items are made once instead of once per recipe line. |
+| `mapCollisionFast` | speedup | `true` | overrides | while a world loads, the map folder that holds an area's zombie density is remembered for the neighbouring chunks. |
 | `tilePropertySet` | speedup | `false` | overrides | while tile files load, known property values are found through a set instead of a search through the list. |
 | `modClassReadAhead` | tradeoff | `false` | line | at the first frame, a background thread reads the Java mods' classes (without starting them) so play finds them loaded. It stops after 15 seconds, 8,000 classes or when free memory falls under 700 MiB, and does not run on a machine with 2 or fewer cores. |
 | `enumParseCache` | speedup | `false` | its unit | StringUtils.tryParseEnum and the NetworkVariables fromString methods (ThumpType, WalkType, ZombieState) answer from a hash map of the enum names instead of a throw-caught valueOf or a linear scan; same answer for a name that exists and for one that does not. |
