@@ -34,7 +34,7 @@ public final class ItemTexCache {
 
     // render thread only
     private static final LinkedHashMap<Key, Texture> kept = new LinkedHashMap<>(64, 0.75f, true);
-    private static final java.util.Set<Texture> own = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private static final java.util.Set<Texture> own = java.util.concurrent.ConcurrentHashMap.newKeySet();   // read by TextureCombiner.releaseTexture on any thread; a texture has no equals of its own
     private static final Key PROBE = new Key(16, 32);
     private static volatile boolean drop;
 
@@ -132,7 +132,7 @@ public final class ItemTexCache {
         return key;
     }
 
-    /** True when the texture is owned by ItemTexCache (so SmartRelease must not return it to the pool). */
+    /** True when the texture is kept here, so nobody may return it to the pool: the next picture would be painted over it. */
     public static boolean isOwned(Texture t) { return t != null && own.contains(t); }
 
     private static boolean usable(Texture t) {
@@ -169,7 +169,7 @@ public final class ItemTexCache {
         if (snap != null && s.result != null && s.getWidth() > 0) keep(snap, s.result);
     }
 
-    private static void keep(Key key, Texture t) {
+    static void keep(Key key, Texture t) {
         try {
             Texture old = kept.put(key, t);
             own.add(t);
@@ -187,7 +187,7 @@ public final class ItemTexCache {
     }
 
     /** In place of TextureCombiner.instance.releaseTexture(result) after the item was drawn. */
-    public static void release(TextureCombiner c, Texture t) { if (!own.contains(t)) c.releaseTexture(t); }
+    public static void release(TextureCombiner c, Texture t) { if (!isOwned(t)) c.releaseTexture(t); }
 
     private static boolean is(CodeElement e, String owner, String name, String type) {
         return e instanceof InvokeInstruction i && i.name().equalsString(name) && i.type().equalsString(type) && i.owner().asInternalName().startsWith(owner);

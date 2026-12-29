@@ -167,6 +167,10 @@ public final class HiddenOffOptTest {
         ArrayList<TextureCombinerCommand> cmdsRoll = new ArrayList<>(List.of(roll));
         assert !p1.fill(cmdsRoll) && ItemTexCache.ingredients(cmdsRoll) == null;
         assert !ItemTexCache.isOwned(t1) : "unregistered texture is not owned";
+        // Viewpoint draws items itself and gives the picture back to the game's pool: a kept one must stay out of it, or the next item is painted over it.
+        ItemTexCache.keep(k1, mask);
+        assert DeliveryPatches.CompositeRelease.enter(mask) : "a kept picture is not given back to the pool, whoever asks";
+        assert !DeliveryPatches.CompositeRelease.enter(t2) : "any other picture is";
     }
 
     private static Texture makeReadyTex(sun.misc.Unsafe u, Class<?> privCls) throws Exception {

@@ -690,12 +690,12 @@ public final class DeliveryPatches {
         }
     }
 
-    // compositeReuse: a texture the cache owns is not given back to the game's pool while another blend still shares it.
+    // compositeReuse and itemTexKept: a texture one of them keeps is not given back to the game's pool, whoever asks (Viewpoint draws and returns item pictures itself).
     @Patch(className = "zombie.core.textures.TextureCombiner", methodName = "releaseTexture")
-    @Uses({"bakes"})
+    @Uses({"bakes", "itemTexKept"})
     @On(Threads.Kind.ANY)
     public static class CompositeRelease {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) Object texture) { return CompositeReuse.swallow(texture); }
+        public static boolean enter(@Patch.Argument(0) zombie.core.textures.Texture texture) { return ItemTexCache.isOwned(texture) || CompositeReuse.swallow(texture); }
     }
 }
