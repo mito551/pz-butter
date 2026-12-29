@@ -195,6 +195,10 @@ final class BakeMiscTest {
         assert !order(java.util.List.of(a), java.util.List.of(), java.util.List.of(far), out) && out.isEmpty() : "another chunk";
         assert order(java.util.List.of(), java.util.List.of(), java.util.List.of(), out) && out.isEmpty();
         assert order(java.util.List.of(a), java.util.List.of(a), java.util.List.of(a), out) && out.equals(java.util.List.of(a)) : "nothing left over from a refused pass";
+        out.clear();
+        // two levels share the lists: the other one's squares are left out, as the game skips them when it draws
+        assert TranslucentOrder.ordered(java.util.List.of(), java.util.List.of(), java.util.List.of(far, a, twin), (o, c, z) -> o == twin ? TranslucentOrder.OTHER_LEVEL : ((Sq) o).x, null, 0, out)
+            && out.equals(java.util.List.of(a, far)) : out;
         boolean on = TranslucentOrder.on;
         try {
             TranslucentOrder.on = false;

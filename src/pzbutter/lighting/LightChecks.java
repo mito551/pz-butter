@@ -60,6 +60,7 @@ final class LightChecks {
         RenderTopUp.init();
         ZoomRetain.init();
         TranslucentOrder.init();
+        SeeThrough.init();
         TreeLazy.init();
         SeeThroughBehind.init();
         WindGate.init();

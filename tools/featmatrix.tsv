@@ -384,6 +384,7 @@ carFleeSoundEvery	perf	carFleeSoundEvery=4		entity	S5	bare	Sandbox/pzb-test-bare
 buildingsInFrontTop	perf	buildingsInFrontTop=true		cutaway	S5	bare	Sandbox/pzb-test-bare	none		cutaway
 offScreenIdle	perf	offScreenIdle=true		bakes	S5,S6	bare	Sandbox/pzb-test-bare	none	devOffScreenCheck counts skipped levels that had a texture	bakes
 dryWaterShared	perf	dryWaterShared=true		bakes	S5,S6	bare	Sandbox/pzb-test-bare	none	getWater under prepareToRenderSprite: 1.0 % of a drive before	bakes
+translucentMarks	perf	translucentMarks=true		bakes	S5,S4	bare	Sandbox/pzb-test-bare	none	devTlOrderCheck counts things missed; renderTranslucent line 3059 + renderCutawayOutline: 1.9 % of a drive before	bakes
 tileVertexDepth	perf	tileVertexDepth=true		gpu	S4	bare	Sandbox/pzb-test-bare	none		gpu
 uiUpdateOnce	perf	uiUpdateOnce=true		ui	S6	bare	Sandbox/pzb-test-bare	none		ui
 luaCompactTables	perf	luaCompactTables=true		luaengine	S6	bare	Sandbox/pzb-test-bare	none		luaengine

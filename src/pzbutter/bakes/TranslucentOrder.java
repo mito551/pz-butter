@@ -9,8 +9,8 @@ import zombie.iso.IsoGridSquare;
  * F5 translucentOrderCache: FBORenderCell.renderOneLevel_Translucent merges three cached square lists (items, cutaway window frames, translucent
  * objects) with a containment check and sorts the result by world position every frame. All of them are squares of one chunk level, so the
  * position key orders them by their local index (y, then x): the three lists are ORed into one 64-bit mask and emitted by ascending bit.
- * Nothing is kept between frames. A square of another chunk or level, two objects on one position, or a square listed twice in items (stock
- * keeps both) leaves the pass to the game's merge and sort.
+ * Nothing is kept between frames. Two levels share the lists; the game skips the other level's squares when it draws, so they are left out here. A square
+ * of another chunk, two objects on one position, or a square listed twice in items (stock keeps both) leaves the pass to the game's merge and sort.
  */
 public final class TranslucentOrder {
     private TranslucentOrder() {}
@@ -25,12 +25,14 @@ public final class TranslucentOrder {
         ordered = 0; refused = 0; mismatches = 0;
     }
 
-    /** The local index 0..63 of an object in this chunk level, or -1. */
+    /** The local index 0..63 of an object in this chunk level, OTHER_LEVEL, or -1. */
     interface Bit { int of(Object square, Object chunk, int level); }
+
+    static final int OTHER_LEVEL = -2;
 
     private static final Bit SQUARE = (o, chunk, level) -> {
         IsoGridSquare s = (IsoGridSquare) o;
-        return s.chunk != chunk || s.z != level ? -1 : (s.y & 7) << 3 | s.x & 7;
+        return s.chunk != chunk ? -1 : s.z != level ? OTHER_LEVEL : (s.y & 7) << 3 | s.x & 7;
     };
 
     /** Game thread only; empty between calls. */
@@ -46,6 +48,7 @@ public final class TranslucentOrder {
                 for (int i = 0, n = l.size(); i < n; i++) {
                     Object o = l.get(i);
                     int b = bit.of(o, chunk, level);
+                    if (b == OTHER_LEVEL) continue;
                     if (b < 0) return false;
                     if ((mask & 1L << b) == 0) { mask |= 1L << b; at[b] = o; }
                     else if (list == 0 || at[b] != o) return false;
@@ -73,10 +76,11 @@ public final class TranslucentOrder {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static boolean reuse(IsoChunk chunk, int p, int level, ArrayList scratch, List translucent, List frames, List items) {
         try {
+            SeeThrough.level(chunk, p, level, translucent);
             if (!on) return false;
             if (!ordered(items, frames, translucent, SQUARE, chunk, level, scratch)) { refused++; return false; }
             ordered++;
-            if (check) verify(scratch, items, frames, translucent);
+            if (check) verify(scratch, items, frames, translucent, level);
             return true;
         } catch (Throwable t) {
             on = false;
@@ -87,9 +91,10 @@ public final class TranslucentOrder {
     }
 
     @SuppressWarnings("rawtypes")
-    private static void verify(ArrayList scratch, List items, List frames, List translucent) {
+    private static void verify(ArrayList scratch, List items, List frames, List translucent, int level) {
         int maxX = zombie.iso.IsoWorld.instance.getMetaGrid().getMaxX() * 256;
         List<Object> want = stock(items, frames, translucent, o -> ((IsoGridSquare) o).x + (long) ((IsoGridSquare) o).y * maxX);
+        want.removeIf(o -> ((IsoGridSquare) o).z != level);
         if (!want.equals(scratch)) {
             if (mismatches++ < 10) Log.say("translucent order check: mask order differs from the stock one (" + scratch.size() + " vs " + want.size() + " squares)");
         }

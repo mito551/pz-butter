@@ -311,6 +311,7 @@ public final class SceneDriver {
                 InvokeQueueStats.report();   // never throws (C-271)   // @dev
                 LootTiming.report();         // never throws (C-272)   // @dev
                 LootDefer.report();          // never throws (C-272)
+                SeeThrough.report();         // never throws (C-515)
                 HordeBatch.report();   // never throws; the harness quits at scene end, before the world-exit report (C-184)
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);

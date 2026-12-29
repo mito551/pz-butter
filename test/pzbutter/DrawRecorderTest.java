@@ -13,6 +13,24 @@ final class DrawRecorderTest {
         stateCarried();
         glCacheCarried();
         oldFieldsAreNoDifference();
+        firstDrawIsNotPlain();
+    }
+
+    /** The first draw of an object starts its fade, so it is not the same twice and not for another thread. */
+    static void firstDrawIsNotPlain() throws Exception {
+        var u = ModScanTest.unsafe();
+        var o = (zombie.iso.IsoObject) u.allocateInstance(zombie.iso.IsoObject.class);
+        o.square = (zombie.iso.IsoGridSquare) u.allocateInstance(zombie.iso.IsoGridSquare.class);
+        o.sprite = (zombie.iso.sprite.IsoSprite) u.allocateInstance(zombie.iso.sprite.IsoSprite.class);
+        Game.poke(zombie.iso.sprite.IsoSprite.class, "initRoofProperties", o.sprite, true);
+        Game.poke(zombie.iso.sprite.IsoSprite.class, "properties", o.sprite, new zombie.core.properties.PropertyContainer());
+        Game.poke(zombie.iso.IsoObject.class, "renderInfo", o, new zombie.iso.fboRenderChunk.ObjectRenderInfo[4]);
+        o.alpha = new float[] {1, 1, 1, 1};
+        Game.poke(zombie.iso.IsoObject.class, "targetAlpha", o, new float[] {1, 1, 1, 1});
+        o.getRenderInfo(0).targetAlpha = 1;
+        assert pzbutter.bakes.TileRecord.plain(o, 0) : "drawn before, fade finished";
+        o.neverDoneAlpha = true;
+        assert !pzbutter.bakes.TileRecord.plain(o, 0) : "never drawn";
     }
 
     /** A GL command leaves the other fields as the slot's last use had them. */

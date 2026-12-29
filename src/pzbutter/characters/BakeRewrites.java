@@ -127,6 +127,37 @@ final class BakeRewrites {
         return out != null && clear[0] == 1 && sort[0] == 1 ? out : null;
     }
 
+    /** translucentMarks (1/2): a level pair's list of see-through squares is a SeeThrough. */
+    static byte[] seeThroughList(byte[] cf, ClassLoader loader) {
+        ClassDesc l = ClassDesc.of("java.util.List");
+        String cls = "zombie/iso/fboRenderChunk/FBORenderLevels$NLevels";
+        return Edit.in(cf, loader, cls, "<init>(I)V", Edit.at(1, Edit.field(Opcode.PUTFIELD, cls, "translucentNonFloor"),
+            (cb, e, _) -> { cb.invokestatic(ClassDesc.of("pzbutter.SeeThrough"), "list", MethodTypeDesc.of(l, l)); cb.with(e); }));
+    }
+
+    /**
+     * translucentMarks (2/2): the loops of renderTranslucent(square 1, layer 2) and renderCutawayOutline(square 1, backwards 2) ask SeeThrough for the next
+     * index (6) before each step (player 3, objects 4, size 5), and calculateObjectRenderInfo(player 1, square 2, object 3) reports what it set.
+     */
+    static byte[] seeThroughLoops(byte[] cf, ClassLoader loader) {
+        ClassDesc self = ClassDesc.of("pzbutter.SeeThrough"), sq = ClassDesc.of("zombie.iso.IsoGridSquare"), l = ClassDesc.of("java.util.List"),
+            layer = ClassDesc.of("zombie.iso.fboRenderChunk.ObjectRenderLayer"), i = ConstantDescs.CD_int, z = ConstantDescs.CD_boolean;
+        Edit.Spot index = new Edit.Spot("iload 6", e -> e instanceof java.lang.classfile.instruction.LoadInstruction x && x.slot() == 6 && x.opcode() == Opcode.ILOAD);
+        cf = Edit.in(cf, loader, CELL, "renderTranslucent(Lzombie/iso/IsoGridSquare;Lzombie/iso/fboRenderChunk/ObjectRenderLayer;)V", Edit.at(2, index, (cb, e, n) -> {
+            if (n == 0) cb.aload(1).aload(4).iload(6).iload(3).iload(5).aload(2).invokestatic(self, "next", MethodTypeDesc.of(i, sq, l, i, i, i, layer)).istore(6);
+            cb.with(e);
+        }));
+        if (cf != null) cf = Edit.in(cf, loader, CELL, "renderCutawayOutline(Lzombie/iso/IsoGridSquare;Z)V", Edit.at(3, index, (cb, e, n) -> {
+            if (n == 0) cb.aload(1).aload(4).iload(6).iload(3).iload(5).iload(2).invokestatic(self, "nextOutline", MethodTypeDesc.of(i, sq, l, i, i, i, z)).istore(6);
+            cb.with(e);
+        }));
+        return cf == null ? null : Edit.in(cf, loader, CELL, "calculateObjectRenderInfo(ILzombie/iso/IsoGridSquare;Lzombie/iso/IsoObject;)V",
+            Edit.at(1, new Edit.Spot("return", e -> e instanceof ReturnInstruction), (cb, e, _) -> {
+                cb.iload(1).aload(2).aload(3).invokestatic(self, "changed", MethodTypeDesc.of(ConstantDescs.CD_void, i, sq, ClassDesc.of("zombie.iso.IsoObject")));
+                cb.with(e);
+            }));
+    }
+
     /** translucentOrderCache, isForceRenderSquare: false at once for a square not above the character, before the hidden buildings are searched. */
     static byte[] groundNotForced(byte[] cf, ClassLoader loader) {
         return Edit.in(cf, loader, "zombie/iso/fboRenderChunk/FBORenderCutaways", "isForceRenderSquare(ILzombie/iso/IsoGridSquare;)Z", Edit.start(cb -> {

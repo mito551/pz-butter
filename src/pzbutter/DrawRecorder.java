@@ -4,7 +4,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -289,7 +291,10 @@ public final class DrawRecorder {
             Object[] mine = snapshot(st.sprite[start + i], st.style[start + i]);
             if (Arrays.deepEquals(stock.get(i), mine)) continue;
             bad++;
-            if (explained < 12) { explained++; Log.say("devBakeRecordCheck: draw " + i + " of " + n + "/" + got + " differs: " + differing(stock.get(i), mine)); }
+            if (KINDS.size() < 12) {
+                String[] d = differing(stock.get(i), mine);
+                if (KINDS.add(d[0])) Log.say("devBakeRecordCheck: draw " + i + " of " + n + "/" + got + " differs: " + d[1]);
+            }
         }
         if (got != n && explained < 24) { explained++; Log.say("devBakeRecordCheck: straight " + n + " draws, recorded " + got); }
         // the straight run's draws are the ones the game keeps
@@ -321,16 +326,20 @@ public final class DrawRecorder {
         return v;
     }
 
-    /** The first differing fields are logged (the first dozen draws), so a mismatch count can be traced to a cause. */
+    /** One draw of each kind is logged, the kind being which fields differ, so a mismatch count can be traced to its causes. */
+    private static final Set<String> KINDS = new HashSet<>();
     private static int explained;
 
-    private static String differing(Object[] a, Object[] b) {
-        StringBuilder s = new StringBuilder();
+    /** {names of the differing fields, the same with both values}. */
+    private static String[] differing(Object[] a, Object[] b) {
+        StringBuilder s = new StringBuilder(), names = new StringBuilder();
         for (int i = 0; i < a.length; i++) {
             if (Arrays.deepEquals(new Object[] {a[i]}, new Object[] {b[i]})) continue;
-            s.append(i < FIELDS.size() ? FIELDS.get(i).getName() : "style").append('=').append(show(a[i])).append('/').append(show(b[i])).append(' ');
+            String f = i < FIELDS.size() ? FIELDS.get(i).getName() : "style";
+            names.append(f).append(' ');
+            s.append(f).append('=').append(show(a[i])).append('/').append(show(b[i])).append(' ');
         }
-        return s.toString().trim();
+        return new String[] {names.toString(), s.toString().trim()};
     }
 
     private static String show(Object x) {
