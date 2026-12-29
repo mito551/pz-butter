@@ -109,10 +109,10 @@ final class UnitTest {
         Settings.load(SelfTest.writeRaw("enabled=true\n"));
     }
 
-    /** Every key of the 42.23 audit waves is off on a fresh file until an in-game A/B run measures it (index plan rule 7). */
+    /** A key of the 42.23 audit waves is off on a fresh file until an in-game run measures it (index plan rule 7); those measured in groups on 2026-12-29 (D-080) are on and left this list. */
     private static void auditKeysStartOff() {
-        String[] keys = {"processItemsFast", "deadBodyFast", "metaGridBounds", "basementsFast", "missingFileFast", "debugDumpSkip", "worldGenAttachFast", "fontReuse", "xmlDirectUnmarshal", "vehicleSaveBatch", "physicsMeshEarly", "worldGenVeinsHoist", "worldMapFast", "translatorFast", "xmlShareFast",
-                "pathSlashNoRegex", "scriptHeaderFast", "natureFindFast", "cutawayNoRegex", "regionWorkerFast", "worldGenRegexCache", "lightCheckFast", "visPolyOrphan", "fboPoolTrimFix", "sqliteWal"};
+        String[] keys = {"processItemsFast", "deadBodyFast", "metaGridBounds", "basementsFast", "missingFileFast", "debugDumpSkip", "fontReuse", "xmlDirectUnmarshal", "vehicleSaveBatch", "physicsMeshEarly", "worldMapFast", "translatorFast", "xmlShareFast",
+                "pathSlashNoRegex", "scriptHeaderFast", "natureFindFast", "cutawayNoRegex", "regionWorkerFast", "lightCheckFast", "visPolyOrphan", "fboPoolTrimFix", "sqliteWal"};
         Settings.load(SelfTest.writeRaw("enabled=true\n"));
         for (String k : keys) assert !Settings.flag(k) : k + " must start off";
         Settings.load(SelfTest.writeRaw("enabled=true\noverrides=+" + String.join(" +", keys) + "\n"));
