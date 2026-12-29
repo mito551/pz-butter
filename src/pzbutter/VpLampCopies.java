@@ -6,12 +6,16 @@ import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.zip.CRC32C;
 
 /**
  * C-301, on by default: Viewpoint reads a car's lamp texture back from the graphics card into a new byte array (4 to 16 MB) for every request, and an
  * add-on asks once per part of a car, 20 times a second, always for the same texture. Its one worker is slower than that, so 1 to 1.7 GB of equal
  * copies waited in its line and the heap ran full: a stop of about a second, five times in 4 of 8 drives on the full mod list (2026-12-26, stock too).
- * An equal copy that is still in use is handed out again. The bytes are compared, so nothing depends on texture numbers; no reader writes into them.
+ * An equal copy that is still in use is handed out again: same length, same 17 sampled words, same checksum over all bytes, so nothing depends on
+ * texture numbers; no reader writes into them. A checksum and not a byte by byte comparison, because the first requests come right after loading, when
+ * Java still runs this uncompiled: comparing 16 MB took 240 ms there (the longest frame of every start, 2026-12-29), CRC32C has a machine-code path
+ * even then (3 ms) and is no slower later.
  * The references are weak: this keeps no memory. Off: {@code overrides=-vp.lampCopies}.
  */
 public final class VpLampCopies {
@@ -26,6 +30,7 @@ public final class VpLampCopies {
         final WeakReference<byte[]> ref;
         final int len;
         final long fp;
+        long crc = -1;   // worked out when a request first looks like this one
         Entry(byte[] b) { this.ref = new WeakReference<>(b); this.len = b.length; this.fp = fingerprint(b); }
     }
 
@@ -60,6 +65,12 @@ public final class VpLampCopies {
         return mix(h, (long) LONG_BE.get(b, last));
     }
 
+    private static long crc(ByteBuffer b) {
+        CRC32C c = new CRC32C();
+        c.update(b);
+        return c.getValue();
+    }
+
     /** LampReadbacks.copy entry: an earlier array equal to bytes from..to, or null (Viewpoint makes a new one). */
     public static synchronized byte[] same(ByteBuffer bytes, long from, long to) {
         long n = to - from;
@@ -68,15 +79,16 @@ public final class VpLampCopies {
         if (sz == 0) return null;
         int off = (int) from, len = (int) n;
         long fp = fingerprint(bytes, off, len);
-        ByteBuffer want = null;
+        long crc = -1;
         for (int i = sz - 1; i >= 0; i--) {
             Entry e = made.get(i);
             byte[] b = e.ref.get();
             if (b == null) {
                 made.remove(i);
             } else if (e.len == len && e.fp == fp) {
-                if (want == null) want = bytes.slice(off, len);
-                if (want.mismatch(ByteBuffer.wrap(b)) < 0) {
+                if (crc < 0) crc = crc(bytes.slice(off, len));
+                if (e.crc < 0) e.crc = crc(ByteBuffer.wrap(b));
+                if (e.crc == crc) {
                     sharedBytes += n;
                     if (++shared % 100 == 0) Log.say("lampCopies: " + shared + " copies shared (" + (sharedBytes >> 20) + " MB not taken from the heap), " + fresh + " made");
                     return b;

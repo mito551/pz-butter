@@ -130,7 +130,7 @@ public final class MapPatches {
     // ---- mapVisitedFast ----
 
     private static VarHandle changed, x1, x2, y1, y2, visited;
-    private static MethodHandle flags;
+    private static MethodHandle span;
     private static boolean visitedBound;
 
     /** WorldMapVisited.updateTextureData entry: Boolean answer when done here, or null to run stock. */
@@ -144,16 +144,14 @@ public final class MapPatches {
                 x1 = Game.field(c, "changeX1", int.class); x2 = Game.field(c, "changeX2", int.class);
                 y1 = Game.field(c, "changeY1", int.class); y2 = Game.field(c, "changeY2", int.class);
                 visited = Game.field(c, "visited", byte[].class);
-                flags = Game.lookup(c)
-                    .findStatic(c, "getFlags", MethodType.methodType(int.class, int.class, int.class, byte[].class));
+                span = Game.lookup(c).findStatic(c, "getSpan", MethodType.methodType(int.class));
             }
             if (changed == null || x1 == null || x2 == null || y1 == null || y2 == null || visited == null) return null;
             if (!(boolean) changed.get(self)) return Boolean.FALSE;
-            changed.set(self, false);
             byte[] v = (byte[]) visited.get(self);
-            MapFast.fillRows(buf, width, (int) x1.get(self), (int) x2.get(self), (int) y1.get(self), (int) y2.get(self), (x, y) -> {
-                try { return (int) flags.invokeExact(x, y, v); } catch (Throwable t) { throw new RuntimeException(t); }
-            });
+            int bytes = (int) span.invokeExact();
+            changed.set(self, false);
+            MapFast.fillRows(buf, width, (int) x1.get(self), (int) x2.get(self), (int) y1.get(self), (int) y2.get(self), v, bytes);
             x1.set(self, Integer.MAX_VALUE); y1.set(self, Integer.MAX_VALUE);
             x2.set(self, Integer.MIN_VALUE); y2.set(self, Integer.MIN_VALUE);
             return Boolean.TRUE;

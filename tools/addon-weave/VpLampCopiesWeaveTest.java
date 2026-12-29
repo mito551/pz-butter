@@ -35,8 +35,13 @@ final class VpLampCopiesWeaveTest {
         VpT.check(Arrays.equals(a, stock) && a == b, "an equal copy is the same array");
         byte[] d = (byte[]) copy.invoke(null, other, (long) at, (long) at + n);
         VpT.check(d != a && d[n - 1] != a[n - 1] && Arrays.equals(d, 0, n - 1, a, 0, n - 1), "one byte apart: its own array");
+        int between = at + (n - 8 >>> 4) / 2;   // a byte none of the sampled words covers
+        car.put(between, (byte) (car.get(between) ^ 1));
+        byte[] e = (byte[]) copy.invoke(null, car, (long) at, (long) at + n);
+        car.put(between, (byte) (car.get(between) ^ 1));
+        VpT.check(e != a && e[between - at] != a[between - at], "one bit apart between the samples: its own array");
         VpT.check(copy.invoke(null, car, 0L, 64L) != copy.invoke(null, car, 0L, 64L), "small ones are left alone");
-        VpT.check(VpLampCopies.shared == 1 && VpLampCopies.fresh == 2 && car.position() == 0, "counts, and the buffer is not moved");
+        VpT.check(VpLampCopies.shared == 1 && VpLampCopies.fresh == 3 && car.position() == 0, "counts, and the buffer is not moved");
         VpLampCopies.gate.on = false;
         VpT.check(a != copy.invoke(null, car, (long) at, (long) at + n), "off: as Viewpoint");
         VpLampCopies.gate.on = true;

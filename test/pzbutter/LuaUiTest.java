@@ -91,22 +91,30 @@ final class LuaUiTest {
 
     static MapFast.ViewKey key(double v) { return new MapFast.ViewKey(new double[] {v}, new Object[] {"en"}); }
 
-    // explored-area texture: the row-at-a-time fill writes exactly the bytes the per-byte fill writes
+    // explored-area texture: the row-at-a-time fill writes exactly the bytes the per-byte fill writes, for any corner of the changed region, also over rows
+    // like the one above and right after a wider or narrower fill
     static void visitedRowsSameBytes() {
-        int w = 40, h = 30;
-        java.util.function.IntBinaryOperator flags = (x, y) -> (x * 7 + y * 3) % 4;
-        java.nio.ByteBuffer a = java.nio.ByteBuffer.allocate(w * h * 4), b = java.nio.ByteBuffer.allocate(w * h * 4);
-        int x1 = 3, x2 = 20, y1 = 2, y2 = 17;
-        for (int y = y1; y <= y2; y++) {   // reference: per byte, as described in the plan's hook table
-            a.position((1 + x1) * 4 + (1 + y) * w * 4);
-            for (int x = x1; x <= x2; x++) {
-                int f = flags.applyAsInt(x, y);
-                a.put((byte) ((f & 2) != 0 ? 0 : -1)); a.put((byte) ((f & 1) != 0 ? 0 : -1)); a.put((byte) -1); a.put((byte) -1);
+        int w = 42, h = 32, span = 10;   // 40 x 30 squares, 4 in a byte
+        java.util.Random r = new java.util.Random(7);
+        for (int round = 0; round < 200; round++) {
+            byte[] known = new byte[span * 30];
+            if (round % 3 == 0) java.util.Arrays.fill(known, (byte) 0xAA);
+            for (int k = r.nextInt(12); k > 0; k--) known[r.nextInt(known.length)] = (byte) r.nextInt();
+            int x1 = r.nextInt(40), x2 = x1 + r.nextInt(40 - x1), y1 = r.nextInt(30), y2 = y1 + r.nextInt(30 - y1);
+            java.nio.ByteBuffer a = java.nio.ByteBuffer.allocate(w * h * 4), b = java.nio.ByteBuffer.allocate(w * h * 4);
+            for (int y = y1; y <= y2; y++) {   // reference: the game's loop
+                a.position((1 + x1) * 4 + (1 + y) * w * 4);
+                for (int x = x1; x <= x2; x++) {
+                    int f = known[x / 4 + y * span] >> x % 4 * 2 & 3;
+                    a.put((byte) ((f & 2) != 0 ? 0 : -1)); a.put((byte) ((f & 1) != 0 ? 0 : -1)); a.put((byte) -1); a.put((byte) -1);
+                }
             }
+            MapFast.fillRows(b, w, x1, x2, y1, y2, known, span);
+            assert b.position() == 0 && java.util.Arrays.equals(a.array(), b.array()) : round;
         }
-        a.position(0);
-        MapFast.fillRows(b, w, x1, x2, y1, y2, flags);
-        assert b.position() == 0 && java.util.Arrays.equals(a.array(), b.array());
+        java.nio.ByteBuffer none = java.nio.ByteBuffer.allocate(16);
+        MapFast.fillRows(none, 2, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, new byte[0], span);
+        assert java.util.Arrays.equals(none.array(), new byte[16]);
     }
 
     // a width stored for (font object, text) comes back; another font object or text is a miss

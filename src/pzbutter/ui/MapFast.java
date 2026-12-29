@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.WeakHashMap;
-import java.util.function.IntBinaryOperator;
 
 /**
  * World map speed-ups (SPEC 3.9). Main thread only.
@@ -13,7 +12,8 @@ import java.util.function.IntBinaryOperator;
  * isometric skew; translation doesn't change a length), its translated name per language, and the render sort's
  * indexOf (twice per comparison) becomes one street→index map per sort.
  * mapStreetCache: a StreetRenderData keeps its label layout while everything its init reads is unchanged.
- * mapVisitedFast: the explored-area texture's changed region is written a row at a time, same bytes.
+ * mapVisitedFast: the explored-area texture's changed region is written a row at a time, same bytes. The first fill is the whole map, right after
+ * loading, when Java still runs this uncompiled: it took 0.4 s of every start (2026-12-29). A row like the one above it is not worked out again.
  */
 final class MapFast {
     static volatile boolean memo, cache, visited;
@@ -103,22 +103,22 @@ final class MapFast {
 
     // ---- mapVisitedFast ----
 
-    /** The changed region x1..x2, y1..y2 into buf (row stride width * 4, one-texel border), then position 0. */
-    static void fillRows(ByteBuffer buf, int width, int x1, int x2, int y1, int y2, IntBinaryOperator flags) {
+    /** The changed region x1..x2, y1..y2 into buf (row stride width * 4, one-texel border), then position 0. known: two flags a square, span bytes a row. */
+    static void fillRows(ByteBuffer buf, int width, int x1, int x2, int y1, int y2, byte[] known, int span) {
         int n = (x2 - x1 + 1) * 4;
-        if (n <= 0) { buf.position(0); return; }
-        if (row.length < n) row = new byte[n];
-        for (int y = y1; y <= y2; y++) {
-            for (int x = x1, i = 0; x <= x2; x++, i += 4) {
-                int f = flags.applyAsInt(x, y);
-                row[i] = (byte) ((f & 2) != 0 ? 0 : -1);
-                row[i + 1] = (byte) ((f & 1) != 0 ? 0 : -1);
-                row[i + 2] = -1;
-                row[i + 3] = -1;
-            }
-            buf.position((1 + x1) * 4 + (1 + y) * width * 4);
-            buf.put(row, 0, n);
-        }
         buf.position(0);
+        if (n <= 0) return;
+        if (row.length < n) Arrays.fill(row = new byte[n], (byte) -1);
+        for (int y = y1; y <= y2; y++) {
+            int at = y * span, from = at + x1 / 4, to = at + x2 / 4 + 1;
+            if (y == y1 || !Arrays.equals(known, from, to, known, from - span, to - span)) {
+                for (int x = x1, i = 0; x <= x2; x++, i += 4) {
+                    int f = known[at + x / 4] >> x % 4 * 2;
+                    row[i] = (byte) ((f & 2) != 0 ? 0 : -1);
+                    row[i + 1] = (byte) ((f & 1) != 0 ? 0 : -1);
+                }
+            }
+            buf.put((1 + x1) * 4 + (1 + y) * width * 4, row, 0, n);
+        }
     }
 }
