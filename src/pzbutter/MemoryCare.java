@@ -15,7 +15,8 @@ public final class MemoryCare {
 
     static final Guard softGuard = new Guard("softHeapAdaptive");
     static final Guard gcGuard = new Guard("gcForced");
-    static { FrameEnd.join(softGuard, now -> onFrame(), gcGuard, NativeTrim.guard); }
+    static final Guard giveBackGuard = new Guard("heapGiveBack");
+    static { FrameEnd.join(softGuard, now -> onFrame(), gcGuard, NativeTrim.guard, giveBackGuard); }
 
     /** The add-on's Viewpoint pool total (PoolCaps.poolBytes); sampled once a second, the drop since the last sample feeds gcDue. */
     public static volatile java.util.function.LongSupplier viewpointPoolBytes;
@@ -100,6 +101,7 @@ public final class MemoryCare {
     static void init() {
         softGuard.on = softGuard.arm();
         gcGuard.on = gcGuard.arm();
+        giveBackGuard.on = giveBackGuard.arm();
     }
 
     public static void onWorldStart() {
@@ -118,11 +120,12 @@ public final class MemoryCare {
     }
 
     public static void onFrame() {
-        if (!softGuard.on && !gcGuard.on && !NativeTrim.guard.on) return;
+        if (!softGuard.on && !gcGuard.on && !NativeTrim.guard.on && !giveBackGuard.on) return;
         long now = System.nanoTime() / 1_000_000;
         if (now < nextMs) return;
         nextMs = now + 1000;
         NativeTrim.poll(now);
+        if (giveBackGuard.on && !gaveBack) try { gaveBack = true; giveBack(); } catch (Throwable t) { giveBackGuard.fail(t); }
         if (!softGuard.on && !gcGuard.on) return;
         MemoryUsage heap;
         long freePhys = -1;
@@ -139,6 +142,33 @@ public final class MemoryCare {
         boolean stutter = fs.frames() > 0 && fs.p99Ms() > 50;
         if (softGuard.on) try { soft(heap, freePhys, stutter, now); } catch (Throwable t) { softGuard.on = false; Log.say("softHeapAdaptive off: " + t); }
         if (gcGuard.on) try { gc(heap, freePhys, stutter, now); } catch (Throwable t) { gcGuard.fail(t); }
+    }
+
+    private static boolean gaveBack;
+
+    static boolean giveBackWanted(long ramMb, boolean g1, boolean playersOwn) {
+        return g1 && !playersOwn && tier(ramMb) <= 2;
+    }
+
+    /**
+     * heapGiveBack: G1 returns nothing to the system until 70 % of its heap is empty. After loading a long mod list the game then holds 6 GB for 3 GB
+     * in use, and a PC with 16 GB swaps while it loads. With 30 % the rest goes back after Java's own background clean-ups. Both switches may be changed while Java runs.
+     */
+    static String giveBack() {
+        var hs = ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
+        var dflt = com.sun.management.VMOption.Origin.DEFAULT;
+        boolean own = hs.getVMOption("MaxHeapFreeRatio").getOrigin() != dflt || hs.getVMOption("MinHeapFreeRatio").getOrigin() != dflt;
+        long ram = ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os ? os.getTotalMemorySize() >> 20 : 0;
+        boolean g1 = Boolean.parseBoolean(hs.getVMOption("UseG1GC").getValue());
+        if (!giveBackWanted(ram, g1, own)) return said("heapGiveBack: left alone (" + ram + " MB of memory, G1 " + g1 + ", set by the player " + own + ")");
+        hs.setVMOption("MinHeapFreeRatio", "10");
+        hs.setVMOption("MaxHeapFreeRatio", "30");
+        return said("heapGiveBack: Java returns memory once 30 % of its heap is empty, not 70 % (" + ram + " MB of memory)");
+    }
+
+    private static String said(String line) {
+        Log.say(line);
+        return line;
     }
 
     /** SoftMaxHeapSize is read by ZGC and Shenandoah only; G1 (what Viewpoint's memory window asks for, C-304) ignores it. */

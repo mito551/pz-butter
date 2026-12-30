@@ -20,6 +20,13 @@ final class MemoryCareTest {
         check(MemoryCare.softTargetMb(Phase.STEADY, 2, 100, 16384, true, true, 6000) == 3072, "unless memory is short");
         check(MemoryCare.softTargetMb(Phase.STEADY, 2, 100, 16384, false, false, 3200) == 3200, "changes under 256 MB are skipped");
 
+        // heapGiveBack: only G1, only up to about 22 GB, never over the player's own switches; then the real switches of this Java
+        check(MemoryCare.giveBackWanted(15_883, true, false), "a 16 GB PC with G1");
+        check(!MemoryCare.giveBackWanted(32_000, true, false) && !MemoryCare.giveBackWanted(15_883, false, false) && !MemoryCare.giveBackWanted(15_883, true, true), "not with 32 GB, another collector or the player's own switch");
+        var hs = java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
+        String said = MemoryCare.giveBack(), ratio = hs.getVMOption("MaxHeapFreeRatio").getValue();
+        check(said.contains("left alone") ? !ratio.equals("30") : ratio.equals("30") && hs.getVMOption("MinHeapFreeRatio").getValue().equals("10"), "the switches follow the log line: " + said + " / " + ratio);
+
         MemoryCare.Watch w = new MemoryCare.Watch();
         check(!MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 1_000), "a small heap is left alone");
         check(MemoryCare.gcDue(w, 2, 2000, 4000, 8000, false, 2_000), "much unused committed heap");
