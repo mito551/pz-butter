@@ -30,16 +30,31 @@ public final class PhysicsStep {
     public static final Guard guard = new Guard("vehicleSmooth");
 
     private static final float STOCK_DT = 0.01f, UNEVEN_DT = 0.0025f;
+    /** P3.2: maximum Bullet substeps in a single frame under {@code physicsHitchClamp} (40 ms at 100 Hz). */
+    static final int MAX_SUBSTEPS = 4;
+    /** P3.2: maximum carried simulation backlog after a long hitch (100 ms); excess is dropped to avoid a hitch spiral. */
+    static final float MAX_BACKLOG_SEC = 0.100f;
     /** Frames a rate must hold before it is taken. */
     private static final int HOLD = 60;
     /** Share of the debt forgotten per frame: absorbs a frame rate that is off its nominal value by up to 0.5 % (59.94). */
     private static final double LEAK = 0.005;
 
     private static boolean locked;
+    private static boolean hitchClamp;
     private static float fixedDt;   // 0 = none
     private static float dt = STOCK_DT;
+    private static float clampBacklog;
     private static double debt;
     private static int fps, candidate, held, frames;
+
+    static {
+        WorldExit.join("physicsHitchClamp", PhysicsStep::clearClamp);
+    }
+
+    private static void clearClamp() {
+        clampBacklog = 0f;
+        debt = 0;
+    }
 
     private static java.io.Writer log;   // devPhysicsStepLog
     private static int logged;
@@ -52,20 +67,27 @@ public final class PhysicsStep {
                 logTo(new java.io.BufferedWriter(new java.io.FileWriter(file)));
                 Log.say("devPhysicsStepLog: one line per physics frame in " + file);
             }
-            configure(Settings.flag("vehicleSmooth") ? "locked" : "off", Settings.num("physicsStepHz"));
-            if (!Settings.enabled) guard.on = false;
-            Log.say("vehicleSmooth: mode '" + Settings.text("vehicleSmooth").trim() + "', physicsStepHz " + Settings.num("physicsStepHz") + ", locked " + locked + ", guard " + guard.on + ", enabled " + Settings.enabled);
+            configure(Settings.flag("vehicleSmooth") ? "locked" : "off", Settings.num("physicsStepHz"), Settings.flag("physicsHitchClamp"));
+            if (!Settings.enabled) { guard.on = false; hitchClamp = false; }
+            Log.say("vehicleSmooth: mode '" + Settings.text("vehicleSmooth").trim() + "', physicsStepHz " + Settings.num("physicsStepHz") + ", locked " + locked + ", hitchClamp " + hitchClamp + ", guard " + guard.on + ", enabled " + Settings.enabled);
         } catch (Throwable t) {
             guard.fail(t);
             guard.on = false;
+            hitchClamp = false;
         }
     }
 
     static void configure(String mode, int hz) {
+        configure(mode, hz, false);
+    }
+
+    static void configure(String mode, int hz, boolean clamp) {
         locked = "locked".equalsIgnoreCase(mode);
         fixedDt = hz > 0 ? 1f / Math.max(30, hz) : 0f;
+        hitchClamp = clamp;
         guard.on = locked || fixedDt > 0;
         dt = STOCK_DT;
+        clampBacklog = 0f;
         debt = 0;
         fps = candidate = held = frames = 0;
     }
@@ -116,23 +138,37 @@ public final class PhysicsStep {
     private static boolean firstCall;
 
     private static float pick(float delta, float localTime, boolean multiplayer) {
-        if (!firstCall) { firstCall = true; Log.say("vehicleSmooth: first physics frame: guard " + guard.on + ", locked " + locked + ", multiplayer " + multiplayer + ", delta " + delta * 1000f + " ms, thread " + Thread.currentThread().getName()); }
-        if (!guard.on || multiplayer) { dt = STOCK_DT; return delta; }
+        if (!firstCall) { firstCall = true; Log.say("vehicleSmooth: first physics frame: guard " + guard.on + ", locked " + locked + ", hitchClamp " + hitchClamp + ", multiplayer " + multiplayer + ", delta " + delta * 1000f + " ms, thread " + Thread.currentThread().getName()); }
+        if (!guard.on || multiplayer) {
+            dt = STOCK_DT;
+            return hitchClamp ? clampDelta(delta, localTime, STOCK_DT, MAX_SUBSTEPS) : delta;
+        }
         try {
-            if (!locked) { dt = fixedDt; return delta; }
+            if (!locked) {
+                dt = fixedDt;
+                return hitchClamp ? clampDelta(delta, localTime, dt, Math.max(MAX_SUBSTEPS, (int) Math.ceil(0.040f / dt))) : delta;
+            }
             if (!(delta > 0f)) return delta;   // paused: nothing to learn, the step stays
             watch(delta);
-            if (fps == 0) { dt = fixedDt > 0 ? fixedDt : UNEVEN_DT; return delta; }
+            if (fps == 0) {
+                dt = fixedDt > 0 ? fixedDt : UNEVEN_DT;
+                return hitchClamp ? clampDelta(delta, localTime, dt, Math.max(MAX_SUBSTEPS, (int) Math.ceil(0.040f / dt))) : delta;
+            }
             int k = Math.max(1, (99 + fps) / fps);
             dt = 1f / (fps * k);
             // the game gets exactly n steps and keeps half a step; real time not yet simulated is the debt
             debt = (debt + delta - k * (double) dt) * (1 - LEAK);
             int n = k;
-            if (Math.abs(debt) > 1.5 * dt) {   // beyond jitter: one step a frame, a hitch all at once
+            if (Math.abs(debt) > 1.5 * dt) {   // beyond jitter: one step a frame, a hitch all at once (or capped under hitchClamp)
                 int m = Math.abs(debt) > 4 * dt ? (int) Math.round(debt / dt) : (int) Math.signum(debt);
                 m = Math.max(m, -k);
+                if (hitchClamp) {
+                    int maxSteps = Math.max(MAX_SUBSTEPS, k + 2);
+                    m = Math.min(m, maxSteps - k);
+                }
                 n += m;
                 debt -= m * (double) dt;
+                if (hitchClamp && debt > MAX_BACKLOG_SEC) debt = MAX_BACKLOG_SEC;
             }
             return (n + 0.5f) * dt - localTime;
         } catch (Throwable t) {
@@ -140,6 +176,21 @@ public final class PhysicsStep {
             dt = STOCK_DT;
             return delta;
         }
+    }
+
+    /** Caps a frame's simulation advance to {@code maxSteps * stepDt}, carrying up to {@link #MAX_BACKLOG_SEC} to later frames. */
+    private static float clampDelta(float delta, float localTime, float stepDt, int maxSteps) {
+        if (!(delta > 0f)) return delta;
+        float avail = localTime + delta + clampBacklog;
+        float cap = maxSteps * stepDt;
+        if (avail <= cap + stepDt * 0.5f) {
+            float out = delta + clampBacklog;
+            clampBacklog = 0f;
+            return out;
+        }
+        float target = cap + stepDt * 0.01f;
+        clampBacklog = Math.min(avail - target, MAX_BACKLOG_SEC);
+        return Math.max(0f, target - localTime);
     }
 
     private static final int WINDOW = 64;
@@ -150,6 +201,7 @@ public final class PhysicsStep {
      * uneven means more than a quarter of those frames are over 10 % away from the median.
      */
     private static void watch(float delta) {
+        if (hitchClamp && VpTickProbe.isBehind()) return;   // ignore Viewpoint FixedTick catch-up deltas so locked Hz stays steady
         recent[frames++ % WINDOW] = delta;
         if (frames < WINDOW) return;
         System.arraycopy(recent, 0, sorted, 0, WINDOW);

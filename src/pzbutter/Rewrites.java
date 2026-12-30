@@ -32,7 +32,7 @@ final class Rewrites {
             Map.entry("noClickToStart", List.of("fastRejoin")),   // C-353: the same early continue, also on a multiplayer client
             Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
             Map.entry("chunkSaveBulkWrite", List.of("hotsaveIntervalSec", "hotsaveStaged", "hotsaveSlack")),
-            Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog")),
+            Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog", "physicsHitchClamp")),
             Map.entry("handoffLinkDefer", List.of("devRecalcDeferCheck")),
             Map.entry("flatPairFast", List.of("devFlatPairCheck")),
             Map.entry("handoffPairMemo", List.of("devPairMemoCheck")),
@@ -389,6 +389,10 @@ final class Rewrites {
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
         ALL.add(new R("vehicleSmooth", "zombie/core/physics/WorldSimulation", false, PhysicsStep::rewrite));
         ALL.add(new R("vehicleSmooth", "zombie/vehicles/BaseVehicle", false, PhysicsStep::rewritePush));
+        ALL.add(new R("vehicleChunkGuard", VehicleChunkGuard.WORLD_SIM, false, VehicleChunkGuard::rewriteWorldSim));
+        ALL.add(new R("vehicleChunkGuard", VehicleChunkGuard.BASE_VEHICLE, false, VehicleChunkGuard::rewriteVehicle));
+        ALL.add(new R("vehiclePartSpread", VehiclePartSpread.CLS, false, VehiclePartSpread::rewrite));
+        ALL.add(new R("vehicleSpawnPace", VehicleSpawnPace.ISO_CHUNK, false, VehicleSpawnPace::rewrite));
         ALL.add(new R("corpseNoRagdoll", CorpseRagdoll.CHARACTER, false, CorpseRagdoll::rewrite));
         ALL.add(new R("carPartsInOrder", InOrderMap.PARTS, false, InOrderMap::parts));
         ALL.add(new R("carSearchFast", "zombie/vehicles/BaseVehicle", false, CarSearch.Weave::rewrite));

@@ -29,6 +29,7 @@ public final class LuaBudgetTest {
         strideKey();
         shippedRefresh();
         realPathReads();
+        driveBudgetTightensThresholdAndSkipsCatchup();
         LuaBudget.resetForTest();
     }
 
@@ -406,5 +407,54 @@ public final class LuaBudgetTest {
             assert !LuaBudget.shouldSkip(new Object(), new Object[0]);
             assert !LuaBudget.isEnabled();
         } finally { LuaBudget.oldMod = was; }
+    }
+
+    // Task 2.3b (luaDriveBudget): driving pressure tightens budget by 25%, and FixedTick catch-up skips active OnTick/OnZombieUpdate rules
+    static void driveBudgetTightensThresholdAndSkipsCatchup() {
+        assert Math.abs(LuaBudget.effectiveBudgetMs(25.0, false) - 25.0) < 1e-9;
+        assert Math.abs(LuaBudget.effectiveBudgetMs(25.0, true) - 18.75) < 1e-9;
+
+        LuaBudget.resetForTest();
+        LuaBudget.Rule tickRule = LuaBudget.parse("/drive_mod.lua|2|OnTick", 40);
+        tickRule.over = true;
+        LuaBudget.Rule zRule = LuaBudget.parse("/drive_z.lua|6|OnZombieUpdate|always", 40);
+        LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(tickRule, zRule));
+        LuaBudget.enabled = true;
+        LuaBudget.oldModChecked = true;
+        LuaBudget.driveBudget = true;
+
+        var wasPath = LuaBudget.pathOf;
+        try {
+            Object tickFn = new Object(), zFn = new Object();
+            LuaBudget.pathOf = o -> o == tickFn ? "/mods/M/drive_mod.lua" : "/mods/M/drive_z.lua";
+
+            // Normal pass (not catch-up): first OnTick runs
+            LuaBudget.catchupProbe = () -> false;
+            LuaBudget.frameStart();
+            LuaBudget.eventEnter(new Event("OnTick"));
+            assert !LuaBudget.shouldSkip(tickFn, new Object[0]) : "normal frame runs first OnTick";
+            LuaBudget.eventExit();
+
+            // Catch-up pass (FixedTick behind): active OnTick rule skips even if frame delta >= every
+            LuaBudget.catchupProbe = () -> true;
+            LuaBudget.frameStart();
+            LuaBudget.frameStart();
+            LuaBudget.eventEnter(new Event("OnTick"));
+            assert LuaBudget.shouldSkip(tickFn, new Object[0]) : "FixedTick catch-up skips active OnTick rule";
+            LuaBudget.eventExit();
+
+            // Catch-up pass on OnZombieUpdate: new entity's first update still runs, subsequent catch-up skips, hot entity always runs
+            Object z1 = new Object(), zHot = new Object();
+            LuaBudget.eventEnter(new Event("OnZombieUpdate"));
+            assert !LuaBudget.shouldSkip(zFn, new Object[] { z1 }) : "first update of zombie still runs during catch-up";
+            assert LuaBudget.shouldSkip(zFn, new Object[] { z1 }) : "repeat update of zombie skips during catch-up";
+            LuaBudget.zombieHot(zHot, true);
+            assert !LuaBudget.shouldSkip(zFn, new Object[] { zHot }) : "hot zombie runs on first update";
+            assert !LuaBudget.shouldSkip(zFn, new Object[] { zHot }) : "hot zombie still runs during catch-up";
+            LuaBudget.eventExit();
+        } finally {
+            LuaBudget.pathOf = wasPath;
+            LuaBudget.resetForTest();
+        }
     }
 }
