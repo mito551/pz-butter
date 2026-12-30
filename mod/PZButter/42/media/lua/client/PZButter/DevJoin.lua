@@ -43,10 +43,15 @@ function PZButterDevJoinTick(connecting)
         table.sort(vis)
         print("[PZButter] devJoin: waited " .. waited .. " frames, phase " .. phase .. ", visible: " .. table.concat(vis, ","))
     end
-    -- the server asks for Workshop mods this PC does not have or has in another version: nobody clicks Install, so say which and end the game
+    -- the server asks for Workshop mods this PC does not have or has in another version: press Install once, and end the game when that does not help
     if phase == "connecting" and ms and visible(ms.serverWorkshopItem) then
         blocked = blocked + 1
-        if blocked == 1800 then
+        -- the button a player presses. The start script made sure that no mod is missing here, so this only fetches updates of subscribed mods
+        if blocked == 120 then
+            print("[PZButter] devJoin: Workshop window, install (updates only)")
+            ms.serverWorkshopItem:onButtonInstall()
+        end
+        if blocked == 7200 then
             print("[PZButter] devJoin: stopped, a Workshop mod of the server is missing here or has another version: the WorkshopConfirm lines of the DebugLog that do not say Subscribed|Installed")
             getCore():quit()
         end
