@@ -94,6 +94,7 @@ final class CenterFirstTest {
     static void centerFirstJoin() throws Exception {
         boolean on = CenterFirst.on, join = CenterFirst.join;
         var mp = CenterFirst.mp;
+        var valid = CenterFirst.valid; var coords = CenterFirst.coords; var loaded = CenterFirst.loadedNow;
         int players = zombie.iso.IsoChunkMap.worldXa;
         try {
             CenterFirst.on = CenterFirst.join = true;
@@ -104,10 +105,27 @@ final class CenterFirstTest {
             var ws = (zombie.iso.WorldStreamer) ModScanTest.unsafe().allocateInstance(zombie.iso.WorldStreamer.class);
             CenterFirst.enteredEarly = true;
             assert !CenterFirst.screenBusy(ws) : "the far chunks do not hold the screen";
+            CenterFirst.reset();   // C-572: the first wait ended before a request was out; the screen asks for the near chunks itself
+            CenterFirst.cx = CenterFirst.cy = 100; CenterFirst.haveCenter = true;
+            CenterFirst.valid = (x, y) -> true;
+            CenterFirst.coords = c -> (Long) c;
+            var in = new ArrayList<Object>();
+            CenterFirst.loadedNow = () -> in;
+            for (String q : new String[] {"jobQueue", "chunkRequests0"}) { var f = zombie.iso.WorldStreamer.class.getDeclaredField(q); f.setAccessible(true); f.set(ws, new java.util.concurrent.ConcurrentLinkedQueue<>(List.of(new Object()))); }
+            assert ws.isBusy() && CenterFirst.screenBusy(ws) && !CenterFirst.enteredEarly : "no chunk yet: the screen stays";
+            for (int y = 97; y <= 103; y++) for (int x = 97; x <= 103; x++) if (x != 103 || y != 103) in.add(CenterFirst.key(x, y));
+            assert CenterFirst.screenBusy(ws) : "one near chunk is missing";
+            in.add(CenterFirst.key(103, 103));
+            assert !CenterFirst.screenBusy(ws) && CenterFirst.enteredEarly : "all near chunks are in";
+            in.clear();
+            assert !CenterFirst.screenBusy(ws) : "once let go, it stays so";
             CenterFirst.join = false;
             CenterFirst.centerSet();
             assert !CenterFirst.haveCenter && !CenterFirst.enteredEarly : "without the key the game's own wait";
-        } finally { CenterFirst.on = on; CenterFirst.join = join; CenterFirst.mp = mp; zombie.iso.IsoChunkMap.worldXa = players; CenterFirst.reset(); }
+            assert CenterFirst.screenBusy(ws) : "without the key the game's own answer";
+        } finally {
+            CenterFirst.valid = valid; CenterFirst.coords = coords; CenterFirst.loadedNow = loaded;
+            CenterFirst.on = on; CenterFirst.join = join; CenterFirst.mp = mp; zombie.iso.IsoChunkMap.worldXa = players; CenterFirst.reset(); }
     }
 
     static void centerFirstResetsOnWorldExit() {

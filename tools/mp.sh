@@ -286,6 +286,8 @@ src, out = sys.argv[1], sys.argv[2]
 s = open(src).read()
 s = s.replace('<setting name="period" control="java.util.concurrent">20 ms</setting>',
               '<setting name="period" control="java.util.concurrent">10 ms</setting>')
+# Viewpoint times every menu element while a recording has its UiTime event: 12 % of the game thread (2026-12-30); off, as in run.sh
+s = s.replace("</configuration>", '  <event name="Viewpoint.UiTime"><setting name="enabled">false</setting></event>\n</configuration>')
 open(out, 'w').write(s)
 PY
     SERVER_JFR+=("-XX:StartFlightRecording=filename=$RUN/server/server.jfr,settings=$RUN/server/profile.jfc,dumponexit=true")

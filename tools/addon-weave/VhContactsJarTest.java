@@ -20,7 +20,8 @@ final class VhContactsJarTest {
             synchronized (this) {
                 Class<?> c = findLoadedClass(n);
                 if (c != null) return c;
-                byte[] b = own.getOrDefault(n, read(n));
+                if (getResource(n.replace('.', '/') + ".class") == null) throw new ClassNotFoundException(n);   // the mod asks for mods that are not here
+                byte[] b = own.containsKey(n) ? own.get(n) : read(n);
                 return defineClass(n, b, 0, b.length);
             }
         }
@@ -74,6 +75,28 @@ final class VhContactsJarTest {
         long hits() throws Exception { return (long) f(contacts, "panelContacts").get(pass); }
     }
 
+    /** The pass against the game's cars: nothing without one near, the mod's own with one. */
+    static void cars(ClassLoader l) throws Exception {
+        String w = "wt.immersive.NativeVehicleContacts";
+        byte[] b = VhContacts.cars(read(w), l);
+        assert b != null : Miss.take("left stock");
+        assert ClassFile.of().verify(b).isEmpty();
+        var own = new Own(Map.of(w, b));
+        Class<?> c = own.loadClass(w), body = own.loadClass(P + "NodeBeamBody");
+        var make = c.getDeclaredConstructor(); make.setAccessible(true);
+        Object pass = make.newInstance(), bodies = Array.newInstance(body, 1);
+        Array.set(bodies, 0, body.getConstructor(int.class, int.class).newInstance(3, 1));
+        var project = c.getDeclaredMethod("project", bodies.getClass(), int.class, double.class); project.setAccessible(true);
+        double[] bounds = (double[]) f(c, "bounds").get(pass), before = bounds.clone();
+        project.invoke(pass, bodies, 1, 0.01);
+        assert Arrays.equals(before, bounds) : "no car near: nothing to measure";
+        Object targets = f(c, "targets").get(pass);
+        if (Array.get(targets, 0) == null) { var t = own.loadClass(w + "$Target").getDeclaredConstructors()[0]; t.setAccessible(true); Array.set(targets, 0, t.newInstance()); }
+        f(c, "count").setInt(pass, 1);
+        project.invoke(pass, bodies, 1, 0.01);
+        assert !Arrays.equals(before, bounds) : "a car near: the mod's own pass";
+    }
+
     /** StructuralWorld.box, original and rewritten, on random points around a tile. */
     static void world(ClassLoader l) throws Exception {
         String w = "wt.immersive.StructuralWorld";
@@ -100,6 +123,7 @@ final class VhContactsJarTest {
         assert c != null && s != null : Miss.take("left stock");
         assert ClassFile.of().verify(c).isEmpty() && ClassFile.of().verify(s).isEmpty();
         assert VhContacts.contacts(c, l) == null && VhContacts.surface(s, l) == null : "already rewritten";
+        cars(l);
         world(l);
         var tri = f(l.loadClass(P + "VehicleContacts"), "TRIANGLES");
         int car = Math.max(135, Arrays.stream((int[]) tri.get(null)).max().getAsInt() + 1);

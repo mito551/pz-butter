@@ -347,7 +347,7 @@ final class StreamRewrites {
             Edit.at(1, Edit.call(WSTREAMER, "isBusy", "()Z"), (cb, _, _) -> cb.invokestatic(cf, "loadBusy", MethodTypeDesc.ofDescriptor("(Lzombie/iso/WorldStreamer;)Z"))));
     }
 
-    /** centerFirstJoin, GameLoadingState.update: the wait for the streamer asks CenterFirst.screenBusy. */
+    /** D3 and centerFirstJoin, GameLoadingState.update: the wait for the streamer asks CenterFirst.screenBusy. */
     static byte[] centerScreen(byte[] classFile, ClassLoader loader) {
         return Edit.in(classFile, loader, "zombie/gameStates/GameLoadingState", "update", Edit.at(1, Edit.call(WSTREAMER, "isBusy", "()Z"),
             (cb, _, _) -> cb.invokestatic(ClassDesc.of("pzbutter.CenterFirst"), "screenBusy", MethodTypeDesc.ofDescriptor("(Lzombie/iso/WorldStreamer;)Z"))));

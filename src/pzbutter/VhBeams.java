@@ -103,7 +103,7 @@ public final class VhBeams {
     static void clear() { PLANS.clear(); lastKey = null; last = null; }
 
     /** The mod's loop as text, from its counter's start to the counter's step: another version with another formula is left alone. */
-    static String loop(List<Instruction> code) {
+    static String text(List<Instruction> code, Opcode last) {
         var s = new StringBuilder();
         for (Instruction e : code) {
             s.append(e.opcode().name());
@@ -116,9 +116,9 @@ public final class VhBeams {
                 default -> { }
             }
             s.append(' ');
-            if (e.opcode() == Opcode.IINC) return s.toString();
+            if (e.opcode() == last) break;
         }
-        return "";
+        return s.toString();
     }
 
     static final int LOOP = 868025381;   // Immersive Weathers of 2026-12-30
@@ -129,7 +129,8 @@ public final class VhBeams {
         ClassModel m = Rewrites.parseAs(bytes, BODY);
         if (m == null) return Miss.because("VhBeams.solve: m == null");
         var code = VhContacts.code(m, "solveStep", 3);
-        if (loop(code).hashCode() != LOOP) return Miss.because("VhBeams.solve: another loop, " + loop(code).hashCode());
+        int loop = text(code, Opcode.IINC).hashCode();
+        if (loop != LOOP) return Miss.because("VhBeams.solve: another loop, " + loop);
         ClassDesc body = ClassDesc.ofInternalName(BODY), ds = ConstantDescs.CD_double.arrayType(), is = ConstantDescs.CD_int.arrayType(), zs = ConstantDescs.CD_boolean.arrayType(), i = ConstantDescs.CD_int, d = ConstantDescs.CD_double;
         boolean[] done = {false};
         return Rewrites.apply(m, loader, x -> x.methodName().equalsString("solveStep"), (cb, e) -> {

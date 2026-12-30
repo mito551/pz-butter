@@ -267,7 +267,7 @@ final class Rewrites {
         ALL.add(new R("parallel", StreamRewrites.ISOCHUNK, false, StreamRewrites::recalcChunk));
         ALL.add(new R("parallel", StreamRewrites.WSTREAMER, false, StreamRewrites::recalcStreamer));
         ALL.add(new R("centerFirstLoad", StreamRewrites.ISOWORLD, false, StreamRewrites::centerWorld));
-        ALL.add(new R("centerFirstJoin", "zombie/gameStates/GameLoadingState", false, StreamRewrites::centerScreen));
+        ALL.add(new R("centerFirstLoad", "zombie/gameStates/GameLoadingState", false, StreamRewrites::centerScreen));
         ALL.add(new R("centerFirstLoad", StreamRewrites.COMPARATOR, false, StreamRewrites::centerComparator));
         ALL.add(new R("centerFirstLoad", StreamRewrites.CHUNKMAP, false, StreamRewrites::centerHandoff));
         ALL.add(new R("centerFirstLoad", StreamRewrites.LIGHTING, false, StreamRewrites::centerLighting));
@@ -458,6 +458,8 @@ final class Rewrites {
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.SURFACE, false, VhContacts::surface));
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.WORLD, false, VhContacts::world));
         ALL.add(new R("modViewpointVehicleHandling", VhBeams.BODY, false, VhBeams::solve));   // C-568
+        ALL.add(new R("modViewpointVehicleHandling", VhContacts.WORLD, false, VhGround::project));   // C-570
+        ALL.add(new R("modViewpointVehicleHandling", VhContacts.CARS, false, VhContacts::cars));   // C-571
         ALL.add(new R("modMegapack", ModMegapack.INDIE_LOADER, false, ModMegapack::rewrite));
         ALL.add(new R("ghostChunk", GhostChunk.ISO_CHUNK, false, GhostChunk::rewrite));
         ALL.add(new R("kinematicCoast", KinematicCoast.ISO_ZOMBIE, false, KinematicCoast::rewrite));

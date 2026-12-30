@@ -150,6 +150,27 @@ public final class VhContacts {
         });
     }
 
+    /** C-571: the pass against the game's other cars measures the driven car's box first, also when no other car is near (count 0): then there is nothing to do. */
+    static byte[] cars(byte[] bytes, ClassLoader loader) {
+        if ("false".equalsIgnoreCase(System.getProperty("pzbutter.vh.openGround"))) return Miss.because("VhContacts.cars: switched off");   // the switch of VhGround
+        ClassModel m = Rewrites.parseAs(bytes, CARS);
+        if (m == null) return Miss.because("VhContacts.cars: m == null");
+        int shape = VhBeams.text(code(m, "project", 3), null).hashCode();
+        if (shape != CARS_SHAPE) return Miss.because("VhContacts.cars: another shape, " + shape);
+        boolean[] done = {false};
+        return Rewrites.apply(m, loader, x -> x.methodName().equalsString("project"), (cb, e) -> {
+            if (!done[0]) {
+                done[0] = true;
+                var go = cb.newLabel();
+                cb.aload(0).getfield(ClassDesc.ofInternalName(CARS), "count", I).ifgt(go).return_().labelBinding(go);
+            }
+            cb.with(e);
+        });
+    }
+
+    static final String CARS = "wt/immersive/NativeVehicleContacts";
+    static final int CARS_SHAPE = -915153260;   // Immersive Weathers of 2026-12-30
+
     /** panel(panel, dt): slot 4 the panel's body, 6 the car's; nodes(a, b, surface, dt, panel): slots 12 and 13 as above, 6 the panel. */
     static byte[] contacts(byte[] bytes, ClassLoader loader) {
         if (off()) return Miss.because("VhContacts.contacts: switched off");

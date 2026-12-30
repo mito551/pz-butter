@@ -14,8 +14,8 @@ import java.util.function.ToLongFunction;
  * player yet), the loader stops waiting for the whole queue once the 7 x 7 chunks around the spawn are loaded, only the chunks within
  * centerFirstEntryRadius of it are handed over before the first frame (the rest go back to the queue for the per-frame hand-over), and the
  * lighting engine is fed nearest-first for 20 s.
- * <p>centerFirstJoin does the same when joining a server, around the spawn the server sent; there the loading screen asks a second time whether
- * the streamer is idle. A near chunk the server never answers holds the screen exactly as long as it does in the game.
+ * <p>centerFirstJoin does the same when joining a server, around the spawn the server sent. The loading screen asks a second time whether the
+ * streamer is idle: {@link #screenBusy}. A near chunk the server never answers holds the screen exactly as long as it does in the game.
  */
 public final class CenterFirst {
     private CenterFirst() {}
@@ -119,10 +119,18 @@ public final class CenterFirst {
         return busy;
     }
 
-    /** The loading screen's own wait, after IsoWorld.init: a server's far chunks do not hold it once the near ones let init go on. */
+    /**
+     * The loading screen's own wait, after IsoWorld.init: the far chunks do not hold it once the near ones are in. It asks for them itself: in
+     * about every third join the game's first wait ends at once, before a single request is out, and then this one is the only one (C-572).
+     * Nothing leaves the queue between the two waits (IngameState.enter empties it), so both can ask the same way.
+     */
     public static boolean screenBusy(zombie.iso.WorldStreamer ws) {
-        return !(on && enteredEarly && mp.getAsBoolean()) && ws.isBusy();
+        if (!on || !SCREEN && !mp.getAsBoolean()) return ws.isBusy();
+        return !enteredEarly && loadBusy(ws);
     }
+
+    /** {@code -Dpzbutter.center.screen=false}: in single player the loading screen waits for the whole map, for a comparison. */
+    private static final boolean SCREEN = !"false".equalsIgnoreCase(System.getProperty("pzbutter.center.screen"));
 
     /**
      * IsoChunkMap.processAllLoadGridSquare's polls: the stock queue poll, until an early entry; then chunks outside the entry radius wait in a
