@@ -157,6 +157,31 @@ public final class ModelPatches {
         }
     }
 
+    // modFolderLink: joining a server, the game lists every mod's animation files for its checksum. It resolves symbolic links in the mod folder's
+    // own path but not in the paths of the files below it, so behind a link (~/Zomboid pointing into a Proton prefix) no file name gets relative,
+    // the lookup fails and Core.ResetLua stops half way: no Lua, no join. Handing it the resolved folder makes both the same.
+
+    public static final Guard folderLinkGuard = Guard.auto("modFolderLink");
+
+    /** The mod folder with links resolved; the same string when there are none or it cannot be read. */
+    public static String realFolder(String dir) {
+        if (dir == null || !folderLinkGuard.on) return dir;
+        try {
+            return new File(dir).getCanonicalPath();
+        } catch (Throwable t) {
+            return dir;
+        }
+    }
+
+    @Patch(className = "zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator", methodName = "loadModMedia")
+    @Uses("modFolderLink")
+    public static class ModFolderLink {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(value = 0, readOnly = false) String modDir) {
+            modDir = realFolder(modDir);
+        }
+    }
+
     // ---- animFolderScope (SPEC 6.x): one AnimationSet.Load call memoizes which state rels exist per walk root;
     // root passes for rels the dirs pass never saw are skipped (the stock dirs visitor itself did the isDirectory check). ----
 

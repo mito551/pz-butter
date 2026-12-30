@@ -211,6 +211,7 @@ uniformNames	perf	uniformNames=true		GPU buffers, draw submission	S3,S5,S6	bare	
 texParamCache	perf	texParamCache=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		gpu
 chunkZExtentsFast	perf	chunkZExtentsFast=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	none	default on	bakes
 enumParseCache	perf	enumParseCache=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none		lookups
+modFolderLink	fix	modFolderLink=true		fix / guard (no perf intent)	S12	bare	Sandbox/pzb-test-bare	none	join with a local mod that has animations, Zomboid folder behind a link; ModelTest runs the game's own method	fixes
 animFolderMissing	perf	animFolderMissing=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	default off (no gain, user 2026-12-26)	fixes
 animFolderScope	perf	animFolderScope=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		fixes
 workshopAutoInstall	ux	workshopAutoInstall=true		user-facing change	GAP:presses a Steam multiplayer-join confirm screen; the rig does not go through it	bare	Sandbox/pzb-test-bare	none		bootscreens

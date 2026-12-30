@@ -409,6 +409,11 @@ else
                 echo "[mp] no main menu within ${MP_MENU_SEC:-300} s; its Lua errors are in client/console.txt" >&2
                 deadline=0
             fi
+            # the reload before the join broke off: no Lua is left, nothing comes any more
+            if (( SECONDS % 10 == 0 )) && [[ "$Z/console.txt" -nt "$RUN/run.opts" ]] && grep -aq 'Core\.ResetLua> Exception thrown' "$Z/console.txt"; then
+                echo "[mp] the Lua reload broke off (Core.ResetLua in client/console.txt)" >&2
+                deadline=0
+            fi
             if (( SECONDS >= deadline )); then
                 echo "[mp] timeout; stopping game pid $GAME_PID" >&2
                 kill "$GAME_PID" 2>/dev/null || true

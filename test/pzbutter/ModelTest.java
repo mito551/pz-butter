@@ -22,6 +22,7 @@ public class ModelTest {
         modelPathCache();
         animTransformPool();
         matrixRecycledIdentity();
+        modFolderLink();
         animFolderMissing();
         animFolderScope();
         skinnedUniformSkip();
@@ -48,6 +49,24 @@ public class ModelTest {
         allNull.add(empty); allNull.add(empty);
         ArrayList outNull = ModelPatches.filterNullModels(allNull);
         if (outNull == null || !outNull.isEmpty()) throw new AssertionError("all-null list must become an empty copy");
+    }
+
+    /** modFolderLink: the game's own file list of a mod behind a symbolic link holds names inside the mod, not absolute paths. */
+    static void modFolderLink() throws Exception {
+        java.nio.file.Path t = java.nio.file.Files.createTempDirectory("butter-link").toRealPath();
+        java.nio.file.Path f = t.resolve("real/Mod/42/media/AnimSets/player/Walk.xml");
+        java.nio.file.Files.createDirectories(f.getParent());
+        java.nio.file.Files.writeString(f, "<x/>");
+        try { java.nio.file.Files.createSymbolicLink(t.resolve("link"), t.resolve("real")); } catch (Exception e) { return; }   // no right to make links (Windows)
+        java.lang.reflect.Method m = zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.class.getDeclaredMethod("loadModMedia", String.class);
+        m.setAccessible(true);
+        String linked = t.resolve("link/Mod/42").toString(), real = t.resolve("real/Mod/42").toString();
+        java.util.List<String> good = java.util.List.of("media/animsets/player/walk.xml");
+        SelfTest.load("enabled=true\n");
+        ModelPatches.folderLinkGuard.arm();
+        if (good.equals(m.invoke(null, linked))) throw new AssertionError("the game resolves links itself now: modFolderLink can go");
+        if (!good.equals(m.invoke(null, ModelPatches.realFolder(linked)))) throw new AssertionError("behind a link: " + m.invoke(null, ModelPatches.realFolder(linked)));
+        if (!real.equals(ModelPatches.realFolder(real)) || ModelPatches.realFolder(null) != null) throw new AssertionError("a plain folder stays as it is");
     }
 
     /** animFolderMissing: a missing AnimSets/actiongroups folder skips the walk instead of logging a NoSuchFileException. */

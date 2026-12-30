@@ -864,6 +864,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `windowFocusMemo` | speedup | `false` | its unit | on Linux, whether the window has the focus is asked 20 times a second instead of two to four times a frame; each question waits for the X server. |
 | `sleepCheckMemo` | speedup | `false` | its unit | "all players asleep" is worked out once per frame. Needs a restart. |
 | `poolStatsBatched` | speedup | `false` | its unit | in single player the game stops counting pooled objects (worker threads contend on those counters; nothing reads them outside multiplayer and the debug animation recorder). Multiplayer and debug mode count as stock. Needs the signed preload start. |
+| `modFolderLink` | speedup | always on | fixed | joining a server works when the Zomboid folder is a symbolic link and a mod in it brings animations. Without this the game cannot find those files and the join stops at the menu. |
 | `isLocalFast` | speedup | `false` | its unit | single player only: a character is local without the network component lookup. |
 | `propIdCache` | speedup | `false` | its unit | a tile property lookup by type keeps the property's number instead of finding it by name every time (dropped when the property table is rebuilt). |
 | `lookupMemo` | speedup | `false` | its unit | clothing guid/path lookups and animation variable handle lookups are remembered per exact spelling in front of the case-insensitive tree. |
