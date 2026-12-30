@@ -401,8 +401,14 @@ else
         echo "mp.sh: no game process started; see $RUN/client/console.txt" >&2
         CLIENT_RC=1
     else
-        deadline=$((SECONDS + TIMEOUT))
+        deadline=$((SECONDS + TIMEOUT)) menu_by=$((SECONDS + ${MP_MENU_SEC:-300}))
         while kill -0 "$GAME_PID" 2>/dev/null; do
+            # no main menu after 5 minutes: it is broken, the join never comes
+            if [[ "$SCENE" == "M1" && -z "${MP_CLIENT_JOIN_ARGS:-}" ]] && (( SECONDS >= menu_by && SECONDS < menu_by + 5 )) \
+                && [[ "$Z/pzbutter/marks.out" -nt "$RUN/run.opts" ]] && ! grep -q 'menu\.ready' "$Z/pzbutter/marks.out"; then
+                echo "[mp] no main menu within ${MP_MENU_SEC:-300} s; its Lua errors are in client/console.txt" >&2
+                deadline=0
+            fi
             if (( SECONDS >= deadline )); then
                 echo "[mp] timeout; stopping game pid $GAME_PID" >&2
                 kill "$GAME_PID" 2>/dev/null || true

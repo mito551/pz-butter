@@ -441,6 +441,12 @@ final class WorldTest {
             assert ShaderEdits.edit("media/shaders/visibilityBlur.frag", other).equals(other);
             java.nio.file.Path game = java.nio.file.Path.of(String.valueOf(System.getenv("PZ_GAME")), "media/shaders/visibilityBlur.frag");
             if (java.nio.file.Files.exists(game)) assert !ShaderEdits.edit(game.toString(), java.nio.file.Files.readString(game)).contains("sam.a") : "the game's file changed";
+            String vert = "void main (void)\n{\n\tvDepth = aDepth - 0.0001;\n\n\tgl_Position = ModelViewProjection * vec4(aPosition, 1.0);\n}\n";
+            String frag = "void main()\n{\n    gl_FragDepth = vDepth;\n    gl_FragColor = vec4(d, d, d, 1.0);\n}\n";
+            assert ShaderEdits.edit("media/shaders/visPolygon.frag", frag).equals(frag) : "the vertex stage was not seen yet";
+            String v = ShaderEdits.edit("media/shaders/visPolygon.vert", vert);
+            assert v.indexOf("gl_Position.z = vDepth * 2.0 - 1.0;") > v.indexOf("gl_Position = ") && v.indexOf("gl_Position = ") > v.indexOf("vDepth = aDepth") : v;
+            assert ShaderEdits.edit("media/shaders/visPolygon.frag", frag).equals(frag.replace("    gl_FragDepth = vDepth;\n", ""));
         } finally { ShaderEdits.cone.on = false; }
     }
 

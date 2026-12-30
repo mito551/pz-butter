@@ -105,6 +105,7 @@ public final class BootDirs {
         Map<String, BootSnapshot.SavedRoot> saved = BootSnapshot.guard.on ? BootSnapshot.load(BootSnapshot.defaultPath()) : Map.of();
         Map<String, BootSnapshot.SavedRoot> toSave = BootSnapshot.guard.on ? new java.util.concurrent.ConcurrentHashMap<>() : null;
         long begun = System.currentTimeMillis() - 2000;   // a folder changed since then may have been listed before the change
+        long t0 = System.nanoTime();
         List<String[]> misses = new ArrayList<>();   // {path, key}
         for (File r : rootDirs) {
             String p = abs(r);
@@ -140,13 +141,14 @@ public final class BootDirs {
             var all = new TreeMap<>(idx);
             CompletableFuture.allOf(all.values().toArray(new CompletableFuture<?>[0])).thenRunAsync(() -> {
                 int kept = toSave.size();
+                long ms = (System.nanoTime() - t0) / 1_000_000;
                 all.forEach((k, f) -> {
                     Table t = f.join();
                     String fp = t.tainted || toSave.containsKey(k) ? null : BootSnapshot.fingerprint(t, begun);
                     if (fp != null) toSave.put(k, new BootSnapshot.SavedRoot(k, fp, t));
                 });
                 if (toSave.size() > kept) BootSnapshot.save(snapFile, toSave);
-                Log.say("bootSnapshot: " + kept + " of " + all.size() + " mod folders unchanged since the last start");
+                Log.say("bootSnapshot: " + kept + " of " + all.size() + " mod folders unchanged since the last start, all listed after " + ms + " ms");
             }, ex);
         }
         @SuppressWarnings("unchecked")

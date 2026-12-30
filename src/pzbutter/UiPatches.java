@@ -120,6 +120,7 @@ public final class UiPatches {
                 FontReuse.loadedNow(thrown != null);
                 onFontsLoaded();
             }
+            FontReuse.heightBack();
         }
     }
 

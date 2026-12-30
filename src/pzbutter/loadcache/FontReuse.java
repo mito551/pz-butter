@@ -54,17 +54,33 @@ public final class FontReuse {
         return signature(zombie.core.Translator.getLanguage().name(), core.getOptionEnableDyslexicFont(), core.getOptionFontSizeReal(), active);
     }
 
+    /** The height the game believed in while {@link #windowSize} has lent it the real one; 0: nothing lent. */
+    private static int heightBefore;
+
     /**
      * TextManager.Init entry, before the font size is chosen: on Linux the window gets its real size a moment after it was made, and the game asks for it
-     * again only in the main menu, so the first fonts were those of a 480 lines high window (C-565). Never throws.
+     * again only in the main menu, so the first fonts were those of a 480 lines high window (C-565). The real height counts for this load only: the game's
+     * own setScreenSize fires a Lua event, and before Lua exists that leaves the event broken and the main menu dead. Never throws.
      */
     public static void windowSize() {
         try {
-            int w = zombie.core.opengl.RenderThread.getDisplayWidth(), h = zombie.core.opengl.RenderThread.getDisplayHeight();
-            if (zombie.network.GameServer.server || zombie.core.Core.isUseGameViewport() || w <= 0 || h <= 0 || h == zombie.core.Core.height && w == zombie.core.Core.width) return;
-            Log.say("ui: the window is " + w + "x" + h + " by now, fonts for that size");
-            zombie.core.Core.getInstance().setScreenSize(w, h);
+            if (zombie.network.GameServer.server || zombie.core.Core.isUseGameViewport()) return;
+            lendHeight(zombie.core.opengl.RenderThread.getDisplayHeight());
         } catch (Throwable t) { Log.say("ui: window size not asked for: " + t); }
+    }
+
+    static void lendHeight(int real) {
+        if (real <= 0 || real == zombie.core.Core.height) return;
+        Log.say("ui: the window is " + real + " high by now, not " + zombie.core.Core.height + ": fonts for that size");
+        heightBefore = zombie.core.Core.height;
+        zombie.core.Core.height = real;
+    }
+
+    /** TextManager.Init exit, after the load is remembered: the game's own size again, it notices the change itself later. */
+    public static void heightBack() {
+        if (heightBefore == 0) return;
+        zombie.core.Core.height = heightBefore;
+        heightBefore = 0;
     }
 
     /** TextManager.Init entry: true when the fonts already loaded are the ones this run would load. Never throws. */

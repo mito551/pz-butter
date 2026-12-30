@@ -25,6 +25,19 @@ public final class FontReuseTest {
         assert FontReuse.differs(base, FontReuse.signature("FR", false, 2, a)).equals("language EN -> FR, font size 1 -> 2") : FontReuse.differs(base, FontReuse.signature("FR", false, 2, a));
         FontReuse.guard.on = false;
         assert !FontReuse.unchanged() : "guard off: always load";
+        // C-565: the real window height counts while the fonts load and is gone afterwards; the game's own size (and its Lua event) is not touched
+        int was = zombie.core.Core.height;
+        try {
+            zombie.core.Core.height = 480;
+            FontReuse.lendHeight(1440);
+            assert zombie.core.Core.height == 1440 : zombie.core.Core.height;
+            FontReuse.heightBack();
+            assert zombie.core.Core.height == 480 : "put back: " + zombie.core.Core.height;
+            FontReuse.lendHeight(480);
+            FontReuse.lendHeight(0);
+            FontReuse.heightBack();
+            assert zombie.core.Core.height == 480 : "nothing lent, nothing changed: " + zombie.core.Core.height;
+        } finally { zombie.core.Core.height = was; }
         System.out.println("FontReuseTest ok");
     }
 }
