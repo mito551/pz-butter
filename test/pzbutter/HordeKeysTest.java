@@ -32,7 +32,7 @@ public final class HordeKeysTest {
 
     private static void defaults() throws java.io.IOException {
         load("enabled=true\ndefaultsRev=2\n");
-        assert !Settings.flag("horde") : "master off by default until the in-game check on 42.23";
+        assert Settings.flag("horde") : "on by default since its in-game check, C-540";
         load("enabled=true\ndefaultsRev=2\nhorde=true\n");
         for (String m : new String[]{"hordeSched", "hordeAnim", "hordePerf", "hordeTune"})
             assert Settings.flag(m) : m + " on by default";
@@ -42,7 +42,7 @@ public final class HordeKeysTest {
     }
 
     private static void masterSwitch() throws java.io.IOException {
-        load("enabled=true\ndefaultsRev=2\nhorde=false\nhordeSched=true\nzombieAnimDistantSkip=true\n");
+        load("enabled=true\ndefaultsRev=15\nhorde=false\nhordeSched=true\nzombieAnimDistantSkip=true\n");
         for (String m : new String[]{"hordeSched", "hordeAnim"})
             assert !Settings.hordeArmed(m) : "master off: " + m + " unarmed";
     }
@@ -57,7 +57,7 @@ public final class HordeKeysTest {
         load("enabled=true\ndefaultsRev=2\nhorde=true\n");
         assert Settings.hordeArmed("hordeSched") : "no explicit module key: the module default (on under the master)";
         load("enabled=true\ndefaultsRev=2\n");
-        assert !Settings.hordeArmed("hordeSched") : "master off by default: nothing armed";
+        assert Settings.hordeArmed("hordeSched") : "on by default";
     }
 
     /** ZombieBuddy reads the holders of one package per call: a holder anywhere else is woven by no one, and says nothing. */

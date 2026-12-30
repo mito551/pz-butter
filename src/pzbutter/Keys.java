@@ -133,7 +133,7 @@ final class Keys {
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "TOP TOP", "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "14", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "15", CLIENT, false, "TOP TOP", "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "TOP TOP", "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -896,7 +896,7 @@ final class Keys {
         r.key("devLuajitSide", TEXT, "", CLIENT, false, "DEV DEV", "devLuajitSide: test arms only; pzb keeps PZ Butter's Lua engine keys on while pz-luajit runs (the shadowed classes' hooks stay off).");
         r.key("bootScreen", MODE, "butter", CLIENT, false, "BOOT TRADEOFF stock=off choices=butter|lugli", "bootScreen: whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed.");
         // horde: the pz-horde crowd engine (adapted under its MIT licence; see src/pzbutter/horde/README.md).
-        r.key("horde", FLAG, "false", CLIENT, false, "TOP TOP", "horde: the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. Off until its in-game check has run on Build 42.23; true switches its parts on (each has its own key below). false: every horde part acts as in the unmodded game.");
+        r.key("horde", FLAG, "true", CLIENT, false, "TOP TOP reset=15", "horde: the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. With 258 zombies near by 213 to 215 fps became 231 to 237 (two pairs of launches, 2026-12-30). true switches its parts on (each has its own key below). false: every horde part acts as in the unmodded game.");
         r.key("hordeSched", FLAG, "true", CLIENT, false, "ENTITIES TRADEOFF role=option", "hordeSched: with horde, the adaptive crowd scheduler: per-zombie update periods, ranks and budgets, and the fast separate and sight paths. Replaces entityUpdateParallel, entityUpdatePipeline, schedulerClassifyParallel and playerLosParallel; set one of those explicitly to arm or disarm this module instead.");
         r.key("hordeOpen", FLAG, "true", CLIENT, false, "TOP TRADEOFF needs=horde role=option", "hordeOpen: with horde, opens the game members the horde code touches (access widening at the first class definition). Off only when the widening did not install.");
         r.key("hordeZState", FLAG, "true", CLIENT, false, "TOP TRADEOFF needs=horde role=option", "hordeZState: with horde, adds the per-zombie state slot (IsoZombie.horde$) the scheduler and atlas write to. Off when the class shape did not match.");
@@ -1006,7 +1006,7 @@ final class Keys {
 
     /** The unit switches and safe clear wins: set in PZButter.properties only, never on the options page. */
     static java.util.Set<String> offPage() {
-        java.util.Set<String> safe = new java.util.HashSet<>(List.of("shaderBinaryCache", "inputLatch"));
+        java.util.Set<String> safe = new java.util.HashSet<>(List.of("shaderBinaryCache", "inputLatch", "reflexBoost", "slackWork", "modCompat"));   // the last three: user's verdicts of 2026-12-28, C-540
         for (Unit u : Unit.values()) safe.add(u.key());
         return safe;
     }
@@ -1021,7 +1021,7 @@ final class Keys {
         "bloodRelevanceCull", List.of("statIdleGate", "mpZeroDebugPing", "downloadDeflateFast"));
 
     /** The dropdowns at the top of the options page, in this order. */
-    private static final List<String> PAGE_TOP = List.of("bootScreen", "preset", "modCompat", "jitMode", "luajitMode", "zbsKeyCacheHours");
+    private static final List<String> PAGE_TOP = List.of("bootScreen", "preset", "jitMode", "luajitMode", "zbsKeyCacheHours");
 
     /** On the page although they need another setting or are a number (user, 2026-12-26: the start-up extras of the Workshop page belong here). */
     static final java.util.Set<String> PAGE_EXTRA = java.util.Set.of("aotCache", "aotUnsigned", "zbsKeyCacheHours");

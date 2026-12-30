@@ -942,7 +942,7 @@ final class StreamTest {
         SelfTest.load("enabled=true\n");
         StreamPatches.init();
         assert !StreamPatches.hotsaveGuard.on : "off by default";
-        SelfTest.load("enabled=true\ndefaultsRev=14\nhotsaveIntervalSec=45\n");
+        SelfTest.load("enabled=true\ndefaultsRev=15\nhotsaveIntervalSec=45\n");
         StreamPatches.init();
         assert StreamPatches.hotsaveGuard.on;
         StreamPatches.hotsaveGuard.on = false;

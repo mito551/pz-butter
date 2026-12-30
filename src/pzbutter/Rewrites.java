@@ -457,6 +457,7 @@ final class Rewrites {
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.CONTACTS, false, VhContacts::contacts));   // C-372
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.SURFACE, false, VhContacts::surface));
         ALL.add(new R("modViewpointVehicleHandling", VhContacts.WORLD, false, VhContacts::world));
+        ALL.add(new R("modViewpointVehicleHandling", VhBeams.BODY, false, VhBeams::solve));   // C-568
         ALL.add(new R("modMegapack", ModMegapack.INDIE_LOADER, false, ModMegapack::rewrite));
         ALL.add(new R("ghostChunk", GhostChunk.ISO_CHUNK, false, GhostChunk::rewrite));
         ALL.add(new R("kinematicCoast", KinematicCoast.ISO_ZOMBIE, false, KinematicCoast::rewrite));

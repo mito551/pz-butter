@@ -19,7 +19,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | master switch. When false every feature below stays off and the game runs stock. |
-| `defaultsRev` | `14` | written by PZ Butter; do not edit. |
+| `defaultsRev` | `15` | written by PZ Butter; do not edit. |
 | `overrides` | `` | every other setting, as +id (on), -id (off) or id=value, separated by spaces. Example: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4 The ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line. |
 | `frameFeatures` | `true` | Frame delivery and pacing. false: every setting of this group acts as in the unmodded game. |
 | `systemFeatures` | `true` | CPU, GPU and memory. false: every setting of this group acts as in the unmodded game. |
@@ -33,7 +33,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `engineFeatures` | `true` | Engine internals. false: every setting of this group acts as in the unmodded game. |
 | `serverFeatures` | `true` | Server and hosting. false: every setting of this group acts as in the unmodded game. |
 | `modsFeatures` | `true` | Other mods. false: every setting of this group acts as in the unmodded game. |
-| `horde` | `false` | the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. Off until its in-game check has run on Build 42.23; true switches its parts on (each has its own key below). false: every horde part acts as in the unmodded game. |
+| `horde` | `true` | the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. With 258 zombies near by 213 to 215 fps became 231 to 237 (two pairs of launches, 2026-12-30). true switches its parts on (each has its own key below). false: every horde part acts as in the unmodded game. |
 | `hordeOpen` | `true` | with horde, opens the game members the horde code touches (access widening at the first class definition). Off only when the widening did not install. |
 | `hordeZState` | `true` | with horde, adds the per-zombie state slot (IsoZombie.horde$) the scheduler and atlas write to. Off when the class shape did not match. |
 | `present` | `true` | unit switch for Present & pacing. false: every part of this unit acts as in the unmodded game. |

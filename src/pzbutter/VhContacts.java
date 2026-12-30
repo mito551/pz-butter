@@ -103,7 +103,7 @@ public final class VhContacts {
         return at;
     }
 
-    private static List<Instruction> code(ClassModel m, String name, int params) {
+    static List<Instruction> code(ClassModel m, String name, int params) {
         List<Instruction> r = null;
         for (var mm : m.methods()) if (mm.methodName().equalsString(name) && mm.methodTypeSymbol().parameterCount() == params && mm.code().isPresent()) {
             if (r != null) return List.of();
