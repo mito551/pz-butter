@@ -134,6 +134,26 @@ final class StreamTest {
         assert !BorderBits.same(copy, walled, live) : "a property flag changed";
 
         var cl = ClassLoader.getSystemClassLoader();
+
+        // a loaded square's flags can be older than its objects: the game reads them anew for the squares between a diagonal pair
+        var stale = BorderBits.Shadows.make(j, walled);
+        BorderBits.Shadows.U.putObject(stale, BorderBits.Shadows.U.objectFieldOffset(zombie.iso.IsoGridSquare.class.getDeclaredField("objects")),
+            new java.util.ArrayList<zombie.iso.IsoObject>());
+        BorderBits.Shadows.U.putObject(stale, BorderBits.Shadows.PROPS, wall);
+        stale.zone = new zombie.iso.zones.Zone();
+        stale.propertiesDirty = true;
+        copy.state[walled] = 1;
+        BorderBits.refresh(copy, walled, stale);
+        assert copy.state[walled] == 0 : "compared again";
+        BorderBits.read(copy, walled, BorderBits.Shadows.make(j, walled));
+        copy.real[walled] = stale;
+        assert !BorderBits.same(copy, walled, stale) : "its wall is gone from the flags as it is from the objects";
+        stale.getProperties().set(zombie.iso.SpriteDetails.IsoFlagType.collideN);
+        stale.propertiesDirty = true;
+        BorderBits.refresh(copy, walled, stale);
+        assert stale.getProperties().has(zombie.iso.SpriteDetails.IsoFlagType.collideN) : "once per join";
+        BorderBits.refresh(copy, walled, null);
+
         byte[] chunk = BorderBits.rewrite(FastTest.bytes(BorderBits.CHUNK + ".class"), cl);
         assert chunk != null && ZombieMemoTest.verified(chunk) : "chunk";
         assert calls(chunk, "begin") == 1 && calls(chunk, "end") == 1 : "one question and one report per pair";
@@ -1184,8 +1204,8 @@ final class StreamTest {
     }
 
     static void driveTraceLineFormat() {
-        assert "1,0,2,3.000,4.000,5.000,6.000,7.000,8.000,9.000,10".equals(
-            DriveTrace.line(1, 0, 2, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10));
+        assert "1,0,2,3.000,4.000,5.000,6.000,7.000,8.000,9.000,10,x".equals(
+            DriveTrace.line(1, 0, 2, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10, "x"));
     }
 
     static void driveTraceDefaultsWritten() {

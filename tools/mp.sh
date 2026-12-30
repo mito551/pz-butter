@@ -240,7 +240,7 @@ devSceneSec=90"
     [[ "$SCENE" == "M1" && -z "${MP_CLIENT_JOIN_ARGS:-}" ]] && echo "devJoin=${MP_SERVER_HOST:-127.0.0.1}:$PORT:admin:$ADMIN_PASS"
     printf '%s\n' "$SCENE_PROPS"
     if [[ -n "$PROPS" ]]; then
-        printf '%s\n' "$PROPS" | tr ',' '\n'
+        printf '%s\n' "$PROPS" | tr ',~' '\n,'   # ~ stands for a comma inside a value (devTeleport, devRoute)
     fi
 } > "$Z/PZButter.properties" || die "cannot write $Z/PZButter.properties"
 cp "$Z/PZButter.properties" "$RUN/client/PZButter.properties" 2>/dev/null || true

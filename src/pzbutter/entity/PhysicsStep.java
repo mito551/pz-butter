@@ -7,7 +7,9 @@ import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeModel;
 import java.lang.classfile.MethodModel;
+import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.ConvertInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -17,11 +19,14 @@ import java.lang.constant.MethodTypeDesc;
  * Plan 34 V-SMOOTH: {@code vehicleSmooth=locked} and {@code physicsStepHz}. Stock steps Bullet at a fixed 100 Hz, so at most
  * frame rates a car advances an uneven number of steps per frame and the view judders. Locked: while frames come evenly, the
  * step rate is the smallest multiple of the frame rate that is at least 100 Hz, and the carried remainder is held at half a
- * step, so jitter never changes the number of steps in a frame. Multiplayer keeps stock's 100 Hz.
+ * step, so jitter never changes the number of steps in a frame.
  *
  * C-004: uneven frames (no cap, VRR) get 400 Hz. With recorded frame times of a drive at about 400 fps (2026-12-26) the car stood still in 74 to 78 % of the frames
  * at 100 Hz and in 10 to 17 % at 400 Hz, and a step costs little (100 a second: 0.2 to 0.4 % of the game thread). That is why there is no drawing between two steps here:
  * nothing has to be shifted for the picture and put back. Viewpoint does its own drawing between ticks.
+ *
+ * On a server too (C-564): the driver's own game steps the car, the server and the other players only get places. Those carry the time of the physics clock,
+ * which advances by whole milliseconds, so what a frame leaves over is carried to the next one ({@link #millis}).
  */
 @On(Threads.Kind.MAIN)
 public final class PhysicsStep {
@@ -76,6 +81,17 @@ public final class PhysicsStep {
     /** In updatePhysic, in place of the 10 ms that advance the physics clock. */
     public static float dtMs() { return dt == STOCK_DT ? 10f : dt * 1000f; }
 
+    private static float leftMs;
+
+    /** In updatePhysic, in place of the cast to whole milliseconds. */
+    public static long millis(float ms) {
+        if (dt == STOCK_DT) return (long) ms;
+        float t = ms + leftMs;
+        long whole = (long) t;
+        leftMs = t - whole;
+        return whole;
+    }
+
     /**
      * In place of the 30 that BaseVehicle multiplies a hit's push with: Bullet holds a force for one step (applyCentralForceToVehicle adds to the body's total
      * force), so half the step needs twice the force for the same bump.
@@ -96,8 +112,8 @@ public final class PhysicsStep {
     }
 
     /** The frame's delta and the carried remainder: picks this frame's step and returns what the game adds to the remainder. */
-    public static float advance(float delta, float localTime, boolean multiplayer) {
-        float added = pick(delta, localTime, multiplayer);
+    public static float advance(float delta, float localTime) {
+        float added = pick(delta, localTime);
         if (log != null) record(delta, localTime + added);
         return added;
     }
@@ -115,9 +131,9 @@ public final class PhysicsStep {
 
     private static boolean firstCall;
 
-    private static float pick(float delta, float localTime, boolean multiplayer) {
-        if (!firstCall) { firstCall = true; Log.say("vehicleSmooth: first physics frame: guard " + guard.on + ", locked " + locked + ", multiplayer " + multiplayer + ", delta " + delta * 1000f + " ms, thread " + Thread.currentThread().getName()); }
-        if (!guard.on || multiplayer) { dt = STOCK_DT; return delta; }
+    private static float pick(float delta, float localTime) {
+        if (!firstCall) { firstCall = true; Log.say("vehicleSmooth: first physics frame: guard " + guard.on + ", locked " + locked + ", on a server " + Side.mpClient() + ", delta " + delta * 1000f + " ms, thread " + Thread.currentThread().getName()); }
+        if (!guard.on) { dt = STOCK_DT; return delta; }
         try {
             if (!locked) { dt = fixedDt; return delta; }
             if (!(delta > 0f)) return delta;   // paused: nothing to learn, the step stays
@@ -126,7 +142,7 @@ public final class PhysicsStep {
             int k = Math.max(1, (99 + fps) / fps);
             dt = 1f / (fps * k);
             // the game gets exactly n steps and keeps half a step; real time not yet simulated is the debt
-            debt = (debt + delta - k * (double) dt) * (1 - LEAK);
+            debt = (debt + delta - k * (double) dt) * (1 - (Side.mpClient() ? 0 : LEAK));   // on a server the clock that stamps the places must not fall behind
             int n = k;
             if (Math.abs(debt) > 1.5 * dt) {   // beyond jitter: one step a frame, a hitch all at once
                 int m = Math.abs(debt) > 4 * dt ? (int) Math.round(debt / dt) : (int) Math.signum(debt);
@@ -190,7 +206,7 @@ public final class PhysicsStep {
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals("zombie/core/physics/WorldSimulation")) return pzbutter.Miss.because("PhysicsStep.rewrite: !m.thisClass().asInternalName().equals(\"zombie/core/physics/WorldSimulation\")");
-        int steps = 0, millis = 0, deltas = 0;
+        int steps = 0, millis = 0, deltas = 0, casts = 0;
         for (MethodModel x : m.methods()) {
             CodeModel code = x.code().orElse(null);
             if (code == null || !x.methodName().equalsString("updatePhysic")) continue;
@@ -198,9 +214,10 @@ public final class PhysicsStep {
                 if (constant(e, STOCK_DT)) steps++;
                 if (constant(e, 10f)) millis++;
                 if (isDelta(e)) deltas++;
+                if (isCast(e)) casts++;
             }
         }
-        if (steps != 6 || millis != 1 || deltas != 1) return pzbutter.Miss.because("PhysicsStep.rewrite: steps != 6 || millis != 1 || deltas != 1");
+        if (steps != 6 || millis != 1 || deltas != 1 || casts != 1) return pzbutter.Miss.because("PhysicsStep.rewrite: steps != 6 || millis != 1 || deltas != 1 || casts != 1");
         ClassDesc self = ClassDesc.of("zombie.core.physics.WorldSimulation");
         ClassDesc me = ClassDesc.of("pzbutter.PhysicsStep");
         return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
@@ -211,9 +228,9 @@ public final class PhysicsStep {
                 else if (isDelta(e)) {
                     cb.with(e);
                     cb.aload(0).getfield(self, "localTime", ConstantDescs.CD_float);
-                    cb.getstatic(ClassDesc.of("zombie.network.GameClient"), "client", ConstantDescs.CD_boolean);
-                    cb.invokestatic(me, "advance", MethodTypeDesc.of(ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_boolean));
-                } else cb.with(e);
+                    cb.invokestatic(me, "advance", MethodTypeDesc.of(ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float));
+                } else if (isCast(e)) cb.invokestatic(me, "millis", MethodTypeDesc.of(ConstantDescs.CD_long, ConstantDescs.CD_float));
+                else cb.with(e);
             }));
     }
 
@@ -234,6 +251,8 @@ public final class PhysicsStep {
     private static boolean constant(CodeElement e, float v) {
         return e instanceof ConstantInstruction c && c.constantValue() instanceof Float f && f == v;
     }
+
+    private static boolean isCast(CodeElement e) { return e instanceof ConvertInstruction c && c.opcode() == Opcode.F2L; }
 
     private static boolean isDelta(CodeElement e) {
         return e instanceof InvokeInstruction i && i.name().stringValue().equals("getPhysicsSecondsSinceLastUpdate");

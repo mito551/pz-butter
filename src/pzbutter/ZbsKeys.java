@@ -150,7 +150,7 @@ public final class ZbsKeys {
                     try { store(k, r); } catch (Throwable t) { fail(cache, t); }   // a cache that cannot be written is not a failed fetch
                     return r;
                 } catch (Exception e) {
-                    if (attempt >= 2 || !rateLimited(e)) { failed.incrementAndGet(); throw e; }   // only Steam's HTTP 429 is worth a pause; anything else is tried once, as in stock
+                    if (attempt >= (Side.server() ? 5 : 2) || !rateLimited(e)) { failed.incrementAndGet(); throw e; }   // only Steam's HTTP 429 is worth a pause; anything else is tried once, as in stock. A server has the time (21 s): a refused jar means a start without that mod
                     try { Thread.sleep(pauseMs * (attempt + 1)); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); failed.incrementAndGet(); throw e; }
                 }
             }

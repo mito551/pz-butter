@@ -77,6 +77,17 @@ public final class ServerPatches {
         public static boolean enter(ItemContainer c, InventoryItem item) { return ServerFixes.skipSend(c); }
     }
 
+    /** serverCarClock: the driver's clock difference is taken off before the game checks the message's time. */
+    @Patch(className = "zombie.network.packets.vehicle.VehiclePhysicsPacket", methodName = "processServer")
+    @Uses({"serverCarClock", "serverTickLog"})
+    public static class CarPlace {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object message, @Patch.Argument(1) Object connection) { CarClock.before(message, connection); }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object message, @Patch.Argument(1) Object connection) { CarClock.after(message, connection); }
+    }
+
     /** serverNioPool: the stock pool recycles only 2048-capacity packet readers; oversized packets
      *  (> 2048, from GameServer.addIncoming's getLong branch) allocate one ZomboidNetData heap buffer
      *  per packet. Pool those around. Same buffers as stock: until 2026-12-23 they were replaced by direct ones in the machine's byte

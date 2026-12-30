@@ -14,6 +14,7 @@ final class PhysicsStepTest {
         slowCapSnapsToItsNominalRate();
         unevenPacingGets400();
         fixedRate();
+        clockKeepsThePartsOfAMillisecond();
         pauseKeepsTheLock();
         stepLogCountsWhatTheGameWillRun();
         PhysicsStep.configure("off", 0);
@@ -49,7 +50,7 @@ final class PhysicsStepTest {
 
         int frame(float delta) {
             real += delta;
-            local += PhysicsStep.advance(delta, local, false);
+            local += PhysicsStep.advance(delta, local);
             float dt = PhysicsStep.dt();
             if (local < dt) return 0;
             int n = (int) (local / dt);
@@ -61,7 +62,7 @@ final class PhysicsStepTest {
 
     private static void offIsStock() {
         PhysicsStep.configure("off", 0);
-        check(PhysicsStep.advance(0.016f, 0.003f, false) == 0.016f && PhysicsStep.dt() == 0.01f && PhysicsStep.dtMs() == 10f, "off: stock");
+        check(PhysicsStep.advance(0.016f, 0.003f) == 0.016f && PhysicsStep.dt() == 0.01f && PhysicsStep.dtMs() == 10f, "off: stock");
         check(PhysicsStep.push() == 30f, "off: the game's own push");
     }
 
@@ -122,13 +123,23 @@ final class PhysicsStepTest {
         check(PhysicsStep.dt() == 0.0025f, "uneven frames: 400 Hz, got " + PhysicsStep.dt());
         check(Math.abs(PhysicsStep.push() * PhysicsStep.dt() - 0.3f) < 1e-6f, "a hit's push over one step is the game's: 30 for 10 ms");
         check(Math.abs(s.stepped - s.real) < 0.02, "and stock time accounting");
-        check(PhysicsStep.advance(0.016f, 0.003f, true) == 0.016f && PhysicsStep.dt() == 0.01f, "multiplayer is stock");
     }
 
     private static void fixedRate() {
         PhysicsStep.configure("off", 240);
-        check(PhysicsStep.advance(0.016f, 0.001f, false) == 0.016f && PhysicsStep.dt() == 1f / 240 && Math.abs(PhysicsStep.dtMs() - 1000f / 240) < 1e-4f, "fixed 240 Hz");
-        check(PhysicsStep.advance(0.016f, 0.001f, true) == 0.016f && PhysicsStep.dt() == 0.01f, "fixed rate, multiplayer: stock");
+        check(PhysicsStep.advance(0.016f, 0.001f) == 0.016f && PhysicsStep.dt() == 1f / 240 && Math.abs(PhysicsStep.dtMs() - 1000f / 240) < 1e-4f, "fixed 240 Hz");
+    }
+
+    /** The physics clock stamps a car's places on a server: at 120 Hz a frame of two steps is 16.67 ms, not 16. */
+    private static void clockKeepsThePartsOfAMillisecond() {
+        PhysicsStep.configure("off", 120);
+        PhysicsStep.advance(1f / 60, 0f);
+        long t = 0;
+        for (int i = 0; i < 6000; i++) t += PhysicsStep.millis(PhysicsStep.dtMs() * 2);
+        check(Math.abs(t - 100_000) <= 60, "100 s of frames: the clock says " + t + " ms");
+        PhysicsStep.configure("off", 0);
+        PhysicsStep.advance(1f / 60, 0f);
+        check(PhysicsStep.millis(20f) == 20 && PhysicsStep.millis(0f) == 0, "off: the game's own cast");
     }
 
     private static void pauseKeepsTheLock() {

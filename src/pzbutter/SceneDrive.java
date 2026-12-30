@@ -34,6 +34,10 @@ public final class SceneDrive implements SceneDriver.Action {
         /** Back on its wheels, same heading. */
         default void upright(Object vehicle) {}
         boolean dead(Object player);
+        /** C-564: on a server the car is asked for in {@link #spawn}, which returns null, and comes later. */
+        default boolean ordered() { return false; }
+        /** The ordered car, null until the server has sent it. */
+        default Object arrived() { return null; }
     }
 
     /**
@@ -152,7 +156,7 @@ public final class SceneDrive implements SceneDriver.Action {
             if (player == null) { SceneDriver.end("no player"); return; }
 
             vehicle = driver.spawn(player, targetKmh);
-            if (vehicle == null) { SceneDriver.end("no car: spawn"); return; }
+            if (vehicle == null) { if (!driver.ordered()) SceneDriver.end("no car: spawn"); return; }
             if (!driver.inWorld(vehicle)) { SceneDriver.end("no car: invalid spot"); return; }
             // the route's origin stays the start square, as tools/routes.txt counts it: the car can stand up to 40 tiles from there
         } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("no car: " + t); }
@@ -267,12 +271,29 @@ public final class SceneDrive implements SceneDriver.Action {
         } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("no car: " + t); }
     }
 
+    private long orderedMs = -1, nextAskMs;
+
+    /** On a server: takes the ordered car once it is there; a scene without one ends after 20 s. */
+    private boolean arrive(long nowMs) {
+        if (!driver.ordered()) return false;
+        if (orderedMs < 0) orderedMs = nowMs;
+        vehicle = driver.arrived();
+        if (vehicle != null) { Log.say("devScene drive: the server sent the car after " + (nowMs - orderedMs) + " ms"); start(); }
+        else if (nowMs - orderedMs > 20_000L) SceneDriver.end("no car: the server sent none");
+        return vehicle != null;
+    }
+
     @Override
     public void frame(long nowMs) {
-        if (vehicle == null) return;
+        if (vehicle == null && !arrive(nowMs)) return;
         shotTick();
         if (windowStartMs < 0) windowStartMs = nowMs;
-        if (!windowChecked && nowMs - windowStartMs >= 5000L) {
+        if (driver.ordered() && !driver.engineRunning(vehicle) && nowMs >= nextAskMs) {   // the server starts it once it knows who sits in the car
+            nextAskMs = nowMs + 2000;
+            driver.hotwire(vehicle);
+            driver.startEngine(vehicle);
+        }
+        if (!windowChecked && nowMs - windowStartMs >= (driver.ordered() ? 15_000L : 5000L)) {
             windowChecked = true;
             try {
                 if (!driver.engineRunning(vehicle) || driver.speed(vehicle) <= 1f) {
@@ -373,6 +394,16 @@ public final class SceneDrive implements SceneDriver.Action {
 
     private static final class GameDriver implements Driver {
         public Object player() { return zombie.characters.IsoPlayer.getInstance(); }
+        private int orderedX, orderedY;
+        @Override public boolean ordered() { return orderedX != 0; }
+        @Override public Object arrived() {
+            for (zombie.vehicles.BaseVehicle v : zombie.iso.IsoWorld.instance.currentCell.getVehicles())
+                if (v != null && Math.hypot(v.getX() - orderedX, v.getY() - orderedY) < 6 && Settings.text("devDriveCar").equals(v.getScriptName())) { watched = v; return v; }
+            return null;
+        }
+        private static void ask(String command, Object... args) {
+            zombie.network.GameClient.instance.sendClientCommandV(zombie.characters.IsoPlayer.getInstance(), "vehicle", command, args);
+        }
         public Object spawn(Object playerObj, int targetKmh) {
             try {
                 if (!(playerObj instanceof zombie.characters.IsoPlayer player)) return null;
@@ -403,6 +434,12 @@ public final class SceneDrive implements SceneDriver.Action {
                         zombie.iso.IsoGridSquare sq = cell.getGridSquare(sx + d.dx() * dist, sy + d.dy() * dist, sz);
                         if (sq == null || !clearOfCars(sx + d.dx() * dist, sy + d.dy() * dist, cars) || !clearOutdoors(cell, sx + d.dx() * dist, sy + d.dy() * dist, sz)) continue;
                         tries++;
+                        if (Side.mpClient()) {
+                            orderedX = sx + d.dx() * dist; orderedY = sy + d.dy() * dist;
+                            zombie.network.GameClient.SendCommandToServer("/addvehicle " + car + " " + orderedX + "," + orderedY + ",0");
+                            Log.say("devScene drive: asked the server for " + car + " at " + orderedX + "," + orderedY);
+                            return null;
+                        }
                         zombie.vehicles.BaseVehicle v = zombie.Lua.LuaManager.GlobalObject.addVehicleDebug(car, nose == null ? d : nose, null, sq);
                         if (v == null || CHUNK == null || CHUNK.get(v) == null) continue;
                         // a debug spawn has random missing parts (the seat, the battery...); the game's Trailer3 scenarios repair() it
@@ -460,11 +497,14 @@ public final class SceneDrive implements SceneDriver.Action {
             } catch (Throwable t) { Log.say("devScene drive: enter: " + t); SceneDriver.guard.fail(t); return false; }
         }
         public void hotwire(Object vehicle) {
-            try { ((zombie.vehicles.BaseVehicle) vehicle).setHotwired(true); }
+            try {
+                var v = (zombie.vehicles.BaseVehicle) vehicle;
+                if (ordered()) ask("cheatHotwire", "vehicle", v.getId(), "hotwired", true, "broken", false); else v.setHotwired(true);
+            }
             catch (Throwable t) { SceneDriver.guard.fail(t); }
         }
         public boolean startEngine(Object vehicle) {
-            try { ((zombie.vehicles.BaseVehicle) vehicle).tryStartEngine(); return true; }
+            try { if (ordered()) ask("startEngine", "haveKey", true); else ((zombie.vehicles.BaseVehicle) vehicle).tryStartEngine(); return true; }
             catch (Throwable t) { Log.say("devScene drive: start: " + t); SceneDriver.guard.fail(t); return false; }
         }
         public boolean engineRunning(Object vehicle) {

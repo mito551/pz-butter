@@ -56,6 +56,7 @@ public final class BorderBits {
         final boolean[] floor;
         final byte[] bits;                 // per square and direction: a to b collide/path/sight, b to a the same, KNOWN
         final byte[] state;                // join window: 0 not compared yet, 1 equals its copy, 2 does not
+        final boolean[] fresh;             // join window: its values have been read anew from its objects
         volatile boolean done, cancelled;
 
         Job(int ox, int oy, int z0, int levels) {
@@ -67,6 +68,7 @@ public final class BorderBits {
             floor = new boolean[n];
             bits = new byte[n * 27];
             state = new byte[n];
+            fresh = new boolean[n];
         }
 
         /** Index of a world square in the grid, or -1. */
@@ -347,6 +349,7 @@ public final class BorderBits {
             Job j = jobs.get(chunk);
             if (j == null || !j.done || j.ox != c.wx * 8 - 1 || j.oy != c.wy * 8 - 1) { noJob++; return; }
             java.util.Arrays.fill(j.state, (byte) 0);
+            java.util.Arrays.fill(j.fresh, false);
             owner = Thread.currentThread();
             joining = chunk;
             current = j;
@@ -424,6 +427,12 @@ public final class BorderBits {
     private static boolean boxSame(Job j, IsoGridSquare a, IsoGridSquare b) {
         var chunk = (zombie.iso.IsoChunk) joining;
         var cell = zombie.iso.IsoWorld.instance.currentCell;
+        if (a.z == b.z && a.x != b.x && a.y != b.y) {
+            int p = j.index(a.x, b.y, a.z), q = j.index(b.x, a.y, a.z);
+            if (p < 0 || q < 0) return false;
+            refresh(j, p, live(chunk, cell, j, p));
+            refresh(j, q, live(chunk, cell, j, q));
+        }
         for (int k = 0; k < 10; k++) {
             if (!pairSquare(k, a.x, a.y, a.z, b.x, b.y, b.z, SPOT)) continue;
             int i = j.index(SPOT[0], SPOT[1], SPOT[2]);
@@ -432,6 +441,17 @@ public final class BorderBits {
             if (j.state[i] != 1) return false;
         }
         return true;
+    }
+
+    /**
+     * The game reads the two squares between a diagonal pair anew from their objects before it uses them (C-556). A loaded chunk's squares
+     * ask for that every time, so once per join; values that change here differ from the copy, and the game computes the pair.
+     */
+    static void refresh(Job j, int i, IsoGridSquare q) {
+        if (q == null || j.fresh[i]) return;
+        j.fresh[i] = true;
+        q.RecalcPropertiesIfNeeded();
+        j.state[i] = 0;
     }
 
     private static final int[] SPOT = new int[3];   // game thread

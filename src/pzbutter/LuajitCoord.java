@@ -251,10 +251,14 @@ public final class LuajitCoord {
             if (!coordOn()) { Log.say("luajitCoord: off"); return; }
             forceYield();
             boolean off = "off".equals(Settings.mode("luajitMode"));
-            Path props = Dirs.home().toPath().resolve("pz-luajit.properties");
-            String was = Files.isRegularFile(props) ? Files.readString(props, StandardCharsets.UTF_8) : "";
-            String now = killSwitch(was, off);
-            if (!now.equals(was)) Files.writeString(props, now, StandardCharsets.UTF_8);
+            // it reads the file in ~/Zomboid, unless the game has another folder with one of its own
+            for (Path props : new java.util.LinkedHashSet<>(List.of(Dirs.home().toPath().resolve("pz-luajit.properties"), Dirs.zomboid().toPath().resolve("pz-luajit.properties")))) {
+                boolean there = Files.isRegularFile(props);
+                if (!there && !props.startsWith(Dirs.home().toPath())) continue;
+                String was = there ? Files.readString(props, StandardCharsets.UTF_8) : "";
+                String now = killSwitch(was, off);
+                if (!now.equals(was)) Files.writeString(props, now, StandardCharsets.UTF_8);
+            }
             Log.say("luajitCoord: pz-luajit " + (active() ? "active" : "installed, not active (" + System.getProperty("pzluajit.reason", "no marker") + ")")
                 + "; ours off: " + (yields() ? String.join(",", YIELD) : "none")
                 + "; shadowed holders and rewrites " + (active() ? "skipped" : "run") + "; AOT " + (guardsAot(Dirs.out("woven").toPath()) ? "held back" : "allowed")

@@ -402,6 +402,7 @@ soundStreamMb	perf	soundStreamMb=5		sound	S6	bare	Sandbox/pzb-test-bare	none		so
 itemIdRange	perf	itemIdRange=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 serverWarmCells	perf	serverWarmCells=16		server	S12	bare	Sandbox/pzb-test-bare	none		server
 serverCellsAhead	perf	serverCellsAhead=true		server	S12	bare	Sandbox/pzb-test-bare	none	R-426: longest tick while two cars cross new land at 100 km/h	server
+serverCarClock	perf	serverCarClock=true		server	S12	bare	Sandbox/pzb-test-bare	none	C-564: car places dropped for the clock, with fast forward on	server
 frameThreadsAuto	perf	frameThreadsAuto=true		power	S6	bare	Sandbox/pzb-test-bare	none		power
 poolReturnGuard	perf	poolReturnGuard=true		fixes	S6	bare	Sandbox/pzb-test-bare	none		fixes
 logFileBuffer	perf	logFileBuffer=true		logs	S6	bare	Sandbox/pzb-test-bare	none		logs

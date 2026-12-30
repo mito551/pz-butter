@@ -128,6 +128,7 @@ public interface SceneWorld {
                 var v = p.getVehicle();
                 if (v != null) { v.exit(p); p.setVehicle(null); Log.say("devScene: left vehicle " + v + " before the teleport"); }
             } catch (Throwable t) { Log.say("devScene: leaving the vehicle failed " + t); }
+            if (Side.mpClient()) { zombie.network.GameClient.SendCommandToServer("/teleportto " + x + "," + y + "," + z); return; }   // the server moves the player and sends the map there
             p.setX(x + 0.5f); p.setY(y + 0.5f); p.setZ(z);
             p.setLastX(x + 0.5f); p.setLastY(y + 0.5f); p.setLastZ(z);
             p.setCurrentSquareFromPosition(x + 0.5f, y + 0.5f, z);
