@@ -19,6 +19,7 @@ public final class Dirs {
 
     /** From -cachedir=, or null. Asked of the process: premain runs before the game reads its arguments. */
     private static final File CUSTOM = cacheDir(arguments());
+    static { if (CUSTOM != null) System.setProperty("pzbutter.folder", CUSTOM.getPath()); }   // for the separate mod patches (mod/_kit Gate.Overrides)
 
     /** The game's folder: ~/Zomboid, or the one -cachedir= names. */
     public static File zomboid() { return CUSTOM != null ? CUSTOM : home(); }

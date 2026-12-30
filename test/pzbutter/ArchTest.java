@@ -74,10 +74,11 @@ public final class ArchTest {
             "-cp", System.getProperty("java.class.path"), "pzbutter.ArchTest$Where", "-debug", "-cachedir=" + to).redirectErrorStream(true).start();
         String said = new String(started.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         check(said.contains("at " + to.resolve("PZButter.properties")), "a process started with -cachedir=: " + said);
+        check(said.contains("told " + to), "the mod patches are told the folder: " + said);
     }
 
     static final class Where {
-        public static void main(String[] args) { System.out.println("at " + Dirs.settings()); }
+        public static void main(String[] args) { System.out.println("at " + Dirs.settings() + "\ntold " + System.getProperty("pzbutter.folder")); }
     }
 
     static void appendWrites() throws Exception {

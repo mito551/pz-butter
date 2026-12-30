@@ -72,7 +72,8 @@ public final class Gate {
 
         static boolean on(String id) {
             java.util.Set<String> s = on;
-            if (s == null) on = s = read(new java.io.File(System.getProperty("user.home"), "Zomboid/PZButter.properties"));
+            // pzbutter.folder: PZ Butter names the game's folder there when the game was started with -cachedir=
+            if (s == null) on = s = read(new java.io.File(System.getProperty("pzbutter.folder", System.getProperty("user.home") + "/Zomboid"), "PZButter.properties"));
             return s.contains(id);
         }
 

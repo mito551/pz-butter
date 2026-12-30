@@ -11,6 +11,9 @@ public final class KitGateTest {
         var on = Gate.Overrides.read(f.toFile());
         if (!on.contains("ws.coverCache") || on.contains("ws.other") || !on.contains("cutawayFast")) throw new AssertionError(on);
         if (!Gate.Overrides.read(dir.resolve("absent").toFile()).isEmpty()) throw new AssertionError("no file: nothing on");
+        System.setProperty("pzbutter.folder", dir.toString());   // PZ Butter names the game's folder when it is not ~/Zomboid
+        Gate.Overrides.resetForTest();
+        if (!Gate.heldOn("ws", "coverCache") || Gate.heldOn("ws", "other")) throw new AssertionError("switches from the folder PZ Butter names");
         System.setProperty("pzbutter.ws.viaProperty", "true");
         if (!Gate.heldOn("ws", "viaProperty")) throw new AssertionError("the JVM property still works");
         System.out.println("KitGateTest ok");

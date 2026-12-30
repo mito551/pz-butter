@@ -7,6 +7,7 @@ if not PZButter then return end
 local phase = "idle"
 local waited = 0
 local pressed = 0
+local blocked = 0
 
 function PZButterDevJoin(spec)
     local host, port, user, pass = string.match(tostring(spec or ""), "^([^:]+):(%d+):([^:]+):(.*)$")
@@ -41,6 +42,15 @@ function PZButterDevJoinTick(connecting)
         end
         table.sort(vis)
         print("[PZButter] devJoin: waited " .. waited .. " frames, phase " .. phase .. ", visible: " .. table.concat(vis, ","))
+    end
+    -- the server asks for Workshop mods this PC does not have or has in another version: nobody clicks Install, so say which and end the game
+    if phase == "connecting" and ms and visible(ms.serverWorkshopItem) then
+        blocked = blocked + 1
+        if blocked == 1800 then
+            print("[PZButter] devJoin: stopped, a Workshop mod of the server is missing here or has another version: the WorkshopConfirm lines of the DebugLog that do not say Subscribed|Installed")
+            getCore():quit()
+        end
+        return false
     end
     -- a server with several spawn regions asks for one before character creation: the first, as a player would click it
     local mss = MapSpawnSelect and MapSpawnSelect.instance
