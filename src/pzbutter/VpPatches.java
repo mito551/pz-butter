@@ -1175,8 +1175,8 @@ public final class VpPatches {
     @Uses({"modViewpoint", "glCounters"})
     public static class FloorCopy {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int arrayTex, @Patch.Argument(1) int srcTex, @Patch.Argument(2) Object slices, @Patch.Argument(3) int index) {
-            try { return VpFloorBc.onCopy(arrayTex, srcTex, slices, index); } catch (Throwable t) { VpFloorBc.gate.fail(t); return false; }
+        public static boolean enter(@Patch.Argument(0) int srcTex, @Patch.Argument(1) int arrayTex, @Patch.Argument(2) Object slices, @Patch.Argument(3) int index) {
+            try { return VpFloorBc.onCopy(srcTex, arrayTex, slices, index); } catch (Throwable t) { VpFloorBc.gate.fail(t); return false; }
         }
     }
 

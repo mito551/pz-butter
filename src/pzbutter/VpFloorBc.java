@@ -255,7 +255,7 @@ public final class VpFloorBc {
   }
 
   /** copy replacement: encode the bake's mips as BC3 blocks into the layer of this number. */
-  public static boolean onCopy(int arrayTex, int srcTex, Object s, int index) {
+  public static boolean onCopy(int srcTex, int arrayTex, Object s, int index) {
     if (!gate.on) return false;
     try {
       ensureBound();
