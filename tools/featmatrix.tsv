@@ -380,6 +380,7 @@ mpZeroDebugPing	perf	mpZeroDebugPing=true		server	S12	bare	Sandbox/pzb-test-bare
 playerSaveBuf	perf	playerSaveBuf=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 downloadDeflateFast	perf	downloadDeflateFast=true		server	S12	bare	Sandbox/pzb-test-bare	none		server
 mapVisitedPartial	perf	mapVisitedPartial=true		ui	S6	bare	Sandbox/pzb-test-bare	none		ui
+remoteVehicleEdgeHold	perf	remoteVehicleEdgeHold=true		server	S5	bare	Sandbox/pzb-test-bare	none	remote car held across streaming chunk edge	server
 carFleeSoundEvery	perf	carFleeSoundEvery=4		entity	S5	bare	Sandbox/pzb-test-bare	none	the sound a running car makes for animals	entity
 buildingsInFrontTop	perf	buildingsInFrontTop=true		cutaway	S5	bare	Sandbox/pzb-test-bare	none		cutaway
 offScreenIdle	perf	offScreenIdle=true		bakes	S5,S6	bare	Sandbox/pzb-test-bare	none	devOffScreenCheck counts skipped levels that had a texture	bakes
