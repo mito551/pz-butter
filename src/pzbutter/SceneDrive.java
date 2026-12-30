@@ -337,7 +337,7 @@ public final class SceneDrive implements SceneDriver.Action {
                 double headDeg = driver.heading(vehicle);
                 int bits = steer(headDeg, targetDeg, driver.speed(vehicle), p == null ? targetKmh : cap(p.x - originX, p.y - originY, route, index, targetKmh));
                 int tries = unstick.tries;
-                bits = unstick.bits(nowMs, driver.speed(vehicle), bits);
+                if (driver.engineRunning(vehicle)) bits = unstick.bits(nowMs, driver.speed(vehicle), bits);   // a server starts it a moment after the enter
                 if (unstick.tries != tries) {
                     Log.say("devScene drive: stuck at " + (p == null ? "?" : (int) p.x + "," + (int) p.y) + ", backing up (try " + unstick.tries + ")");
                     if (unstick.tries >= 2) driver.upright(vehicle);   // backing up did not help: it lies on its roof (2026-12-28: 62 % of a drive was measured that way)

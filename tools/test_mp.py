@@ -131,6 +131,17 @@ class MpTest(unittest.TestCase):
         self.assertTrue((self.z / "pzbutter" / "frames.out").exists(), "the client ran: " + r.stdout + r.stderr)
         self.assertEqual({p: p.read_text() if p.exists() else None for p in files}, files)
 
+    def test_frame_cap_for_this_run_only(self):
+        ini = self.z / "options.ini"
+        ini.write_text("frameRate=120\nvsync=true\n")
+        self.client_ok.write_text("#!/bin/sh\nmkdir -p \"$Z/pzbutter\"; cp \"$Z/options.ini\" \"$Z/PZButter.properties\" \"$Z/pzbutter/\"\nprintf '1000 16.0\\n' > \"$Z/pzbutter/frames.out\"\n")
+        r = self.run_mp(self.base(free_port()) + ["--timeout", "20", "--fps", "45"],
+                        env=self.env(MP_SERVER_CMD=str(self.server_ok), MP_CLIENT_CMD=str(self.client_ok)))
+        seen = (self.z / "pzbutter" / "options.ini").read_text()
+        self.assertIn("frameRate=45\nvsync=false", seen, r.stdout + r.stderr)
+        self.assertIn("lowerCpuMode=0", (self.z / "pzbutter" / "PZButter.properties").read_text(), "a window behind another one must not slow the run down")
+        self.assertEqual(ini.read_text(), "frameRate=120\nvsync=true\n")
+
     def test_admin_password_passed(self):
         r = self.run_mp(self.base(free_port()) + ["--dry-run"])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

@@ -37,7 +37,7 @@ usage() {
     cat >&2 <<'US'
 usage: tools/mp.sh --scene M1|M2 --list bare|full --save Multiplayer/NAME
                    [--fresh] [--client-save-list PATH] [--props "k=v,..."]
-                   [--port N] [--timeout SEC] [--out DIR] [--dry-run]
+                   [--port N] [--timeout SEC] [--out DIR] [--fps N] [--dry-run]
   --fresh: instead of --save. The server generates a fresh world; the bench save
            and its ini are kept, and the printed name is the next runs' --save.
 US
@@ -54,6 +54,7 @@ while [[ $# -gt 0 ]]; do
         --fresh) FRESH=1; shift ;;
         --port) PORT="$2"; shift 2 ;;
         --timeout) TIMEOUT="$2"; shift 2 ;;
+        --fps) FPS="$2"; shift 2 ;;   # frame cap; without it the player's own
         --out) OUT="$2"; shift 2 ;;
         --dry-run) DRY=1; shift ;;
         -h|--help) usage ;;
@@ -64,6 +65,7 @@ done
 [[ "$SCENE" == "M1" || "$SCENE" == "M2" ]] || { echo "scene must be M1 or M2" >&2; exit 2; }
 [[ "$LIST" == "bare" || "$LIST" == "full" ]] || { echo "list must be bare or full" >&2; exit 2; }
 [[ "$PORT" =~ ^[0-9]+$ ]] || { echo "port must be a number" >&2; exit 2; }
+[[ "${FPS:-1}" =~ ^[0-9]+$ ]] || { echo "fps must be a number" >&2; exit 2; }
 [[ "$TIMEOUT" =~ ^[0-9]+$ ]] || { echo "timeout must be seconds" >&2; exit 2; }
 
 if (( FRESH )); then
@@ -169,7 +171,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # The mod under test deletes the user's saved copy (woven.jar) and edits the launcher json: with a json that still names the jar their game does not start.
-swap begin --by mp.sh --owner $$ "$CLIENT_MOD_LIST" "$Z/PZButter.properties" "$Z/pzbutter/woven" "$GAME_DIR/ProjectZomboid64.json" || die "the user's files are not saved; nothing was changed"
+swap begin --by mp.sh --owner $$ "$CLIENT_MOD_LIST" "$Z/options.ini" "$Z/PZButter.properties" "$Z/pzbutter/woven" "$GAME_DIR/ProjectZomboid64.json" || die "the user's files are not saved; nothing was changed"
+[[ -z "${FPS:-}" ]] || pz_ini_set "$Z/options.ini" "frameRate=$FPS" uncappedFPS=false vsync=false || die "options.ini edit failed"
 
 # --- mod lists ---------------------------------------------------------------
 
@@ -233,6 +236,7 @@ devSceneSec=90"
     echo "driveTrace=true"
     echo "devAutoContinue=true"
     echo "devSceneQuit=true"
+    echo "lowerCpuMode=0"   # as in run.sh: a run must not sleep 33 ms a frame because its window lies behind another one
     echo "devMark=true"
     echo "serverTickLog=true"
     echo "netStats=true"
