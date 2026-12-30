@@ -111,9 +111,28 @@ public final class ChunkPacer {
         }
     }
 
+    /** Record a chunk join timed by an external intake pacer (e.g. VpChunkPacer). */
+    static void noteExternalJoin(long durNs, int queued) {
+        if (durNs <= 0L) return;
+        if (meanJoinNs == 0) meanJoinNs = durNs;
+        else meanJoinNs = (meanJoinNs * 15 + durNs) / 16;
+        joins++;
+        noteExternalQueue(queued);
+    }
+
+    static void noteExternalQueue(int queued) {
+        lastQueueDepth = queued;
+        if (queued > maxQueueDepth) maxQueueDepth = queued;
+    }
+
+    static void noteExternalHold() {
+        framesHeld++;
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static boolean onPoll(Object queue) {
         if (!guard.on) return false;
+        if (VpChunkPacer.isVpTaking()) return false;
         if (!inUpdate) return false;
         if (Thread.currentThread() != enterThread) return false;
         if (queue != queueRef) return false;

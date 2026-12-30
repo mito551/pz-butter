@@ -259,6 +259,8 @@ final class Rewrites {
         ALL.add(new R("voronoiFast", StreamRewrites.VORONOI, false, StreamRewrites::voronoi));
         ALL.add(new R("chunkGridWidth", StreamRewrites.CHUNKMAP, false, StreamRewrites::gridWidth));
         ALL.add(new R("chunkGridFollowView", StreamRewrites.CHUNKMAP, false, StreamRewrites::followView));
+        ALL.add(new R("driveCorridorLead", DriveCorridor.CHUNKMAP, false, DriveCorridor::rewriteChunkMap));
+        ALL.add(new R("driveCorridorLead", DriveCorridor.COMPARATOR, false, DriveCorridor::rewriteComparator));
         ALL.add(new R("chunkHandoffSlackWork", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
         ALL.add(new R("luaLoadStream", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
         ALL.add(new R("luaLoadStream", StreamRewrites.CHUNKMAP, false, StreamRewrites::joinLoadAll));
