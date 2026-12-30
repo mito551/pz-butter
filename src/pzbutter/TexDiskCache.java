@@ -476,7 +476,7 @@ public final class TexDiskCache {
 
     // ---- part 2: the driver's own compressed bytes ----
 
-    private static final int GL_COMPRESSED_RGBA = 34030, GL_RGBA = 6408, GL_UNSIGNED_BYTE = 5121;
+    private static final int GL_COMPRESSED_RGBA = 34030, GL_DXT5 = 0x83F3, GL_RGBA = 6408, GL_UNSIGNED_BYTE = 5121;
     private static final int GL_TEXTURE_COMPRESSED = 0x86A1, GL_TEXTURE_INTERNAL_FORMAT = 0x1003, GL_TEXTURE_COMPRESSED_IMAGE_SIZE = 0x86A0;
 
     static final AtomicLong driverHits = new AtomicLong(), driverMisses = new AtomicLong(), readbacks = new AtomicLong(), keysMade = new AtomicLong();
@@ -550,7 +550,7 @@ public final class TexDiskCache {
         boolean reconciled = false;
         for (int i = 0; i < keys.length; i++) {
             Hit hit = store.readByName(keys[i], names[i]);
-            if (hit == null) return none;
+            if (hit == null || i > 0 && hit.format() != formats[0]) return none;   // saved in two formats: no complete texture
             bytes += hit.payload().remaining();
             if (bytes > room) {
                 if (!reconciled) {
@@ -657,12 +657,16 @@ public final class TexDiskCache {
             stubLost = true;
             pixels = null;
         }
-        gl.texImage2D(target, level, internalFormat, w, h, border, format, type, pixels);
+        // C-576: left to pick, AMD's Windows driver takes DXT3. Next to our DXT5 levels the texture is incomplete, and GL draws it black
+        boolean dxt5 = internalFormat == GL_COMPRESSED_RGBA && TexCompress.s3tc && !TexCompress.bc7On;
+        gl.texImage2D(target, level, dxt5 ? GL_DXT5 : internalFormat, w, h, border, format, type, pixels);
         if (known && !replay) readBack(gl, p.keys[level], target, level);
     }
 
     @Guarded(value = "guard", orElse = "false")
     private static boolean replayUpload(TexCompress.Gl gl, Preloaded p, int target, int level, int w, int h, int border) {
+        // a level saved as DXT3 while texCompress was off; a stub has no pixels, but all its levels come from here in one format
+        if (TexCompress.s3tc && !stubNow && p.formats[level] != GL_DXT5) return false;
         boolean check = !firstReplayChecked;
         if (check) for (int i = 0; i < 8 && gl.getError() != 0; i++) { }
         gl.compressedTexImage2D(target, level, p.formats[level], w, h, border, p.payloads[level]);

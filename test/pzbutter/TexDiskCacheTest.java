@@ -217,9 +217,9 @@ final class TexDiskCacheTest {
         int stock, readbacks, compressed = 1, error;
         final java.util.List<ByteBuffer> uploaded = new java.util.ArrayList<>();
         final java.util.List<Integer> formats = new java.util.ArrayList<>();
-        int lastWidth;
+        int lastWidth, lastFormat;
         boolean stockPixels;
-        public void texImage2D(int t, int l, int f, int w, int h, int b, int fmt, int ty, ByteBuffer p) { stock++; lastWidth = w; stockPixels = p != null; }
+        public void texImage2D(int t, int l, int f, int w, int h, int b, int fmt, int ty, ByteBuffer p) { stock++; lastWidth = w; lastFormat = f; stockPixels = p != null; }
         public void compressedTexImage2D(int t, int l, int f, int w, int h, int b, ByteBuffer p) {
             formats.add(f);
             ByteBuffer copy = ByteBuffer.allocate(p.remaining()).put(p.duplicate()).flip();
@@ -235,6 +235,49 @@ final class TexDiskCacheTest {
             while (out.hasRemaining()) out.put((byte) lastWidth);
             out.flip();
             return true;
+        }
+    }
+
+    /**
+     * C-576: AMD's Windows driver keeps the generic format as DXT3. Next to our DXT5 levels that makes a texture GL draws black, so a level
+     * that goes the driver's way asks for DXT5 by name, and a DXT3 level saved while the graphics-card encoder was off is not used.
+     */
+    static void oneFormatPerTexture() throws Exception {
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "AMD");
+        var img = mipImage();
+        int levels = img.getMipMapCount();
+        for (int i = 0; i < levels; i++) s.put(keyOf(img, i), 0x83F2, random(16, i));
+        flush();
+        FakeGl gl = new FakeGl();
+        TexCompress.gl = gl;
+        boolean was = TexCompress.s3tc;
+        try {
+            TexCompress.s3tc = false;
+            upload(img, 0);
+            assert gl.lastFormat == GL_COMPRESSED_RGBA : "texCompress off: the game's own call";
+            TexCompress.s3tc = true;
+            upload(img, 0);
+            assert gl.lastFormat == BC3_FORMAT : "the driver is asked for DXT5 by name, was 0x" + Integer.toHexString(gl.lastFormat);
+            TexCompress.texImage2D(0x0DE1, 0, 6408, 4, 4, 0, RGBA, UBYTE, ByteBuffer.allocateDirect(64));
+            assert gl.lastFormat == 6408 : "an uncompressed texture stays one";
+
+            TexDiskCache.prepare(img, true);
+            TexDiskCache.beginUpload(img, true, levels);
+            upload(img, levels - 1);
+            assert gl.uploaded.isEmpty() && gl.lastFormat == BC3_FORMAT : "a saved DXT3 level next to DXT5 ones";
+            TexDiskCache.endUpload();
+
+            TexCompress.s3tc = false;
+            Store mixed = TexDiskCache.driverStore = driverStore(tmp(), "AMD");
+            for (int i = 0; i < levels; i++) mixed.put(keyOf(img, i), i == 0 ? BC3_FORMAT : 0x83F2, random(16, i));
+            flush();
+            TexDiskCache.prepare(img, true);
+            TexDiskCache.beginUpload(img, true, levels);
+            upload(img, 0);
+            assert gl.uploaded.isEmpty() : "levels saved in two formats are not used at all";
+        } finally {
+            TexDiskCache.endUpload();
+            TexCompress.s3tc = was;
         }
     }
 
@@ -283,6 +326,7 @@ final class TexDiskCacheTest {
             texCompressEntryNotPrepared();
             mipUploadOfRawKeyNotReadBack();
             level0MismatchKeepsRestStock();
+            oneFormatPerTexture();
             skipDecode();
         } finally {
             TexDiskCache.setReplayCheckedForTest(false);
