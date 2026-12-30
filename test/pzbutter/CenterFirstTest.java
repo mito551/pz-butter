@@ -119,6 +119,9 @@ final class CenterFirstTest {
             assert !CenterFirst.screenBusy(ws) && CenterFirst.enteredEarly : "all near chunks are in";
             in.clear();
             assert !CenterFirst.screenBusy(ws) : "once let go, it stays so";
+            CenterFirst.mp = () -> false;
+            assert CenterFirst.screenBusy(ws) : "single player: the game's own answer";
+            CenterFirst.mp = () -> true;
             CenterFirst.join = false;
             CenterFirst.centerSet();
             assert !CenterFirst.haveCenter && !CenterFirst.enteredEarly : "without the key the game's own wait";

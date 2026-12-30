@@ -122,15 +122,13 @@ public final class CenterFirst {
     /**
      * The loading screen's own wait, after IsoWorld.init: the far chunks do not hold it once the near ones are in. It asks for them itself: in
      * about every third join the game's first wait ends at once, before a single request is out, and then this one is the only one (C-572).
-     * Nothing leaves the queue between the two waits (IngameState.enter empties it), so both can ask the same way.
+     * Nothing leaves the queue between the two waits (IngameState.enter empties it), so both can ask the same way. Single player keeps the
+     * game's own answer: there it gained nothing (11.7 and 12.6 s against 12.3 and 11.3 s from the menu to the world, 2026-12-30).
      */
     public static boolean screenBusy(zombie.iso.WorldStreamer ws) {
-        if (!on || !SCREEN && !mp.getAsBoolean()) return ws.isBusy();
+        if (!on || !mp.getAsBoolean()) return ws.isBusy();
         return !enteredEarly && loadBusy(ws);
     }
-
-    /** {@code -Dpzbutter.center.screen=false}: in single player the loading screen waits for the whole map, for a comparison. */
-    private static final boolean SCREEN = !"false".equalsIgnoreCase(System.getProperty("pzbutter.center.screen"));
 
     /**
      * IsoChunkMap.processAllLoadGridSquare's polls: the stock queue poll, until an early entry; then chunks outside the entry radius wait in a

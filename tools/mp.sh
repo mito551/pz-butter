@@ -416,6 +416,11 @@ else
                 echo "[mp] the Lua reload broke off (Core.ResetLua in client/console.txt)" >&2
                 deadline=0
             fi
+            # ZombieBuddy did not find our key on the Steam profile page in this launch (seen 2026-12-30): without PZ Butter nobody presses "join"
+            if (( SECONDS % 10 == 0 )) && [[ "$Z/console.txt" -nt "$RUN/run.opts" ]] && grep -aqE '\[ZB\] Excluded: .*/PZButter/.*invalid ZBS' "$Z/console.txt"; then
+                echo "[mp] ZombieBuddy left PZ Butter out of this launch (invalid ZBS in client/console.txt)" >&2
+                deadline=0
+            fi
             if (( SECONDS >= deadline )); then
                 echo "[mp] timeout; stopping game pid $GAME_PID" >&2
                 kill "$GAME_PID" 2>/dev/null || true
