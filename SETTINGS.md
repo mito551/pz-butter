@@ -131,7 +131,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `bakeMipLevels` | `0` | chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom). |
 | `bakeScheduler` | `false` | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
 | `vpFloorBc` | `false` | with Viewpoint, the floor textures are kept compressed (a quarter of the graphics memory), encoded on the graphics card. Needs modViewpoint. |
-| `vpServerExtraFrames` | `false` | with Viewpoint on a server: the game runs 30 steps a second and Viewpoint draws extra frames in between, as it does in single player. Viewpoint itself leaves this off on servers. Needs modViewpoint. |
+| `vpServerExtraFrames` | `true` | with Viewpoint on a server: the game runs 30 steps a second and Viewpoint draws extra frames in between, as it does in single player. Viewpoint itself leaves this off on servers. Needs modViewpoint. |
 | `qualityMayLower` | `true` | the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected). |
 | `texCompressQualityGate` | `false` | a compressed texture that differs too much from its source (below 28 dB) is uploaded uncompressed; after three of them compression stops for the session. |
 | `mipmapArrays` | `false` | texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers. |
@@ -591,7 +591,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `vboQuadFast` | speedup | `false` | its unit | the game's four-corner shapes (rain, effects) are written to the vertex buffer in one go, with the same bytes. Needs a restart. |
 | `qualityGovernor` | tradeoff | `true` | its unit | lowers blood decals, puddles, skybox, reflections and the lighting rate in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards (see qualityMayLower). |
 | `vpFloorBc` | tradeoff | `false` | line | with Viewpoint, the floor textures are kept compressed (a quarter of the graphics memory), encoded on the graphics card. Needs modViewpoint. |
-| `vpServerExtraFrames` | tradeoff | `false` | line | with Viewpoint on a server: the game runs 30 steps a second and Viewpoint draws extra frames in between, as it does in single player. Viewpoint itself leaves this off on servers. Needs modViewpoint. |
+| `vpServerExtraFrames` | tradeoff | `true` | line | with Viewpoint on a server: the game runs 30 steps a second and Viewpoint draws extra frames in between, as it does in single player. Viewpoint itself leaves this off on servers. Needs modViewpoint. |
 | `qualityMayLower` | tradeoff | `true` | line | the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected). |
 | `qualityTargetFps` | tradeoff | `60` | overrides | the frame rate the quality governor aims for, 30-144; the display's refresh rate and the game's cap lower it. |
 | `qualityScaleBlood` | speedup | `true` | overrides | the governor also reduces blood decals with the frame rate; off leaves them at your setting. |

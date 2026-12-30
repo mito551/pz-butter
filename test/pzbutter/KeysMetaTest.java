@@ -28,7 +28,7 @@ final class KeysMetaTest {
             java.util.Map.entry(11, List.of("lootOddsFast")), java.util.Map.entry(12, List.of("jvmJson")),
             java.util.Map.entry(13, List.of("chunkHandoffDivisor", "hotsaveIntervalSec", "animFolderMissing")),
             java.util.Map.entry(14, List.of("vehicleSmooth")),
-            java.util.Map.entry(15, List.of("centerFirstJoin", "horde")));
+            java.util.Map.entry(15, List.of("centerFirstJoin", "horde", "vpServerExtraFrames")));
         assert Keys.DEFAULT_RESETS.keySet().equals(want.keySet()) : Keys.DEFAULT_RESETS;
         for (var e : want.entrySet()) assert java.util.Set.copyOf(Keys.DEFAULT_RESETS.get(e.getKey())).equals(java.util.Set.copyOf(e.getValue())) && Keys.DEFAULT_RESETS.get(e.getKey()).size() == e.getValue().size() : e.getKey();   // order within a revision is META order
         assert Keys.choices("presentPacing").equals(List.of("off", "on", "auto", "clock"));

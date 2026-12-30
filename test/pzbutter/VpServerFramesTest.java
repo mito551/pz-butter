@@ -17,7 +17,7 @@ public final class VpServerFramesTest {
             GameServer.server = true;
             assert why(l).contains("multiplayer") : "a server itself stays out";
         } finally { GameClient.client = client; GameServer.server = server; }
-        assert !Settings.flag("vpServerExtraFrames") : "off until someone has played with it";
+        assert Settings.flag("vpServerExtraFrames") : "on since 2026-12-30: played with on a server, better than without";
     }
 
     private static String why(VpJar.Loader l) throws Exception {
