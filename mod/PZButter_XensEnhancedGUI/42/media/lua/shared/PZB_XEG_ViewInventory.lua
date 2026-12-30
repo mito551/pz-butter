@@ -16,6 +16,9 @@ local function bagOut(pn)
     local player = getSpecificPlayer(pn)
     local kind = INV.kindFor(player)
     if kind == "Pockets" then return false end
+    -- the bag pose hides what the hands hold: something taken in hand since the bag came out keeps it away
+    local first, second = player:getPrimaryHandItem(), player:getSecondaryHandItem()
+    if first and first ~= st.primary or second and second ~= st.secondary then return true end
     -- not while a bag is still being taken off, and a time limit the player set is kept
     if INV.canStart(player) and HandsOn.opt("InventoryRummageSeconds", 0) == 0 then st.kind, st.armed = kind, true end
     return true

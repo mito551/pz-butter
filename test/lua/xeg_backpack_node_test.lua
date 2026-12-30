@@ -60,9 +60,8 @@ local function bones(node)
     end
     return out
 end
-local rest, right = bones(ours), bones(arm)
-assert(not theirs:find("m_SubStateBoneWeights"), "the mod's node now has its own bone list: look at it again")
-local default = { { "Bip01_Spine1", 0.5, true }, { "Bip01_Neck", 1, true }, { "Bip01_BackPack", 1, true }, { "Bip01_Prop1", 1, true }, { "Bip01_Prop2", 1, true } }
+local rest, right, default = bones(ours), bones(arm), bones(theirs)
+assert(#default > 0, "the mod's node lost its bone list: look at it again")
 local count = 0
 for bone in pairs(parent) do
     local isArm, at = false, bone

@@ -15,17 +15,7 @@
 	<m_Conditions>
 		<m_Name>PerformingAction</m_Name>
 		<m_Type>STRING</m_Type>
-		<m_Value>HOBag</m_Value>
-	</m_Conditions>
-	<m_Conditions>
-		<m_Name>HOBagKind</m_Name>
-		<m_Type>STRING</m_Type>
-		<m_Value>Backpack</m_Value>
-	</m_Conditions>
-	<m_Conditions>
-		<m_Name>HOBagPhase</m_Name>
-		<m_Type>STRING</m_Type>
-		<m_Value>Intro</m_Value>
+		<m_Value>HOBackpackIntro</m_Value>
 	</m_Conditions>
 	<m_SubStateBoneWeights>
 		<boneName>Bip01_R_Clavicle</boneName>
