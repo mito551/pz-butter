@@ -451,3 +451,6 @@ mpChunkPipeline	perf	mpChunkPipeline=true		mp streaming	S12	bare	Sandbox/pzb-tes
 serverDownloadPriority	perf	serverDownloadPriority=true		server download	S12	bare	Sandbox/pzb-test-bare	none	MP server driving	server
 serverParallelChunkLoad	perf	serverParallelChunkLoad=true		server chunk load	S12	bare	Sandbox/pzb-test-bare	none	MP server driving	server
 mpSpeedCheckerSmooth	perf	mpSpeedCheckerSmooth=true		server anticheat	S12	bare	Sandbox/pzb-test-bare	none	MP driving with hitches	server
+vpDriveAhead	perf	vpDriveAhead=true		viewpoint driving	S5	full	Sandbox/pzb-test-bare	none	Viewpoint 3D fast drive	streaming
+vpFarDrivePace	perf	vpFarDrivePace=true		viewpoint far world	S5	full	Sandbox/pzb-test-bare	none	Viewpoint 3D fast drive	streaming
+vpBudgetHysteresis	perf	vpBudgetHysteresis=true		viewpoint chunk budget	S5	full	Sandbox/pzb-test-bare	none	Viewpoint 3D turning/driving	streaming

@@ -439,6 +439,10 @@ final class Rewrites {
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.POLY_MAP, false, DrivingJoinFast::rewritePolyMap));
         ALL.add(new R("modViewpoint", VpTableMiss.CLS, false, VpTableMiss::rewrite));   // F-028
         ALL.add(new R("vpServerExtraFrames", VpServerFrames.CLS, false, VpServerFrames::rewrite));
+        ALL.add(new R("vpDriveAhead", VpDriveAhead.CLS, false, VpDriveAhead::rewrite));
+        ALL.add(new R("vpFarDrivePace", VpFarDrivePace.CLS, false, VpFarDrivePace::rewrite));
+        ALL.add(new R("vpBudgetHysteresis", VpBudgetHysteresis.BUDGET, false, VpBudgetHysteresis::rewriteBudget));
+        ALL.add(new R("vpBudgetHysteresis", VpBudgetHysteresis.WALK, false, VpBudgetHysteresis::rewriteWalk));
         vp("skeletonNanos", VpSkeletonNanos.CLS, VpSkeletonNanos::rewrite);
         vp("relativePathsFast", VpRelativePaths.CLS, VpRelativePaths::rewrite);
         vp("traceLogGuard", VpTraceGuard.CASCADE, VpTraceGuard::rewriteCascade);
