@@ -772,6 +772,46 @@ public final class VpPatches {
     /** RuntimeProfile.legacy(): 0 not asked yet, 1 no, 2 yes. */
     public static volatile int fixVersion;
 
+    /**
+     * C-577, on by default: Viewpoint draws a shader pack with live sliders only while its settings window is open and with every value compiled in
+     * otherwise, so closing the window built the whole pack again for each new set of values: 2 to 5 minutes for a large pack on a PC short of memory
+     * (2026-12-30). Once the window was open, a player's pack keeps its live sliders until the game ends. Viewpoint's own packs stay as they are:
+     * they build in seconds. Off: {@code overrides=-vp.packLive}.
+     */
+    @Patch(className = "viewpoint.platform.Graphics", methodName = "changed")
+    public static class PackChanged {
+        @Patch.OnEnter
+        public static void enter() { VpPatches.packAsker = Thread.currentThread(); }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { VpPatches.packAsker = null; }
+    }
+
+    /** Graphics.changed asks this for the kind of build; every other caller gets the plain answer. */
+    @Patch(className = "viewpoint.platform.SettingsWindow", methodName = "shown")
+    public static class PackLive {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean ret) {
+            if (VpPatches.packAsker == Thread.currentThread()) try { ret = VpPatches.packLive(ret); } catch (Throwable t) { VpPatches.packLiveGate.fail(t); }
+        }
+    }
+
+    public static final AddonGate packLiveGate = AddonGate.shipped(Addons.VP, "packLive");
+    public static volatile Thread packAsker;
+    private static Object livePack;   // ShaderPack.id the window was open for; game thread
+
+    /** Whether the pack in use is drawn with live sliders. */
+    public static boolean packLive(boolean windowOpen) throws ReflectiveOperationException {
+        if (!packLiveGate.on) return windowOpen;
+        java.lang.reflect.Method inUse = Class.forName("viewpoint.platform.Graphics").getDeclaredMethod("inUse");
+        inUse.setAccessible(true);
+        Object pack = inUse.invoke(null);
+        if (pack.getClass().getField("builtIn").getBoolean(pack)) return windowOpen;
+        Object id = pack.getClass().getField("id").get(pack);
+        if (windowOpen) livePack = id;
+        return windowOpen || id.equals(livePack);
+    }
+
     /** VpPacing (held): the far-world budget shrinks while the frame is hot, restored on exit. */
     @Patch(className = "viewpoint.far.FarWorld", methodName = "update")
     public static class FarBudget {
