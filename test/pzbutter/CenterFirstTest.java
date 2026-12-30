@@ -122,9 +122,24 @@ final class CenterFirstTest {
             CenterFirst.mp = () -> false;
             assert CenterFirst.screenBusy(ws) : "single player: the game's own answer";
             CenterFirst.mp = () -> true;
+            for (String q : new String[] {"jobQueue", "jobList"}) { var f = zombie.iso.WorldStreamer.class.getDeclaredField(q); f.setAccessible(true); f.set(ws, q.equals("jobList") ? new java.util.Stack<>() : new java.util.concurrent.ConcurrentLinkedQueue<>()); }
+            CenterFirst.enteredEarly = false;   // the streamer looks idle while the near chunks are still on their way
+            assert !ws.isBusy() && CenterFirst.loadBusy(ws) && CenterFirst.loadBusy(ws) : "idle for a moment is not done";
+            CenterFirst.idleSince = System.nanoTime() - CenterFirst.IDLE_NS;
+            assert !CenterFirst.loadBusy(ws) && !CenterFirst.screenBusy(ws) && !CenterFirst.enteredEarly : "idle for good: the game goes on";
+            CenterFirst.idleSince = 0;
+            CenterFirst.mp = () -> false;
+            assert !CenterFirst.loadBusy(ws) : "single player: idle is done";
+            CenterFirst.mp = () -> true;
+            CenterFirst.valid = (x, y) -> false;
+            assert !CenterFirst.loadBusy(ws) : "no land at the centre: nothing to wait for";
+            CenterFirst.valid = (x, y) -> true;
+            for (int y = 97; y <= 103; y++) for (int x = 97; x <= 103; x++) in.add(CenterFirst.key(x, y));
+            assert !CenterFirst.loadBusy(ws) && CenterFirst.enteredEarly : "idle and the near ones are in: that is the early entry too";
             CenterFirst.join = false;
             CenterFirst.centerSet();
-            assert !CenterFirst.haveCenter && !CenterFirst.enteredEarly : "without the key the game's own wait";
+            assert !CenterFirst.haveCenter && !CenterFirst.enteredEarly && CenterFirst.idleSince == 0 : "without the key the game's own wait";
+            { var f = zombie.iso.WorldStreamer.class.getDeclaredField("jobQueue"); f.setAccessible(true); f.set(ws, new java.util.concurrent.ConcurrentLinkedQueue<>(List.of(new Object()))); }
             assert CenterFirst.screenBusy(ws) : "without the key the game's own answer";
         } finally {
             CenterFirst.valid = valid; CenterFirst.coords = coords; CenterFirst.loadedNow = loaded;

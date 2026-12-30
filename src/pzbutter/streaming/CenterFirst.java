@@ -100,11 +100,16 @@ public final class CenterFirst {
         } catch (Throwable t) { /* stock order */ }
     }
 
-    /** IsoWorld.init's streamer wait: the stock answer, or "not busy" once the chunks around the centre are in (the rest keeps streaming). */
+    /**
+     * IsoWorld.init's streamer wait: the stock answer, or "not busy" once the chunks around the centre are in (the rest keeps streaming).
+     * On a server the streamer looks idle for a moment in about every third join while hundreds of chunks are still on their way; init then
+     * went on, and the near ones came 9 s later (34 s against 25 s from the menu to the world, C-572). There "idle" counts only once the near
+     * chunks are in, or when it lasts {@link #IDLE_NS}.
+     */
     public static boolean loadBusy(zombie.iso.WorldStreamer ws) {
         boolean busy = ws.isBusy();
         try {
-            if (!busy || !on || !haveCenter || enteredEarly) return busy;
+            if (!on || !haveCenter || enteredEarly || !busy && !mp.getAsBoolean()) return busy;
             Set<Long> got = new HashSet<>();
             for (Object c : loadedNow.get()) got.add(coords.applyAsLong(c));
             if (nearLoaded(cx, cy, RADIUS, valid, (x, y) -> got.contains(key(x, y)))) {
@@ -113,15 +118,29 @@ public final class CenterFirst {
                 Log.say("centerFirstLoad: entering with " + got.size() + " chunks loaded");
                 return false;
             }
+            if (busy) { idleSince = 0; return true; }
+            if (!valid.test(cx, cy)) return false;
+            long now = System.nanoTime();
+            if (idleSince == 0) { idleSince = now | 1; queues(ws, got.size()); }
+            return now - idleSince < IDLE_NS;
         } catch (Throwable t) {
             on = false;
         }
         return busy;
     }
 
+    static final long IDLE_NS = 2_000_000_000L;
+    static volatile long idleSince;
+
+    private static void queues(zombie.iso.WorldStreamer ws, int in) {
+        var s = new StringBuilder("centerFirstJoin: idle with ").append(in).append(" chunks in;");   // @dev
+        for (var f : zombie.iso.WorldStreamer.class.getDeclaredFields()) try { f.setAccessible(true); Object v = f.get(ws); if (v instanceof java.util.Collection<?> c) s.append(' ').append(f.getName()).append('=').append(c.size()); else if (f.getName().equals("chunkHeadMain")) s.append(" head=").append(v != null); } catch (Throwable t) { }   // @dev
+        Log.say(s.toString());   // @dev
+    }
+
     /**
      * The loading screen's own wait, after IsoWorld.init: the far chunks do not hold it once the near ones are in. It asks for them itself: in
-     * about every third join the game's first wait ends at once, before a single request is out, and then this one is the only one (C-572).
+     * about every third join the game's first wait saw an idle streamer and ended at once, and then this one is the only one (C-572).
      * Nothing leaves the queue between the two waits (IngameState.enter empties it), so both can ask the same way. Single player keeps the
      * game's own answer: there it gained nothing (11.7 and 12.6 s against 12.3 and 11.3 s from the menu to the world, 2026-12-30).
      */
@@ -174,7 +193,7 @@ public final class CenterFirst {
 
     /** World exit (and the start of each load): forget the centre and anything deferred. */
     static void reset() {
-        haveCenter = false; enteredEarly = false; entryDone = false; earlyAt = 0; cached = null;
+        haveCenter = false; enteredEarly = false; entryDone = false; earlyAt = 0; idleSince = 0; cached = null;
         synchronized (deferred) { deferred.clear(); }
     }
 }
