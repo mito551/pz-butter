@@ -33,6 +33,7 @@ final class Rewrites {
             Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
             Map.entry("chunkSaveBulkWrite", List.of("hotsaveIntervalSec", "hotsaveStaged", "hotsaveSlack")),
             Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog", "physicsHitchClamp")),
+            Map.entry("chunkPreRead", List.of("serverParallelChunkLoad")),
             Map.entry("handoffLinkDefer", List.of("devRecalcDeferCheck")),
             Map.entry("flatPairFast", List.of("devFlatPairCheck")),
             Map.entry("handoffPairMemo", List.of("devPairMemoCheck")),
@@ -111,6 +112,10 @@ final class Rewrites {
         ALL.add(new R("downloadNoWait", DownloadDestroy.CLS, false, DownloadDestroy::rewrite));
         ALL.add(new R("downloadDedupeFast", DownloadDedupe.CLS, false, DownloadDedupe::rewrite));
         ALL.add(new R("downloadOneCopy", DownloadOneCopy.CLS, false, DownloadOneCopy::rewrite));
+        ALL.add(new R("serverDownloadPriority", ServerDownloadPipe.PDS, false, ServerDownloadPipe::rewriteServer));
+        ALL.add(new R("serverDownloadPriority", ServerDownloadPipe.WORKER, false, ServerDownloadPipe::rewriteWorker));
+        ALL.add(new R("serverParallelChunkLoad", ChunkPreRead.SERVER_LOADER, false, ChunkPreRead::rewriteServerLoader));
+        ALL.add(new R("mpSpeedCheckerSmooth", SpeedCheckerSmooth.CLS, false, SpeedCheckerSmooth::rewrite));
         ALL.add(new R("playerDbBatch", PlayerDbBatch.CLS, false, PlayerDbBatch::rewrite));
         ALL.add(new R("serverLosFast", LosColumns.CLS, false, LosColumns::rewrite));
         for (String c : JobBracket.CLASSES) ALL.add(new R("chunkJobsOnce", c, false, (b, l) -> JobBracket.rewrite(b, l, c)));
@@ -427,6 +432,7 @@ final class Rewrites {
         ALL.add(new R("directBufFast", DirectBufFast.WRAPPED, false, DirectBufFast::rewriteWrapped));
         ALL.add(new R("fileQueueFast", FileQueueFast.FS_IMPL, false, FileQueueFast::rewrite));
         ALL.add(new R("asyncChunkSave", AsyncChunkSave.WORLD_STREAMER, false, AsyncChunkSave::rewriteStreamer));
+        ALL.add(new R("mpChunkPipeline", MpChunkPipeline.WORLD_STREAMER, false, MpChunkPipeline::rewrite));
         ALL.add(new R("asyncChunkSave", AsyncChunkSave.CHUNK_SAVE, false, AsyncChunkSave::rewriteSaveWorker));
         ALL.add(new R("chunkPreRead", ChunkPreRead.ISO_CHUNK, false, ChunkPreRead::rewrite));
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.CHUNK_MAP, false, DrivingJoinFast::rewriteChunkMap));

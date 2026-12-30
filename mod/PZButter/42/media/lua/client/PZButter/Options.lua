@@ -82,6 +82,7 @@ local TEXT = {
 	squareDefer = { "Spread the mods' map loading work", "What other mods do with new map pieces is spread over the next frames, nearest first, so a fast drive stutters less." },
 	vpChunkPacer = { "Viewpoint: pace arriving map pieces", "Only with the mod Viewpoint: caps how long Viewpoint spends taking in new map pieces each step, stopping bursts of overdue pieces on slow driving steps. The first piece and the road right in front of the car still come in at once." },
 	driveCorridorLead = { "Load the map along the car's travel direction", "While you drive, the loaded map area and its loading order look ahead along the car's movement instead of where your character faces, stay clamped so at least two map pieces remain loaded behind the car, and alternate north-south and east-west shifts on diagonal roads." },
+	mpChunkPipeline = { "Multiplayer: deeper map download pipeline", "In multiplayer, keeps up to 64 map pieces requested at once (refilling below 48 instead of 40/20) and lets a fast car request map pieces further ahead along its travel direction." },
 	vehicleSpawnPace = { "Pace parked car spawns while driving", "Above 30 km/h, when a newly loaded map piece holds several parked cars, the first appears at once and the rest appear one per frame to avoid a chunk-join hitch. Cars with people in them always appear at once, and everything flushes on save." },
 	vehicleSmooth = { "Smooth car movement", "While the frame rate is steady (a frame cap or vsync), car physics run in step with the frames; while it is not, in finer steps. Driving judders less. Does nothing in multiplayer." },
 	physicsHitchClamp = { "Cap physics catch-up after hitches", "After a frame stutter, caps vehicle physics to at most 4 substeps per frame (40 ms) in both single player and multiplayer, draining up to 100 ms smoothly over the next frames instead of spiraling." },
@@ -96,6 +97,9 @@ local TEXT = {
 	netSendNow = { "Send network packets at once", "In multiplayer your game sends its packets right away instead of with the next network tick. Slightly more traffic, slightly quicker answers." },
 	outfitPreload = { "Load zombie clothes at server start", "The server reads all zombie clothing files while it starts, not when the first zombie wears them. The start takes longer, play stutters less." },
 	playerDbBatch = { "Save all players in one go", "For servers: players saved together share one write to the disk. If the server crashes during that write, the last save of all of them is missing." },
+	serverDownloadPriority = { "Send road chunks first to driving players", "For servers: accepts and prioritizes map requests ahead of a fast car, and prepares the next batch of map pieces while the previous batch is being compressed and sent." },
+	serverParallelChunkLoad = { "Pre-read queued map cells in parallel", "For servers: reads raw chunk files of queued map areas from disk in parallel in the background so the server's map loader spends less time waiting on storage." },
+	mpSpeedCheckerSmooth = { "Smooth vehicle speed anti-cheat over 3 seconds", "For servers: averages a driving player's speed over 3 seconds so a momentary client stutter and catch-up burst does not cause a false speed-cheat rollback. Sustained speeding still triggers the limit, and walking stays unchanged." },
 	-- other mods
 	modHookSafety = { "Catch errors of other Java mods", "When another Java mod's change to the game throws an error, it is logged once and skipped instead of reaching the game. In our test the game started about 24 seconds later with it." },
 }

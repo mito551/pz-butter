@@ -31,12 +31,15 @@ public final class ChunkPreRead {
     private ChunkPreRead() {}
 
     static final String ISO_CHUNK = "zombie/iso/IsoChunk";
+    static final String SERVER_LOADER = "zombie/network/ServerChunkLoader";
     static final Guard guard = new Guard("chunkPreRead");
+    static final Guard serverGuard = Guard.auto("serverParallelChunkLoad");
 
     static final long MAX_CACHE_BYTES = 32L << 20;
     static final long PREDICT_INTERVAL_NS = 100_000_000L;   // 100 ms
     static final float MIN_SPEED_TILES_PER_SEC = 5.5f;      // ~20 km/h
     static final int MAX_INFLIGHT = 24;
+    static final int MAX_SERVER_INFLIGHT = 64;
 
     private static final ConcurrentHashMap<Long, byte[]> CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, Boolean> INFLIGHT = new ConcurrentHashMap<>();
@@ -114,24 +117,74 @@ public final class ChunkPreRead {
     }
 
     /**
-     * Called at IsoChunk.SafeRead(int, int, ByteBuffer) entry.
-     * On cache hit, copies bytes into bb (allocating a larger heap ByteBuffer if needed), sets limit, and returns it.
+     * Called at IsoChunk.SafeRead(int, int, ByteBuffer) entry (shared by client {@code chunkPreRead} and server
+     * {@code serverParallelChunkLoad}). On cache hit, copies bytes into bb (allocating a larger heap ByteBuffer if
+     * needed), sets limit, and returns it.
      */
-    @Guarded(value = "guard", orElse = "null", check = true)
     public static ByteBuffer tryRead(int wx, int wy, ByteBuffer bb) {
-        long k = key(wx, wy);
-        byte[] data = CACHE.remove(k);
-        if (data == null) { misses++; return null; }
-        CACHED_BYTES.addAndGet(-data.length);
-        hits++;
-        ByteBuffer out = (bb != null && bb.hasArray() && bb.capacity() >= data.length)
-            ? bb
-            : ByteBuffer.allocate(Math.max(data.length, 65536));
-        out.clear();
-        out.put(data, 0, data.length);
-        out.position(0);
-        out.limit(data.length);
-        return out;
+        if (!guard.on && !serverGuard.on) return null;
+        try {
+            long k = key(wx, wy);
+            byte[] data = CACHE.remove(k);
+            if (data == null) { misses++; return null; }
+            CACHED_BYTES.addAndGet(-data.length);
+            hits++;
+            ByteBuffer out = (bb != null && bb.hasArray() && bb.capacity() >= data.length)
+                ? bb
+                : ByteBuffer.allocate(Math.max(data.length, 65536));
+            out.clear();
+            out.put(data, 0, data.length);
+            out.position(0);
+            out.limit(data.length);
+            return out;
+        } catch (Throwable t) {
+            if (guard.on) guard.fail(t);
+            if (serverGuard.on) serverGuard.fail(t);
+            return null;
+        }
+    }
+
+    /** Pure server-cell prefetch planner: submits up to {@code maxInflight} valid uncached chunks of an 8x8 cell. */
+    static int enqueueCellCoords(int cellWx, int cellWy, int maxInflight,
+            java.util.function.BiPredicate<Integer, Integer> valid,
+            java.util.function.BiConsumer<Integer, Integer> submit) {
+        int submitted = 0;
+        int baseX = cellWx * 8, baseY = cellWy * 8;
+        for (int x = 0; x < 8; x++) {
+            for (int y = 0; y < 8; y++) {
+                if (INFLIGHT.size() >= maxInflight) return submitted;
+                int wx = baseX + x, wy = baseY + y;
+                if (!valid.test(wx, wy)) continue;
+                long k = key(wx, wy);
+                if (CACHE.containsKey(k)) continue;
+                if (INFLIGHT.putIfAbsent(k, Boolean.TRUE) != null) continue;
+                submit.accept(wx, wy);
+                submitted++;
+            }
+        }
+        return submitted;
+    }
+
+    /**
+     * Called at entry of {@code ServerChunkLoader.addJob(ServerCell)} ({@code serverParallelChunkLoad}).
+     * Pre-reads raw .bin chunk files for the 8x8 cell in parallel on {@link #ioPool()} so {@code LoaderThread} hits
+     * RAM in {@code IsoChunk.SafeRead} while keeping {@code IsoGridSquare.loadGridSquareCache} and
+     * {@code IsoChunk.sliceBufferLoad} strictly single-threaded.
+     */
+    public static void prefetchCell(zombie.network.ServerMap.ServerCell cell) {
+        if (!serverGuard.on || cell == null || cell.cancelLoading) return;
+        try {
+            var world = zombie.iso.IsoWorld.instance;
+            var meta = world != null ? world.metaGrid : null;
+            enqueueCellCoords(cell.wx, cell.wy, MAX_SERVER_INFLIGHT,
+                (wx, wy) -> meta == null || meta.isValidChunk(wx, wy),
+                (wx, wy) -> {
+                    long k = key(wx, wy);
+                    ioPool().execute(() -> readAsync(wx, wy, k));
+                });
+        } catch (Throwable t) {
+            serverGuard.fail(t);
+        }
     }
 
     private static ExecutorService ioPool() {
@@ -140,7 +193,8 @@ public final class ChunkPreRead {
         synchronized (ChunkPreRead.class) {
             p = pool;
             if (p == null) {
-                p = Executors.newFixedThreadPool(2, r -> {
+                int threads = Math.min(4, Math.max(2, Runtime.getRuntime().availableProcessors() / 2));
+                p = Executors.newFixedThreadPool(threads, r -> {
                     Thread t = new Thread(r, "PZButter-ChunkPreRead");
                     t.setDaemon(true);
                     t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
@@ -244,5 +298,13 @@ public final class ChunkPreRead {
         out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("SafeWrite") && mm.methodType().equalsString("(IILjava/nio/ByteBuffer;)V"), writeT));
         return out;
+    }
+
+    /** Rewrites {@code ServerChunkLoader.addJob(ServerCell)} to trigger parallel .bin pre-reads via {@link #prefetchCell}. */
+    static byte[] rewriteServerLoader(byte[] classFile, ClassLoader loader) {
+        ClassDesc me = ClassDesc.of("pzbutter.ChunkPreRead");
+        ClassDesc cell = ClassDesc.of("zombie.network.ServerMap$ServerCell");
+        return Edit.in(classFile, loader, SERVER_LOADER, "addJob(Lzombie/network/ServerMap$ServerCell;)V",
+            Edit.start(cb -> cb.aload(1).invokestatic(me, "prefetchCell", MethodTypeDesc.of(ConstantDescs.CD_void, cell))));
     }
 }

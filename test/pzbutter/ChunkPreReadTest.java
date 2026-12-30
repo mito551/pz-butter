@@ -44,8 +44,29 @@ final class ChunkPreReadTest {
             ChunkPreRead.put(12, 24, big);
             ByteBuffer grown = ChunkPreRead.tryRead(12, 24, ByteBuffer.allocate(16));
             assert grown != null && grown.limit() == 128 && grown.get(127) == 77;
+
+            // Task 3.2b (serverParallelChunkLoad): tryRead works under serverGuard, cell planner queues valid uncached chunks,
+            // and ServerChunkLoader.addJob rewrite verifies.
+            ChunkPreRead.guard.on = false;
+            ChunkPreRead.serverGuard.on = true;
+            ChunkPreRead.put(80, 80, payload);
+            ByteBuffer srvHit = ChunkPreRead.tryRead(80, 80, ByteBuffer.allocate(16));
+            assert srvHit != null && srvHit.limit() == 5 : "serverGuard serves SafeRead cache hit";
+
+            ChunkPreRead.clear();
+            ChunkPreRead.put(16, 16, payload);   // already cached: skipped
+            int[] count = {0};
+            int submitted = ChunkPreRead.enqueueCellCoords(2, 2, 64, (wx, wy) -> wx < 23, (wx, wy) -> count[0]++);
+            // 7 valid x-columns (16..22) * 8 y-rows = 56, minus 1 already cached (16,16) = 55
+            assert submitted == 55 && count[0] == 55 : "expected 55 cell chunks, got " + submitted;
+
+            ClassLoader l = ClassLoader.getSystemClassLoader();
+            byte[] scl = FastTest.bytes("zombie/network/ServerChunkLoader.class");
+            byte[] sclOut = ChunkPreRead.rewriteServerLoader(scl, l);
+            assert sclOut != null && FastTransform.verifyError(sclOut, l) == null : "ServerChunkLoader rewrite verifies";
         } finally {
             ChunkPreRead.guard.on = false;
+            ChunkPreRead.serverGuard.on = false;
             ChunkPreRead.clear();
         }
     }
