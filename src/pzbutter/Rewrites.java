@@ -427,6 +427,7 @@ final class Rewrites {
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.CHUNK_MAP, false, DrivingJoinFast::rewriteChunkMap));
         ALL.add(new R("drivingJoinFast", DrivingJoinFast.POLY_MAP, false, DrivingJoinFast::rewritePolyMap));
         ALL.add(new R("modViewpoint", VpTableMiss.CLS, false, VpTableMiss::rewrite));   // F-028
+        ALL.add(new R("modViewpoint", VpItemRing.CLS, false, VpItemRing::rewrite));
         ALL.add(new R("vpServerExtraFrames", VpServerFrames.CLS, false, VpServerFrames::rewrite));
         vp("skeletonNanos", VpSkeletonNanos.CLS, VpSkeletonNanos::rewrite);
         vp("relativePathsFast", VpRelativePaths.CLS, VpRelativePaths::rewrite);
