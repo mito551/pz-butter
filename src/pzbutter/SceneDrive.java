@@ -163,7 +163,8 @@ public final class SceneDrive implements SceneDriver.Action {
     }
 
     private String lastSteer = "";
-    private long nextSteerLog, nextShotMs;
+    private long nextSteerLog, nextShotMs, nextViewMs;
+    private int views;
 
     private static long shotDueMs;
     private static String shotName;
@@ -312,6 +313,11 @@ public final class SceneDrive implements SceneDriver.Action {
         try {
             if (player != null && driver.dead(player)) { SceneDriver.end("player dead"); return; }
             if (windowChecked && nowMs >= nextShotMs) { if (nextShotMs != 0) shot("minute"); nextShotMs = nowMs + 60_000L; }
+            if (windowChecked && nowMs >= nextViewMs) {   // devSceneShotName: the whole window every 20 s, so Viewpoint's picture too
+                String name = Settings.text("devSceneShotName");
+                if (nextViewMs != 0 && !name.isEmpty()) zombie.core.Core.getInstance().TakeFullScreenshot(name + "-" + ++views + ".png");
+                nextViewMs = nowMs + 20_000L;
+            }
             if (windowChecked) { // speed over the window after the 5 s start-up, for the scene's summary line
                 float v = driver.speed(vehicle);
                 speedN++; speedSum += v; speedMin = Math.min(speedMin, v); speedMax = Math.max(speedMax, v);

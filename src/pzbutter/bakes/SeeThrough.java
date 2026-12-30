@@ -23,6 +23,8 @@ public final class SeeThrough extends ArrayList<IsoGridSquare> {
     private static final long KNOWN = 1L << 63;
 
     static volatile boolean on;
+    /** devToggle turns the use off and on; the marks are kept up meanwhile. */
+    static final Guard live = new Guard("translucentMarks");
     static boolean check;
     static long used, built, checked, mismatches;
 
@@ -36,7 +38,7 @@ public final class SeeThrough extends ArrayList<IsoGridSquare> {
     private long[] marks;
 
     static void init() {
-        on = Settings.flag("translucentMarks");
+        on = live.arm();
         check = Settings.flag("devTlOrderCheck");
         used = built = checked = mismatches = 0;
     }
@@ -48,7 +50,7 @@ public final class SeeThrough extends ArrayList<IsoGridSquare> {
 
     /** From renderOneLevel_Translucent: the squares asked about next are of this level. */
     static void level(IsoChunk c, int p, int z, List<?> squares) {
-        now = on && squares instanceof SeeThrough s ? s : null;
+        now = on && live.on && squares instanceof SeeThrough s ? s : null;
         chunk = c; player = p; level = z;
     }
 

@@ -16,11 +16,13 @@ public final class TranslucentOrder {
     private TranslucentOrder() {}
 
     static volatile boolean on;
+    /** devToggle turns it off and on. */
+    static final Guard live = new Guard("translucentOrderCache");
     static boolean check;
     static long ordered, refused, mismatches;
 
     static void init() {
-        on = Settings.flag("translucentOrderCache");
+        on = live.arm();
         check = Settings.flag("devTlOrderCheck");
         ordered = 0; refused = 0; mismatches = 0;
     }
@@ -77,7 +79,7 @@ public final class TranslucentOrder {
     public static boolean reuse(IsoChunk chunk, int p, int level, ArrayList scratch, List translucent, List frames, List items) {
         try {
             SeeThrough.level(chunk, p, level, translucent);
-            if (!on) return false;
+            if (!on || !live.on) return false;
             if (!ordered(items, frames, translucent, SQUARE, chunk, level, scratch)) { refused++; return false; }
             ordered++;
             if (check) verify(scratch, items, frames, translucent, level);

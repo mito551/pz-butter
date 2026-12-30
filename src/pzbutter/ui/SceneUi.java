@@ -18,8 +18,11 @@ public final class SceneUi implements SceneDriver.Action {
     private final String kind;
     private final Lua lua;
     private long startMs;
-    private long lastStep = -1;
+    private long lastStep = -1, lastShot = -1;
     private int failed;
+
+    /** devSceneShotName: every view of the first round is saved once as name-view.png, 3 s after it opened. The game's own full screenshot: it holds the windows too. */
+    static java.util.function.Consumer<String> shooter = f -> zombie.core.Core.getInstance().TakeFullScreenshot(f);
 
     /** Settings constructor used by SceneDriver: kind is "ui" or "map". */
     public SceneUi(String kind) {
@@ -45,12 +48,17 @@ public final class SceneUi implements SceneDriver.Action {
 
     public void start() {
         startMs = 0;
-        lastStep = -1;
+        lastStep = lastShot = -1;
     }
 
     public void frame(long nowMs) {
         if (startMs == 0) startMs = nowMs;
         long step = (nowMs - startMs) / STEP_MS;
+        if (step > lastShot && step < cycle().length && (nowMs - startMs) % STEP_MS >= 3000) {
+            lastShot = step;
+            String name = Settings.text("devSceneShotName");
+            try { if (!name.isEmpty()) shooter.accept(name + "-" + cycle()[(int) step] + ".png"); } catch (Throwable t) { SceneDriver.guard.fail(t); }
+        }
         if (step == lastStep) return;
         lastStep = step;
         String view = cycle()[cycleIndex(nowMs - startMs, cycle().length)];

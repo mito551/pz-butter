@@ -10,7 +10,7 @@ import java.util.Iterator;
  * that shows nothing yet waits among the refreshes of levels that already show something. Here it goes before them, within its own group; the order inside
  * each kind, the budget and the build stay Viewpoint's. Levels out of view are queued by Viewpoint itself while its mesh memory has room.
  * Held (off) until a drive has shown the gain: {@code overrides=+vp.firstMeshes}.
- * With frameLog on it also counts, on or off, how long a new level in view waits and how often one is missing.
+ * With frameLog on it also counts, on or off, how long a new level in view waits and how many are missing; each line is about the 10 s since the last one.
  */
 public final class VpFirstMeshes {
     private VpFirstMeshes() {}
@@ -48,7 +48,7 @@ public final class VpFirstMeshes {
         if (saidAt == 0) saidAt = now;
         if (now - saidAt < SAY_NS) return;
         saidAt = now;
-        for (int i = 0; i < 2; i++) if (COUNTS[i].updates > 0) Log.say("firstMeshes " + (i == 0 ? "off: " : "on: ") + COUNTS[i]);
+        for (int i = 0; i < 2; i++) if (COUNTS[i].updates > 0) { Log.say("firstMeshes " + (i == 0 ? "off: " : "on: ") + COUNTS[i]); COUNTS[i].next(); }
     }
 
     // the game thread only
@@ -66,6 +66,7 @@ public final class VpFirstMeshes {
         private static final class Wait { long since, seen; boolean near; }
         final IdentityHashMap<Object, Wait> waiting = new IdentityHashMap<>();
         final int[] waits = new int[101], nearWaits = new int[101];      // by 50 ms; the last one: 5 s and more
+        long lateSum, nearSum;                          // levels missing for over 0.1 s, summed over the updates
         int updates, missing, nearMissing, gone;        // updates; those with a level (a near one) missing for over 0.1 s; levels that left before they showed
 
         void wanted(Object level, boolean near, long now) {
@@ -77,7 +78,7 @@ public final class VpFirstMeshes {
 
         void update(long now) {
             updates++;
-            boolean late = false, nearLate = false;
+            int late = 0, nearLate = 0;
             for (Iterator<java.util.Map.Entry<Object, Wait>> it = waiting.entrySet().iterator(); it.hasNext(); ) {
                 var e = it.next();
                 Wait w = e.getValue();
@@ -91,12 +92,22 @@ public final class VpFirstMeshes {
                     gone++;
                     it.remove();
                 } else if (ns > LATE_NS) {
-                    late = true;
-                    nearLate |= w.near;
+                    late++;
+                    if (w.near) nearLate++;
                 }
             }
-            if (late) missing++;
-            if (nearLate) nearMissing++;
+            lateSum += late;
+            nearSum += nearLate;
+            if (late > 0) missing++;
+            if (nearLate > 0) nearMissing++;
+        }
+
+        /** The next 10 s count from zero; what waits goes on waiting. */
+        void next() {
+            java.util.Arrays.fill(waits, 0);
+            java.util.Arrays.fill(nearWaits, 0);
+            lateSum = nearSum = 0;
+            updates = missing = nearMissing = gone = 0;
         }
 
         /** The wait in ms that p percent of the levels stayed under. */
@@ -107,6 +118,8 @@ public final class VpFirstMeshes {
             return 0;
         }
 
+        private String tenth(long sum) { long t = updates == 0 ? 0 : (sum * 10 + updates / 2) / updates; return t / 10 + "." + t % 10; }
+
         private static String text(int[] w) {
             int n = 0;
             for (int x : w) n += x;
@@ -115,7 +128,7 @@ public final class VpFirstMeshes {
 
         @Override public String toString() {
             return "new in view " + text(waits) + "; near " + text(nearWaits) + "; missing for over 100 ms in " + missing + " of " + updates + " updates, near "
-                + nearMissing + "; " + gone + " left unseen";
+                + nearMissing + "; missing at a time " + tenth(lateSum) + ", near " + tenth(nearSum) + "; " + gone + " left unseen";
         }
     }
 }

@@ -31,6 +31,21 @@ public final class SceneUiTest {
         check("calls " + calls, calls.equals(java.util.List.of("ui:inventory", "ui:crafting", "ui:character")));
         check("one throw counted", ui.failed() == 1);
 
+        // devSceneShotName: every view of the first round is saved once, 3 s after it opened; without a name nothing is
+        var shots = new java.util.ArrayList<String>();
+        var game = SceneUi.shooter;
+        SceneUi.shooter = shots::add;
+        try {
+            for (String name : new String[] {"", "x"}) {
+                SelfTest.load("enabled=true\n" + (name.isEmpty() ? "" : "devSceneShotName=" + name + "\n"));
+                SceneUi p = new SceneUi("ui", (fn, args) -> new Object[] {Boolean.TRUE, Boolean.TRUE});
+                p.start();
+                for (long t = 1000; t < 61000; t += 100) p.frame(t);
+                check("shots " + shots, shots.equals(name.isEmpty() ? java.util.List.of()
+                    : java.util.List.of("x-inventory.png", "x-crafting.png", "x-character.png", "x-menu.png", "x-options.png")));
+            }
+        } finally { SceneUi.shooter = game; SelfTest.load("enabled=true\n"); }
+
         // a view the Lua side could not open (false + reason) counts as failed too
         SceneUi bad = new SceneUi("map", (fn, args) -> new Object[] {Boolean.TRUE, Boolean.FALSE, "no map"});
         bad.start();

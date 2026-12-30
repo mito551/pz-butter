@@ -109,6 +109,7 @@ public final class UiPatches {
     public static class FontsInit {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("s") boolean s) {
+            FontReuse.windowSize();
             s = FontReuse.unchanged();   // the second initFonts, with nothing changed since the first: keep the fonts
             return s;
         }

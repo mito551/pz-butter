@@ -54,6 +54,19 @@ public final class FontReuse {
         return signature(zombie.core.Translator.getLanguage().name(), core.getOptionEnableDyslexicFont(), core.getOptionFontSizeReal(), active);
     }
 
+    /**
+     * TextManager.Init entry, before the font size is chosen: on Linux the window gets its real size a moment after it was made, and the game asks for it
+     * again only in the main menu, so the first fonts were those of a 480 lines high window (C-565). Never throws.
+     */
+    public static void windowSize() {
+        try {
+            int w = zombie.core.opengl.RenderThread.getDisplayWidth(), h = zombie.core.opengl.RenderThread.getDisplayHeight();
+            if (zombie.network.GameServer.server || zombie.core.Core.isUseGameViewport() || w <= 0 || h <= 0 || h == zombie.core.Core.height && w == zombie.core.Core.width) return;
+            Log.say("ui: the window is " + w + "x" + h + " by now, fonts for that size");
+            zombie.core.Core.getInstance().setScreenSize(w, h);
+        } catch (Throwable t) { Log.say("ui: window size not asked for: " + t); }
+    }
+
     /** TextManager.Init entry: true when the fonts already loaded are the ones this run would load. Never throws. */
     public static boolean unchanged() {
         if (!guard.on || !have) return false;
