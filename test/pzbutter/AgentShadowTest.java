@@ -15,6 +15,8 @@ final class AgentShadowTest {
         var agents = ModJars.agentJars(List.of("-Xmx1g", "-javaagent:" + agent + "=opt", "-javaagent:" + dir.resolve("missing.jar")));
         assert agents.equals(List.of(agent, dir.resolve("missing.jar"))) : agents;
         assert ModJars.sharesClass(same, agents);
+        // C-555: the guard jar holds copies of our own classes; counted as an agent it took PZButter.jar off the class path from the second start on, and the JVM refused the start cache
+        assert ModJars.agentJars(List.of("-javaagent:pzbutter-guard.jar=/mods/PZButter|/cache", "-javaagent:" + agent)).equals(List.of(agent));
         assert !ModJars.sharesClass(other, agents);
         assert !ModJars.sharesClass(dir.resolve("gone.jar"), agents) : "unreadable: left as recorded";
     }

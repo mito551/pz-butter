@@ -85,13 +85,14 @@ final class ModJars {
         return out;
     }
 
-    /** The jar of every -javaagent argument (game folder relative paths resolve against the working folder, as the JVM does). */
+    /** The jar of every -javaagent argument but our own guard's (game folder relative paths resolve against the working folder, as the JVM does). */
     static List<Path> agentJars(List<String> jvmArgs) {
         var out = new ArrayList<Path>();
         for (String a : jvmArgs) {
             if (!a.startsWith("-javaagent:")) continue;
             int eq = a.indexOf('=');
-            out.add(Path.of(a.substring("-javaagent:".length(), eq < 0 ? a.length() : eq)));
+            Path jar = Path.of(a.substring("-javaagent:".length(), eq < 0 ? a.length() : eq));
+            if (!jar.endsWith(WovenGuard.JAR)) out.add(jar);   // written from the running PZButter.jar: never older than it
         }
         return out;
     }

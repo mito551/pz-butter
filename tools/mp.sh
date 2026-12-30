@@ -293,6 +293,7 @@ fi
 SERVER_ARGS=("${SERVER_JVM[@]}" "${SERVER_JFR[@]}" "${SERVER_APP[@]}")
 
 CLIENT_CMD=("$PZ_DIR/projectzomboid.sh" -javaagent:ZombieBuddy.jar -Dzomboid.steam=${MP_CLIENT_STEAM:-1})   # no-Steam mode hangs the main-menu video
+(( ! ${MP_CLIENT_JFR:-0} )) || CLIENT_CMD+=("-XX:StartFlightRecording=settings=${PROFILE_SRC:+$RUN/server/}profile${PROFILE_SRC:+.jfc},filename=$RUN/client/game.jfr,dumponexit=true")   # where the game's time goes (C-541)
 if (( PROTON )); then   # Steam starts the exe; JVM flags would go through ProjectZomboid64.json (not wired for MP yet), so steam=1 as the json has it
     CLIENT_CMD=(steam -applaunch 108600)
 fi

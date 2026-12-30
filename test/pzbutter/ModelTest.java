@@ -68,7 +68,7 @@ public class ModelTest {
         SelfTest.load("enabled=true\n");
         ModelPatches.animFolderGuard.arm();
         if (ModelPatches.animFolderGuard.on) throw new AssertionError("default must be off");
-        SelfTest.load("enabled=true\ndefaultsRev=13\nanimFolderMissing=true\n");   // without the revision it is an old file and its line is reset once
+        SelfTest.load("enabled=true\ndefaultsRev=14\nanimFolderMissing=true\n");   // without the revision it is an old file and its line is reset once
         ModelPatches.animFolderGuard.arm();
         if (!ModelPatches.animFolderGuard.on) throw new AssertionError("the player's line must arm the guard");
     }

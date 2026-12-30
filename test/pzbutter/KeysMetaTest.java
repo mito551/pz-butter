@@ -26,7 +26,8 @@ final class KeysMetaTest {
             java.util.Map.entry(9, List.of("bootDirCache")),
             java.util.Map.entry(10, List.of("inputLatch")),
             java.util.Map.entry(11, List.of("lootOddsFast")), java.util.Map.entry(12, List.of("jvmJson")),
-            java.util.Map.entry(13, List.of("chunkHandoffDivisor", "hotsaveIntervalSec", "animFolderMissing")));
+            java.util.Map.entry(13, List.of("chunkHandoffDivisor", "hotsaveIntervalSec", "animFolderMissing")),
+            java.util.Map.entry(14, List.of("vehicleSmooth")));
         assert Keys.DEFAULT_RESETS.keySet().equals(want.keySet()) : Keys.DEFAULT_RESETS;
         for (var e : want.entrySet()) assert java.util.Set.copyOf(Keys.DEFAULT_RESETS.get(e.getKey())).equals(java.util.Set.copyOf(e.getValue())) && Keys.DEFAULT_RESETS.get(e.getKey()).size() == e.getValue().size() : e.getKey();   // order within a revision is META order
         assert Keys.choices("presentPacing").equals(List.of("off", "on", "auto", "clock"));
@@ -35,7 +36,7 @@ final class KeysMetaTest {
         assert Keys.choices("gcMode").equals(List.of("stock", "g1", "auto"));
         assert Keys.choices("jitMode").equals(List.of("tiered", "c1play", "c2idle", "auto"));
         assert Keys.choices("vrr").equals(List.of("off", "on", "auto"));
-        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("13");
+        assert Keys.BY_NAME.get("defaultsRev").dflt().equals("14");
         assert Keys.BY_NAME.get("defaultsRev").dflt().equals(Integer.toString(java.util.Collections.max(Keys.DEFAULT_RESETS.keySet()))) : "defaultsRev is the highest reset revision";
         for (Keys.Key k : Keys.BY_NAME.values())
             if (k.type() == Keys.Type.MODE) assert Keys.choices(k.name()).contains(k.dflt()) : k.name();
@@ -49,7 +50,7 @@ final class KeysMetaTest {
         p.setProperty("defaultsRev", "6"); p.setProperty("zbPatchBatch", "false"); p.setProperty("bakeScheduler", "true"); p.setProperty("frameStartGate", "false"); p.setProperty("jvmJson", "false");
         Settings.applyDefaultResets(p);
         assert p.getProperty("zbPatchBatch") == null && p.getProperty("bakeScheduler") == null : p;
-        assert "false".equals(p.getProperty("frameStartGate")) && "13".equals(p.getProperty("defaultsRev")) && p.getProperty("jvmJson") == null : p;
+        assert "false".equals(p.getProperty("frameStartGate")) && "14".equals(p.getProperty("defaultsRev")) && p.getProperty("jvmJson") == null : p;
     }
 
     /** Arch Task 2 (Review Focus 4, 5): mode() follows Keys.choices and a gated key answers its stock value; active() never throws on a false FLAG. */
