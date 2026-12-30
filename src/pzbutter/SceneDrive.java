@@ -304,7 +304,7 @@ public final class SceneDrive implements SceneDriver.Action {
                         Log.say("devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
                             + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (pl != null && pl.getVehicle() == v)
                             + ", driver " + (pl != null && v.isDriver(pl)) + ", keyboard " + v.isKeyboardControlled() + ", keys held " + VirtualKeys.heldCount
-                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")" + heldCodes() + controls(v) + lastSteer);
+                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")" + heldCodes() + blockers(pl, v) + controls(v) + lastSteer);
                     }
                     SceneDriver.end("car not moving"); return;
                 }
@@ -364,6 +364,16 @@ public final class SceneDrive implements SceneDriver.Action {
                 driver.holdRight(false);
             }
         } catch (Throwable t) { SceneDriver.guard.fail(t); VirtualKeys.releaseAll(); }
+    }
+
+    /** Everything the game asks before it reads the driving keys (IsoPlayer.updateWhileInVehicle, BaseVehicle.updateControls, GameKeyboard.isKeyDown). */
+    private static String blockers(zombie.characters.IsoPlayer p, zombie.vehicles.BaseVehicle v) {
+        try {
+            return ", game sees forward " + zombie.input.GameKeyboard.isKeyDown(zombie.input.KeybindId.FORWARD) + ", text entry "
+                + (zombie.core.Core.currentTextEntryBox != null && zombie.core.Core.currentTextEntryBox.isDoingTextEntry())
+                + (p == null ? "" : ", block movement " + p.isBlockMovement() + ", loading " + p.getVariableBoolean("isLoading") + ", aiming " + p.isAiming())
+                + ", operational " + v.isOperational();
+        } catch (Throwable t) { return ", blockers: " + t; }
     }
 
     /** Which virtual key codes are down, for the "car not moving" diagnosis. */
@@ -489,6 +499,10 @@ public final class SceneDrive implements SceneDriver.Action {
             try {
                 zombie.characters.IsoPlayer player = (zombie.characters.IsoPlayer) playerObj;
                 boolean ok = ((zombie.vehicles.BaseVehicle) vehicle).enter(0, player);
+                if (player.isBlockMovement()) {   // knocked down by zombies a moment ago: the state that would release it ends with the enter, the car then reads no keys
+                    Log.say("devScene drive: the player's movement was blocked, released");
+                    player.setBlockMovement(false);
+                }
                 // as ISEnterVehicle.perform: the driver sits "inside", so the car controller reads the keys
                 if (ok) ((zombie.vehicles.BaseVehicle) vehicle).setCharacterPosition(player, 0, "inside");
                 if (!ok) {

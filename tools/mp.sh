@@ -444,7 +444,7 @@ stop_server
 rm -f "$FIFO"
 
 # recordings: the client's frame log and marks, the server's tick log
-for f in frames.out marks.out; do
+for f in frames.out marks.out present.out; do
     [[ "$Z/pzbutter/$f" -nt "$RUN/run.opts" ]] && cp "$Z/pzbutter/$f" "$RUN/client/$f" 2>/dev/null || echo "[mp] no fresh $f from the client" >&2
 done
 [[ -f "$RUN/client/frames.out" ]] || { echo "mp.sh: the client wrote no frame log (it did not start or join)" >&2; rc=1; }
