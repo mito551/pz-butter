@@ -97,6 +97,8 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `hordeMips` | `true` | with hordePerf, texture loads ask for their mipmaps once, at the level the atlas keeps. |
 | `luaEngine` | `true` | unit switch for Lua engine. false: every part of this unit acts as in the unmodded game. |
 | `luaBudget` | `true` | the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect. |
+| `luaHeavyTicks` | `false` | learns heavy mod OnTick/OnTickEvenPaused handlers (>= 0.5 ms after 15 runs) and holds them to an 80 ms cadence (100 ms for lua/server files) while driving with chunks arriving and smoothed frame time above luaHeavyTicksMs. |
+| `luaHeavyTicksMs` | `15` | smoothed frame-time threshold in ms at which luaHeavyTicks engages while driving (releases 2 ms lower). |
 | `luaBudgetFps` | `0` | the frame rate luaBudget aims to keep, 10 to 240; 0 uses targetFps from Zomboid/LuaBudget.properties. A rule with an fps of its own keeps it. Applies within a second, no restart. Higher aims higher: rules start skipping handlers sooner. |
 | `errorBoxOff` | `false` | the red on-screen ERROR counter box is not drawn; errors still go to the log. |
 | `luaBake` | `false` | after the world starts, a low-priority thread compiles every Lua function the luaJit compiler accepts (not only the ones entered 1,000 times) and adds the classes to the luaJit cache, so later launches find them there. Costs CPU for a while after the first launch with a new mod list. Only functions the game entered, most entered first, up to luaBakeMaxMb. Needs luaJit. Off while pz-luajit runs. |
@@ -160,6 +162,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `zombieLodFixed3d` | `0` | changes the simulation. At most this many zombies are drawn as 3D models, the rest as flat sprites that update less often, as the game does past 510 (0 = the game's 510; 50 to 510). |
 | `zombieModelAddBudgetUs` | `0` | changes the simulation for a few frames. Microseconds a frame for zombies getting their 3D model; past it they stay sprites a frame longer (0 = no limit, as the game). |
 | `zombieSimLodTiles` | `0` | changes the simulation. Zombies and animals farther than this many tiles from every player update less often, one step more than the game's 30/60/80 (0 = off). |
+| `zombieSimLodDrive` | `false` | changes the simulation. While driving (> 8 km/h) or in a horde with smoothed frame time over 17.5 ms (released below 13 ms), lowers distant zombies to HALF/QUARTER update tiers (16/32 tiles driving, 22/45 horde), respecting each zombie's minimum level. |
 | `zombieFovAwareness` | `false` | a zombie's sight test rejects targets outside a 90 degree cone around its facing. Changes which zombies notice the player, so it is off by default. |
 | `zombieAnimDistantSkip` | `false` | zombies farther than zombieAnimDistantTiles from every player refill their bone matrices on one of every zombieAnimDistantEvery of their own updates (staggered); movement, events and the animation clock stay stock. A busy zombie (fighting, aimed at, holding or carrying items, its model new) always refills. Changes what you see. Off until the in-game check. |
 | `zombieBoneSkipOffscreen` | `false` | with one local player (split screen: off), zombies off screen refill their bone matrices on one of every zombieBoneSkipOffscreenEvery of their own updates; rules as zombieAnimDistantSkip. Off: no gain measured. |
@@ -195,9 +198,16 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `lootDefer` | `false` | a joined chunk's container loot is rolled from the spare time of later frames instead of all at the join, for containers far from every player. Containers near a player, and everything on a multiplayer client, roll at the join as stock. A far container rolls at once when a player comes near, and before its chunk is saved, unloaded or sent to a player. Changes when loot appears (the same rolls, later, so the random numbers fall in a different order): a simulation change, off by default. devLootTiming shows what the join spends on loot. |
 | `lootDeferNear` | `40` | containers within this many tiles of a local player always roll at the chunk join, and a deferred container that comes this close rolls at once. Needs lootDefer. |
 | `squareDefer` | `true` | other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick. |
+| `squareDeferMaxBudgetMs` | `4` | maximum per-tick drain budget in ms for squareDefer (1 to 16; scaled by driveStrength when left at 4). |
+| `squareDeferUrgentTiles` | `0` | chunks within this many tiles of a local player get 3x squareDefer budget (at least 4 ms, and a 1-chunk floor on zero-budget ticks). 0 = off; 16 matches DriveFlow. |
+| `driveSkipMods` | `` | comma-separated lower-case mod folder names left alone by squareDefer and luaHeavyTicks. |
+| `driveStrength` | `2` | driving smoothness preset (1 smoothest, 2 balanced, 3 fast catch-up). Scales squareDeferMaxBudgetMs, chunkHandoffFrameBudgetUs and luaHeavyTicksMs unless explicitly overridden. |
 | `chunkHandoffDivisor` | `0` | joins per frame capped by 1 + queued/divisor (0 = off). |
 | `chunkEdgeSlack` | `0` | on foot, the loaded area moves only after you are this many tiles past a chunk edge, so walking along an edge does not reload chunks (0 = stock). |
 | `chunkHandoffBacklogLimit` | `0` | joins are paced while no more chunks than this wait (0 = the chunk map's width, at least 16). |
+| `chunkHandoffOrder` | `false` | single player; reorders ready chunks before handoff so urgent nearby chunks and chunks ahead of each local player's vehicle finish first. |
+| `chunkHandoffUrgentTiles` | `0` | single player; ready chunks within this many tiles of a local player bypass handoff pacing (0 = off; 32 matches DriveFlow). Shared with vpChunkPacer. |
+| `chunkHandoffRest` | `false` | single player; skips chunk handoff for one frame after a heavy join (> 8 ms) or recent map scroll (> 0.2 ms) while the queue is at most one row and no chunk is urgent. |
 | `vpChunkPacer` | `false` | with Viewpoint, enforces chunkHandoffFrameBudgetUs and FrameBudget inside Viewpoint's chunk intake (preventing >150 ms overdue chunk floods during slow driving steps) while always letting the first chunk and urgent driving-path chunks through. |
 | `vpDriveAhead` | `false` | with Viewpoint, raises WalkAhead's high-speed velocity reset cutoff from 50 to 100 tiles/s while driving and blends WalkAhead's velocity from the vehicle's physics velocity so near-mesh look-ahead stays locked on the road ahead. |
 | `vpFarDrivePace` | `false` | with Viewpoint, caps FarWorld's main-thread budget to 0.5 ms while driving faster than 50 km/h and more than 12 near-world chunk meshes are waiting to build. |
@@ -457,6 +467,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 |---|---|---|---|---|
 | `luaEngine` | tradeoff | `true` | line | unit switch for Lua engine. false: every part of this unit acts as in the unmodded game. |
 | `luaBudget` | tradeoff | `true` | line | the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect. |
+| `luaHeavyTicks` | tradeoff | `false` | line | learns heavy mod OnTick/OnTickEvenPaused handlers (>= 0.5 ms after 15 runs) and holds them to an 80 ms cadence (100 ms for lua/server files) while driving with chunks arriving and smoothed frame time above luaHeavyTicksMs. |
+| `luaHeavyTicksMs` | tradeoff | `15` | line | smoothed frame-time threshold in ms at which luaHeavyTicks engages while driving (releases 2 ms lower). |
 | `luaBudgetFps` | tradeoff | `0` | line | the frame rate luaBudget aims to keep, 10 to 240; 0 uses targetFps from Zomboid/LuaBudget.properties. A rule with an fps of its own keeps it. Applies within a second, no restart. Higher aims higher: rules start skipping handlers sooner. |
 | `luaSkipEmpty` | speedup | `true` | its unit | Lua functions with an empty body (function() end) are not called. |
 | `luaBudgetAuto` | tradeoff | `false` | its unit | each mod handler luaAdvise names becomes a rule in LuaBudget.properties (N from its cost), kept current; edited or deleted rules are left alone. |
@@ -702,6 +714,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `zombieModelAddBudgetUs` | tradeoff | `0` | line | changes the simulation for a few frames. Microseconds a frame for zombies getting their 3D model; past it they stay sprites a frame longer (0 = no limit, as the game). |
 | `zombieSimLodTiles` | tradeoff | `0` | line | changes the simulation. Zombies and animals farther than this many tiles from every player update less often, one step more than the game's 30/60/80 (0 = off). |
 | `zombieSimLodSteps` | tradeoff | `1` | fixed | with zombieSimLodTiles, how many extra steps, each at twice the previous distance (1 to 3). |
+| `zombieSimLodDrive` | tradeoff | `false` | line | changes the simulation. While driving (> 8 km/h) or in a horde with smoothed frame time over 17.5 ms (released below 13 ms), lowers distant zombies to HALF/QUARTER update tiers (16/32 tiles driving, 22/45 horde), respecting each zombie's minimum level. |
 | `playerLosFast` | speedup | `true` | its unit | the player's sight pass checks "seen this one before" with a set instead of searching a list; the same answers. |
 | `zombieCullSortFast` | speedup | `true` | its unit | the sort that picks which zombies get 3D models works each zombie's score out once and orders only the 510 that can get one; the same 510 in the same order. |
 | `stateMachineNoIter` | speedup | `false` | its unit | the lowest update level a zombie's states allow is found by walking them by index, without an iterator object for every zombie every frame. Needs a restart. |
@@ -825,6 +838,10 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `lootDeferNear` | tradeoff | `40` | line | containers within this many tiles of a local player always roll at the chunk join, and a deferred container that comes this close rolls at once. Needs lootDefer. |
 | `doorToggleNpeGuard` | speedup | always on | fixed | a zombie toggling a door no longer throws in the music-intensity call that ends ToggleDoorActual; the toggle and its sync already happened. |
 | `squareDefer` | tradeoff | `true` | line | other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick. |
+| `squareDeferMaxBudgetMs` | tradeoff | `4` | line | maximum per-tick drain budget in ms for squareDefer (1 to 16; scaled by driveStrength when left at 4). |
+| `squareDeferUrgentTiles` | tradeoff | `0` | line | chunks within this many tiles of a local player get 3x squareDefer budget (at least 4 ms, and a 1-chunk floor on zero-budget ticks). 0 = off; 16 matches DriveFlow. |
+| `driveSkipMods` | tradeoff | `` | line | comma-separated lower-case mod folder names left alone by squareDefer and luaHeavyTicks. |
+| `driveStrength` | tradeoff | `2` | line | driving smoothness preset (1 smoothest, 2 balanced, 3 fast catch-up). Scales squareDeferMaxBudgetMs, chunkHandoffFrameBudgetUs and luaHeavyTicksMs unless explicitly overridden. |
 | `squareDeferOnFoot` | speedup | `true` | its unit | also defer the handlers while on foot. Off runs them as they arrive when the player is not driving. |
 | `gloveBoxFix` | speedup | always on | fixed | a vehicle whose GloveBox part has no item container no longer throws when adding a key. |
 | `vehicleAnimIdleSkip` | speedup | `true` | its unit | parked car parts skip unchanged animation updates. |
@@ -834,6 +851,9 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `chunkHandoffFrameBudgetUs` | speedup | `3000` | fixed | budget in microseconds for joins this frame (0 = off). |
 | `chunkEdgeSlack` | tradeoff | `0` | line | on foot, the loaded area moves only after you are this many tiles past a chunk edge, so walking along an edge does not reload chunks (0 = stock). |
 | `chunkHandoffBacklogLimit` | tradeoff | `0` | line | joins are paced while no more chunks than this wait (0 = the chunk map's width, at least 16). |
+| `chunkHandoffOrder` | tradeoff | `false` | line | single player; reorders ready chunks before handoff so urgent nearby chunks and chunks ahead of each local player's vehicle finish first. |
+| `chunkHandoffUrgentTiles` | tradeoff | `0` | line | single player; ready chunks within this many tiles of a local player bypass handoff pacing (0 = off; 32 matches DriveFlow). Shared with vpChunkPacer. |
+| `chunkHandoffRest` | tradeoff | `false` | line | single player; skips chunk handoff for one frame after a heavy join (> 8 ms) or recent map scroll (> 0.2 ms) while the queue is at most one row and no chunk is urgent. |
 | `vpChunkPacer` | tradeoff | `false` | line | with Viewpoint, enforces chunkHandoffFrameBudgetUs and FrameBudget inside Viewpoint's chunk intake (preventing >150 ms overdue chunk floods during slow driving steps) while always letting the first chunk and urgent driving-path chunks through. |
 | `vpDriveAhead` | tradeoff | `false` | line | with Viewpoint, raises WalkAhead's high-speed velocity reset cutoff from 50 to 100 tiles/s while driving and blends WalkAhead's velocity from the vehicle's physics velocity so near-mesh look-ahead stays locked on the road ahead. |
 | `vpFarDrivePace` | tradeoff | `false` | line | with Viewpoint, caps FarWorld's main-thread budget to 0.5 ms while driving faster than 50 km/h and more than 12 near-world chunk meshes are waiting to build. |

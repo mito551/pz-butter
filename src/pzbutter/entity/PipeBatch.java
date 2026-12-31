@@ -228,6 +228,7 @@ public final class PipeBatch {
             COUNTER.set(sch, (long) COUNTER.get(sch) + 1L);
             for (var b : buckets) b.clear();
             fps = zombie.GameWindow.averageFPS;
+            if (ZombieLod.simDriveGuard.on) ZombieLod.refreshDriveMode();
         }
 
         public int objects(Object[][] into) {
@@ -247,10 +248,10 @@ public final class PipeBatch {
             try {
                 zombie.iso.IsoMovingObject mo = (zombie.iso.IsoMovingObject) o;
                 zombie.UpdateSchedulerSimulationLevel l = (zombie.UpdateSchedulerSimulationLevel) CLASSIFY.invokeExact(sch, mo, fps);
-                if (ZombieLod.simGuard.on && l != zombie.UpdateSchedulerSimulationLevel.SIXTEENTH && !Nearness.isLocalPlayer(mo)) {
+                if ((ZombieLod.simGuard.on || ZombieLod.simDriveGuard.on) && l != zombie.UpdateSchedulerSimulationLevel.SIXTEENTH && !Nearness.isLocalPlayer(mo)) {
                     float minDist = Nearness.distTo(mo);
                     if (minDist == Float.MAX_VALUE) minDist = 1e8f;
-                    zombie.UpdateSchedulerSimulationLevel lo = ZombieLod.lower(l, minDist, ZombieLod.simTiles, ZombieLod.simSteps);
+                    zombie.UpdateSchedulerSimulationLevel lo = ZombieLod.effectiveSimLevel(l, minDist, mo instanceof zombie.characters.IsoZombie);
                     if (lo != l) l = lo.max(mo.getMinimumSimulationLevel());
                 }
                 return l.getUpdateOrderIndex();

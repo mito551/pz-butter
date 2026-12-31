@@ -133,6 +133,7 @@ public final class VpChunkPacer {
 
     private static boolean anyUrgent(int[] wx, int[] wy, int count) {
         if (wx == null || wy == null || count <= 0) return false;
+        if (ChunkPacer.isAnyUrgent(wx, wy, count)) return true;
         if (!resolveOrder(null)) return false;
         Object ord = orderObj;
         MethodHandle mh = urgentMh;

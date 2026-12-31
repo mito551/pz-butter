@@ -259,6 +259,7 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | Viewpoint Multi-Core Optimizer | KushieBoi | not stated | [3834648035](https://steamcommunity.com/sharedfiles/filedetails/?id=3834648035) |
 | Vehicle Smooth Guard | DarylMasterGG | all rights reserved (no reupload or redistribution of modified versions) | [3793962698](https://steamcommunity.com/sharedfiles/filedetails/?id=3793962698) |
 | Let Me Drive! | under | not stated | [3805307651](https://steamcommunity.com/sharedfiles/filedetails/?id=3805307651) |
+| DriveFlow | rifgho | not stated | [3865269179](https://steamcommunity.com/sharedfiles/filedetails/?id=3865269179) (inspires and is covered by `squareDefer`, `chunkHandoffOrder`, `chunkHandoffUrgentTiles`, `chunkHandoffRest`, `luaHeavyTicks`, `zombieSimLodDrive`, `driveSkipMods` and `driveStrength`) |
 | Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Smooth Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
 | [pz-horde](https://github.com/holydrug/pz-horde) | holydrug | MIT ([source](https://github.com/holydrug/pz-horde)) | not on the Workshop; its crowd engine is covered by Butter Smooth Frames' horde parts, adapted from its source with the MIT notice preserved (see the note above) |
 

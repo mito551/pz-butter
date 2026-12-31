@@ -222,19 +222,20 @@ public final class ZombiePatches {
      * The scheduler off, a server, a player, an object already at the lowest level and a thread other than the game's get the game's.
      */
     public static zombie.UpdateSchedulerSimulationLevel onSimLevel(Object scheduler, Object obj, zombie.UpdateSchedulerSimulationLevel ret) {
-        if (!ZombieLod.simGuard.on || ret == null) return ret;
+        if ((!ZombieLod.simGuard.on && !ZombieLod.simDriveGuard.on) || ret == null) return ret;
         try {
             if (!Threads.main()) return ret;
+            if (ZombieLod.simDriveGuard.on) ZombieLod.refreshDriveMode();
             if (ret == zombie.UpdateSchedulerSimulationLevel.SIXTEENTH) return ret;
             if (!((zombie.MovingObjectUpdateScheduler) scheduler).isEnabled() || zombie.network.GameServer.server) return ret;
             zombie.iso.IsoMovingObject o = (zombie.iso.IsoMovingObject) obj;
             if (Nearness.isLocalPlayer(o)) return ret;
             float minDist = Nearness.distTo(o);
             if (minDist == Float.MAX_VALUE) minDist = 1e8f;
-            zombie.UpdateSchedulerSimulationLevel l = ZombieLod.lower(ret, minDist, ZombieLod.simTiles, ZombieLod.simSteps);
+            zombie.UpdateSchedulerSimulationLevel l = ZombieLod.effectiveSimLevel(ret, minDist, o instanceof zombie.characters.IsoZombie);
             return l == ret ? ret : l.max(o.getMinimumSimulationLevel());
         } catch (Throwable t) {
-            ZombieLod.simGuard.fail(t);
+            (ZombieLod.simGuard.on ? ZombieLod.simGuard : ZombieLod.simDriveGuard).fail(t);
             return ret;
         }
     }

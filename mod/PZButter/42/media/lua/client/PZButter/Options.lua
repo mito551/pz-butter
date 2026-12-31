@@ -52,6 +52,7 @@ local TEXT = {
 	luaCompactTables = { "Smaller script tables", "The tables of the game's and the mods' scripts take about a third of the memory." },
 	fastDebugLua = { "Faster scripts in debug mode", "Only when the game runs with -debug: scripts run much faster. The pause and step buttons do nothing until you set a breakpoint." },
 	luaMinuteSpread = { "Spread the mods' every-minute work", "What mods do every game minute, or every ten, runs over the next frames instead of all in one. Same order, a few frames later." },
+	luaHeavyTicks = { "Hold heavy mod ticks while driving", "Learns slow mod OnTick handlers at runtime and holds them to an 80 to 100 ms cadence while driving with chunks arriving and slow frames. Vanilla scripts and vehicle mods are untouched." },
 	-- windows
 	invTooltipCache = { "Measure item tooltips less often", "The size of an item's tooltip is worked out at most four times a second. No gain measured." },
 	-- picture
@@ -73,6 +74,7 @@ local TEXT = {
 	entityUpdateParallel = { "Update zombies on several cores", "Zombies are updated on several processor cores at the same time. Players, animals, cars and corpses stay on the main one. After an error it switches itself off until the next start." },
 	zombieSpawnSpread = { "Spread out arriving hordes", "Arriving zombies are created and dressed a few per frame, so a horde does not cause one long stutter. Zombies near you appear at once, the others up to 3 seconds later. Single player." },
 	zombieLodDynamic = { "Less zombie detail when it is slow", "While frames are slow, fewer zombies get a full 3D model and smooth animation. Distant zombies always animate less often." },
+	zombieSimLodDrive = { "Lower distant zombie updates while driving", "CHANGES THE GAME. While driving or in a horde with slow frames, updates distant zombies half or a quarter as often (16 and 32 tiles driving, 22 and 45 in a horde), respecting each zombie's minimum level." },
 	kinematicCoast = { "Simpler walk for distant zombies", "Calm zombies more than 12 tiles away on open ground walk on for 4 to 20 frames without their full update. It ends when a player comes near." },
 	vehicleChunkGuard = { "Do not freeze cars on trailing map edges", "While you drive above 5 km/h, your car only requires the map piece under it and the pieces ahead and beside it to stay active, instead of freezing on a piece unloading behind it. Also skips repeated chunk checks across multiple physics substeps in the same frame." },
 	vehiclePartSpread = { "Spread parked cars' every-minute scripts", "Parked, empty cars with the engine off run their every-minute Lua part updates over 16 frames instead of all in one frame, keeping the exact elapsed time, and cache their Lua function lookups." },
@@ -80,6 +82,9 @@ local TEXT = {
 	sqliteWal = { "Faster vehicle and player saves", "Saves wait for the disk less often. What was saved still survives a crash. While a world is open there are extra files next to vehicles.db: always back up the whole save folder, not that file alone." },
 	lootDefer = { "Fill far containers later", "CHANGES THE GAME. Containers far from you get their loot over the next frames instead of all at once, so the random loot comes out differently. Containers near you are filled at once. Does nothing when you play on a server." },
 	squareDefer = { "Spread the mods' map loading work", "What other mods do with new map pieces is spread over the next frames, nearest first, so a fast drive stutters less." },
+	driveStrength = { "Driving smoothing strength", "Scales driving map-load and tick-hold budgets together unless overridden in PZButter.properties: 1 smoothest, 2 balanced, 3 fast catch-up." },
+	chunkHandoffOrder = { "Prioritize road chunks on handoff", "Single player: reorders ready map pieces so nearby urgent pieces and pieces ahead of the car finish first." },
+	chunkHandoffRest = { "Rest one frame after heavy chunk joins", "Single player: skips chunk handoff for one frame after a heavy join or map scroll when no nearby chunk is urgent and the queue is small." },
 	vpChunkPacer = { "Viewpoint: pace arriving map pieces", "Only with the mod Viewpoint: caps how long Viewpoint spends taking in new map pieces each step, stopping bursts of overdue pieces on slow driving steps. The first piece and the road right in front of the car still come in at once." },
 	vpDriveAhead = { "Viewpoint: keep look-ahead locked at high speed", "Only with the mod Viewpoint: keeps Viewpoint's mesh look-ahead from resetting to zero on fast drives or hitches, and feeds it the car's actual movement velocity." },
 	vpFarDrivePace = { "Viewpoint: throttle far horizon while driving", "Only with the mod Viewpoint: limits far-world updates to 0.5 ms per frame above 50 km/h while more than 12 nearby 3D map meshes are waiting to build." },
@@ -166,7 +171,11 @@ for line in string.gmatch(PZButter.settingRows and PZButter.settingRows() or "",
 	elseif kind == "mode" and PZButter.settingChoices and PZButter.settingChoices(key) then
 		local choices = {}
 		for word in string.gmatch(PZButter.settingChoices(key), "[^,]+") do choices[#choices + 1] = word end
-		local function name(choice) return key == "physicsStepHz" and choice == "0" and "Auto" or MODE_NAME[choice] or choice end
+		local function name(choice)
+			if key == "physicsStepHz" and choice == "0" then return "Auto" end
+			if key == "driveStrength" then return choice == "1" and "Smoothest" or choice == "2" and "Balanced" or choice == "3" and "Fast catch-up" or choice end
+			return MODE_NAME[choice] or choice
+		end
 		local function indexOf(value)
 			for i, choice in ipairs(choices) do if choice == value then return i end end
 			return 1

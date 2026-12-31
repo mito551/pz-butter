@@ -437,7 +437,11 @@ public final class LuaBudget {
     }
 
     private static boolean liveDrivePressure() {
-        if (!driveBudget) return false;
+        return driveBudget && isDrivingWithQueue();
+    }
+
+    /** Shared driving-with-chunks-waiting probe reused by LuaBudget (luaDriveBudget) and LuaHeavyTicks (G2). */
+    static boolean isDrivingWithQueue() {
         try {
             if (ChunkPacer.lastQueueDepth <= 0 && zombie.iso.IsoChunk.loadGridSquare.isEmpty()) return false;
             zombie.characters.IsoPlayer[] players = zombie.characters.IsoPlayer.players;

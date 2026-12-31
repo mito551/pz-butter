@@ -150,7 +150,9 @@ public final class LuaSplit {
         int batched = 0;
         for (int i = 0; i < n; i++) {
             var c = cb.get(i);
-            boolean individual = c == SoundCue.marker || LuaBudget.hasRule(e, c) || (hasFilters && Events.hasFilter(e, i, c));
+            boolean individual = c == SoundCue.marker || LuaBudget.hasRule(e, c)
+                || (LuaHeavyTicks.guard.on && LuaHeavyTicks.isCandidate(e.name, c))
+                || (hasFilters && Events.hasFilter(e, i, c));
             if (individual) {
                 if (run != null) { out.add(run); run = null; }
                 if (c != SoundCue.marker) out.add(c);
@@ -167,6 +169,7 @@ public final class LuaSplit {
     /** Something could skip a handler of this event right now. */
     private static boolean wanted(Plan p) {
         if (p.filtered) return true;
+        if (LuaHeavyTicks.guard.on && LuaHeavyTicks.isTargetEvent(p.event.name)) return true;
         for (LuaBudget.Rule r : p.rules) if (!r.off && (r.over || r.intervalMs > 0)) return true;
         return LuaZombie.on && "OnZombieUpdate".equals(p.event.name);
     }

@@ -109,18 +109,35 @@ final class SquareQueue {
      * subtracts from the score for chunks ahead of it so the drive keeps loading forward.
      */
     int pickN(double px, double py, double hx, double hy, double bonus, long[] out, int max) {
-        if (max <= 0) return 0;
+        singleX[0] = px; singleY[0] = py;
+        return pickNMulti(singleX, singleY, 1, 0, hx, hy, bonus, out, max);
+    }
+
+    private final double[] singleX = new double[1], singleY = new double[1];
+
+    /** Multi-player variant of {@link #pickN}: minimum squared distance to any local player, minus heading bonus from {@code headIdx}. */
+    int pickNMulti(double[] px, double[] py, int np, int headIdx, double hx, double hy, double bonus, long[] out, int max) {
+        if (max <= 0 || np <= 0) return 0;
         if (scratch.length < max) { scratch = new double[max]; scratchKeys = new long[max]; }
         int kept = 0;
+        int hi = Math.max(0, Math.min(headIdx, np - 1));
         for (int i = 0; i < n; i++) {
             Bucket b = list[i];
             double cx = b.wx * 8 + 4, cy = b.wy * 8 + 4;
-            double dx = cx - px, dy = cy - py;
-            double d2 = dx * dx + dy * dy;
+            double d2 = Double.MAX_VALUE;
+            for (int p = 0; p < np; p++) {
+                double dx = cx - px[p], dy = cy - py[p];
+                double pd2 = dx * dx + dy * dy;
+                if (pd2 < d2) d2 = pd2;
+            }
             double score = d2;
-            if ((hx != 0 || hy != 0) && d2 > 0) {
-                double ahead = (dx * hx + dy * hy) / Math.sqrt(d2);
-                if (ahead > 0) score -= ahead * bonus;
+            if ((hx != 0 || hy != 0)) {
+                double hdx = cx - px[hi], hdy = cy - py[hi];
+                double hd2 = hdx * hdx + hdy * hdy;
+                if (hd2 > 0) {
+                    double ahead = (hdx * hx + hdy * hy) / Math.sqrt(hd2);
+                    if (ahead > 0) score -= ahead * bonus;
+                }
             }
             if (kept == max && score >= scratch[kept - 1]) continue;
             int at = kept < max ? kept++ : max - 1;
@@ -132,14 +149,50 @@ final class SquareQueue {
         return kept;
     }
 
+    /** True when bucket {@code b}'s centre is within {@code r} squares of any local player. */
+    static boolean isUrgent(Bucket b, double[] px, double[] py, int np, double r) {
+        if (b == null || np <= 0 || r <= 0) return false;
+        double cx = b.wx * 8 + 4, cy = b.wy * 8 + 4, r2 = r * r;
+        for (int p = 0; p < np; p++) {
+            double dx = cx - px[p], dy = cy - py[p];
+            if (dx * dx + dy * dy <= r2) return true;
+        }
+        return false;
+    }
+
+    /** True when any queued bucket is within {@code r} squares of any local player. */
+    boolean hasUrgent(double[] px, double[] py, int np, double r) {
+        if (n == 0 || np <= 0 || r <= 0) return false;
+        double r2 = r * r;
+        for (int i = 0; i < n; i++) {
+            Bucket b = list[i];
+            double cx = b.wx * 8 + 4, cy = b.wy * 8 + 4;
+            for (int p = 0; p < np; p++) {
+                double dx = cx - px[p], dy = cy - py[p];
+                if (dx * dx + dy * dy <= r2) return true;
+            }
+        }
+        return false;
+    }
+
     /** Every live key whose chunk centre is within {@code r} squares; caller sizes {@code out} to {@code n}. */
     int nearKeys(double px, double py, double r, long[] out) {
+        singleX[0] = px; singleY[0] = py;
+        return nearKeysMulti(singleX, singleY, 1, r, out);
+    }
+
+    /** Multi-player exit-flush lookup: every live key within {@code r} squares of any local player. */
+    int nearKeysMulti(double[] px, double[] py, int np, double r, long[] out) {
+        if (np <= 0) return 0;
         double r2 = r * r;
         int k = 0;
         for (int i = 0; i < n && k < out.length; i++) {
             Bucket b = list[i];
-            double dx = b.wx * 8 + 4 - px, dy = b.wy * 8 + 4 - py;
-            if (dx * dx + dy * dy <= r2) out[k++] = b.key;
+            double cx = b.wx * 8 + 4, cy = b.wy * 8 + 4;
+            for (int p = 0; p < np; p++) {
+                double dx = cx - px[p], dy = cy - py[p];
+                if (dx * dx + dy * dy <= r2) { out[k++] = b.key; break; }
+            }
         }
         return k;
     }

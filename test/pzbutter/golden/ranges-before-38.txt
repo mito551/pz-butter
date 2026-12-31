@@ -87,3 +87,8 @@ serverWarmCells 0 64
 carFleeSoundEvery 1 8
 driveZoomKmh 0 120
 driveZoomCap 50 250
+luaHeavyTicksMs 5 50
+squareDeferMaxBudgetMs 1 16
+squareDeferUrgentTiles 0 32
+driveStrength 1 3
+chunkHandoffUrgentTiles 0 64
