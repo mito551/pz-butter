@@ -8,7 +8,9 @@ final class VpChunkPacerTest {
         firstChunkAlwaysPasses();
         urgentPathBypassesBudget();
         nonUrgentHeldWhenBudgetExceeded();
+        budgetScalesWithQueueDepthUpToCap();
         frameBudgetDenialHoldsNonUrgent();
+        backlogBypassesFrameBudgetButKeepsCap();
         arrivalBurstNeverHolds();
         vpTakingYieldsChunkPacerPoll();
         externalStatsMirrorIntoChunkPacer();
@@ -17,33 +19,49 @@ final class VpChunkPacerTest {
     }
 
     static void firstChunkAlwaysPasses() {
-        check(!VpChunkPacer.shouldHold(0, 10_000_000L, 5_000_000L, 3_000_000L, false, false, false),
+        check(!VpChunkPacer.shouldHold(0, 10_000_000L, 5_000_000L, 3_000_000L, 0, 16, false, false, false),
                 "first chunk of step always passes");
     }
 
     static void urgentPathBypassesBudget() {
-        check(!VpChunkPacer.shouldHold(3, 12_000_000L, 4_000_000L, 3_000_000L, true, false, false),
+        check(!VpChunkPacer.shouldHold(3, 12_000_000L, 4_000_000L, 3_000_000L, 0, 16, true, false, false),
                 "urgent driving-corridor chunk bypasses time and frame budgets up to cap");
-        check(VpChunkPacer.shouldHold(VpChunkPacer.MAX_URGENT_TAKES_PER_STEP, 12_000_000L, 4_000_000L, 3_000_000L, true, false, false),
+        check(VpChunkPacer.shouldHold(VpChunkPacer.MAX_URGENT_TAKES_PER_STEP, 12_000_000L, 4_000_000L, 3_000_000L, 0, 16, true, false, false),
                 "urgent bypass caps at MAX_URGENT_TAKES_PER_STEP so overdue non-urgent chunks cannot flood");
     }
 
     static void nonUrgentHeldWhenBudgetExceeded() {
         // 2 ms spent + 1.5 ms mean > 3 ms budget -> hold (also stops >150 ms overdue flood)
-        check(VpChunkPacer.shouldHold(1, 2_000_000L, 1_500_000L, 3_000_000L, false, false, true),
+        check(VpChunkPacer.shouldHold(1, 2_000_000L, 1_500_000L, 3_000_000L, 0, 16, false, false, true),
                 "non-urgent chunk held when spent + mean > budget");
         // 1 ms spent + 1 ms mean <= 3 ms budget -> pass
-        check(!VpChunkPacer.shouldHold(1, 1_000_000L, 1_000_000L, 3_000_000L, false, false, true),
+        check(!VpChunkPacer.shouldHold(1, 1_000_000L, 1_000_000L, 3_000_000L, 0, 16, false, false, true),
                 "non-urgent chunk passes within budget");
     }
 
+    static void budgetScalesWithQueueDepthUpToCap() {
+        check(VpChunkPacer.effectiveBudgetNs(3_000_000L, 0) == 3_000_000L, "zero waiting keeps base budget");
+        check(VpChunkPacer.effectiveBudgetNs(3_000_000L, 25) == 5_500_000L, "25 waiting adds 2.5 ms");
+        check(VpChunkPacer.effectiveBudgetNs(3_000_000L, 1805) == VpChunkPacer.MAX_BUDGET_NS, "huge backlog caps at 12 ms");
+        check(VpChunkPacer.effectiveBudgetNs(15_000_000L, 50) == 15_000_000L, "larger user budget is not lowered");
+    }
+
     static void frameBudgetDenialHoldsNonUrgent() {
-        check(VpChunkPacer.shouldHold(1, 500_000L, 500_000L, 3_000_000L, false, false, false),
-                "FrameBudget denial holds non-urgent chunk");
+        check(VpChunkPacer.shouldHold(1, 500_000L, 500_000L, 3_000_000L, 8, 16, false, false, false),
+                "FrameBudget denial holds non-urgent chunk within backlog limit");
+    }
+
+    static void backlogBypassesFrameBudgetButKeepsCap() {
+        // 40 waiting > 16 limit -> effective budget 7 ms; FrameBudget denial does not starve intake
+        check(!VpChunkPacer.shouldHold(1, 4_000_000L, 1_000_000L, 3_000_000L, 40, 16, false, false, false),
+                "backlog above limit bypasses FrameBudget denial while under scaled budget");
+        // 1805 waiting -> capped at 12 ms so a single step cannot dump the entire queue at once
+        check(VpChunkPacer.shouldHold(3, 11_500_000L, 1_000_000L, 3_000_000L, 1805, 16, false, false, false),
+                "huge backlog still respects 12 ms per-step ceiling");
     }
 
     static void arrivalBurstNeverHolds() {
-        check(!VpChunkPacer.shouldHold(5, 20_000_000L, 4_000_000L, 3_000_000L, false, true, false),
+        check(!VpChunkPacer.shouldHold(5, 20_000_000L, 4_000_000L, 3_000_000L, 0, 16, false, true, false),
                 "arrivalCatchupBurst lets chunks drain");
     }
 

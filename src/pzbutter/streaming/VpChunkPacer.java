@@ -14,9 +14,11 @@ import me.zed_0xff.zombie_buddy.Patch;
  * waiting chunk is older than 150 ms and drains in one frame.
  *
  * <p>This coordinates both pacers: {@link ChunkPacer#onPoll} yields whenever Viewpoint is taking chunks, and this
- * enforces {@link ChunkPacer}'s per-step time budget plus {@link FrameBudget} inside {@code ChunkLoads.next}. The first
- * chunk of every step and any chunk on Viewpoint's urgent driving path always pass; non-urgent chunks (including overdue
- * ones) wait for the next step once the budget is spent.
+ * enforces a queue-scaled per-step budget (base {@link ChunkPacer#budgetNs} + 0.1 ms per waiting chunk, capped at
+ * 12 ms to match Viewpoint's {@code ChunkLoads}) plus {@link FrameBudget} inside {@code ChunkLoads.next}. The first
+ * chunk of every step and up to {@link #MAX_URGENT_TAKES_PER_STEP} urgent driving-corridor takes always pass; once
+ * waiting chunks exceed {@link ChunkPacer}'s backlog limit, {@link FrameBudget} no longer holds intake back so the
+ * queue drains steadily up to the 12 ms ceiling instead of starving during slow driving frames.
  */
 @Uses({"modViewpoint", "vpChunkPacer", "frameBudgetShared"})
 @On(Threads.Kind.ANY)
@@ -25,6 +27,12 @@ public final class VpChunkPacer {
 
     public static final Guard guard = Guard.auto("vpChunkPacer");
     static final long DEFAULT_BUDGET_NS = 3_000_000L;
+    /** Matches Viewpoint {@code ChunkLoads.PER_WAITING} (0.1 ms per waiting chunk). */
+    static final long PER_WAITING_NS = 100_000L;
+    /** Matches Viewpoint {@code ChunkLoads.MOST} (12 ms ceiling per step). */
+    static final long MAX_BUDGET_NS = 12_000_000L;
+    /** Fallback backlog limit matching {@link ChunkPacer}'s grid-width floor. */
+    static final int DEFAULT_BACKLOG_LIMIT = 16;
     /** Cap urgent-bypass takes per step so an urgent chunk beside many >150 ms overdue chunks cannot drain them all in one frame. */
     static final int MAX_URGENT_TAKES_PER_STEP = 4;
     private static final LongAdder HELD = Work.counter("vpChunkPacer");
@@ -47,14 +55,41 @@ public final class VpChunkPacer {
     /** True while Viewpoint's ChunkLoads is actively taking chunks for the current step. */
     public static boolean isVpTaking() { return vpTaking; }
 
-    /** Pure pacing decision: allow first chunk of step and up to {@link #MAX_URGENT_TAKES_PER_STEP} urgent path takes; otherwise enforce time & frame budgets. */
+    /** Scales the per-step budget with queue depth (like Viewpoint {@code ChunkLoads}), capped at {@link #MAX_BUDGET_NS}. */
+    static long effectiveBudgetNs(long baseBudgetNs, int waiting) {
+        long base = baseBudgetNs > 0L ? baseBudgetNs : DEFAULT_BUDGET_NS;
+        if (waiting <= 0) return base;
+        long max = Math.max(base, MAX_BUDGET_NS);
+        long scaled = base + Math.min(waiting, 1_000_000) * PER_WAITING_NS;
+        return Math.min(scaled, max);
+    }
+
+    /**
+     * Pure pacing decision: allow first chunk of step and up to {@link #MAX_URGENT_TAKES_PER_STEP} urgent path takes;
+     * enforce the queue-scaled time budget; and apply {@link FrameBudget} only while the queue is within the backlog limit
+     * so sustained driving inflow cannot starve intake down to one chunk per frame.
+     */
     static boolean shouldHold(int takenThisStep, long spentNs, long meanJoinNs, long budgetNs,
-                              boolean anyUrgent, boolean arrivalBurst, boolean frameBudgetAllows) {
+                              int waiting, int backlogLimit, boolean anyUrgent,
+                              boolean arrivalBurst, boolean frameBudgetAllows) {
         if (arrivalBurst) return false;
         if (takenThisStep < 1) return false;
         if (anyUrgent && takenThisStep < MAX_URGENT_TAKES_PER_STEP) return false;
-        if (budgetNs > 0L && spentNs <= 1_000_000_000L && spentNs + meanJoinNs > budgetNs) return true;
+        long eff = effectiveBudgetNs(budgetNs, waiting);
+        if (eff > 0L && spentNs <= 1_000_000_000L && spentNs + meanJoinNs > eff) return true;
+        int limit = backlogLimit > 0 ? backlogLimit : DEFAULT_BACKLOG_LIMIT;
+        if (waiting > limit) return false;
         return !frameBudgetAllows;
+    }
+
+    private static int resolveBacklogLimit() {
+        int cfg = ChunkPacer.backlogLimit;
+        if (cfg > 0) return cfg;
+        try {
+            return Math.max(zombie.iso.IsoChunkMap.chunkGridWidth, DEFAULT_BACKLOG_LIMIT);
+        } catch (Throwable ignored) {
+            return DEFAULT_BACKLOG_LIMIT;
+        }
     }
 
     static void reset() {
@@ -154,9 +189,10 @@ public final class VpChunkPacer {
             finishPendingTake(now);
             long budget = ChunkPacer.budgetNs > 0L ? ChunkPacer.budgetNs : DEFAULT_BUDGET_NS;
             long mean = ChunkPacer.meanJoinNs;
+            int limit = resolveBacklogLimit();
             boolean urgent = anyUrgent(wx, wy, count);
-            boolean fbAllows = FrameBudget.take(FrameBudget.Lane.CHUNK_HANDOFF, mean);
-            if (shouldHold(stepTaken, stepSpentNs, mean, budget, urgent, ArrivalBurst.active, fbAllows)) {
+            boolean fbAllows = stepWaiting > limit || FrameBudget.take(FrameBudget.Lane.CHUNK_HANDOFF, mean);
+            if (shouldHold(stepTaken, stepSpentNs, mean, budget, stepWaiting, limit, urgent, ArrivalBurst.active, fbAllows)) {
                 if (!stepHeld) {
                     stepHeld = true;
                     ChunkPacer.noteExternalHold();

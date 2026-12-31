@@ -88,6 +88,7 @@ local TEXT = {
 	mpChunkPipeline = { "Multiplayer: deeper map download pipeline", "In multiplayer, keeps up to 64 map pieces requested at once (refilling below 48 instead of 40/20) and lets a fast car request map pieces further ahead along its travel direction." },
 	vehicleSpawnPace = { "Pace parked car spawns while driving", "Above 30 km/h, when a newly loaded map piece holds several parked cars, the first appears at once and the rest appear one per frame to avoid a chunk-join hitch. Cars with people in them always appear at once, and everything flushes on save." },
 	vehicleSmooth = { "Smooth car movement", "While the frame rate is steady (a frame cap or vsync), car physics run in step with the frames; while it is not, in finer steps. Driving judders less. Does nothing in multiplayer." },
+	physicsStepHz = { "Car physics step rate (Hz)", "Fixed vehicle physics step rate in single player. Auto uses 400 Hz when frames are uneven with Smooth car movement on, or the game's 100 Hz otherwise. Lower rates (100 to 120) reduce substeps on slow frames." },
 	physicsHitchClamp = { "Cap physics catch-up after hitches", "After a frame stutter, caps vehicle physics to at most 4 substeps per frame (40 ms) in both single player and multiplayer, draining up to 100 ms smoothly over the next frames instead of spiraling." },
 	centerFirstLoad = { "Load the area around you first", "The map around you loads first, and you can play while the rest still loads. Single player." },
 	vehicleSaveBatch = { "Save vehicles together", "The vehicles of one save are written in one go, which stutters less. If the game crashes during that moment, the changes to all of them are lost, not only to one." },
@@ -165,7 +166,7 @@ for line in string.gmatch(PZButter.settingRows and PZButter.settingRows() or "",
 	elseif kind == "mode" and PZButter.settingChoices and PZButter.settingChoices(key) then
 		local choices = {}
 		for word in string.gmatch(PZButter.settingChoices(key), "[^,]+") do choices[#choices + 1] = word end
-		local function name(choice) return MODE_NAME[choice] or choice end
+		local function name(choice) return key == "physicsStepHz" and choice == "0" and "Auto" or MODE_NAME[choice] or choice end
 		local function indexOf(value)
 			for i, choice in ipairs(choices) do if choice == value then return i end end
 			return 1

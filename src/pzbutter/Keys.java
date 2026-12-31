@@ -568,7 +568,7 @@ final class Keys {
         r.key("hotsaveStaged", FLAG, "false", CLIENT, false, "WORLD SPEEDUP unit=streaming role=part", "hotsaveStaged: the hot save of the world's other state runs as six steps on six frames instead of one long step (needs the signed preload start). A full save that starts in between first writes the finished steps, then saves everything.");
         r.key("hotsaveSlack", FLAG, "false", CLIENT, false, "WORLD TRADEOFF needs=slackWork unit=streaming role=part", "hotsaveSlack: with a frame cap (needs slackWork), the hot save of the world's other state waits for spare frame time and runs there in one piece; after 2 s without room it runs the stock way. hotsaveStaged takes precedence (needs the signed preload start).");
         r.key("vehicleSmooth", FLAG, "false", CLIENT, false, "WORLD TRADEOFF unit=entity role=option", "vehicleSmooth: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames get 400 steps a second, which leaves about a quarter of the judder; multiplayer keeps the game\'s 100 Hz. Bumps stay as strong as in the game.");
-        r.key("physicsStepHz", NUM, "0", CLIENT, false, "WORLD SPEEDUP 0 1000 unit=entity role=param", "physicsStepHz: a fixed vehicle physics step rate, 30 to 1000 Hz (0 = the game\'s 100). With vehicleSmooth it is used only while frames are uneven. Single player only.");
+        r.key("physicsStepHz", NUM, "0", CLIENT, false, "WORLD TRADEOFF 0 1000 unit=entity role=option", "physicsStepHz: a fixed vehicle physics step rate, 30 to 1000 Hz (0 = 400 Hz when frames are uneven with vehicleSmooth, or the game\'s 100 Hz). With vehicleSmooth it is used only while frames are uneven. Single player only.");
         r.key("physicsHitchClamp", FLAG, "false", CLIENT, false, "WORLD TRADEOFF unit=entity role=option", "physicsHitchClamp: caps Bullet physics substeps to 4 per frame (40 ms at 100 Hz) after hitches in both single player and multiplayer, carrying up to 100 ms smoothly across following frames and ignoring Viewpoint FixedTick catch-up deltas in locked-Hz mode.");
         r.key("vehicleChunkGuard", FLAG, "false", BOTH, false, "ENTITIES TRADEOFF unit=entity role=option", "vehicleChunkGuard: checks surrounding chunks once per physics frame per vehicle (re-checking immediately if the car crosses a chunk edge) and, while a local vehicle moves above 5 km/h, requires its current chunk and forward velocity half-space instead of freezing physics on a trailing-edge chunk behind the car.");
         r.key("vehiclePartSpread", FLAG, "false", BOTH, false, "ENTITIES TRADEOFF unit=entity role=option", "vehiclePartSpread: spreads per-minute Lua part updates for parked, unoccupied, engine-off vehicles across 16 frame slots while preserving exact elapsed time, and caches LuaManager.getFunctionObject lookups inside VehicleParts per Lua environment.");
@@ -1033,10 +1033,10 @@ final class Keys {
         "bloodRelevanceCull", List.of("statIdleGate", "mpZeroDebugPing", "downloadDeflateFast"));
 
     /** The dropdowns at the top of the options page, in this order. */
-    private static final List<String> PAGE_TOP = List.of("bootScreen", "preset", "modCompat", "jitMode", "luajitMode", "zbsKeyCacheHours");
+    private static final List<String> PAGE_TOP = List.of("bootScreen", "preset", "modCompat", "jitMode", "luajitMode", "zbsKeyCacheHours", "physicsStepHz");
 
     /** On the page although they need another setting or are a number (user, 2026-12-26: the start-up extras of the Workshop page belong here). */
-    static final java.util.Set<String> PAGE_EXTRA = java.util.Set.of("aotCache", "aotUnsigned", "zbsKeyCacheHours");
+    static final java.util.Set<String> PAGE_EXTRA = java.util.Set.of("aotCache", "aotUnsigned", "zbsKeyCacheHours", "physicsStepHz");
 
     /**
      * The options page, one row per line: "title<TAB>group<TAB>text" opens a section, "<type><TAB>id<TAB>group" is a
