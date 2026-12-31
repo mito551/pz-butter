@@ -39,10 +39,18 @@ public final class ChunkEdge {
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "ProcessChunkPos", strictMatch = true)
-    @Uses({"chunkEdgeSlack", "chunkGridFollowView"})
+    @Uses({"chunkEdgeSlack", "chunkGridFollowView", "chunkHandoffRest"})
     @On(Threads.Kind.MAIN)
     public static class Process {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object chr) { return hold(self, chr); }
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object chr, @Patch.Local("t0") long t0) {
+            if (ChunkPacer.restOn) t0 = System.nanoTime();
+            return hold(self, chr);
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Local("t0") long t0) {
+            if (t0 != 0L) ChunkPacer.noteScroll(t0);
+        }
     }
 }

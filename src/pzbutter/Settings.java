@@ -547,9 +547,12 @@ public final class Settings {
     /** UI metadata queries so LuaPatches does not reach past Settings into Keys. */
     static String uiDefault(String key) { Keys.Key k = key == null ? null : Keys.BY_NAME.get(key); return k == null ? null : k.dflt(); }
     static boolean uiDefaultBool(String key) { return "true".equals(uiDefault(key)); }
+    private static final String PHYSICS_STEP_CHOICES = "0,60,100,120,144,200,240,300,400";
+
     static String uiChoices(String key) {
         Keys.Key k = key == null ? null : Keys.BY_NAME.get(key);
         if (k == null) return null;
+        if ("physicsStepHz".equals(key)) return PHYSICS_STEP_CHOICES;
         int[] r = k.type() == Keys.Type.NUM && Keys.PAGE_EXTRA.contains(key) ? Keys.RANGE.get(key) : null;   // a small number is a dropdown of its range
         if (r != null) return java.util.stream.IntStream.rangeClosed(r[0], r[1]).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(","));
         return k.type() == Keys.Type.MODE ? String.join(",", Keys.choices(k.name())) : null;

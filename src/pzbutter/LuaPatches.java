@@ -53,7 +53,10 @@ public final class LuaPatches {
         boolean skip = false;
         try {
             if (KahluaRuntime.skipEmpty && fn instanceof LuaClosure c && KahluaRuntime.isEmpty(c.prototype)) skip = true;
-            else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
+            else {
+                if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
+                if (!skip && LuaHeavyTicks.guard.on) skip = LuaHeavyTicks.shouldSkip(fn);
+            }
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
         boolean zEv = LuaZombie.inZombieEvent();
         if (zEv || LuaZombie.inCall()) LuaZombie.callEnter();
@@ -222,9 +225,15 @@ public final class LuaPatches {
                     Object key = n > 0 ? frame.get(0) : null;
                     Object value = n > 1 ? frame.get(1) : null;
                     frame.push(Settings.setValueFromUi(key instanceof String s ? s : null, value instanceof String s ? s : String.valueOf(value)));
-                    if (key instanceof String s && s.startsWith("chunkHandoff")) ChunkPacer.init();   // applies without a restart
+                    if (key instanceof String s) {
+                        if (s.startsWith("chunkHandoff") || "driveStrength".equals(s)) ChunkPacer.init();   // applies without a restart
+                        if ("driveStrength".equals(s)) { SquareDefer.refreshDriveStrength(); LuaHeavyTicks.init(); }
+                    }
                     return 1;
                 }
+            });
+            t.rawset("ownFault", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) { frame.push(Boolean.valueOf(SquareDefer.ownFault)); return 1; }
             });
             t.rawset("gpuOverTarget", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) { frame.push(Boolean.valueOf(GpuTimer.OVER.overTarget)); return 1; }
@@ -428,7 +437,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaEventManager", methodName = "triggerEvent")
-    @Uses({"luaEngine", "streaming", "lootDefer", "serverLuaSample", "serverTickLog", "spikeContext", "squareDeferTiming"})
+    @Uses({"luaEngine", "streaming", "lootDefer", "vehicleSpawnPace", "serverLuaSample", "serverTickLog", "spikeContext", "squareDeferTiming"})
     public static class TriggerEvent {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String event, @Patch.Local("g") boolean g) {
@@ -436,6 +445,7 @@ public final class LuaPatches {
             SpikeContext.noteEvent(event);
             SquareDefer.onEvent1(event);
             LootDefer.onEvent(event);
+            VehicleSpawnPace.onEvent(event);
             g = gateEnterEvent();
         }
 

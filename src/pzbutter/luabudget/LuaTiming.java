@@ -26,11 +26,13 @@ final class LuaTiming {
         final String file;
         final int line;
         final String event;
+        final Prototype proto;
         long ns, calls;
         long allocBytes;
         long frameStamp = -1, frameNs;
 
-        Stat(String file, int line, String event) { this.file = file; this.line = line; this.event = event; }
+        Stat(String file, int line, String event) { this(file, line, event, null); }
+        Stat(String file, int line, String event, Prototype proto) { this.file = file; this.line = line; this.event = event; this.proto = proto; }
     }
 
     private static final IdentityHashMap<Prototype, Stat> stats = new IdentityHashMap<>();
@@ -63,7 +65,14 @@ final class LuaTiming {
     private static volatile boolean auto;
 
     static boolean on() {
-        return guard.on || Spans.guard.on || advise;
+        return guard.on || Spans.guard.on || advise || LuaHeavyTicks.guard.on;
+    }
+
+    /** Deepest active Event on the main thread, or null outside event dispatch. */
+    static Event currentEvent() {
+        int d = eventDepth;
+        if (d <= 0 || d > MAX_DEPTH) return null;
+        return events[d - 1] instanceof Event e ? e : null;
     }
 
     private LuaTiming() {}
@@ -74,6 +83,7 @@ final class LuaTiming {
             auto = Settings.flag("luaBudgetAuto");
             advise = auto || Settings.flag("luaAdvise");
         } catch (Throwable t) { guard.fail(t); }
+        LuaHeavyTicks.init();
         lastSeenFrameNo = FrameClock.frameNo;
         curFrame = 1;
     }
@@ -183,7 +193,7 @@ final class LuaTiming {
                     Object ev = eventDepth > 0 && eventDepth <= MAX_DEPTH ? events[eventDepth - 1] : null;
                     String name = ev instanceof Event e ? e.name : "-";
                     String file = GameCompat.label(p);
-                    stats.put(p, s = new Stat(file, p.lines != null && p.lines.length > 0 ? p.lines[0] : 0, name));
+                    stats.put(p, s = new Stat(file, p.lines != null && p.lines.length > 0 ? p.lines[0] : 0, name, p));
                 }
                 cacheProtos[slot] = p;
                 cacheStats[slot] = s;
@@ -194,6 +204,7 @@ final class LuaTiming {
         s.ns += ns;
         s.calls++;
         s.allocBytes += allocBytes;
+        if (LuaHeavyTicks.guard.on) LuaHeavyTicks.observe(p, ns, s.event);
         long frame = curFrame;
         if (s.frameStamp != frame) {
             s.frameStamp = frame;
@@ -346,6 +357,8 @@ final class LuaTiming {
             if (Telemetry.level >= 3) {
                 line += allocUnavailable ? "  n/a" : String.format(Locale.ROOT, "  %.2f MB/s", s.allocBytes / 1048576.0 / seconds);
             }
+            long held = LuaHeavyTicks.drainHeld(s.proto);
+            if (held > 0) line += "  held " + held;
             out.add(line);
         }
         return out;

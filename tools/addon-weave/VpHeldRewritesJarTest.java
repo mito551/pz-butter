@@ -16,7 +16,7 @@ final class VpHeldRewritesJarTest {
         for (String id : IDS) System.setProperty("pzbutter.vp." + id, "true");   // before the first class of ours loads
         var settings = java.io.File.createTempFile("pzb-vp", ".properties");
         settings.deleteOnExit();
-        java.nio.file.Files.writeString(settings.toPath(), "vpServerExtraFrames=true\n");
+        java.nio.file.Files.writeString(settings.toPath(), "vpServerExtraFrames=true\nvpDriveAhead=true\nvpFarDrivePace=true\nvpBudgetHysteresis=true\n");   // options, off by default
         Settings.load(settings);   // the rest as by default: modViewpoint is on
         assert Settings.enabled && Settings.flag("modViewpoint") && Settings.flag("vpServerExtraFrames");
         var inst = net.bytebuddy.agent.ByteBuddyAgent.install();

@@ -16,6 +16,24 @@ final class ZombieLod {
     static final Guard capGuard = new Guard("zombieLodFixed3d");
     static final Guard budgetGuard = new Guard("zombieModelAddBudgetUs");
     static final Guard simGuard = new Guard("zombieSimLodTiles");
+    static final Guard simDriveGuard = new Guard("zombieSimLodDrive");
+    static final double DRIVE_ENGAGE_MS = 17.5, DRIVE_RELEASE_MS = 13.0;
+    static final float DRIVE_KMH = 8.0f;
+    static final float DRIVE_HALF_TILES = 16f, DRIVE_QUARTER_TILES = 32f;
+    static final float HORDE_HALF_TILES = 22f, HORDE_QUARTER_TILES = 45f;
+    static double driveFrameMs;
+    static boolean driveEngaged;
+    static volatile int driveMode;   // 0=off, 1=horde, 2=driving
+    private static long driveStamp = -1L;
+
+    static { WorldExit.join("zombieSimLodDrive", ZombieLod::resetDrive); }
+
+    static void resetDrive() {
+        driveFrameMs = 0.0;
+        driveEngaged = false;
+        driveMode = 0;
+        driveStamp = -1L;
+    }
 
     /** 0 = stock for each. */
     static int blended;
@@ -246,6 +264,8 @@ final class ZombieLod {
         simTiles = Settings.enabled ? Settings.num("zombieSimLodTiles") : 0;
         simSteps = Settings.num("zombieSimLodSteps");
         simGuard.on = simTiles > 0;
+        simDriveGuard.on = Settings.enabled && Settings.flag("zombieSimLodDrive");
+        resetDrive();
     }
 
     /**
@@ -255,6 +275,64 @@ final class ZombieLod {
     static zombie.UpdateSchedulerSimulationLevel lower(zombie.UpdateSchedulerSimulationLevel lvl, float minDist, int tiles, int steps) {
         for (int i = 0; i < steps; i++) if (minDist > (float) (tiles << i)) lvl = lvl.less();
         return lvl;
+    }
+
+    /** Updates driving/horde auto sim-LOD hysteresis (engage > 17.5 ms, release < 13 ms or wanted == 0). */
+    static int updateDriveMode(double frameMs, int wanted) {
+        if (frameMs > 0.0 && frameMs < 1000.0) {
+            driveFrameMs = driveFrameMs == 0.0 ? frameMs : driveFrameMs * 0.85 + frameMs * 0.15;
+        }
+        if (wanted <= 0) {
+            driveEngaged = false;
+            driveMode = 0;
+            return 0;
+        }
+        if (!driveEngaged && driveFrameMs > DRIVE_ENGAGE_MS) driveEngaged = true;
+        else if (driveEngaged && driveFrameMs < DRIVE_RELEASE_MS) driveEngaged = false;
+        driveMode = driveEngaged ? wanted : 0;
+        return driveMode;
+    }
+
+    /** Main-thread per-frame refresh of driveMode (safe for worker reads in PipeBatch). */
+    static void refreshDriveMode() {
+        if (!simDriveGuard.on) { driveMode = 0; return; }
+        long f = FrameClock.frameNo;
+        if (f == driveStamp) return;
+        driveStamp = f;
+        int wanted = anyPlayerDriving() ? 2 : (pzbutter.horde.Sched.hordeActive() ? 1 : 0);
+        updateDriveMode(FrameClock.intervalMs, wanted);
+    }
+
+    private static boolean anyPlayerDriving() {
+        try {
+            zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
+            if (ps == null) return false;
+            for (int i = 0; i < ps.length; i++) {
+                zombie.characters.IsoPlayer p = ps[i];
+                if (p == null) continue;
+                zombie.vehicles.BaseVehicle v = p.getVehicle();
+                if (v != null && Math.abs(v.getCurrentSpeedKmHour()) > DRIVE_KMH) return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    /** Pure G5 level decision: zombies only, never coarser than QUARTER; 16/32 driving, 22/45 horde. */
+    static zombie.UpdateSchedulerSimulationLevel lowerDrive(zombie.UpdateSchedulerSimulationLevel lvl, float minDist, int mode, boolean isZombie) {
+        if (!isZombie || mode <= 0 || Float.isNaN(minDist)) return lvl;
+        if (lvl.ordinal() <= zombie.UpdateSchedulerSimulationLevel.QUARTER.ordinal()) return lvl;
+        float halfR = mode == 2 ? DRIVE_HALF_TILES : HORDE_HALF_TILES;
+        float quarterR = mode == 2 ? DRIVE_QUARTER_TILES : HORDE_QUARTER_TILES;
+        zombie.UpdateSchedulerSimulationLevel cap = minDist > quarterR ? zombie.UpdateSchedulerSimulationLevel.QUARTER
+            : (minDist > halfR ? zombie.UpdateSchedulerSimulationLevel.HALF : lvl);
+        return cap.ordinal() < lvl.ordinal() ? cap : lvl;
+    }
+
+    /** Coarser of zombieSimLodTiles and zombieSimLodDrive (when enabled). */
+    static zombie.UpdateSchedulerSimulationLevel effectiveSimLevel(zombie.UpdateSchedulerSimulationLevel lvl, float minDist, boolean isZombie) {
+        zombie.UpdateSchedulerSimulationLevel a = simGuard.on ? lower(lvl, minDist, simTiles, simSteps) : lvl;
+        zombie.UpdateSchedulerSimulationLevel b = simDriveGuard.on ? lowerDrive(lvl, minDist, driveMode, isZombie) : lvl;
+        return a.ordinal() <= b.ordinal() ? a : b;
     }
 
     /**

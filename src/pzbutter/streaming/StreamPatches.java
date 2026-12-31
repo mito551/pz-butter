@@ -163,7 +163,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.util.CappedConcurrentQueue", methodName = "poll")
-    @Uses({"streaming"})
+    @Uses({"streaming", "frameBudgetShared"})
     public static class Poll {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object queue) { return ChunkPacer.onPoll(queue); }

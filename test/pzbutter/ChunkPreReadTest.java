@@ -44,8 +44,61 @@ final class ChunkPreReadTest {
             ChunkPreRead.put(12, 24, big);
             ByteBuffer grown = ChunkPreRead.tryRead(12, 24, ByteBuffer.allocate(16));
             assert grown != null && grown.limit() == 128 && grown.get(127) == 77;
+
+            // Task 3.2b (serverParallelChunkLoad): tryRead works under serverGuard, cell planner queues valid uncached chunks,
+            // and ServerChunkLoader.addJob rewrite verifies.
+            ChunkPreRead.guard.on = false;
+            ChunkPreRead.serverGuard.on = true;
+            ChunkPreRead.put(80, 80, payload);
+            ByteBuffer srvHit = ChunkPreRead.tryRead(80, 80, ByteBuffer.allocate(16));
+            assert srvHit != null && srvHit.limit() == 5 : "serverGuard serves SafeRead cache hit";
+
+            ChunkPreRead.clear();
+            ChunkPreRead.put(16, 16, payload);   // already cached: skipped
+            int[] count = {0};
+            int submitted = ChunkPreRead.enqueueCellCoords(2, 2, 64, (wx, wy) -> wx < 23, (wx, wy) -> count[0]++);
+            // 7 valid x-columns (16..22) * 8 y-rows = 56, minus 1 already cached (16,16) = 55
+            assert submitted == 55 && count[0] == 55 : "expected 55 cell chunks, got " + submitted;
+
+            ClassLoader l = ClassLoader.getSystemClassLoader();
+            byte[] scl = FastTest.bytes("zombie/network/ServerChunkLoader.class");
+            byte[] sclOut = ChunkPreRead.rewriteServerLoader(scl, l);
+            assert sclOut != null && FastTransform.verifyError(sclOut, l) == null : "ServerChunkLoader rewrite verifies";
+
+            byte[] chunkCls = FastTest.bytes("zombie/iso/IsoChunk.class");
+            byte[] chunkOut = ChunkPreRead.rewrite(chunkCls, l);
+            assert chunkOut != null && FastTransform.verifyError(chunkOut, l) == null : "IsoChunk SafeRead/SafeWrite rewrite verifies";
+
+            // Header validation rejects truncated/corrupt bytes and accepts valid B42 chunk header + CRC32
+            assert !ChunkPreRead.validChunkBytes(null) && !ChunkPreRead.validChunkBytes(new byte[16]);
+            byte[] valid = new byte[24];
+            valid[17] = 11; valid[18] = 22; valid[23] = 33;
+            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            crc.update(valid, 17, valid.length - 17);
+            ByteBuffer vb = ByteBuffer.wrap(valid);
+            vb.putInt(5, valid.length);
+            vb.putLong(9, crc.getValue());
+            assert ChunkPreRead.validChunkBytes(valid) : "valid chunk header passes";
+            byte[] badLen = valid.clone();
+            ByteBuffer.wrap(badLen).putInt(5, valid.length + 4);
+            assert !ChunkPreRead.validChunkBytes(badLen) : "mismatched length rejected";
+            byte[] badCrc = valid.clone();
+            badCrc[20] ^= 0x55;
+            assert !ChunkPreRead.validChunkBytes(badCrc) : "corrupted payload rejected";
+
+            // Concurrent SafeWrite invalidates & prevents stale TOCTOU putIfFresh
+            ChunkPreRead.clear();
+            long genBefore = ChunkPreRead.writeGen();
+            ChunkPreRead.writeBegin(30, 40);
+            assert !ChunkPreRead.putIfFresh(30, 40, genBefore, valid) : "cannot cache during active SafeWrite";
+            ChunkPreRead.writeEnd(30, 40);
+            assert !ChunkPreRead.putIfFresh(30, 40, genBefore, valid) : "stale read started before SafeWrite rejected";
+            long genAfter = ChunkPreRead.writeGen();
+            assert ChunkPreRead.putIfFresh(30, 40, genAfter, valid) : "fresh read after SafeWrite accepted";
+            assert ChunkPreRead.tryRead(30, 40, ByteBuffer.allocate(32)) != null : "fresh read hits cache";
         } finally {
             ChunkPreRead.guard.on = false;
+            ChunkPreRead.serverGuard.on = false;
             ChunkPreRead.clear();
         }
     }

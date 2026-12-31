@@ -206,6 +206,7 @@ public final class LuaBudget {
             }
             enabled = !rules.isEmpty();
             hasCpuRules = computeHasCpuRules(rules);
+            driveBudget = Settings.flag("luaDriveBudget");
             userRules = loaded;
             configured = true;
             Log.say("luaBudget: target " + fps + " fps, " + loaded.size() + " rule(s), " + shipped.rules().size() + " shipped"
@@ -413,10 +414,48 @@ public final class LuaBudget {
 
     static void resetForTest() {
         configured = false; userRules = List.of();
-        server = false; enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
+        server = false; enabled = false; hasCpuRules = false; driveBudget = false; fixedTickCatchup = false;
+        mainThread = null; rules = new ArrayList<>(); states.clear();
         depth = 0; frameNo = frames = overFrames = startCpu = 0; emaMs = 0; reportWindow.reset();
         gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
+        drivePressureProbe = LuaBudget::liveDrivePressure;
+        catchupProbe = VpTickProbe::isBehind;
         shippedText = null; shippedLoaded = false; shippedRules = null; quietRule = null;
+    }
+
+    /** P6.2 ({@code luaDriveBudget}): tighter CPU threshold while driving fast with arriving chunks, plus FixedTick catch-up skip. */
+    static boolean driveBudget;
+    private static boolean fixedTickCatchup;
+    static final float DRIVE_PRESSURE_KMH = 35.0f;
+    static final double DRIVE_BUDGET_FACTOR = 0.75;
+    static final long DRIVE_FLIP_ON_NS = 500_000_000L;
+    static java.util.function.BooleanSupplier drivePressureProbe = LuaBudget::liveDrivePressure;
+    static java.util.function.BooleanSupplier catchupProbe = VpTickProbe::isBehind;
+
+    static double effectiveBudgetMs(double baseBudgetMs, boolean drivePressure) {
+        return drivePressure ? baseBudgetMs * DRIVE_BUDGET_FACTOR : baseBudgetMs;
+    }
+
+    private static boolean liveDrivePressure() {
+        return driveBudget && isDrivingWithQueue();
+    }
+
+    /** Shared driving-with-chunks-waiting probe reused by LuaBudget (luaDriveBudget) and LuaHeavyTicks (G2). */
+    static boolean isDrivingWithQueue() {
+        try {
+            if (ChunkPacer.lastQueueDepth <= 0 && zombie.iso.IsoChunk.loadGridSquare.isEmpty()) return false;
+            zombie.characters.IsoPlayer[] players = zombie.characters.IsoPlayer.players;
+            if (players == null) return false;
+            for (int i = 0; i < players.length; i++) {
+                zombie.characters.IsoPlayer p = players[i];
+                if (p == null) continue;
+                zombie.vehicles.BaseVehicle v = p.getVehicle();
+                if (v != null && Math.abs(v.getCurrentSpeedKmHour()) > DRIVE_PRESSURE_KMH) return true;
+            }
+            return false;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /** C-285: true only when at least one rule actually uses CPU-budget pressure (interval-only and always rules need no Wine CPU-time syscall). */
@@ -447,6 +486,7 @@ public final class LuaBudget {
         try {
             mainThread = Thread.currentThread();
             frameNo++;
+            fixedTickCatchup = driveBudget && catchupProbe.getAsBoolean();
             startCpu = hasCpuRules ? cpuNow() : 0L;
             gameMs = readGameMs();   // one clock read per frame, for the interval rules
         } catch (Throwable t) { guard.fail(t); }
@@ -473,11 +513,14 @@ public final class LuaBudget {
             double ms = Math.max(0, Math.min(250, (cpuNow() - startCpu) / 1e6)); // one long hitch must not pin us over
             startCpu = 0;
             emaMs = emaMs == 0 ? ms : emaMs * 0.9 + ms * 0.1;
+            boolean pressure = driveBudget && drivePressureProbe.getAsBoolean();
             boolean any = false;
             for (Rule r : rules) {
                 if (r.always) { any = true; continue; }
-                boolean want = r.over ? emaMs > r.budgetMs * 0.85 : emaMs > r.budgetMs;
-                if (want != r.over && now - r.flippedNs > 2_000_000_000L) { r.over = want; r.flippedNs = now; }
+                double eff = effectiveBudgetMs(r.budgetMs, pressure);
+                boolean want = r.over ? emaMs > eff * 0.85 : emaMs > eff;
+                long holdNs = (want && pressure) ? DRIVE_FLIP_ON_NS : 2_000_000_000L;
+                if (want != r.over && now - r.flippedNs > holdNs) { r.over = want; r.flippedNs = now; }
                 any |= r.over;
             }
             frames++;
@@ -518,6 +561,11 @@ public final class LuaBudget {
             if (r.intervalMs > 0) return interval(r, s, entity);
             if (!r.over) return false;
             r.eligible++;
+            if (fixedTickCatchup && ("OnTick".equals(ev) || "OnZombieUpdate".equals(ev))) {
+                int[] zc = r.always && entity != null ? cells.get(entity) : null;
+                boolean allowSkip = !r.always || (r.stride && zc != null && zc[1] != Integer.MIN_VALUE && !hot.contains(entity));
+                if (allowSkip) { r.skipped++; return true; }
+            }
             if (r.always) return "OnCharacterCollide".equals(ev) ? quiet(r, entity) : always(r, s, entity);
             long[] last = null;
             if (entity != null) { last = s.entities.get(entity); if (last == null) { last = new long[] { frameNo - r.every }; s.entities.put(entity, last); } }
@@ -549,8 +597,8 @@ public final class LuaBudget {
     private static boolean always(Rule r, State s, Object entity) {
         if (entity == null || !r.stride) return false;
         int[] c = cells.get(entity);
-        boolean first = c == null;
-        if (first) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
+        boolean first = c == null || c[1] == Integer.MIN_VALUE;
+        if (c == null) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
         if (c[1] == Integer.MIN_VALUE) c[1] = Math.floorMod(System.identityHashCode(entity), r.every);   // spread, so a pass does not run all on one update
         int n = c[1];
         c[1] = n == Integer.MAX_VALUE ? 0 : n + 1;

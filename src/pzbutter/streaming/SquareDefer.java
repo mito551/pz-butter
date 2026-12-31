@@ -1,6 +1,11 @@
 package pzbutter;
 
+import java.lang.invoke.VarHandle;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
@@ -40,6 +45,16 @@ public final class SquareDefer {
         /** The game's frame cap, or 0 on a server or when the frame rate is uncapped. */
         abstract int gameFpsCap();
         abstract void dispatch(String event, Object item);
+        /** Optional multi-player coordinates (x, y, inVehicle); default falls back to single px()/py()/inVehicle(). */
+        int playerPoints(double[] xs, double[] ys, boolean[] veh) {
+            if (!hasPlayer()) return 0;
+            xs[0] = px();
+            ys[0] = py();
+            veh[0] = inVehicle();
+            return 1;
+        }
+        /** Runs non-deferred (vanilla + driveSkipMods) handlers inline on arrival; no-op in headless tests. */
+        void runInline(String event, Object item) {}
     }
 
     static World world;
@@ -50,6 +65,14 @@ public final class SquareDefer {
     static boolean deferOnFoot = true, blockedByLmd, timing;
     static double maxBudgetMs = 4;
     static int minFpsSetting = 0;
+    /** G3: urgent chunk radius in tiles (0 = off; 16 matches DriveFlow). */
+    static int urgentTiles = 0;
+    /** G6: shared lower-case mod folder names that bypass SquareDefer and LuaHeavyTicks. */
+    static String[] skipMods = new String[0];
+    /** G4: per-handler error isolation state (never trips guard on user-mod errors). */
+    static boolean carefulMode;
+    static volatile boolean ownFault;
+    static final IdentityHashMap<Object, Boolean> isolatedHandlers = new IdentityHashMap<>();
 
     static SquareQueue q = new SquareQueue();
     static SquareScheduler sched = new SquareScheduler();
@@ -62,8 +85,93 @@ public final class SquareDefer {
     static double lastDrainMs, longestDrainNs, budgetSumMs;
     static long ticks, stalls, stallsWithArrivals, freezes;
     static double lastTick, lastPx, lastPy, headingX, headingY;
+    static int headPlayerIdx;
+    static final double[] ptsX = new double[4], ptsY = new double[4];
+    static final boolean[] ptsVeh = new boolean[4];
+    static int nPts;
     static long windowStart, sweepLeft;
     static double tilesPerSec, nsPerItem = NS_PER_ITEM;   // smoothed: how fast the player moves, what one queued item costs
+
+    static { WorldExit.join("squareDefer", SquareDefer::clearIsolation).holds(isolatedHandlers::size); }
+
+    static void clearIsolation() {
+        carefulMode = false;
+        isolatedHandlers.clear();
+    }
+
+    /** G3/G6 pure path filter: queue only /mods/ closures not listed in skipMods; unknown path queues. */
+    static boolean shouldDeferClosure(String filePath, String[] skip) {
+        if (filePath == null || filePath.isEmpty()) return true;
+        String p = LuaHeavyTicks.normPath(filePath);
+        if (!p.contains("/mods/")) return false;
+        return !LuaHeavyTicks.matchesSkipMod(p, skip);
+    }
+
+    /** G6 driveStrength preset mapping (explicit non-default values win). */
+    static int presetSquareBudgetMs(int strength, int explicitMs) {
+        if (explicitMs != 4) return explicitMs;
+        return switch (strength) {
+            case 1 -> 2;
+            case 3 -> 6;
+            default -> 4;
+        };
+    }
+
+    static int presetHandoffBudgetUs(int strength, int explicitUs) {
+        if (explicitUs != 3000) return explicitUs;
+        return switch (strength) {
+            case 1 -> 2000;
+            case 3 -> 5000;
+            default -> 3000;
+        };
+    }
+
+    static int presetHeavyTicksMs(int strength, int explicitMs) {
+        if (explicitMs != 15) return explicitMs;
+        return switch (strength) {
+            case 1 -> 18;
+            case 3 -> 12;
+            default -> 15;
+        };
+    }
+
+    /**
+     * G4 per-handler error isolation: normal mode catches the first user-handler throw and flips to careful mode;
+     * careful mode isolates each failing closure individually into {@link #isolatedHandlers} so sibling handlers keep
+     * running and {@link #guard} never trips on user-mod bugs.
+     */
+    static <T> void dispatchCallbacks(List<T> callbacks, Consumer<T> invoker, Consumer<Throwable> logger) {
+        if (callbacks == null || callbacks.isEmpty()) return;
+        for (int i = 0; i < callbacks.size(); i++) {
+            T cb = callbacks.get(i);
+            if (cb == null) continue;
+            if (!carefulMode && !isolatedHandlers.containsKey(cb)) {
+                try {
+                    invoker.accept(cb);
+                } catch (Throwable t) {
+                    carefulMode = true;
+                    isolatedHandlers.put(cb, Boolean.TRUE);
+                    if (logger != null) logger.accept(t);
+                }
+            } else {
+                try {
+                    invoker.accept(cb);
+                } catch (Throwable t) {
+                    isolatedHandlers.put(cb, Boolean.TRUE);
+                    if (logger != null) logger.accept(t);
+                }
+            }
+            if (i < callbacks.size() && callbacks.get(i) != cb && !callbacks.contains(cb)) i--;
+        }
+    }
+
+    /** G4 blame hygiene: clears PZButter entries from PauseBuggedModList unless PZButter itself faulted. */
+    public static boolean clearBlame(java.util.Map<?, ?> buggedMods) {
+        if (ownFault || buggedMods == null) return false;
+        boolean removed = buggedMods.remove("Butter Smooth Frames") != null;
+        removed |= buggedMods.remove("PZButter") != null;
+        return removed;
+    }
 
     private static long[] cand = new long[PICK_N];
     private static final SquareQueue.Dead DEAD = (wx, wy) -> world == null || world.loadedChunk(wx, wy) == null;
@@ -166,6 +274,7 @@ public final class SquareDefer {
         }
         deferred++;
         if (q.depth > maxDepth) maxDepth = q.depth;
+        world.runInline("LoadGridsquare", square);
         return true;
     }
 
@@ -174,6 +283,7 @@ public final class SquareDefer {
         q.pushTail(chunk, world.cwx(chunk), world.cwy(chunk));
         deferred++;
         if (q.depth > maxDepth) maxDepth = q.depth;
+        world.runInline("LoadChunk", chunk);
         return true;
     }
 
@@ -192,11 +302,18 @@ public final class SquareDefer {
         }
         lastTick = now;
 
-        boolean hasPlayer = world.hasPlayer();
+        nPts = world.playerPoints(ptsX, ptsY, ptsVeh);
+        boolean hasPlayer = nPts > 0;
+        int hIdx = 0;
+        boolean anyVeh = false;
+        for (int i = 0; i < nPts; i++) {
+            if (ptsVeh[i]) { anyVeh = true; hIdx = i; break; }
+        }
+        headPlayerIdx = hIdx;
         double px = 0, py = 0, hx = 0, hy = 0;
         if (hasPlayer) {
-            px = world.px();
-            py = world.py();
+            px = ptsX[hIdx];
+            py = ptsY[hIdx];
             double dx = px - lastPx, dy = py - lastPy;
             double len = Math.sqrt(dx * dx + dy * dy);
             if (gap >= 0 && len >= 0.1) { hx = dx / len; hy = dy / len; }
@@ -207,7 +324,7 @@ public final class SquareDefer {
         headingX = hx;
         headingY = hy;
 
-        boolean vehicle = world.inVehicle();
+        boolean vehicle = anyVeh;
         boolean was = onArrival;
         // On foot with deferral off for foot traffic, the squares run as they arrive: the player is not moving fast
         // enough for them to bunch up, and the walk is where a mod expects its handler to have run already.
@@ -223,15 +340,17 @@ public final class SquareDefer {
         if (inGame && !world.paused() && !Double.isNaN(frameMs) && arrivals < ARRIVAL_GATE)
             budget = Math.max(budget, SquareScheduler.floorMs(q.depth, nsPerItem, frameMs, tilesPerSec));
         budget = Math.min(budget, MAX_TICK_BUDGET_MS);
+        boolean urgentFloor = urgentTiles > 0 && drainMode && budget <= 0 && q.depth > 0 && hasPlayer
+                && q.hasUrgent(ptsX, ptsY, nPts, urgentTiles);
         budgetSumMs += budget;
         ticks++;
         arrivals = 0;
         lastDrainMs = 0;
 
-        if (flushNear || flushing || (drainMode && budget > 0 && q.depth > 0)) {
+        if (flushNear || flushing || urgentFloor || (drainMode && budget > 0 && q.depth > 0)) {
             long before = clock.getAsLong(), ranBefore = ran;
             if (flushNear) flushNear(px, py);
-            if (flushing || (drainMode && budget > 0 && q.depth > 0)) drain((long) (budget * 1e6));
+            if (flushing || urgentFloor || (drainMode && budget > 0 && q.depth > 0)) drain((long) (budget * 1e6));
             // the exit flush is work this frame did too, so it is charged to the drain and not to the native frame;
             // a drain this long also shows up as a stall in the next frame's gap, so it is not counted twice here
             lastDrainMs = (clock.getAsLong() - before) / 1e6;
@@ -274,10 +393,10 @@ public final class SquareDefer {
 
     private static void stash() { stalls++; if (arrivals > 0) stallsWithArrivals++; }
 
-    /** Drains every bucket whose chunk centre is within the exit-flush radius of the player, with no budget. */
+    /** Drains every bucket whose chunk centre is within the exit-flush radius of any local player, with no budget. */
     private static void flushNear(double px, double py) {
         if (near.length < Math.max(1, q.n)) near = new long[Math.max(16, q.n * 2)];
-        int n = q.nearKeys(px, py, EXIT_FLUSH_TILES, near);
+        int n = nPts > 0 ? q.nearKeysMulti(ptsX, ptsY, nPts, EXIT_FLUSH_TILES, near) : q.nearKeys(px, py, EXIT_FLUSH_TILES, near);
         for (int i = 0; i < n; i++) {
             SquareQueue.Bucket b = q.get(near[i]);
             if (b == null) continue;
@@ -316,20 +435,25 @@ public final class SquareDefer {
         }
     }
 
-    /** One draining pass: up to PICK_N nearest chunks at a time, stopping when the budget is spent. */
+    /** One draining pass: up to PICK_N nearest chunks at a time, stopping when the budget is spent (urgent chunks get up to 3x / 4 ms or 1-chunk floor). */
     static int drain(long budgetNs) {
         if (q.depth == 0 || world == null) return 0;
         boolean unlimited = budgetNs == UNLIMITED;
-        long end = unlimited ? Long.MAX_VALUE : clock.getAsLong() + budgetNs;
-        boolean hasPlayer = world.hasPlayer();
-        double px = hasPlayer ? world.px() : 0, py = hasPlayer ? world.py() : 0;
-        int nc = 0, ci = 0, dispatched = 0;
+        long startNs = unlimited ? 0L : clock.getAsLong();
+        long end = unlimited ? Long.MAX_VALUE : startNs + budgetNs;
+        long urgentBudgetNs = Math.min((long) (MAX_TICK_BUDGET_MS * 1e6), Math.max(budgetNs * 3L, 4_000_000L));
+        long urgentEnd = unlimited ? Long.MAX_VALUE : startNs + urgentBudgetNs;
+        int np = world.playerPoints(ptsX, ptsY, ptsVeh);
+        nPts = np;
+        boolean hasPlayer = np > 0;
+        int nc = 0, ci = 0, dispatched = 0, urgentBucketsRan = 0;
         doneN = 0;
         while (q.depth > 0) {
-            if (!unlimited && (clock.getAsLong() >= end || dispatched > 0 && !FrameBudget.take(FrameBudget.Lane.LUA_LOAD, 0))) break;
+            boolean normalExpired = !unlimited && (clock.getAsLong() >= end || dispatched > 0 && !FrameBudget.take(FrameBudget.Lane.LUA_LOAD, 0));
+            if (normalExpired && (urgentTiles <= 0 || !hasPlayer || (budgetNs <= 0L ? urgentBucketsRan >= 1 : clock.getAsLong() >= urgentEnd))) break;
             if (ci >= nc) {
                 if (hasPlayer) {
-                    nc = q.pickN(px, py, headingX, headingY, HEADING_BONUS, cand, PICK_N);
+                    nc = q.pickNMulti(ptsX, ptsY, np, headPlayerIdx, headingX, headingY, HEADING_BONUS, cand, PICK_N);
                 } else {
                     long k = q.anyKey();
                     nc = k == SquareQueue.NONE ? 0 : 1;
@@ -349,10 +473,19 @@ public final class SquareDefer {
             long key = cand[ci++];
             SquareQueue.Bucket b = q.get(key);
             if (b == null) continue;
+            boolean urg = urgentTiles > 0 && hasPlayer && SquareQueue.isUrgent(b, ptsX, ptsY, np, urgentTiles);
+            if (normalExpired && !urg) break;
             Object live = world.loadedChunk(b.wx, b.wy);
             if (live == null) { dropped += q.dropBucket(key); continue; }
-            dispatched += drainBucket(b, live, unlimited, end);
-            if (!unlimited && clock.getAsLong() >= end) break;
+            long bucketEnd = urg ? urgentEnd : end;
+            boolean bucketUnlimited = unlimited || (urg && budgetNs <= 0L);
+            dispatched += drainBucket(b, live, bucketUnlimited, bucketEnd);
+            if (urg) urgentBucketsRan++;
+            if (!unlimited) {
+                long now = clock.getAsLong();
+                if (budgetNs <= 0L && urgentBucketsRan >= 1) break;
+                if (urg ? now >= urgentEnd : (now >= end && urgentTiles <= 0)) break;
+            }
         }
         return dispatched;
     }
@@ -409,17 +542,25 @@ public final class SquareDefer {
         nsPerItem = NS_PER_ITEM;
         minute.reset();
         lastReport = null;
+        clearIsolation();
+        ownFault = false;
         guard.rearm();
     }
 
-    private static void onTrip() { tripped = true; }
+    private static void onTrip() { tripped = true; ownFault = true; }
+
+    static void refreshDriveStrength() {
+        maxBudgetMs = presetSquareBudgetMs(Settings.num("driveStrength"), Settings.num("squareDeferMaxBudgetMs"));
+    }
 
     /** Reads the settings and arms the gate; init calls this from the Features row, and a main menu again. */
     static void rearm() {
-        maxBudgetMs = 4;
+        refreshDriveStrength();
         minFpsSetting = 0;
         deferOnFoot = Settings.flag("squareDeferOnFoot");
         timing = Settings.flag("squareDeferTiming");
+        urgentTiles = Settings.num("squareDeferUrgentTiles");
+        skipMods = LuaHeavyTicks.parseSkipMods(Settings.text("driveSkipMods"));
         guard.arm();
         smoothing = guard.on && !blockedByLmd;
         deferring = smoothing;   // armed before a world is entered, so the load's burst queues and enterWorld drains it
@@ -427,6 +568,39 @@ public final class SquareDefer {
 
     /** The engine, behind the World seam. */
     static final class GameWorld extends World {
+        private static final VarHandle EVENT_MAP = Game.staticField(zombie.Lua.LuaEventManager.class, "EventMap", HashMap.class);
+        private static final Object[] ARG1 = new Object[1];
+
+        @SuppressWarnings("unchecked")
+        private static zombie.Lua.Event lookupEvent(String name) {
+            if (EVENT_MAP == null) return null;
+            HashMap<String, zombie.Lua.Event> map = (HashMap<String, zombie.Lua.Event>) EVENT_MAP.get();
+            return map == null ? null : map.get(name);
+        }
+
+        private static void runFiltered(String event, Object item, boolean wantDeferred) {
+            zombie.Lua.Event e = lookupEvent(event);
+            if (e == null) {
+                if (wantDeferred) zombie.Lua.LuaEventManager.triggerEvent(event, item);
+                return;
+            }
+            if (e.callbacks.isEmpty()) return;
+            Object[] params = ARG1;
+            Object prev = params[0];
+            params[0] = item;
+            var caller = zombie.Lua.LuaManager.caller;
+            var thread = zombie.Lua.LuaManager.thread;
+            try {
+                dispatchCallbacks(e.callbacks, cb -> {
+                    String path = cb.prototype != null ? GameCompat.label(cb.prototype) : null;
+                    if (shouldDeferClosure(path, skipMods) != wantDeferred) return;
+                    caller.protectedCallVoid(thread, cb, params);
+                }, t -> zombie.core.logger.ExceptionLogger.logException(t));
+            } finally {
+                params[0] = prev;
+            }
+        }
+
         @Override boolean ownerThread() {
             se.krka.kahlua.vm.KahluaThread t = zombie.Lua.LuaManager.thread;
             return t == null || t.debugOwnerThread == null || t.debugOwnerThread == Thread.currentThread();
@@ -452,6 +626,21 @@ public final class SquareDefer {
             zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.players[0];
             return p != null && p.getVehicle() != null;
         }
+        @Override int playerPoints(double[] xs, double[] ys, boolean[] veh) {
+            if (zombie.network.GameServer.server) return 0;
+            zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
+            if (ps == null) return 0;
+            int n = 0;
+            for (int i = 0; i < ps.length && n < xs.length; i++) {
+                zombie.characters.IsoPlayer p = ps[i];
+                if (p == null) continue;
+                xs[n] = p.getX();
+                ys[n] = p.getY();
+                veh[n] = p.getVehicle() != null;
+                n++;
+            }
+            return n;
+        }
         @Override boolean paused() { return zombie.GameTime.isGamePaused(); }
         @Override boolean server() { return zombie.network.GameServer.server; }
         @Override int gameFpsCap() {
@@ -459,7 +648,8 @@ public final class SquareDefer {
             zombie.core.PerformanceSettings s = zombie.core.PerformanceSettings.instance;
             return s == null || s.isFramerateUncapped() ? 0 : zombie.core.PerformanceSettings.getLockFPS();
         }
-        @Override void dispatch(String event, Object item) { zombie.Lua.LuaEventManager.triggerEvent(event, item); }
+        @Override void runInline(String event, Object item) { runFiltered(event, item, false); }
+        @Override void dispatch(String event, Object item) { runFiltered(event, item, true); }
     }
 
     /** Features.ALL row. */

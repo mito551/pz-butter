@@ -17,7 +17,7 @@ PZAPI = { ModOptions = { create = function() return {   -- the fields the game's
 
 -- every row the page can have: the names in its own TEXT table (Keys.pageRows never sends another, KeysMetaTest)
 local MODES = { bootScreen = "butter,lugli", preset = "off,auto,low,balanced,fps", modCompat = "off,report,auto", jitMode = "tiered,c1play,c2idle,auto",
-    luajitMode = "off,on,auto", zbsKeyCacheHours = "0,1,2,3,4,5,6", presentPacing = "off,on,auto,clock" }
+    luajitMode = "off,on,auto", zbsKeyCacheHours = "0,1,2,3,4,5,6", physicsStepHz = "0,60,100,120,144,200,240,300,400", driveStrength = "1,2,3", presentPacing = "off,on,auto,clock" }
 local rows = { "title\tTOP\tGeneral" }
 for line in io.lines(PAGE) do
     local key = line:match("^\t([%w_]+) = { \"")
@@ -33,12 +33,12 @@ PZButter = {
     settingDefault = function(key) return key == "squareDefer" end,
     settingValue = function(key) return file[key] or MODES[key]:match("^[^,]+") end,
     settingChoices = function(key) return MODES[key] end,
-    settingDefaultText = function(key) return key == "modCompat" and "report" or "off" end,
+    settingDefaultText = function(key) return key == "modCompat" and "report" or key == "physicsStepHz" and "0" or key == "driveStrength" and "2" or "off" end,
     setValueFromUi = function(key, text) writes = writes + 1; if key ~= "preset" then file[key] = text end; return PZButter.settingValue(key) end,
 }
 dofile(PAGE)
 
-assert(#ticks > 55 and #combos == 7, "boxes " .. #ticks .. ", dropdowns " .. #combos)
+assert(#ticks > 55 and #combos == 9, "boxes " .. #ticks .. ", dropdowns " .. #combos)
 assert(order[1] == "note" and order[2] == "note" and order[3] == "General" and #notes == 2, "both texts above everything")
 -- the warning names both hazards and the way out of each; the second text says that the rest runs without a tick
 for _, part in ipairs({ "<SIZE:large>", "<RGB:1,0", "WARNING", "wovenJar", "woven.jar", "ZombieBuddy", "will not start", "unverified", "join" }) do
@@ -62,6 +62,9 @@ local function find(key) for _, w in ipairs(widgets) do if w.key == key then ret
 assert(find("wovenJar").tip:find("^WARNING") and find("wovenJar").label:find("(wovenJar)", 1, true))
 assert(find("squareDefer").tip:find("Default: on.", 1, true) and find("horde").tip:find("Default: off.", 1, true))
 assert(find("modCompat").tip:find("Default: Report only.", 1, true), "a dropdown's default reads as in its list")
+assert(find("physicsStepHz").values[1] == "Auto" and find("physicsStepHz").tip:find("Default: Auto.", 1, true), "physicsStepHz 0 reads as Auto")
+assert(find("driveStrength").values[2] == "Balanced" and find("driveStrength").tip:find("Default: Balanced.", 1, true), "driveStrength 2 reads as Balanced")
+assert(find("zbsKeyCacheHours").values[1] == "Off", "zbsKeyCacheHours 0 still reads as Off")
 
 -- the page follows the settings file, whatever the game read back from ModOptions.ini (its load() assigns value and selected)
 local box, list = find("squareDefer"), find("modCompat")

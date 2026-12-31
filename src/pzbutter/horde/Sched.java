@@ -113,6 +113,9 @@ public final class Sched {
         finally { pzbutter.ViewpointCoord.culling(false); }
     }
 
+    /** True while the horde crowd scheduler is active on this frame. */
+    public static boolean hordeActive() { return on; }
+
     public static volatile boolean schedOn, renderOn, animOn, perfOn, bloodOn, packOn; static int opt;
 
     static void gates() {

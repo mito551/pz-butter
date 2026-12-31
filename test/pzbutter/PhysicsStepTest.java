@@ -17,6 +17,10 @@ final class PhysicsStepTest {
         clockKeepsThePartsOfAMillisecond();
         pauseKeepsTheLock();
         stepLogCountsWhatTheGameWillRun();
+        hitchClampCapsStockAndMp();
+        hitchClampCapsLockedMode();
+        hitchClampIgnoresViewpointCatchup();
+        VpTickProbe.resetForTest();
         PhysicsStep.configure("off", 0);
     }
 
@@ -169,6 +173,56 @@ final class PhysicsStepTest {
             check(got.toString().equals(want.toString()), mode + ": the log's step counts are the game's");
             check(lines[300].split(" ")[3].equals(mode.equals("off") ? "100.0" : "120.0"), mode + " rate: " + lines[300]);
         }
+    }
+
+    private static void hitchClampCapsStockAndMp() {
+        PhysicsStep.configure("off", 0, true);
+        Sim s = new Sim();
+        // Steady 60 fps: untouched
+        for (int i = 0; i < 60; i++) {
+            int n = s.frame(1f / 60);
+            check(n >= 1 && n <= 2, "normal frame steps=" + n);
+        }
+        // 250 ms hitch: must cap to <= 4 substeps per frame and drain smoothly without spiral
+        int hitchSteps = s.frame(0.250f);
+        check(hitchSteps == PhysicsStep.MAX_SUBSTEPS, "hitch capped to 4, got " + hitchSteps);
+        int maxAfter = 0;
+        int totalDrainSteps = hitchSteps;
+        for (int i = 0; i < 10; i++) {
+            int n = s.frame(1f / 60);
+            if (n > maxAfter) maxAfter = n;
+            totalDrainSteps += n;
+        }
+        check(maxAfter <= PhysicsStep.MAX_SUBSTEPS, "drain never exceeds 4 steps, got " + maxAfter);
+        // 40 ms executed + <= 100 ms backlog + 10 * 16.67 ms = <= 307 ms -> <= 31 steps (excess > 100 ms was dropped)
+        check(totalDrainSteps <= 32, "excess backlog dropped, steps=" + totalDrainSteps);
+    }
+
+    private static void hitchClampCapsLockedMode() {
+        PhysicsStep.configure("locked", 0, true);
+        Sim s = new Sim();
+        for (int i = 0; i < 600; i++) s.frame(1f / 60);
+        check(Math.abs(PhysicsStep.dt() - 1f / 120) < 1e-7f, "locked at 120 Hz");
+        int n = s.frame(0.250f);
+        check(n <= PhysicsStep.MAX_SUBSTEPS, "locked mode hitch capped to 4 steps, got " + n);
+        for (int i = 0; i < 20; i++) {
+            int follow = s.frame(1f / 60);
+            check(follow <= PhysicsStep.MAX_SUBSTEPS, "locked mode drain capped to 4, got " + follow);
+        }
+        check(s.frame(1f / 60) == 2, "returns to steady 2 steps/frame after drain");
+    }
+
+    private static void hitchClampIgnoresViewpointCatchup() {
+        PhysicsStep.configure("locked", 0, true);
+        VpTickProbe.behindTest = () -> false;
+        Sim s = new Sim();
+        for (int i = 0; i < 600; i++) s.frame(1f / 60);
+        check(Math.abs(PhysicsStep.dt() - 1f / 120) < 1e-7f, "locked before catch-up");
+        // Feed 200 synthetic erratic deltas while Viewpoint FixedTick reports behind()=true
+        VpTickProbe.behindTest = () -> true;
+        for (int i = 0; i < 200; i++) s.frame(i % 2 == 0 ? 0.002f : 0.035f);
+        check(Math.abs(PhysicsStep.dt() - 1f / 120) < 1e-7f, "Viewpoint catch-up deltas must not break locked Hz, got " + 1 / PhysicsStep.dt());
+        VpTickProbe.resetForTest();
     }
 
     private static void check(boolean ok, String what) {

@@ -137,7 +137,7 @@ final class KeysMetaTest {
         for (Keys.Key k : Keys.BY_NAME.values()) {
             boolean want = (k.name().equals("horde")   // horde: the one mod-options switch of the crowd engine (Ruling T2)
                 || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT && k.type() != Keys.Type.NUM && k.needs().isEmpty() && !safe.contains(k.name())
-                || java.util.List.of("aotCache", "aotUnsigned", "zbsKeyCacheHours").contains(k.name()))   // user, 2026-12-26: the start-up extras are on the page
+                || java.util.List.of("aotCache", "aotUnsigned", "zbsKeyCacheHours", "physicsStepHz", "driveStrength").contains(k.name()))   // user, 2026-12-26: the start-up extras are on the page; physicsStepHz & driveStrength added 2026-12-31
                 && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled()) && !(k.name().equals("luajitMode") && !LuajitCoord.present())
                 && !(k.name().startsWith("horde") && !k.name().equals("horde"));   // horde sub-keys: properties only (Ruling T2)
             assert page.contains(k.name()) == want : k.name() + (want ? " missing from" : " should not be on") + " the page";
@@ -151,6 +151,12 @@ final class KeysMetaTest {
         assert !Settings.flag("jitSteady") && !Settings.flag("aotUnsigned") && ZbsKeys.hours() == 0 : "off until the player asks";
         assert Settings.setFromUi("aotUnsigned", "true").equals("true") && Settings.setValueFromUi("zbsKeyCacheHours", "6").equals("6");
         assert Settings.uiChoices("zbsKeyCacheHours").equals("0,1,2,3,4,5,6") && Settings.uiValue("zbsKeyCacheHours").equals("6");
+        assert Settings.uiChoices("physicsStepHz").equals("0,60,100,120,144,200,240,300,400");
+        assert Settings.uiChoices("driveStrength").equals("1,2,3");
+        assert Settings.setValueFromUi("physicsStepHz", "120").equals("120") && Settings.uiValue("physicsStepHz").equals("120");
+        Settings.load(f);
+        assert Settings.num("physicsStepHz") == 120 : "physicsStepHz written from the page is read at the next start";
+        Settings.setValueFromUi("physicsStepHz", "0");
         Settings.load(f);
         assert Settings.flag("aotUnsigned") && ZbsKeys.hours() == 6 && !Settings.flag("jitSteady") : "the page's writes are read at the next start";
         Settings.load(SelfTest.writeRaw("enabled=true\njvmJson=true\noverrides=+jitSteady +aotUnsigned zbsKeyCacheHours=2\n"));
