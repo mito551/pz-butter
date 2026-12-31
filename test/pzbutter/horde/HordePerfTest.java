@@ -25,6 +25,7 @@ public final class HordePerfTest {
         calmPanels();
         hoveredPanelStaysLive();
         carPartsStayKnown();
+        maskHit();
     }
 
     /** vehicleAnimIdleSkip: more parts than the first 4000 places keep their memory; only players no longer updated are dropped. */
@@ -52,6 +53,36 @@ public final class HordePerfTest {
         } finally {
             Cars.clear();
             pzbutter.FrameClock.frameNo = was;
+        }
+    }
+
+    /** hordeMask: hit checks non-null state, KEEP expiry (including negative delta), and MaskDraw guards exit on skip. */
+    static void maskHit() throws Exception {
+        Object sq = new Object(), fbo = new Object();
+        Mask.at = 1_000_000_000L; Mask.ep = 3; Mask.ox = 1f; Mask.oy = 2f; Mask.zoom = 1f; Mask.cz = 0f;
+        Mask.w = 1920; Mask.h = 1080; Mask.sq = sq; Mask.n = 42; Mask.fbo = fbo;
+        try {
+            assert Mask.hit(Mask.at + Mask.KEEP - 1, 3, 1f, 2f, 1f, 0f, 1920, 1080, sq, 42, fbo);
+            assert !Mask.hit(Mask.at + Mask.KEEP, 3, 1f, 2f, 1f, 0f, 1920, 1080, sq, 42, fbo) : "KEEP expired";
+            assert !Mask.hit(Mask.at - 1, 3, 1f, 2f, 1f, 0f, 1920, 1080, sq, 42, fbo) : "clock went backwards";
+            assert !Mask.hit(Mask.at + 1, 3, 1f, 2f, 1f, 0f, 1920, 1080, null, 42, fbo) : "null plrSquare";
+            assert !Mask.hit(Mask.at + 1, 3, 1f, 2f, 1f, 0f, 1920, 1080, sq, 42, null) : "null fboMask";
+            Mask.sq = null; Mask.fbo = null;
+            assert !Mask.hit(Mask.at + 1, 3, 1f, 2f, 1f, 0f, 1920, 1080, null, 42, null) : "both null must not match";
+        } finally {
+            Mask.at = 0; Mask.ep = -1; Mask.sq = null; Mask.fbo = null;
+        }
+        // exit must ignore skipped frames (skip == true) so at is not refreshed forever
+        boolean prevPerf = Sched.perfOn;
+        pzbutter.SelfTest.load("enabled=true\ndefaultsRev=2\nhordeMask=true\n");
+        Sched.perfOn = true;
+        try {
+            Mask.at = 123L;
+            HordePerfPatches.MaskDraw.exit(0, true);
+            assert Mask.at == 123L : "skipped drawFxMask must not refresh Mask.at";
+        } finally {
+            Sched.perfOn = prevPerf;
+            Mask.at = 0;
         }
     }
 

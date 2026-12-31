@@ -52,14 +52,17 @@ public final class HordePerfPatches {
     @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "drawFxMask")
     public static class MaskDraw {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int p) {
-            try { return Sched.perfOn && pzbutter.Settings.flag("hordeMask") && Mask.draw(p).booleanValue(); } catch (Throwable t) { Events.guard.fail(t); return false; }
+        public static boolean enter(@Patch.Argument(0) int p, @Patch.Local("skip") boolean skip) {
+            try {
+                skip = Sched.perfOn && pzbutter.Settings.flag("hordeMask") && Mask.draw(p).booleanValue();
+                return skip;
+            } catch (Throwable t) { Events.guard.fail(t); return false; }
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Argument(0) int p) {
-            if (!Sched.perfOn) return;
-            try { Mask.drawn(p); } catch (Throwable t) { Events.guard.fail(t); }
+        public static void exit(@Patch.Argument(0) int p, @Patch.Local("skip") boolean skip) {
+            if (skip || !Sched.perfOn) return;
+            try { if (pzbutter.Settings.flag("hordeMask")) Mask.drawn(p); } catch (Throwable t) { Events.guard.fail(t); }
         }
     }
 
