@@ -150,11 +150,14 @@ public final class DriveCorridor {
             boolean pref = pid >= 0 && pid < preferY.length && preferY[pid];
             boolean[] nextPref = {pref};
             v.getForwardVector(tmpFwd);
+            Vector3f vel = v.jniLinearVelocity;
+            float vx = vel != null ? vel.x : 0.0f;
+            float vz = vel != null ? vel.z : 0.0f;
             int followShift = Settings.flag("chunkGridFollowView")
                     ? StreamFast.followShift(PZMath.fastfloor(p.getZ())) : 0;
             long packed = targetChunk(
                     p.getX(), p.getY(),
-                    v.jniLinearVelocity.x, v.jniLinearVelocity.z,
+                    vx, vz,
                     tmpFwd.x, tmpFwd.z,
                     v.getCurrentSpeedKmHour(),
                     map.worldX, map.worldY, IsoChunkMap.chunkGridWidth,
@@ -182,7 +185,7 @@ public final class DriveCorridor {
                 Vector2 slot = pos[i];
                 if (p == null || slot == null) continue;
                 BaseVehicle v = p.getVehicle();
-                if (v == null) continue;
+                if (v == null || v.jniLinearVelocity == null) continue;
                 if (comparatorLead(p.getX(), p.getY(), v.jniLinearVelocity.x, v.jniLinearVelocity.z,
                         v.getCurrentSpeedKmHour(), gw, out)) {
                     slot.x = out[0];

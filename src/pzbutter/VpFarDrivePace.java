@@ -16,10 +16,11 @@ import java.util.function.IntSupplier;
 import zombie.vehicles.BaseVehicle;
 
 /**
- * P7.2 ({@code vpFarDrivePace}): while driving above {@value #DRIVE_KMH} km/h and Viewpoint's near-world mesh queue
- * ({@code viewpoint.world.ChunkBuilds.queued}) has more than {@value #NEAR_QUEUE_THRESHOLD} pending builds, caps
- * {@code FarWorld}'s main-thread frame budget ({@code FarWorld.BUDGET}) to {@value #DRIVE_BUDGET_MS} ms so far-horizon
- * LOD work does not compete with near road meshes.
+ * P7.2 ({@code vpFarDrivePace}): while driving above {@value #DRIVE_KMH} km/h and Viewpoint's near-world waiting mesh
+ * count ({@code viewpoint.platform.Profile.chunkWaiting}, published by {@code ChunkCache.update} right before
+ * {@code FarWorld.update}) exceeds {@value #NEAR_QUEUE_THRESHOLD}, caps {@code FarWorld}'s main-thread frame budget
+ * ({@code FarWorld.BUDGET}) to {@value #DRIVE_BUDGET_MS} ms so far-horizon LOD work does not compete with near road
+ * meshes.
  */
 @On(Threads.Kind.MAIN)
 public final class VpFarDrivePace {
@@ -33,13 +34,13 @@ public final class VpFarDrivePace {
     public static final Guard guard = Guard.auto("vpFarDrivePace");
 
     private static volatile boolean resolved;
-    private static VarHandle queuedField;
+    private static VarHandle waitingField;
     static IntSupplier queuedProbe = VpFarDrivePace::liveNearQueued;
 
     static boolean probeQueued(ClassLoader cl) {
         try {
-            Class<?> cb = Class.forName("viewpoint.world.ChunkBuilds", false, cl);
-            VarHandle vh = AddonGate.staticField(cb, "queued", int.class);
+            Class<?> prof = Class.forName("viewpoint.platform.Profile", false, cl);
+            VarHandle vh = AddonGate.staticField(prof, "chunkWaiting", int.class);
             return vh != null;
         } catch (Throwable ignored) {
             return false;
@@ -50,15 +51,15 @@ public final class VpFarDrivePace {
         if (!resolved) {
             resolved = true;
             try {
-                queuedField = AddonGate.staticField(AddonGate.cls("viewpoint.world.ChunkBuilds"), "queued", int.class);
+                waitingField = AddonGate.staticField(AddonGate.cls("viewpoint.platform.Profile"), "chunkWaiting", int.class);
             } catch (Throwable ignored) {
-                queuedField = null;
+                waitingField = null;
             }
         }
-        VarHandle vh = queuedField;
+        VarHandle vh = waitingField;
         if (vh == null) return 0;
         try { return (int) vh.get(); }
-        catch (Throwable ignored) { queuedField = null; return 0; }
+        catch (Throwable ignored) { waitingField = null; return 0; }
     }
 
     /** Pure budget rule: cap FarWorld budget to 0.5 ms when driving fast and near mesh queue is backed up. */

@@ -4,15 +4,19 @@ import java.lang.classfile.ClassModel;
 import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
+import java.lang.classfile.Label;
 import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import zombie.characters.IsoPlayer;
 import zombie.core.raknet.UdpConnection;
@@ -29,8 +33,9 @@ import zombie.vehicles.BaseVehicle;
  *   <li>Prioritizes {@code ccrWaiting} batches and the head batch's chunks by squared distance to the driving player's
  *       1.5-second velocity anchor right after {@link DownloadDedupe} runs.</li>
  *   <li>Overlaps main-thread {@code SaveLoadedChunk} serialization of the next non-{@code largeArea} batch while the
- *       worker thread deflates &amp; transmits the current batch (at most 1 queued in {@code commandQ}), synchronizing
- *       {@code WorkerThread.cancelled} across all access sites.</li>
+ *       worker thread deflates &amp; transmits the current batch (at most 2 in-flight total, 1 queued in
+ *       {@code commandQ}), synchronizing {@code WorkerThread.cancelled} and per-connection packet buffer access
+ *       ({@code sendChunk}/{@code sendNotRequired} on {@code PlayerDownloadServer.this}) across threads.</li>
  * </ul>
  */
 @On(Threads.Kind.ANY)
@@ -49,6 +54,60 @@ public final class ServerDownloadPipe {
 
     public static final Guard guard = Guard.auto("serverDownloadPriority");
 
+    private static final class WorkerState {
+        final AtomicInteger inFlight = new AtomicInteger();
+        volatile boolean largeActive;
+    }
+
+    private static final WeakHashMap<Object, WorkerState> WORKERS = new WeakHashMap<>();
+
+    static {
+        WorldExit.join("serverDownloadPriority", ServerDownloadPipe::clearWorkers).holds(ServerDownloadPipe::workerCount);
+    }
+
+    static int workerCount() {
+        synchronized (WORKERS) { return WORKERS.size(); }
+    }
+
+    static void clearWorkers() {
+        synchronized (WORKERS) { WORKERS.clear(); }
+    }
+
+    private static WorkerState stateOf(Object worker, boolean create) {
+        if (worker == null) return null;
+        synchronized (WORKERS) {
+            WorkerState s = WORKERS.get(worker);
+            if (s == null && create) {
+                s = new WorkerState();
+                WORKERS.put(worker, s);
+            }
+            return s;
+        }
+    }
+
+    /** Called at entry of {@code WorkerThread.putCommand(EThreadCommand, ClientChunkRequest)}. */
+    public static void onEnqueue(Object worker, ClientChunkRequest ccr) {
+        if (worker == null || ccr == null) return;
+        WorkerState s = stateOf(worker, true);
+        if (ccr.largeArea) s.largeActive = true;
+        s.inFlight.incrementAndGet();
+    }
+
+    /**
+     * Called in {@code WorkerThread.runInner()} in place of {@code this.ready = true}.
+     * Keeps {@code ready == false} while a double-buffered second batch is still queued/running.
+     */
+    public static boolean onFinish(Object worker) {
+        WorkerState s = stateOf(worker, false);
+        if (s == null) return true;
+        if (s.inFlight.decrementAndGet() <= 0) {
+            s.inFlight.set(0);
+            s.largeActive = false;
+            return true;
+        }
+        return false;
+    }
+
     /** Thread-safe replacement for {@code WorkerThread.isRequestCancelled(int)} so main and worker threads never race. */
     public static boolean isCancelled(ConcurrentLinkedQueue<Integer> cancelQ, HashSet<Integer> cancelled, int requestNumber) {
         synchronized (cancelled) {
@@ -57,8 +116,9 @@ public final class ServerDownloadPipe {
         }
     }
 
-    /** Thread-safe clear for {@code WorkerThread.cancelled} inside {@code PlayerDownloadServer.update()}. */
-    public static void clearCancelled(HashSet<Integer> cancelled) {
+    /** Thread-safe clear for {@code WorkerThread.cancelled} inside {@code PlayerDownloadServer.update()}; skipped while worker is busy. */
+    public static void clearCancelled(HashSet<Integer> cancelled, boolean ready, LinkedBlockingQueue<?> commandQ) {
+        if (!ready || (commandQ != null && !commandQ.isEmpty())) return;
         synchronized (cancelled) {
             cancelled.clear();
         }
@@ -66,12 +126,15 @@ public final class ServerDownloadPipe {
 
     /**
      * Double-buffer gate replacing {@code workerThread.ready} in {@code PlayerDownloadServer.update()}.
-     * Allows preparing one extra non-{@code largeArea} batch while the worker is busy, provided {@code commandQ} is empty.
+     * Allows preparing one extra non-{@code largeArea} batch while the worker is busy (total in-flight capped at 2),
+     * never overlapping a {@code largeArea} request.
      */
-    public static boolean canDispatch(boolean ready, LinkedBlockingQueue<?> commandQ, List<ClientChunkRequest> ccrWaiting) {
+    public static boolean canDispatch(Object worker, boolean ready, LinkedBlockingQueue<?> commandQ, List<ClientChunkRequest> ccrWaiting) {
         if (ready) return true;
         if (!guard.on || commandQ == null || ccrWaiting == null || ccrWaiting.isEmpty()) return false;
         try {
+            WorkerState s = stateOf(worker, false);
+            if (s != null && (s.largeActive || s.inFlight.get() > 1)) return false;
             ClientChunkRequest head = ccrWaiting.get(0);
             return head != null && !head.largeArea && commandQ.isEmpty();
         } catch (Throwable t) {
@@ -196,32 +259,89 @@ public final class ServerDownloadPipe {
 
         return Edit.in(out, loader, PDS, "update()V",
             Edit.at(1, Edit.field(Opcode.GETFIELD, WORKER, "ready"),
-                (cb, e, _) -> cb.dup()
+                (cb, e, _) -> cb.dup().dup()
                     .with(e)
                     .swap()
                     .getfield(worker, "commandQ", lbq)
                     .aload(0).getfield(pds, "ccrWaiting", list)
-                    .invokestatic(me, "canDispatch", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, lbq, list))),
+                    .invokestatic(me, "canDispatch", MethodTypeDesc.of(ConstantDescs.CD_boolean,
+                        ConstantDescs.CD_Object, ConstantDescs.CD_boolean, lbq, list))),
             Edit.at(1, Edit.call(PDS, "removeOlderDuplicateRequests", "()V"),
                 (cb, e, _) -> cb.with(e)
                     .aload(0).getfield(pds, "ccrWaiting", list)
                     .aload(0).getfield(pds, "connection", conn)
                     .invokestatic(me, "prioritize", MethodTypeDesc.of(ConstantDescs.CD_void, list, conn))),
             Edit.at(1, Edit.call("java/util/HashSet", "clear", "()V"),
-                (cb, _, _) -> cb.invokestatic(me, "clearCancelled", MethodTypeDesc.of(ConstantDescs.CD_void, hashSet))));
+                (cb, _, _) -> cb.aload(0).getfield(pds, "workerThread", worker).dup()
+                    .getfield(worker, "ready", ConstantDescs.CD_boolean)
+                    .swap()
+                    .getfield(worker, "commandQ", lbq)
+                    .invokestatic(me, "clearCancelled", MethodTypeDesc.of(ConstantDescs.CD_void,
+                        hashSet, ConstantDescs.CD_boolean, lbq))));
     }
 
-    /** Rewrites {@code PlayerDownloadServer$WorkerThread.isRequestCancelled(int)} to synchronize on {@code cancelled}. */
+    private static CodeTransform syncOnOwner(ClassDesc worker, ClassDesc pds) {
+        return CodeTransform.ofStateful(() -> new CodeTransform() {
+            Label start, end, handler;
+            @Override public void atStart(CodeBuilder cb) {
+                start = cb.newLabel();
+                end = cb.newLabel();
+                handler = cb.newLabel();
+                cb.aload(0).getfield(worker, "this$0", pds).monitorenter();
+                cb.labelBinding(start);
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) {
+                if (e instanceof ReturnInstruction) {
+                    cb.labelBinding(end);
+                    cb.aload(0).getfield(worker, "this$0", pds).monitorexit();
+                }
+                cb.with(e);
+            }
+            @Override public void atEnd(CodeBuilder cb) {
+                cb.labelBinding(handler);
+                cb.aload(0).getfield(worker, "this$0", pds).monitorexit();
+                cb.athrow();
+                cb.exceptionCatchAll(start, end, handler);
+            }
+        });
+    }
+
+    /**
+     * Rewrites {@code PlayerDownloadServer$WorkerThread}:
+     * <ul>
+     *   <li>{@code isRequestCancelled(int)}: synchronized on {@code cancelled}.</li>
+     *   <li>{@code putCommand}: tracks in-flight count and {@code largeArea} state.</li>
+     *   <li>{@code runInner}: sets {@code ready} via {@link #onFinish} so {@code ready} stays {@code false} while a
+     *       second double-buffered batch is still pending.</li>
+     *   <li>{@code sendNotRequired} and {@code sendChunk}: synchronized on {@code PlayerDownloadServer.this} so main
+     *       and worker threads never race on {@code bb}/{@code sb}/{@code bbw}.</li>
+     * </ul>
+     */
     static byte[] rewriteWorker(byte[] classFile, ClassLoader loader) {
         ClassModel m = Rewrites.parseAs(classFile, WORKER);
         if (m == null) return Miss.because("ServerDownloadPipe.rewriteWorker: wrong class");
         if (Rewrites.method(m, "isRequestCancelled", "(I)Z") == null)
             return Miss.because("ServerDownloadPipe.rewriteWorker: no isRequestCancelled(I)Z");
+        String sendNotReqDesc = "(ILzombie/network/packets/NotRequiredInZipPacket$Result;)V";
+        String sendChunkDesc = "(Lzombie/network/ClientChunkRequest$Chunk;)V";
+        String putCmdDesc = "(Lzombie/network/PlayerDownloadServer$EThreadCommand;Lzombie/network/ClientChunkRequest;)V";
+        var snr = Rewrites.method(m, "sendNotRequired", sendNotReqDesc);
+        var sc = Rewrites.method(m, "sendChunk", sendChunkDesc);
+        if (snr == null || snr.code().isEmpty() || sc == null || sc.code().isEmpty())
+            return Miss.because("ServerDownloadPipe.rewriteWorker: missing sendNotRequired/sendChunk");
+        long snrRet = snr.code().get().elementList().stream().filter(e -> e instanceof ReturnInstruction).count();
+        long scRet = sc.code().get().elementList().stream().filter(e -> e instanceof ReturnInstruction).count();
+        if (snrRet != 1 || scRet != 1)
+            return Miss.because("ServerDownloadPipe.rewriteWorker: unexpected returns snr=" + snrRet + " sc=" + scRet);
+
         ClassDesc me = ClassDesc.of("pzbutter.ServerDownloadPipe");
+        ClassDesc pds = ClassDesc.ofInternalName(PDS);
         ClassDesc worker = ClassDesc.ofInternalName(WORKER);
         ClassDesc clq = ClassDesc.of("java.util.concurrent.ConcurrentLinkedQueue");
         ClassDesc hashSet = ClassDesc.of("java.util.HashSet");
-        return Rewrites.apply(m, loader, mm -> mm.methodName().equalsString("isRequestCancelled") && mm.methodType().equalsString("(I)Z"),
+        ClassDesc ccr = ClassDesc.of("zombie.network.ClientChunkRequest");
+
+        byte[] out = Rewrites.apply(m, loader, mm -> mm.methodName().equalsString("isRequestCancelled") && mm.methodType().equalsString("(I)Z"),
             new CodeTransform() {
                 @Override public void atStart(CodeBuilder cb) {
                     cb.aload(0).getfield(worker, "cancelQ", clq)
@@ -232,9 +352,24 @@ public final class ServerDownloadPipe {
                 }
                 @Override public void accept(CodeBuilder cb, CodeElement e) { /* replaced body */ }
             });
+        out = Edit.in(out, loader, WORKER, "putCommand" + putCmdDesc,
+            Edit.start(cb -> cb.aload(0).aload(2).invokestatic(me, "onEnqueue",
+                MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ccr))));
+        out = Edit.in(out, loader, WORKER, "runInner()V",
+            Edit.at(4, Edit.field(Opcode.PUTFIELD, WORKER, "ready"),
+                (cb, e, _) -> cb.pop().aload(0)
+                    .invokestatic(me, "onFinish", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object))
+                    .with(e)));
+        if (out == null) return null;
+        ClassModel m2 = Rewrites.parseAs(out, WORKER);
+        return Rewrites.apply(m2, loader,
+            mm -> (mm.methodName().equalsString("sendNotRequired") && mm.methodType().equalsString(sendNotReqDesc))
+               || (mm.methodName().equalsString("sendChunk") && mm.methodType().equalsString(sendChunkDesc)),
+            syncOnOwner(worker, pds));
     }
 
     static void resetForTest() {
+        clearWorkers();
         guard.on = false;
     }
 }

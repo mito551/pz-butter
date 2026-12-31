@@ -25,6 +25,8 @@ public final class VpChunkPacer {
 
     public static final Guard guard = Guard.auto("vpChunkPacer");
     static final long DEFAULT_BUDGET_NS = 3_000_000L;
+    /** Cap urgent-bypass takes per step so an urgent chunk beside many >150 ms overdue chunks cannot drain them all in one frame. */
+    static final int MAX_URGENT_TAKES_PER_STEP = 4;
     private static final LongAdder HELD = Work.counter("vpChunkPacer");
 
     // Game thread only (ChunkLoads.entered/next/left run on the main thread).
@@ -45,12 +47,12 @@ public final class VpChunkPacer {
     /** True while Viewpoint's ChunkLoads is actively taking chunks for the current step. */
     public static boolean isVpTaking() { return vpTaking; }
 
-    /** Pure pacing decision: allow first chunk of step and urgent path chunks; otherwise enforce time & frame budgets. */
+    /** Pure pacing decision: allow first chunk of step and up to {@link #MAX_URGENT_TAKES_PER_STEP} urgent path takes; otherwise enforce time & frame budgets. */
     static boolean shouldHold(int takenThisStep, long spentNs, long meanJoinNs, long budgetNs,
                               boolean anyUrgent, boolean arrivalBurst, boolean frameBudgetAllows) {
         if (arrivalBurst) return false;
         if (takenThisStep < 1) return false;
-        if (anyUrgent) return false;
+        if (anyUrgent && takenThisStep < MAX_URGENT_TAKES_PER_STEP) return false;
         if (budgetNs > 0L && spentNs <= 1_000_000_000L && spentNs + meanJoinNs > budgetNs) return true;
         return !frameBudgetAllows;
     }

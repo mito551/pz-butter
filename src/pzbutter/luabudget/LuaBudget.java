@@ -439,7 +439,7 @@ public final class LuaBudget {
     private static boolean liveDrivePressure() {
         if (!driveBudget) return false;
         try {
-            if (ChunkPacer.lastQueueDepth <= 0 && ChunkPacer.queueEmpty()) return false;
+            if (ChunkPacer.lastQueueDepth <= 0 && zombie.iso.IsoChunk.loadGridSquare.isEmpty()) return false;
             zombie.characters.IsoPlayer[] players = zombie.characters.IsoPlayer.players;
             if (players == null) return false;
             for (int i = 0; i < players.length; i++) {
@@ -558,7 +558,8 @@ public final class LuaBudget {
             if (!r.over) return false;
             r.eligible++;
             if (fixedTickCatchup && ("OnTick".equals(ev) || "OnZombieUpdate".equals(ev))) {
-                boolean allowSkip = !r.always || (r.stride && entity != null && !hot.contains(entity) && cells.get(entity) != null);
+                int[] zc = r.always && entity != null ? cells.get(entity) : null;
+                boolean allowSkip = !r.always || (r.stride && zc != null && zc[1] != Integer.MIN_VALUE && !hot.contains(entity));
                 if (allowSkip) { r.skipped++; return true; }
             }
             if (r.always) return "OnCharacterCollide".equals(ev) ? quiet(r, entity) : always(r, s, entity);
@@ -592,8 +593,8 @@ public final class LuaBudget {
     private static boolean always(Rule r, State s, Object entity) {
         if (entity == null || !r.stride) return false;
         int[] c = cells.get(entity);
-        boolean first = c == null;
-        if (first) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
+        boolean first = c == null || c[1] == Integer.MIN_VALUE;
+        if (c == null) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
         if (c[1] == Integer.MIN_VALUE) c[1] = Math.floorMod(System.identityHashCode(entity), r.every);   // spread, so a pass does not run all on one update
         int n = c[1];
         c[1] = n == Integer.MAX_VALUE ? 0 : n + 1;

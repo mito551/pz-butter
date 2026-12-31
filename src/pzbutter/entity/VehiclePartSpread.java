@@ -12,6 +12,7 @@ import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import zombie.Lua.LuaManager;
@@ -39,10 +40,10 @@ public final class VehiclePartSpread {
 
     public static final Guard guard = Guard.auto("vehiclePartSpread");
 
-    // ponytail: plain HashMap owned by the main/server tick thread; off-thread calls fall through to stock lookup.
+    // ponytail: plain HashMap owned by the single claimed main/server tick thread; off-thread calls fall through to stock lookup.
     private static final HashMap<String, Object> fnCache = new HashMap<>(64);
     private static Object cachedEnv;
-    private static volatile Thread cacheThread;
+    private static final AtomicReference<Thread> cacheThread = new AtomicReference<>();
 
     static {
         WorldExit.join("vehiclePartSpread", VehiclePartSpread::clearCache).holds(VehiclePartSpread::cacheSize);
@@ -51,9 +52,9 @@ public final class VehiclePartSpread {
     static int cacheSize() { return fnCache.size(); }
 
     static void clearCache() {
+        cacheThread.set(null);
         fnCache.clear();
         cachedEnv = null;
-        cacheThread = null;
     }
 
     /** Pure slot gate: occupied or running vehicles always run; parked ones run on 1 of 16 frame slots. */
@@ -104,9 +105,12 @@ public final class VehiclePartSpread {
         if (!guard.on || name == null) return LuaManager.getFunctionObject(name);
         try {
             Thread cur = Thread.currentThread();
-            Thread owner = cacheThread;
-            if (owner == null) { cacheThread = cur; owner = cur; }
-            if (cur != owner) return LuaManager.getFunctionObject(name);
+            Thread owner = cacheThread.get();
+            if (owner == null) {
+                if (!cacheThread.compareAndSet(null, cur)) return LuaManager.getFunctionObject(name);
+            } else if (cur != owner) {
+                return LuaManager.getFunctionObject(name);
+            }
             return lookupCached(name, LuaManager.env, LuaManager::getFunctionObject);
         } catch (Throwable t) {
             guard.fail(t);

@@ -8,6 +8,7 @@ import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Label;
+import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -20,6 +21,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.zip.CRC32;
 
 /**
  * chunkPreRead: velocity-extrapolated forward-cone chunk pre-reader for driving (>20 km/h).
@@ -43,8 +45,10 @@ public final class ChunkPreRead {
 
     private static final ConcurrentHashMap<Long, byte[]> CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, Boolean> INFLIGHT = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Integer> ACTIVE_WRITES = new ConcurrentHashMap<>();
     private static final ConcurrentLinkedDeque<Long> ORDER = new ConcurrentLinkedDeque<>();
     private static final AtomicLong CACHED_BYTES = new AtomicLong();
+    private static final AtomicLong WRITE_GEN = new AtomicLong();
 
     private static volatile ExecutorService pool;
     private static long lastPredictNs;
@@ -52,6 +56,12 @@ public final class ChunkPreRead {
     private static long lastPosNs;
 
     static long hits, misses, prefetched;
+
+    static {
+        WorldExit.join("chunkPreRead", ChunkPreRead::clear).holds(ChunkPreRead::cacheCount);
+    }
+
+    static int cacheCount() { return CACHE.size(); }
 
     static void init() {
         guard.arm();
@@ -114,6 +124,47 @@ public final class ChunkPreRead {
         long k = key(wx, wy);
         byte[] removed = CACHE.remove(k);
         if (removed != null) CACHED_BYTES.addAndGet(-removed.length);
+    }
+
+    /** Called in {@code IsoChunk.SafeWrite} right after acquiring the write lock: blocks concurrent pre-reads and invalidates cache. */
+    public static void writeBegin(int wx, int wy) {
+        long k = key(wx, wy);
+        WRITE_GEN.incrementAndGet();
+        ACTIVE_WRITES.merge(k, 1, Integer::sum);
+        invalidate(wx, wy);
+    }
+
+    /** Called in {@code IsoChunk.SafeWrite} right after releasing the write lock: invalidates any racing read and clears active flag. */
+    public static void writeEnd(int wx, int wy) {
+        long k = key(wx, wy);
+        invalidate(wx, wy);
+        WRITE_GEN.incrementAndGet();
+        ACTIVE_WRITES.computeIfPresent(k, (_, v) -> v <= 1 ? null : v - 1);
+    }
+
+    static long writeGen() { return WRITE_GEN.get(); }
+
+    /** Validates B42 chunk file header (length + CRC32) so a truncated/half-written file can never enter the pre-read cache. */
+    static boolean validChunkBytes(byte[] data) {
+        if (data == null || data.length < 17) return false;
+        ByteBuffer bb = ByteBuffer.wrap(data);
+        if (bb.getInt(5) != data.length) return false;
+        long expectedCrc = bb.getLong(9);
+        CRC32 crc = new CRC32();
+        crc.update(data, 17, data.length - 17);
+        return crc.getValue() == expectedCrc;
+    }
+
+    /** Stores pre-read bytes only if no SafeWrite overlapped the read (linearizable against concurrent writeBegin/writeEnd). */
+    static boolean putIfFresh(int wx, int wy, long startGen, byte[] data) {
+        long k = key(wx, wy);
+        if (ACTIVE_WRITES.containsKey(k) || WRITE_GEN.get() != startGen) return false;
+        put(wx, wy, data);
+        if (ACTIVE_WRITES.containsKey(k) || WRITE_GEN.get() != startGen) {
+            invalidate(wx, wy);
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -242,14 +293,17 @@ public final class ChunkPreRead {
 
     private static void readAsync(int wx, int wy, long k) {
         try {
+            if (ACTIVE_WRITES.containsKey(k)) return;
+            long startGen = WRITE_GEN.get();
             File f = zombie.ChunkMapFilenames.instance.getFilename(wx, wy);
             if (f == null) {
-                f = zombie.ZomboidFileSystem.instance.getFileInCurrentSave("map" + File.separator + wx + File.separator + wy + ".bin");
+                f = zombie.ZomboidFileSystem.instance.getFileInCurrentSave(wx + File.separator + wy + ".bin");
             }
-            if (f != null && f.isFile() && f.length() > 0 && f.length() <= MAX_CACHE_BYTES / 4) {
+            if (f != null && f.isFile() && f.length() >= 17 && f.length() <= MAX_CACHE_BYTES / 4) {
                 byte[] bytes = Files.readAllBytes(f.toPath());
-                put(wx, wy, bytes);
-                prefetched++;
+                if (validChunkBytes(bytes) && putIfFresh(wx, wy, startGen, bytes)) {
+                    prefetched++;
+                }
             }
         } catch (Throwable ignored) {
             // Pre-read is best-effort; missing or locked files simply fall through to stock SafeRead.
@@ -261,8 +315,10 @@ public final class ChunkPreRead {
     static long cachedBytes() { return CACHED_BYTES.get(); }
 
     static void clear() {
+        WRITE_GEN.incrementAndGet();
         CACHE.clear();
         INFLIGHT.clear();
+        ACTIVE_WRITES.clear();
         ORDER.clear();
         CACHED_BYTES.set(0L);
     }
@@ -272,10 +328,21 @@ public final class ChunkPreRead {
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(ISO_CHUNK)) return pzbutter.Miss.because("ChunkPreRead.rewrite: !m.thisClass().asInternalName().equals(ISO_CHUNK)");
+        var sw = Rewrites.method(m, "SafeWrite", "(IILjava/nio/ByteBuffer;)V");
         if (Rewrites.method(m, "SafeRead", "(IILjava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;") == null
-                || Rewrites.method(m, "SafeWrite", "(IILjava/nio/ByteBuffer;)V") == null) return pzbutter.Miss.because("ChunkPreRead.rewrite: || Rewrites.method(m, \"SafeWrite\", \"(IILjava/nio/ByteBuffer;)V\") == null)");
+                || sw == null || sw.code().isEmpty()) return pzbutter.Miss.because("ChunkPreRead.rewrite: missing SafeRead/SafeWrite");
+        int lockCalls = 0, unlockCalls = 0;
+        for (CodeElement e : sw.code().get()) {
+            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("zombie/iso/IsoChunk$ChunkLock")) {
+                if (i.name().equalsString("lockForWriting")) lockCalls++;
+                else if (i.name().equalsString("unlockForWriting")) unlockCalls++;
+            }
+        }
+        if (lockCalls != 1 || unlockCalls != 2)
+            return pzbutter.Miss.because("ChunkPreRead.rewrite: SafeWrite lock/unlock shape " + lockCalls + "/" + unlockCalls);
         ClassDesc cpr = ClassDesc.of("pzbutter.ChunkPreRead");
         ClassDesc bb = ClassDesc.of("java.nio.ByteBuffer");
+        MethodTypeDesc iiV = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int, ConstantDescs.CD_int);
         CodeTransform readT = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {
                 Label miss = cb.newLabel();
@@ -285,12 +352,12 @@ public final class ChunkPreRead {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        CodeTransform writeT = new CodeTransform() {
-            @Override public void atStart(CodeBuilder cb) {
-                cb.iload(0).iload(1)
-                    .invokestatic(cpr, "invalidate", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int, ConstantDescs.CD_int));
+        CodeTransform writeT = (cb, e) -> {
+            cb.with(e);
+            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("zombie/iso/IsoChunk$ChunkLock")) {
+                if (i.name().equalsString("lockForWriting")) cb.iload(0).iload(1).invokestatic(cpr, "writeBegin", iiV);
+                else if (i.name().equalsString("unlockForWriting")) cb.iload(0).iload(1).invokestatic(cpr, "writeEnd", iiV);
             }
-            @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
         ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(

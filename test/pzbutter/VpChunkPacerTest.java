@@ -23,7 +23,9 @@ final class VpChunkPacerTest {
 
     static void urgentPathBypassesBudget() {
         check(!VpChunkPacer.shouldHold(3, 12_000_000L, 4_000_000L, 3_000_000L, true, false, false),
-                "urgent driving-corridor chunk bypasses time and frame budgets");
+                "urgent driving-corridor chunk bypasses time and frame budgets up to cap");
+        check(VpChunkPacer.shouldHold(VpChunkPacer.MAX_URGENT_TAKES_PER_STEP, 12_000_000L, 4_000_000L, 3_000_000L, true, false, false),
+                "urgent bypass caps at MAX_URGENT_TAKES_PER_STEP so overdue non-urgent chunks cannot flood");
     }
 
     static void nonUrgentHeldWhenBudgetExceeded() {

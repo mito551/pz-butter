@@ -147,13 +147,21 @@ public final class VehicleSpawnPace {
         }
     }
 
+    /** Pure validity check for a deferred vehicle before calling {@code addToWorld()}. */
+    static boolean isChunkStillLive(boolean addedToWorld, boolean removedFromWorld, boolean chunkLoaded,
+            boolean chunkHasRefs, boolean inChunkVehicles, boolean squareMatchesChunk, boolean alreadyLoadedInDb) {
+        return !addedToWorld && !removedFromWorld && chunkLoaded && chunkHasRefs
+            && inChunkVehicles && squareMatchesChunk && !alreadyLoadedInDb;
+    }
+
     private static boolean isLiveValid(Pending p) {
         BaseVehicle v = (BaseVehicle) p.vehicle();
         IsoChunk c = (IsoChunk) p.chunk();
-        if (v.addedToWorld || v.removedFromWorld || !c.loaded) return false;
-        if (c.vehicles == null || !c.vehicles.contains(v)) return false;
-        if (VehiclesDB2.instance != null && VehiclesDB2.instance.isVehicleLoaded(v)) return false;
-        return true;
+        boolean hasRefs = c.refs != null && !c.refs.isEmpty();
+        boolean inVehicles = c.vehicles != null && c.vehicles.contains(v);
+        boolean sqMatches = v.square == null || v.square.chunk == c;
+        boolean loadedInDb = VehiclesDB2.instance != null && VehiclesDB2.instance.isVehicleLoaded(v);
+        return isChunkStillLive(v.addedToWorld, v.removedFromWorld, c.loaded, hasRefs, inVehicles, sqMatches, loadedInDb);
     }
 
     private static float maxLocalDriveSpeed() {

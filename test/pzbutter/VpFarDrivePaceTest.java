@@ -24,7 +24,7 @@ final class VpFarDrivePaceTest {
             check(fw != null, "rewritten FarWorld loaded and verified");
             check(VpJar.calls(loader.own.get(VpFarDrivePace.CLS), "updateWorld", "pzbutter/VpFarDrivePace", "budgetMs") == 1,
                 "budgetMs call injected once in updateWorld");
-            check(VpFarDrivePace.probeQueued(loader), "ChunkBuilds.queued VarHandle resolves against Viewpoint.jar");
+            check(VpFarDrivePace.probeQueued(loader), "Profile.chunkWaiting VarHandle resolves against Viewpoint.jar");
         }
     }
 

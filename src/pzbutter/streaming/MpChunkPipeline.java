@@ -3,12 +3,10 @@ package pzbutter;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
-import java.util.List;
 
 import zombie.characters.IsoPlayer;
 import zombie.iso.IsoChunk;
 import zombie.iso.IsoChunkMap;
-import zombie.network.GameClient;
 import zombie.vehicles.BaseVehicle;
 
 /**
@@ -59,16 +57,17 @@ public final class MpChunkPipeline {
         return Math.abs(chunkWx - leadWx) < STOCK_RANGE && Math.abs(chunkWy - leadWy) < STOCK_RANGE;
     }
 
-    /** Called only when stock {@code WorldStreamer.shouldSendChunk} would return {@code false}. */
+    /** Called only when stock {@code WorldStreamer.shouldSendChunk} would return {@code false} (WorldStreamer thread). */
     public static boolean inDriveCorridor(IsoChunk chunk) {
         if (!guard.on || chunk == null) return false;
         try {
-            if (GameClient.instance == null) return false;
-            List<IsoPlayer> players = GameClient.instance.getPlayers();
-            if (players == null || players.isEmpty()) return false;
+            // Read fixed-size IsoPlayer.players[] (local players only) instead of GameClient.instance.getPlayers(),
+            // which mutates an unsynchronized ArrayList on the main thread and includes remote players.
+            IsoPlayer[] players = IsoPlayer.players;
+            if (players == null) return false;
             int gw = IsoChunkMap.chunkGridWidth;
-            for (int i = 0, n = players.size(); i < n; i++) {
-                IsoPlayer p = players.get(i);
+            for (int i = 0; i < players.length; i++) {
+                IsoPlayer p = players[i];
                 if (p == null) continue;
                 BaseVehicle v = p.getVehicle();
                 if (v == null || v.jniLinearVelocity == null) continue;

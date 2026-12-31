@@ -41,6 +41,11 @@ final class VehicleSpawnPaceTest {
         int n2 = VehicleSpawnPace.drainBatch(1, p -> p.chunk() == chunkLive, spawned::add);
         check(n2 == 1 && spawned.equals(List.of("v2", "v3")), "frame 2 spawns v3: " + spawned);
         check(VehicleSpawnPace.queuedCount() == 0, "queue empty");
+
+        // Chunk removed via removeFromWorld() still has loaded=true until resetForStore(), but refs is empty and sq.chunk cleared
+        check(VehicleSpawnPace.isChunkStillLive(false, false, true, true, true, true, false), "live chunk passes");
+        check(!VehicleSpawnPace.isChunkStillLive(false, false, true, false, true, true, false), "unloaded chunk with empty refs rejected even when loaded=true");
+        check(!VehicleSpawnPace.isChunkStillLive(false, false, true, true, true, false, false), "cleared square chunk rejected");
     }
 
     private static void flushAllDrainsAllRemainingValid() {

@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.concurrent.atomic.LongAdder;
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.core.math.PZMath;
+import zombie.iso.IsoChunk;
 import zombie.iso.IsoChunkMap;
 import zombie.network.GameClient;
 import zombie.vehicles.BaseVehicle;
@@ -24,36 +25,40 @@ public final class VehicleEdgeHold {
     static final long HOLD_MS = 500L;
     static final int MAX_TRACKED = 256;
     private static final HashMap<Integer, Long> heldSince = new HashMap<>();
-    static { WorldExit.join("remoteVehicleEdgeHold", VehicleEdgeHold::reset).holds(heldSince::size); }
+    static { WorldExit.join("remoteVehicleEdgeHold", VehicleEdgeHold::reset).holds(VehicleEdgeHold::trackedForTest); }
     private static final LongAdder WORK = Work.counter("remoteVehicleEdgeHold");
 
     /** Pure decision: hold {@code id} for up to {@link #HOLD_MS} ms while its target chunk is streaming in. */
     static boolean decide(int id, boolean hasPrevSquare, boolean chunkLoading, long nowMs) {
-        if (!hasPrevSquare || !chunkLoading) {
+        synchronized (heldSince) {
+            if (!hasPrevSquare || !chunkLoading) {
+                heldSince.remove(id);
+                return false;
+            }
+            Long since = heldSince.get(id);
+            if (since == null) {
+                if (heldSince.size() >= MAX_TRACKED) return false;
+                heldSince.put(id, nowMs);
+                return true;
+            }
+            long elapsed = nowMs - since;
+            if (elapsed >= 0L && elapsed < HOLD_MS) return true;
             heldSince.remove(id);
             return false;
         }
-        Long since = heldSince.get(id);
-        if (since == null) {
-            if (heldSince.size() >= MAX_TRACKED) return false;
-            heldSince.put(id, nowMs);
-            return true;
-        }
-        long elapsed = nowMs - since;
-        if (elapsed >= 0L && elapsed < HOLD_MS) return true;
-        heldSince.remove(id);
-        return false;
     }
 
-    static void clear(int id) { heldSince.remove(id); }
+    static void clear(int id) { synchronized (heldSince) { heldSince.remove(id); } }
 
-    static void reset() { heldSince.clear(); }
+    static void reset() { synchronized (heldSince) { heldSince.clear(); } }
 
-    static int trackedForTest() { return heldSince.size(); }
+    static int trackedForTest() { synchronized (heldSince) { return heldSince.size(); } }
 
     private static boolean isChunkStreaming(int wx, int wy) {
         var shared = IsoChunkMap.SharedChunks;
-        return shared != null && shared.containsKey((wx << 16) + wy);
+        if (shared == null) return false;
+        IsoChunk ch = shared.get((wx << 16) + wy);
+        return ch != null && !ch.loaded;
     }
 
     @Guarded(value = "guard", orElse = "false", check = true)
@@ -66,7 +71,9 @@ public final class VehicleEdgeHold {
         if (!GameClient.client) return false;
         if (v.isNetPlayerAuthorization(BaseVehicle.Authorization.Local)
                 || v.isNetPlayerAuthorization(BaseVehicle.Authorization.LocalCollide)) return false;
-        boolean hasPrev = v.addedToWorld && v.square != null;
+        IsoChunk prevChunk = v.square != null ? v.square.chunk : null;
+        boolean hasPrev = v.addedToWorld && prevChunk != null && prevChunk.loaded
+                && prevChunk.refs != null && !prevChunk.refs.isEmpty();
         int wx = PZMath.fastfloor(x) >> 3;
         int wy = PZMath.fastfloor(y) >> 3;
         if (!decide(v.vehicleId, hasPrev, isChunkStreaming(wx, wy), System.nanoTime() / 1_000_000L)) return false;

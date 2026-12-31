@@ -20,6 +20,7 @@ import zombie.iso.IsoChunk;
 import zombie.iso.IsoMetaGrid;
 import zombie.iso.IsoWorld;
 import zombie.network.GameClient;
+import zombie.network.GameServer;
 import zombie.vehicles.BaseVehicle;
 
 /**
@@ -158,7 +159,7 @@ public final class VehicleChunkGuard {
             }
             boolean directional = false;
             float nx = 0f, nz = 0f;
-            if (guard.on && (!GameClient.client || v.isLocalPhysicSim())) {
+            if (guard.on && ((!GameClient.client && !GameServer.server) || v.isLocalPhysicSim())) {
                 float spd = Math.abs(v.getCurrentSpeedKmHour());
                 if (spd > MIN_SPEED_KMH && v.jniLinearVelocity != null) {
                     float vx = v.jniLinearVelocity.x, vz = v.jniLinearVelocity.z;

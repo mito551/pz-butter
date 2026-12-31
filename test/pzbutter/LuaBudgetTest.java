@@ -443,11 +443,14 @@ public final class LuaBudgetTest {
             assert LuaBudget.shouldSkip(tickFn, new Object[0]) : "FixedTick catch-up skips active OnTick rule";
             LuaBudget.eventExit();
 
-            // Catch-up pass on OnZombieUpdate: new entity's first update still runs, subsequent catch-up skips, hot entity always runs
-            Object z1 = new Object(), zHot = new Object();
+            // Catch-up pass on OnZombieUpdate: new entity's first update still runs (even if zombieQuiet ran first), subsequent skips, hot always runs
+            Object z1 = new Object(), zQuietFirst = new Object(), zHot = new Object();
             LuaBudget.eventEnter(new Event("OnZombieUpdate"));
             assert !LuaBudget.shouldSkip(zFn, new Object[] { z1 }) : "first update of zombie still runs during catch-up";
             assert LuaBudget.shouldSkip(zFn, new Object[] { z1 }) : "repeat update of zombie skips during catch-up";
+            LuaBudget.zombieQuiet(zQuietFirst, 5);
+            assert !LuaBudget.shouldSkip(zFn, new Object[] { zQuietFirst }) : "first OnZombieUpdate still runs when zombieQuiet populated cell first";
+            assert LuaBudget.shouldSkip(zFn, new Object[] { zQuietFirst }) : "second OnZombieUpdate skips after first ran";
             LuaBudget.zombieHot(zHot, true);
             assert !LuaBudget.shouldSkip(zFn, new Object[] { zHot }) : "hot zombie runs on first update";
             assert !LuaBudget.shouldSkip(zFn, new Object[] { zHot }) : "hot zombie still runs during catch-up";

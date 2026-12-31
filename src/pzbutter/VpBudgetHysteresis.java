@@ -7,7 +7,6 @@ import java.lang.constant.MethodTypeDesc;
 import java.util.WeakHashMap;
 import java.util.function.LongSupplier;
 
-import zombie.characters.IsoPlayer;
 import zombie.vehicles.BaseVehicle;
 
 /**
@@ -50,7 +49,7 @@ public final class VpBudgetHysteresis {
     private static long frameNowNs;
     private static boolean poolTight;
     private static boolean drivingCone;
-    private static float carX, carY, dirX, dirY;
+    private static float dirX, dirY;
 
     static {
         WorldExit.join("vpBudgetHysteresis", VpBudgetHysteresis::clear).holds(OUT_SINCE::size);
@@ -77,15 +76,10 @@ public final class VpBudgetHysteresis {
                 float vx = v.jniLinearVelocity.x, vz = v.jniLinearVelocity.z;
                 float v2 = vx * vx + vz * vz;
                 if (v2 > 0.25f) {
-                    IsoPlayer p = IsoPlayer.getInstance();
-                    if (p != null) {
-                        float inv = (float) (1.0 / Math.sqrt(v2));
-                        carX = p.getX();
-                        carY = p.getY();
-                        dirX = vx * inv;
-                        dirY = vz * inv;
-                        drivingCone = true;
-                    }
+                    float inv = (float) (1.0 / Math.sqrt(v2));
+                    dirX = vx * inv;
+                    dirY = vz * inv;
+                    drivingCone = true;
                 }
             }
         } catch (Throwable t) {
@@ -94,21 +88,24 @@ public final class VpBudgetHysteresis {
         }
     }
 
-    /** Pure forward-cone test: true when (cx, cy) lies ahead within 60 degrees and 96 tiles of (px, py) along (nx, nz). */
-    static boolean inForwardCone(float cx, float cy, float px, float py, float nx, float nz) {
-        float dx = cx - px, dy = cy - py;
-        float d2 = dx * dx + dy * dy;
+    /**
+     * Pure forward-cone test on Viewpoint's camera-relative chunk centre {@code (relX, relY)}
+     * ({@code ChunkWalk.centreX = (cx + 0.5f) * 8 - frame.camX}, {@code centreY = (cy + 0.5f) * 8 - frame.camY}):
+     * true when the chunk lies ahead within 60 degrees and 96 tiles along {@code (nx, nz)}.
+     */
+    static boolean inForwardCone(float relX, float relY, float nx, float nz) {
+        float d2 = relX * relX + relY * relY;
         if (d2 <= 1e-4f || d2 > CONE_MAX_SQ) return false;
-        float dot = dx * nx + dy * nz;
+        float dot = relX * nx + relY * nz;
         if (dot <= 0f) return false;
         return (dot * dot) >= (CONE_COS * CONE_COS) * d2;
     }
 
     /** Pure eviction protection rule (24-tile core, forward driving cone, and 2 s continuous out-of-view grace). */
-    static boolean protect(Object level, float distSq, float cx, float cy, boolean hasCone,
-            float px, float py, float nx, float nz, boolean tight, long frame, long nowNs) {
+    static boolean protect(Object level, float distSq, float relX, float relY, boolean hasCone,
+            float nx, float nz, boolean tight, long frame, long nowNs) {
         if (distSq < NEAR_PROTECT_SQ) return true;
-        if (hasCone && inForwardCone(cx, cy, px, py, nx, nz)) return true;
+        if (hasCone && inForwardCone(relX, relY, nx, nz)) return true;
         if (tight) return false;
         if (level == null) return false;
         State s = OUT_SINCE.get(level);
@@ -127,10 +124,10 @@ public final class VpBudgetHysteresis {
     }
 
     /** Called before {@code ChunkBudget.outOfView(Level, float)} inside {@code ChunkWalk}. */
-    public static boolean shouldProtect(Object level, float distSq, float cx, float cy) {
+    public static boolean shouldProtect(Object level, float distSq, float relX, float relY) {
         if (!guard.on) return false;
         try {
-            return protect(level, distSq, cx, cy, drivingCone, carX, carY, dirX, dirY, poolTight, frameSeq, frameNowNs);
+            return protect(level, distSq, relX, relY, drivingCone, dirX, dirY, poolTight, frameSeq, frameNowNs);
         } catch (Throwable t) {
             guard.fail(t);
             return false;

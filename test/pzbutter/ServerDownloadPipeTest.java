@@ -48,6 +48,8 @@ final class ServerDownloadPipeTest {
     }
 
     private static void doubleBufferDispatchGate() {
+        ServerDownloadPipe.clearWorkers();
+        Object worker = new Object();
         LinkedBlockingQueue<Object> cmdQ = new LinkedBlockingQueue<>();
         ClientChunkRequest normal = new ClientChunkRequest();
         normal.largeArea = false;
@@ -55,27 +57,54 @@ final class ServerDownloadPipeTest {
         large.largeArea = true;
 
         ServerDownloadPipe.guard.on = false;
-        check(ServerDownloadPipe.canDispatch(true, cmdQ, List.of(normal)), "ready=true always dispatches");
-        check(!ServerDownloadPipe.canDispatch(false, cmdQ, List.of(normal)), "off never double-buffers");
+        check(ServerDownloadPipe.canDispatch(worker, true, cmdQ, List.of(normal)), "ready=true always dispatches");
+        check(!ServerDownloadPipe.canDispatch(worker, false, cmdQ, List.of(normal)), "off never double-buffers");
 
         ServerDownloadPipe.guard.on = true;
-        check(ServerDownloadPipe.canDispatch(false, cmdQ, List.of(normal)), "on with empty commandQ allows 2nd in-flight batch");
-        check(!ServerDownloadPipe.canDispatch(false, cmdQ, List.of(large)), "largeArea batch never double-buffered");
-        check(!ServerDownloadPipe.canDispatch(false, cmdQ, List.of()), "empty ccrWaiting does not bypass ready (keeps cancelled.clear safe)");
+        // Batch 1 dispatched -> inFlight=1; worker popped cmdQ -> cmdQ empty -> 2nd normal batch allowed
+        ServerDownloadPipe.onEnqueue(worker, normal);
+        check(ServerDownloadPipe.canDispatch(worker, false, cmdQ, List.of(normal)), "on with inFlight=1 and empty commandQ allows 2nd batch");
+        check(!ServerDownloadPipe.canDispatch(worker, false, cmdQ, List.of(large)), "largeArea batch never double-buffered");
+        check(!ServerDownloadPipe.canDispatch(worker, false, cmdQ, List.of()), "empty ccrWaiting does not bypass ready");
+
+        // Batch 2 dispatched -> inFlight=2; even if cmdQ emptied, 3rd batch must NOT dispatch
+        ServerDownloadPipe.onEnqueue(worker, normal);
+        check(!ServerDownloadPipe.canDispatch(worker, false, cmdQ, List.of(normal)), "inFlight=2 caps double-buffering even if cmdQ empty");
+        // Batch 1 finishes -> ready stays false while Batch 2 is still in flight
+        check(!ServerDownloadPipe.onFinish(worker), "onFinish keeps ready=false while 2nd batch remains");
+        // Batch 2 finishes -> ready returns true
+        check(ServerDownloadPipe.onFinish(worker), "onFinish restores ready=true when inFlight reaches 0");
+
+        // Large-area active blocks double-buffering of subsequent normal batches until it finishes
+        ServerDownloadPipe.onEnqueue(worker, large);
+        check(!ServerDownloadPipe.canDispatch(worker, false, cmdQ, List.of(normal)), "active largeArea blocks concurrent normal batch");
+        check(ServerDownloadPipe.onFinish(worker), "largeArea completion restores ready=true");
+
+        // Non-empty commandQ blocks double-buffering
+        ServerDownloadPipe.onEnqueue(worker, normal);
         cmdQ.add(new Object());
-        check(!ServerDownloadPipe.canDispatch(false, cmdQ, List.of(normal)), "non-empty commandQ caps in-flight at 2");
+        check(!ServerDownloadPipe.canDispatch(worker, false, cmdQ, List.of(normal)), "non-empty commandQ caps in-flight");
+        ServerDownloadPipe.clearWorkers();
     }
 
     private static void cancelledSyncIsExact() {
         ConcurrentLinkedQueue<Integer> q = new ConcurrentLinkedQueue<>();
         HashSet<Integer> set = new HashSet<>();
+        LinkedBlockingQueue<Object> cmdQ = new LinkedBlockingQueue<>();
         q.add(42);
         q.add(99);
         check(!ServerDownloadPipe.isCancelled(q, set, 7), "7 not cancelled");
         check(ServerDownloadPipe.isCancelled(q, set, 42), "42 cancelled once");
         check(!ServerDownloadPipe.isCancelled(q, set, 42), "42 consumed on match");
-        ServerDownloadPipe.clearCancelled(set);
-        check(set.isEmpty(), "clearCancelled empties set");
+        // Busy worker must NOT wipe cancelled set (99 stays until idle)
+        ServerDownloadPipe.clearCancelled(set, false, cmdQ);
+        check(set.contains(99), "clearCancelled does not wipe while worker busy");
+        cmdQ.add(new Object());
+        ServerDownloadPipe.clearCancelled(set, true, cmdQ);
+        check(set.contains(99), "clearCancelled does not wipe while commandQ non-empty");
+        cmdQ.clear();
+        ServerDownloadPipe.clearCancelled(set, true, cmdQ);
+        check(set.isEmpty(), "clearCancelled empties set when worker idle and commandQ empty");
     }
 
     private static void bytecodeRewritesVerifyAndComposeWithExistingServerRewrites() {
